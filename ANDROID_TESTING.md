@@ -29,17 +29,17 @@ df -h "$HOME"
 bash install/termux_core.sh install
 ```
 
-Check for ARM64 userspace (`aarch64`), readable package metadata, Node 24.x, successful npm clean install and build, migration and seeding with exit 0. The bootstrap requests `nodejs-lts npm redis clang make python pkg-config util-linux curl`. It uses Termux's Node headers when present. The manifest explicitly permits the locked SQLite, SWC and esbuild lifecycle scripts under npm 12. Other optional hooks can remain blocked during this core check. Keep the device online for package installation and dependency downloads. Preserve the earliest failing command and its output if an Android addon or build tool fails.
+Check for ARM64 userspace (`aarch64`), readable package metadata, Node 24.x, successful npm clean install and build, migration and seeding with exit 0. The bootstrap requests `nodejs-lts npm redis clang make python pkg-config util-linux curl`. The installer runs `apt update` and `apt full-upgrade` before installing prerequisites, requires the Termux Node headers, and checks TypeScript's decorator metadata and SQLite addon loading before the build. The manifest permits the locked SQLite and esbuild lifecycle scripts under npm 12. Other optional hooks can remain blocked during this core check. Keep the device online for package installation and dependency downloads. Preserve the earliest failing command and its output if an Android addon or build tool fails.
 
 ```sh
 node -p 'process.platform + " " + process.arch + " " + process.versions.node'
 cd admin
 node --input-type=module -e 'const {default: DB}=await import("better-sqlite3"); const db=new DB(":memory:"); console.log(db.pragma("integrity_check", {simple:true})); db.close()'
-node --input-type=module -e 'for (const name of ["sharp","@openzim/libzim","@swc/core"]) { try { await import(name); console.log(name, "loaded") } catch (e) { console.log(name, e.message) } }'
+node --input-type=module -e 'for (const name of ["sharp","@openzim/libzim"]) { try { await import(name); console.log(name, "loaded") } catch (e) { console.log(name, e.message) } }'
 cd ..
 ```
 
-The command should report `android arm64 24.x.y` and SQLite `ok`. Record optional Sharp and libzim results independently. An absent optional addon does not prevent HTTP or database startup. SWC is a build tool. Record its native or WASM path where known.
+The command should report `android arm64 24.x.y` and SQLite `ok`. Record optional Sharp and libzim results independently. An absent optional addon does not prevent HTTP or database startup. Run `npm --prefix admin run check:compiler` to verify the TypeScript loader independently.
 
 ## 2. Enrollment, health, and offline use
 

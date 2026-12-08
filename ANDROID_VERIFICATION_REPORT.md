@@ -24,4 +24,13 @@ Archive SHA-256: `db70d0a9dce5de5231a807e92946431e6212c97e7e7f8ba194ce95354259f5
 - Offline startup and restart, loopback-only default, explicit LAN access after enrollment, and restoration of loopback. Keep USB ADB attached throughout; plan any connectivity changes separately.
 - Source tree and application state sizes, elapsed startup to HTTP readiness, idle CPU and RSS per owned process, Redis used memory, and process count. The discovery memory and storage samples are device capacity observations.
 
-The [device procedure](ANDROID_TESTING.md) and [core installation guide](CORE_INSTALLATION.md) are the current runbooks. No installation fixes have been validated on the phone. Milestone 2B remains open.
+The [device procedure](ANDROID_TESTING.md) and [core installation guide](CORE_INSTALLATION.md) are the current runbooks. The compiler correction described below still needs a fresh on-device run. Milestone 2B remains open.
+
+
+## Physical compiler failure and correction
+
+The tester confirmed that a Termux package refresh and full upgrade resolved the system-library errors and Node.js 24.23.0 started. The original production build then failed loading the SWC 1.16.30 Android ARM64 binding. npm returned `ETARGET` for that artifact. The last matching stable Android pair in npm is 1.3.11.
+
+The installed AdonisJS base tsconfig enabled `ts-node.swc`. This caused the ts-node-maintained ESM loader to load SWC when entering Ace, before the Assembler production compiler could run. Assembler 7.8.2 uses TypeScript and lists SWC only as its own development dependency. The project now explicitly disables SWC in its ts-node config and uses TypeScript transpile-only for the ESM loader. The production compiler and separate typecheck retain full TypeScript validation. Decorator and metadata flags remain inherited from AdonisJS, and the preflight verifies the actual emitted constructor metadata for an `@inject()` class. The matching `@swc/wasm@1.16.30` is published and supported by the loader's SWC adapter. The existing TypeScript dependency covers both required stages without an additional compiler.
+
+A clean macOS npm 12 install passed the compiler metadata preflight, typecheck, production build, four Japa tests and four production tests. The installer now performs a full Termux package upgrade and explicitly checks the Node headers and SQLite addon. The fixed physical build, optional native probes and runtime acceptance remain pending. [Assembler compiler design](https://github.com/adonisjs/assembler#bundler)

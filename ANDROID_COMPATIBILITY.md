@@ -65,3 +65,7 @@ Use the [complete Android core procedure](ANDROID_TESTING.md). The earlier stand
 ## Milestone 2B device discovery
 
 An ARM64 phone is available over USB ADB. Android OS and ABI were identified through ADB; package candidates, native linkage and runtime checks require the Termux app environment. Results are tracked in the [Android verification report](ANDROID_VERIFICATION_REPORT.md).
+
+## Compiler follow-up
+
+The original Android build failed during Ace bootstrap because the inherited ts-node configuration enabled SWC and npm did not publish an Android ARM64 binding matching SWC 1.16.30. Ace now uses TypeScript through ts-node-maintained on all hosts, and Assembler continues to emit compiled JavaScript with TypeScript. The local preflight checks AdonisJS legacy decorator metadata. The frontend still needs working Android builds of esbuild, Rollup, Lightning CSS and Tailwind Oxide, and SQLite still needs its native addon. See the [verification report](ANDROID_VERIFICATION_REPORT.md) for physical results.
