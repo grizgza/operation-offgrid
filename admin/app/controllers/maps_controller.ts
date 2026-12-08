@@ -17,11 +17,15 @@ export default class MapsController {
   constructor(private mapService: MapService) {}
 
   async index({ inertia }: HttpContext) {
-    const baseAssetsCheck = await this.mapService.checkBaseAssetsExist()
-    const regionFiles = await this.mapService.listRegions()
+    const [baseAssetsExist, protomapsAssetsExist, regionFiles] = await Promise.all([
+      this.mapService.checkBaseAssetsExist(),
+      this.mapService.checkProtomapsAssetsExist(),
+      this.mapService.listRegions(),
+    ])
     return inertia.render('maps', {
       maps: {
-        baseAssetsExist: baseAssetsCheck,
+        baseAssetsExist,
+        protomapsAssetsExist,
         regionFiles: regionFiles.files,
       },
     })
@@ -115,12 +119,29 @@ export default class MapsController {
   }
 
   async styles({ request, response }: HttpContext) {
-    const baseAssetsExist = await this.mapService.checkBaseAssetsExist()
-    if (!baseAssetsExist) {
+    const name: unknown = request.qs().archive
+    if (name !== undefined && typeof name !== 'string') {
+      return response.badRequest({ message: 'Choose one PMTiles archive.' })
+    }
+
+    const { files } = await this.mapService.listRegions()
+    const archive = name === undefined
+      ? files.find((file) => !file.warning)
+      : files.find((file) => file.name === name)
+    if (name !== undefined && !archive) {
+      return response.notFound({ message: 'Map archive was not found.' })
+    }
+    if (archive?.warning) {
+      return response.status(422).send({ message: archive.warning })
+    }
+    const assetsExist = archive?.schema === 'protomaps-v4'
+      ? await this.mapService.checkProtomapsAssetsExist()
+      : await this.mapService.checkBaseAssetsExist()
+    if (!assetsExist) {
       return response.notFound({ message: 'Install the local base map assets in Map Settings.' })
     }
 
-    const styles = await this.mapService.generateStylesJSON(request.host(), request.protocol())
+    const styles = await this.mapService.generateStylesJSON(`${request.protocol()}://${request.host()}`, archive)
     return response.json(styles)
   }
 

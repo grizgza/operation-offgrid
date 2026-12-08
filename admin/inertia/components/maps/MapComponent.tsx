@@ -1,4 +1,5 @@
 import type { MapArchive } from '../../../types/maps'
+import { Link } from '@inertiajs/react'
 import Map, {
   FullscreenControl,
   NavigationControl,
@@ -23,7 +24,53 @@ maplibregl.setWorkerUrl(workerUrl)
 
 type ScaleUnit = 'imperial' | 'metric'
 
-export default function MapComponent({ archives }: { archives: MapArchive[] }) {
+export default function MapComponent({
+  archives,
+  legacyAssetsExist,
+  protomapsAssetsExist,
+}: {
+  archives: MapArchive[]
+  legacyAssetsExist: boolean
+  protomapsAssetsExist: boolean
+}) {
+  const [selectedName, setSelectedName] = useState('')
+  function problem(archive: MapArchive) {
+    if (archive.warning) return archive.warning
+    const assetsExist = archive.schema === 'protomaps-v4' ? protomapsAssetsExist : legacyAssetsExist
+    return assetsExist ? null : 'Import the complete base-assets.tar.gz bundle in Map Settings to view this region.'
+  }
+  const archive = archives.find((item) => item.name === selectedName)
+    ?? archives.find((item) => !problem(item))
+    ?? archives[0]
+  if (!archive) return null
+  const warning = problem(archive)
+
+  return (
+    <>
+      {!warning && <ArchiveMap key={archive.name} archive={archive} />}
+      <div className="absolute top-28 left-4 z-40 max-w-sm">
+        {archives.length > 1 && (
+          <select
+            aria-label="Go to map region"
+            className="max-w-full rounded bg-surface-secondary p-2 text-text-primary"
+            value={archive.name}
+            onChange={(event) => setSelectedName(event.currentTarget.value)}
+          >
+            {archives.map((item) => <option key={item.name}>{item.name}</option>)}
+          </select>
+        )}
+        {warning && (
+          <div role="alert" className="mt-2 rounded bg-surface-secondary p-3 text-text-primary">
+            <p>{warning}</p>
+            <Link href="/settings/maps" className="mt-2 inline-block underline">Open Map Settings</Link>
+          </div>
+        )}
+      </div>
+    </>
+  )
+}
+
+function ArchiveMap({ archive }: { archive: MapArchive }) {
   const mapRef = useRef<MapRef>(null)
   const { markers, addMarker, deleteMarker } = useMapMarkers()
   const [placingMarker, setPlacingMarker] = useState<{ lng: number; lat: number } | null>(null)
@@ -44,7 +91,7 @@ export default function MapComponent({ archives }: { archives: MapArchive[] }) {
 
   // Add the PMTiles protocol to maplibre-gl
   useEffect(() => {
-    let protocol = new Protocol()
+    const protocol = new Protocol()
     maplibregl.addProtocol('pmtiles', protocol.tile)
     return () => {
       maplibregl.removeProtocol('pmtiles')
@@ -80,38 +127,26 @@ export default function MapComponent({ archives }: { archives: MapArchive[] }) {
   )
 
   const selectedMarker = selectedMarkerId ? markers.find((m) => m.id === selectedMarkerId) : null
+  const bounds = archive.bounds && maplibregl.LngLatBounds.convert(archive.bounds).adjustAntiMeridian()
 
   return (
     <MapProvider>
       <Map
         ref={mapRef}
-        reuseMaps
         style={{
           width: '100%',
           height: '100vh',
         }}
-        mapStyle="/api/maps/styles"
+        mapStyle={`/api/maps/styles?${new URLSearchParams({ archive: archive.name })}`}
         mapLib={maplibregl}
-        initialViewState={archives[0]?.center}
+        initialViewState={bounds ? {
+          bounds,
+          fitBoundsOptions: { padding: 40, maxZoom: archive.maxZoom },
+        } : archive.center}
+        minZoom={archive.minZoom}
+        maxZoom={archive.maxZoom}
         onClick={handleMapClick}
       >
-        {archives.length > 1 && (
-          <select
-            aria-label="Go to map region"
-            className="absolute top-28 left-4 z-10 max-w-56 rounded bg-surface-secondary p-2 text-text-primary"
-            defaultValue=""
-            onChange={(event) => {
-              const archive = archives.find((item) => item.name === event.currentTarget.value)
-              if (archive) {
-                const { longitude, latitude, zoom } = archive.center
-                mapRef.current?.jumpTo({ center: [longitude, latitude], zoom })
-              }
-            }}
-          >
-            <option value="" disabled>Go to map region</option>
-            {archives.map((archive) => <option key={archive.name}>{archive.name}</option>)}
-          </select>
-        )}
         <NavigationControl style={{ marginTop: '110px', marginRight: '36px' }} />
         <FullscreenControl style={{ marginTop: '30px', marginRight: '36px' }} />
         <ScaleControl position="bottom-left" maxWidth={150} unit={scaleUnit} />

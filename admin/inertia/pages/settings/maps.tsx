@@ -27,8 +27,9 @@ const mapSchemaLabels: Record<MapSchema, string> = {
 }
 
 export default function MapsManager(props: {
-  maps: { baseAssetsExist: boolean; regionFiles: MapArchive[] }
+  maps: { baseAssetsExist: boolean; protomapsAssetsExist: boolean; regionFiles: MapArchive[] }
 }) {
+  const assetsNeedSetup = !props.maps.baseAssetsExist || !props.maps.protomapsAssetsExist
   const queryClient = useQueryClient()
   const { openModal, closeAllModals } = useModals()
   const { addNotification } = useNotifications()
@@ -266,9 +267,9 @@ export default function MapsManager(props: {
 
             </div>
           </div>
-          {!props.maps.baseAssetsExist && (
+          {assetsNeedSetup && (
             <Alert
-              title="The base map assets have not been installed. Please download them first to enable map functionality."
+              title="Base map assets are incomplete. Download or import the full bundle to enable both map styles."
               type="warning"
               variant="solid"
               className="my-4"
@@ -281,7 +282,7 @@ export default function MapsManager(props: {
               }}
             />
           )}
-          {!props.maps.baseAssetsExist && (
+          {assetsNeedSetup && (
             <label className="my-4 block text-text-secondary">
               Import a base-assets.tar.gz bundle (up to 32 MiB)
               <input

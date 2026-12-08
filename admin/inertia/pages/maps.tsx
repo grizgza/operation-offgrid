@@ -7,13 +7,11 @@ import type { MapArchive } from '../../types/maps'
 import Alert from '~/components/Alert'
 
 export default function Maps(props: {
-  maps: { baseAssetsExist: boolean; regionFiles: MapArchive[] }
+  maps: { baseAssetsExist: boolean; protomapsAssetsExist: boolean; regionFiles: MapArchive[] }
 }) {
-  const alertMessage = !props.maps.baseAssetsExist
-    ? 'The base map assets have not been installed. Please download them first to enable map functionality.'
-    : props.maps.regionFiles.length === 0
-      ? 'No map regions have been downloaded yet. Please download some regions to enable map functionality.'
-      : null
+  const alertMessage = props.maps.regionFiles.length === 0
+    ? 'Import or download a PMTiles archive in Map Settings to view a map.'
+    : null
 
   return (
     <MapsLayout>
@@ -48,7 +46,13 @@ export default function Maps(props: {
           </div>
         )}
         <div className="absolute inset-0">
-          {!alertMessage && <MapComponent archives={props.maps.regionFiles} />}
+          {!alertMessage && (
+            <MapComponent
+              archives={props.maps.regionFiles}
+              legacyAssetsExist={props.maps.baseAssetsExist}
+              protomapsAssetsExist={props.maps.protomapsAssetsExist}
+            />
+          )}
         </div>
       </div>
     </MapsLayout>

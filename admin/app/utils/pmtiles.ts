@@ -3,7 +3,7 @@ import { open, type FileHandle } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import { brotliDecompress, gunzip, zstdDecompress } from 'node:zlib'
 import { Compression } from 'pmtiles'
-import type { MapArchiveCenter, MapArchiveMetadata, MapSchema } from '../../types/maps.js'
+import type { MapArchiveBounds, MapArchiveCenter, MapArchiveMetadata, MapSchema } from '../../types/maps.js'
 
 const HEADER_SIZE = 127
 const SECTION_OFFSETS = [8, 24, 40, 56]
@@ -14,13 +14,10 @@ const decompress = {
   [Compression.Zstd]: promisify(zstdDecompress),
 }
 
-const warnings: Record<Exclude<MapSchema, 'nomad-legacy'>, string> = {
-  'protomaps-v4': 'Protomaps v4 requires a compatible map style. The installed N.O.M.A.D. style may render it incorrectly.',
-  unsupported: 'Unrecognized vector layer schema. The installed N.O.M.A.D. style may render it incorrectly.',
-}
+const unsupportedSchema = 'Unrecognized vector layer schema. Import a legacy N.O.M.A.D. or Protomaps v4 vector archive to view this region.'
 
 /** Check the fixed v3 header and section bounds without loading archive data. */
-async function readVectorHeader(file: FileHandle): Promise<{ header: Buffer; center: MapArchiveCenter } | null> {
+async function readVectorHeader(file: FileHandle) {
   const stat = await file.stat({ bigint: true })
   if (!stat.isFile() || stat.size < HEADER_SIZE) return null
 
@@ -43,12 +40,23 @@ async function readVectorHeader(file: FileHandle): Promise<{ header: Buffer; cen
   const suggestedZoom = header[118]
   if (Math.abs(longitude) > 180 || Math.abs(latitude) > 90 || suggestedZoom > 24) return null
 
-  const width = (header.readInt32LE(110) - header.readInt32LE(102)) / 1e7
-  const height = (header.readInt32LE(114) - header.readInt32LE(106)) / 1e7
-  const span = Math.max(width, height)
+  const minZoom = Math.min(24, header[100])
+  const maxZoom = Math.max(minZoom, Math.min(24, header[101]))
+
+  const west = header.readInt32LE(102) / 1e7
+  const south = header.readInt32LE(106) / 1e7
+  const east = header.readInt32LE(110) / 1e7
+  const north = header.readInt32LE(114) / 1e7
+  const width = east >= west ? east - west : east + 360 - west
+  const bounds: MapArchiveBounds | null = width > 0 && north > south &&
+    Math.abs(west) <= 180 && Math.abs(east) <= 180 &&
+    Math.abs(south) <= 90 && Math.abs(north) <= 90
+    ? [west, south, east, north]
+    : null
+  const span = bounds ? Math.max(width, north - south) : 0
   const regionZoom = span > 0 ? Math.floor(Math.log2(90 / span)) : suggestedZoom
-  const zoom = Math.max(suggestedZoom, Math.min(header[101], 16, regionZoom))
-  return { header, center: { longitude, latitude, zoom } }
+  const zoom = Math.min(maxZoom, Math.max(minZoom, suggestedZoom, Math.min(16, regionZoom)))
+  return { header, center: { longitude, latitude, zoom }, bounds, minZoom, maxZoom }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -103,13 +111,19 @@ export async function inspectVectorPmtiles(path: string): Promise<MapArchiveMeta
   try {
     const archive = await readVectorHeader(file)
     if (!archive) return null
-    const schema = await readSchema(file, archive.header)
-    const messages = schema === 'nomad-legacy' ? [] : [warnings[schema]]
-    if (archive.header[97] === Compression.Brotli || archive.header[97] === Compression.Zstd) {
-      messages.push('The map viewer does not support this archive’s internal compression.')
+    const { header, ...viewport } = archive
+    const schema = await readSchema(file, header)
+    const messages = schema === 'unsupported' ? [unsupportedSchema] : []
+    const supportedCompression = (value: number) =>
+      value === Compression.None || value === Compression.Gzip || value === Compression.Unknown
+    if (!supportedCompression(header[97]) || !supportedCompression(header[98])) {
+      messages.push('The map viewer does not support this archive’s compression. Import a PMTiles archive that uses gzip or no compression.')
+    }
+    if (header[100] > header[101] || header[100] > 24) {
+      messages.push('The archive has no usable zoom range. Import a PMTiles archive with tiles at zoom 24 or below.')
     }
     return {
-      center: archive.center,
+      ...viewport,
       schema,
       ...(messages.length > 0 && { warning: messages.join(' ') }),
     }

@@ -1,15 +1,14 @@
 import { paths } from '#config/runtime'
 import Database from 'better-sqlite3'
 import { lstatSync, renameSync } from 'node:fs'
-import { copyFile, cp, mkdtemp, readFile, rename, rm, stat, statfs } from 'node:fs/promises'
-import { BaseStylesFile, MapArchive, MapLayer } from '../../types/maps.js'
-import {
-  DownloadRemoteSuccessCallback,
-  FileEntry,
-} from '../../types/files.js'
+import { copyFile, cp, mkdtemp, readFile, readdir, rename, rm, stat, statfs } from 'node:fs/promises'
+import { layers, namedFlavor } from '@protomaps/basemaps'
+import app from '@adonisjs/core/services/app'
+import type { StyleSpecification } from 'maplibre-gl'
+import type { MapArchive } from '../../types/maps.js'
+import type { DownloadRemoteSuccessCallback } from '../../types/files.js'
 import { doResumableDownloadWithRetry } from '../utils/downloads.js'
 import { extract } from 'tar'
-import env from '#start/env'
 import {
   listDirectoryContents,
   getFileStatsIfExists,
@@ -18,7 +17,6 @@ import {
   ensureDirectoryExists,
 } from '../utils/fs.js'
 import { basename, join, resolve, sep } from 'path'
-import urlJoin from 'url-join'
 import { RunDownloadJob } from '#jobs/run_download_job'
 import logger from '@adonisjs/core/services/logger'
 import { assertNotPrivateUrl } from '#validators/common'
@@ -44,7 +42,10 @@ const BASE_ASSETS_MIME_TYPES = [
 ]
 
 const PMTILES_ATTRIBUTION =
-  '<a href="https://github.com/protomaps/basemaps">Protomaps</a> © <a href="https://openstreetmap.org">OpenStreetMap</a>'
+  '<a href="https://github.com/protomaps/basemaps">Protomaps</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+const PROTOMAPS_FONTS = ['Noto Sans Regular', 'Noto Sans Medium', 'Noto Sans Italic', 'Noto Sans Devanagari Regular v1']
+const GLYPH_RANGES = Array.from({ length: 256 }, (_, i) => `${i * 256}-${i * 256 + 255}.pbf`)
+const PROTOMAPS_NOTICE_FILES = new Set(['README.md', 'fonts/OFL.txt'])
 const PMTILES_MIME_TYPES = ['application/vnd.pmtiles', 'application/octet-stream']
 
 function validateMapArchiveName(name: string) {
@@ -164,13 +165,14 @@ export class MapService implements IMapService {
           }
           if (entry.type === 'Directory') return parts[1] === this.basemapsAssetsDir
           return (parts.length === 2 && parts[1] === this.baseStylesFile) ||
-            (parts[1] === this.basemapsAssetsDir && /\.(pbf|png|json|webp)$/.test(name))
+            (parts[1] === this.basemapsAssetsDir &&
+              (/\.(pbf|png|json|webp)$/.test(name) || PROTOMAPS_NOTICE_FILES.has(parts.slice(2).join('/'))))
         },
       })
       if (rejected) throw new Error('Map asset archive contains unsafe entries or exceeds extraction limits')
 
       const localAssets = join(stage, this.basemapsAssetsDir)
-      const style = JSON.parse(await readFile(join(stage, this.baseStylesFile), 'utf8')) as BaseStylesFile
+      const style = JSON.parse(await readFile(join(stage, this.baseStylesFile), 'utf8')) as StyleSpecification
       if (style.version !== 8 || !Array.isArray(style.layers)) throw new Error('Invalid map style')
       for (const asset of ['fonts', 'sprites/v4/light.png', 'sprites/v4/light.json']) {
         await stat(join(localAssets, asset))
@@ -342,38 +344,77 @@ export class MapService implements IMapService {
     }
   }
 
-  async generateStylesJSON(host: string | null = null, protocol: string = 'http'): Promise<BaseStylesFile> {
-    if (!(await this.checkBaseAssetsExist())) {
-      throw new Error('Base map assets are missing from storage/maps')
+  async generateStylesJSON(origin: string, archive?: MapArchive): Promise<StyleSpecification> {
+    const baseUrl = new URL(`/${this.basemapsAssetsDir}`, origin).href
+    const source = 'archive'
+    const style: StyleSpecification = {
+      version: 8,
+      sources: {},
+      layers: [],
+      sprite: `${baseUrl}/sprites/v4/light`,
+      glyphs: `${baseUrl}/fonts/{fontstack}/{range}.pbf`,
     }
 
-    const baseStylePath = join(this.baseDirPath, this.baseStylesFile)
-    const baseStyle = await getFile(baseStylePath, 'string')
-    if (!baseStyle) {
-      throw new Error('Base styles file not found in storage/maps')
+    if (archive?.schema === 'protomaps-v4') {
+      style.layers = layers(source, namedFlavor('light'), { lang: 'en' })
+      const poi = style.layers.find((layer) => layer.id === 'pois')
+      if (poi?.type === 'symbol' && poi.layout) {
+        // The offline upstream sprite has a building icon for town halls.
+        poi.layout['icon-image'] = ['match', ['get', 'kind'], 'station', 'train_station',
+          'townhall', 'building', ['get', 'kind']]
+      }
+    } else {
+      const localStyle = await getFile(join(this.baseDirPath, this.baseStylesFile), 'string')
+      if (!localStyle) throw new Error('Local N.O.M.A.D. map style is missing')
+      let legacyLayers = (JSON.parse(localStyle) as StyleSpecification).layers
+      // Some versions of the N.O.M.A.D. assets bundle ship a v4 template.
+      // Retain local legacy templates and use the pinned v3 layers for these bundles.
+      if (localStyle.includes('"kind"') && !localStyle.includes('"pmap:kind"')) {
+        const fallback = app.makePath('resources/native/maps/protomaps-legacy-light.json')
+        legacyLayers = JSON.parse(await readFile(fallback, 'utf8')) as StyleSpecification['layers']
+      }
+      for (const layer of legacyLayers) {
+        if ('source' in layer) {
+          if (archive) style.layers.push({ ...layer, source })
+        } else {
+          style.layers.push(layer)
+        }
+      }
     }
 
-    const rawStyles = JSON.parse(baseStyle.toString()) as BaseStylesFile
+    if (archive) {
+      style.metadata = { 'nomad:schema': archive.schema }
+      const url = new URL(`/pmtiles/${encodeURIComponent(archive.name)}`, origin)
+      style.sources[source] = {
+        type: 'vector',
+        attribution: PMTILES_ATTRIBUTION,
+        url: `pmtiles://${url.href}`,
+        minzoom: archive.minZoom,
+        maxzoom: archive.maxZoom,
+      }
+    }
 
-    const regions = (await this.listRegions()).files
+    return style
+  }
 
-    /** If we have the host, use it to build public URLs, otherwise we'll fallback to defaults
-    * This is mainly useful because we need to know what host the user is accessing from in order to
-    * properly generate URLs in the styles file
-    * e.g. user is accessing from "example.com", but we would by default generate "localhost:8080/..." so maps would
-    * fail to load.
-    */
-    const sources = this.generateSourcesArray(host, regions, protocol)
-    const baseUrl = this.getPublicFileBaseUrl(host, this.basemapsAssetsDir, protocol)
+  async checkProtomapsAssetsExist(): Promise<boolean> {
+    const assets = join(this.mapStoragePath, this.basemapsAssetsDir)
+    const sprites = ['light.png', 'light.json', 'light@2x.png', 'light@2x.json']
+    if (!sprites.every((name) => lstatSync(join(assets, 'sprites/v4', name), { throwIfNoEntry: false })?.isFile())) {
+      return false
+    }
 
-    const styles = await this.generateStylesFile(
-      rawStyles,
-      sources,
-      urlJoin(baseUrl, 'sprites/v4/light'),
-      urlJoin(baseUrl, 'fonts/{fontstack}/{range}.pbf')
-    )
-
-    return styles
+    try {
+      const coverage = await Promise.all(PROTOMAPS_FONTS.map(async (family) => {
+        const entries = await readdir(join(assets, 'fonts', family), { withFileTypes: true })
+        const glyphs = new Set(entries.filter((entry) => entry.isFile()).map((entry) => entry.name))
+        return GLYPH_RANGES.every((range) => glyphs.has(range))
+      }))
+      return coverage.every(Boolean)
+    } catch (error) {
+      if (['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) return false
+      throw error
+    }
   }
 
   async listCuratedCollections(): Promise<CollectionWithStatus[]> {
@@ -415,58 +456,6 @@ export class MapService implements IMapService {
     this.baseAssetsExistCache = exists
 
     return exists
-  }
-
-  private generateSourcesArray(host: string | null, regions: FileEntry[], protocol: string = 'http'): BaseStylesFile['sources'][] {
-    const sources: BaseStylesFile['sources'][] = []
-    const baseUrl = this.getPublicFileBaseUrl(host, 'pmtiles', protocol)
-
-    for (const region of regions) {
-      if (region.type === 'file' && region.name.endsWith('.pmtiles')) {
-        const regionName = `archive-${region.name.slice(0, -'.pmtiles'.length)}`
-        const source: BaseStylesFile['sources'] = {}
-        const sourceUrl = urlJoin(baseUrl, encodeURIComponent(region.name))
-
-        source[regionName] = {
-          type: 'vector',
-          attribution: PMTILES_ATTRIBUTION,
-          url: `pmtiles://${sourceUrl}`,
-        }
-        sources.push(source)
-      }
-    }
-
-    return sources
-  }
-
-  private async generateStylesFile(
-    template: BaseStylesFile,
-    sources: BaseStylesFile['sources'][],
-    sprites: string,
-    glyphs: string
-  ): Promise<BaseStylesFile> {
-    const layersTemplates = template.layers.filter((layer) => layer.source)
-    const withoutSources = template.layers.filter((layer) => !layer.source)
-
-    template.sources = {} // Clear existing sources
-    template.layers = [...withoutSources] // Start with layers that don't depend on sources
-
-    for (const source of sources) {
-      for (const layerTemplate of layersTemplates) {
-        const layer: MapLayer = {
-          ...layerTemplate,
-          id: `${layerTemplate.id}-${Object.keys(source)[0]}`,
-          type: layerTemplate.type,
-          source: Object.keys(source)[0],
-        }
-        template.layers.push(layer)
-      }
-
-      template.sources = Object.assign(template.sources, source)
-    }
-
-    const { version, sources: localSources, layers } = template
-    return { version, sources: localSources, layers, sprite: sprites, glyphs }
   }
 
   async getGlobalMapInfo(): Promise<ProtomapsBuildInfo> {
@@ -570,56 +559,5 @@ export class MapService implements IMapService {
         .delete()
       logger.info(`[MapService] Deleted InstalledResource entry for: ${parsed.resource_id}`)
     }
-  }
-
-  /**
-   * Gets the appropriate public URL for a map asset depending on environment. The host and protocol that the user
-   * is accessing the maps from must match the host and protocol used in the generated URLs, otherwise maps will fail to load.
-   * If you make changes to this function, you need to ensure it handles all the following cases correctly:
-   * - No host provided (should default to localhost or env URL)
-   * - Host provided as full URL (e.g. "http://example.com:8080")
-   * - Host provided as host:port (e.g. "example.com:8080")
-   * - Host provided as bare hostname (e.g. "example.com")
-   * @param specifiedHost - the host as provided by the user/request, can be null or in various formats (full URL, host:port, bare hostname)
-   * @param childPath - the path to append to the base URL (e.g. "basemaps-assets", "pmtiles")
-   * @param protocol - the protocol to use in the generated URL (e.g. "http", "https"), defaults to "http"
-   * @returns the public URL for the map asset
-   */
-  private getPublicFileBaseUrl(specifiedHost: string | null, childPath: string, protocol: string = 'http'): string {
-    function getHost() {
-      try {
-        const localUrlRaw = env.get('URL')
-        if (!localUrlRaw) return 'localhost'
-
-        const localUrl = new URL(localUrlRaw)
-        return localUrl.host
-      } catch (error) {
-        return 'localhost'
-      }
-    }
-
-    function specifiedHostOrDefault() {
-      if (specifiedHost === null) {
-        return getHost()
-      }
-      // Try as a full URL first (e.g. "http://example.com:8080")
-      try {
-        const specifiedUrl = new URL(specifiedHost)
-        if (specifiedUrl.host) return specifiedUrl.host
-      } catch {}
-      // Try as a bare host or host:port (e.g. "nomad-box:8080", "192.168.1.1:8080", "example.com")
-      try {
-        const specifiedUrl = new URL(`http://${specifiedHost}`)
-        if (specifiedUrl.host) return specifiedUrl.host
-      } catch {}
-      return getHost()
-    }
-
-    const host = specifiedHostOrDefault();
-    const withProtocol = `${protocol}://${host}`
-    const baseUrlPath = childPath
-
-    const baseUrl = new URL(baseUrlPath, withProtocol).toString()
-    return baseUrl
   }
 }

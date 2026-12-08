@@ -1,7 +1,7 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { scryptSync } from 'node:crypto'
 import { request as httpRequest } from 'node:http'
@@ -377,9 +377,18 @@ test('local map archives require authentication and stream validated byte ranges
   const sprites = join(bundleRoot, 'basemaps-assets', 'sprites', 'v4')
   await mkdir(sprites, { recursive: true })
   await mkdir(join(bundleRoot, 'basemaps-assets', 'fonts'), { recursive: true })
-  await writeFile(join(bundleRoot, 'nomad-base-styles.json'), JSON.stringify({ version: 8, layers: [] }))
+  await writeFile(join(bundleRoot, 'nomad-base-styles.json'), JSON.stringify({
+    version: 8,
+    sprite: 'https://example.invalid/legacy-sprites',
+    glyphs: 'https://example.invalid/legacy-fonts/{fontstack}/{range}.pbf',
+    sources: { old: { type: 'vector', url: 'https://example.invalid/legacy-tiles' } },
+    layers: [
+      { id: 'legacy-earth', type: 'fill', source: 'old', 'source-layer': 'earth', filter: ['==', 'pmap:kind', 'earth'] },
+    ],
+  }))
   await writeFile(join(sprites, 'light.png'), Buffer.from('local sprite'))
   await writeFile(join(sprites, 'light.json'), '{}')
+  await writeFile(join(bundleRoot, 'basemaps-assets', 'fonts', 'OFL.txt'), 'font license fixture')
   const bundlePath = join(assetRoot, 'base-assets.tar.gz')
   async function importAssets() {
     assert.equal(spawnSync('tar', ['-czf', bundlePath, '-C', assetRoot, 'bundle']).status, 0)
@@ -392,6 +401,8 @@ test('local map archives require authentication and stream validated byte ranges
 
   assert.equal((await request('/api/maps/styles', { auth: true })).status, 404)
   assert.equal((await importAssets()).status, 200)
+  assert.equal(await readFile(join(root, 'data', 'maps', 'basemaps-assets', 'fonts', 'OFL.txt'), 'utf8'),
+    'font license fixture')
   assert.equal((await request('/api/maps/styles', { auth: true })).status, 200)
   assert.equal(await (await request('/basemaps-assets/sprites/v4/light.png', { auth: true })).text(), 'local sprite')
   await symlink(join(directory, 'fixture.pmtiles'), join(sprites, 'linked.png'))
@@ -414,7 +425,12 @@ test('map imports report archive schema, center and compatibility without changi
     header.writeBigUInt64LE(BigInt(tile.length), 64)
     header[97] = compression
     header[99] = 1
+    header[100] = 3
     header[101] = 14
+    header.writeInt32LE(100000000, 102)
+    header.writeInt32LE(430000000, 106)
+    header.writeInt32LE(120000000, 110)
+    header.writeInt32LE(450000000, 114)
     header[118] = 8
     header.writeInt32LE(112500000, 119)
     header.writeInt32LE(437500000, 123)
@@ -442,11 +458,11 @@ test('map imports report archive schema, center and compatibility without changi
   const newer = Buffer.from(JSON.stringify({ ...v4Metadata, version: '5.0.0' }))
   const cases = [
     ['legacy', gzipSync(legacy), 2, 'nomad-legacy'],
-    ['v4', gzipSync(v4), 2, 'protomaps-v4', /Protomaps v4 requires a compatible map style/],
+    ['v4', gzipSync(v4), 2, 'protomaps-v4'],
     ['other', other, 1, 'unsupported', /Unrecognized vector layer schema/],
     ['newer', newer, 1, 'unsupported', /Unrecognized vector layer schema/],
-    ['brotli', brotliCompressSync(legacy), 3, 'nomad-legacy', /internal compression/],
-    ['zstd', zstdCompressSync(legacy), 4, 'nomad-legacy', /internal compression/],
+    ['brotli', brotliCompressSync(legacy), 3, 'nomad-legacy', /uses gzip or no compression/],
+    ['zstd', zstdCompressSync(legacy), 4, 'nomad-legacy', /uses gzip or no compression/],
     ['bad-metadata', Buffer.from('invalid gzip'), 2, 'unsupported', /Unrecognized vector layer schema/],
     ['oversized-metadata', gzipSync(Buffer.concat([legacy, Buffer.alloc(1024 ** 2, ' ')])), 2,
       'unsupported', /Unrecognized vector layer schema/],
@@ -464,6 +480,9 @@ test('map imports report archive schema, center and compatibility without changi
     const result = await imported.json()
     assert.equal(result.filename, filename)
     assert.deepEqual(result.center, { longitude: 11.25, latitude: 43.75, zoom: 8 })
+    assert.deepEqual(result.bounds, [10, 43, 12, 45])
+    assert.equal(result.minZoom, 3)
+    assert.equal(result.maxZoom, 14)
     assert.equal(result.schema, schema, filename)
     if (warning) assert.match(result.warning, warning)
     else assert.equal(result.warning, undefined)
@@ -471,7 +490,10 @@ test('map imports report archive schema, center and compatibility without changi
     const regions = await request('/api/maps/regions', { auth: true })
     assert.equal(regions.status, 200)
     const file = (await regions.json()).files.find((entry) => entry.name === filename)
-    assert.deepEqual({ filename: file.name, center: file.center, schema: file.schema, warning: file.warning },
+    assert.deepEqual({
+      filename: file.name, center: file.center, schema: file.schema, warning: file.warning,
+      bounds: file.bounds, minZoom: file.minZoom, maxZoom: file.maxZoom,
+    },
       { ...result, warning: result.warning })
 
     const partial = await request(`/pmtiles/${filename}`, { auth: true, headers: { Range: 'bytes=127-134' } })
@@ -479,6 +501,82 @@ test('map imports report archive schema, center and compatibility without changi
     assert.equal(partial.headers.get('Content-Range'), `bytes 127-134/${archive.length}`)
     assert.deepEqual(Buffer.from(await partial.arrayBuffer()), archive.subarray(127, 135))
   }
+})
+
+test('map styles select a single compatible archive and use local assets', async () => {
+  const styleFor = (archive) => request(`/api/maps/styles?${new URLSearchParams({ archive })}`, { auth: true })
+  const legacy = await styleFor('legacy.pmtiles')
+  assert.equal(legacy.status, 200)
+  const legacyStyle = await legacy.json()
+  assert.equal(legacyStyle.metadata['nomad:schema'], 'nomad-legacy')
+  assert.deepEqual(legacyStyle.layers.map(({ id, source, filter }) => ({ id, source, filter })), [
+    { id: 'legacy-earth', source: 'archive', filter: ['==', 'pmap:kind', 'earth'] },
+  ])
+  assert.equal(legacyStyle.sources.archive.url, `pmtiles://${local}/pmtiles/legacy.pmtiles`)
+  assert.equal((await styleFor('v4.pmtiles')).status, 404)
+  const unsupported = await styleFor('other.pmtiles')
+  assert.equal(unsupported.status, 422)
+  assert.match((await unsupported.json()).message, /Import a legacy N.O.M.A.D. or Protomaps v4 vector archive/)
+  assert.equal((await styleFor('../legacy.pmtiles')).status, 404)
+
+  const templatePath = join(root, 'data', 'maps', 'nomad-base-styles.json')
+  const originalTemplate = await readFile(templatePath)
+  try {
+    await writeFile(templatePath, originalTemplate.toString().replace('pmap:kind', 'kind'))
+    const fallback = await styleFor('legacy.pmtiles')
+    assert.equal(fallback.status, 200)
+    const fallbackStyle = await fallback.json()
+    assert.ok(fallbackStyle.layers.some((layer) => layer['source-layer'] === 'roads' &&
+      JSON.stringify(layer.filter).includes('pmap:kind')))
+    assert.ok(!fallbackStyle.layers.some((layer) => layer.id === 'legacy-earth'))
+  } finally {
+    await writeFile(templatePath, originalTemplate)
+  }
+
+  const assets = join(root, 'data', 'maps', 'basemaps-assets')
+  const sprites = join(assets, 'sprites', 'v4')
+  await writeFile(join(sprites, 'light@2x.png'), 'test sprite')
+  await writeFile(join(sprites, 'light@2x.json'), '{}')
+  const fonts = ['Noto Sans Regular', 'Noto Sans Medium', 'Noto Sans Italic', 'Noto Sans Devanagari Regular v1']
+  for (const family of fonts) {
+    const directory = join(assets, 'fonts', family)
+    await mkdir(directory)
+    await Promise.all(Array.from({ length: 256 }, (_, index) => {
+      const codepoint = index * 256
+      return writeFile(join(directory, `${codepoint}-${codepoint + 255}.pbf`), 'test glyph')
+    }))
+  }
+
+  const v4 = await styleFor('v4.pmtiles')
+  assert.equal(v4.status, 200)
+  const style = await v4.json()
+  assert.equal(style.metadata['nomad:schema'], 'protomaps-v4')
+  assert.deepEqual(Object.keys(style.sources), ['archive'])
+  assert.equal(style.sources.archive.url, `pmtiles://${local}/pmtiles/v4.pmtiles`)
+  assert.equal(style.sources.archive.minzoom, 3)
+  assert.equal(style.sources.archive.maxzoom, 14)
+  assert.match(style.sources.archive.attribution, /OpenStreetMap/)
+  assert.match(style.sources.archive.attribution, /Protomaps/)
+  assert.ok(style.layers.some((layer) => layer.type === 'symbol' && layer['source-layer'] === 'pois'))
+  assert.ok(['roads', 'water', 'buildings', 'landuse', 'places'].every(
+    (name) => style.layers.some((layer) => layer.source === 'archive' && layer['source-layer'] === name)
+  ))
+
+  for (const selected of [legacyStyle, style]) {
+    assert.equal(selected.sprite, `${local}/basemaps-assets/sprites/v4/light`)
+    assert.equal(selected.glyphs, `${local}/basemaps-assets/fonts/{fontstack}/{range}.pbf`)
+    assert.doesNotMatch(JSON.stringify(selected), /example\.invalid|protomaps\.github\.io/)
+  }
+  for (const suffix of ['.png', '.json', '@2x.png', '@2x.json']) {
+    assert.equal((await request(new URL(style.sprite + suffix).pathname, { auth: true })).status, 200)
+  }
+  for (const family of fonts) {
+    const path = style.glyphs.replace('{fontstack}', encodeURIComponent(family)).replace('{range}', '0-255')
+    assert.equal((await request(new URL(path).pathname, { auth: true })).status, 200)
+  }
+  const worker = (await readdir('build/public/assets')).find((name) => /^maplibre-gl-worker.*\.js$/.test(name))
+  assert.ok(worker, 'MapLibre worker is copied to the production assets')
+  assert.equal((await request(`/assets/${worker}`, { auth: true })).status, 200)
 })
 
 test('workers and HTTP shut down on signals, restart with persisted state, and logout invalidates session', async () => {
