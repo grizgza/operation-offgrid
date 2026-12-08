@@ -1,3 +1,4 @@
+import { kiwixLanAllowed, kiwixLanPort } from '#services/kiwix_lan'
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
 import { isDocker } from '#config/runtime'
@@ -22,7 +23,7 @@ export default class NativeKiwixController {
       installed ? runKiwix('resources').catch(() => null) : null,
       runKiwix('logs').catch(() => null),
     ])
-    return { status, port: kiwixPort, content, version, resources, logs }
+    return { status, port: kiwixPort, lanPort: await kiwixLanAllowed() ? kiwixLanPort : null, content, version, resources, logs }
   }
 
   async change({ request, response }: HttpContext) {

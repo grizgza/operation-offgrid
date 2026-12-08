@@ -5,6 +5,7 @@ import SettingsLayout from '~/layouts/SettingsLayout'
 type KiwixInfo = {
   status: string
   port?: number
+  lanPort?: number | null
   version?: string
   resources?: string
   logs?: string
@@ -56,6 +57,7 @@ export default function KiwixSettings() {
               disabled={Boolean(working)} onClick={() => void change(action)}>{action}</button>
           ))}
           {running && local && <a href={`http://127.0.0.1:${info?.port}/`} target="_blank" rel="noopener noreferrer">Open library</a>}
+          {running && !local && info?.lanPort && <a href={`http://${window.location.hostname}:${info.lanPort}/`} target="_blank" rel="noopener noreferrer">Open library</a>}
           <a href="/settings/zim/remote-explorer">Browse downloadable ZIMs</a>
         </div>
         {info?.version && <pre className="whitespace-pre-wrap text-sm">{info.version}</pre>}

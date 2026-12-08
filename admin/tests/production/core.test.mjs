@@ -263,6 +263,7 @@ test('production boot, authenticated dashboard, CSRF and native service isolatio
   assert.equal(badHost, 403)
   assert.equal((await request('/home')).status, 200)
   assert.equal((await request('/api/system/services')).status, 200)
+  assert.equal((await request('/api/kiwix')).status, 503)
   assert.equal((await request('/api/system/services/install', {
     method: 'POST', headers: { Origin: 'http://other.invalid' },
   })).status, 403)

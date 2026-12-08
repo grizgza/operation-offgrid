@@ -161,7 +161,7 @@ export class ZimService {
     }
   }
 
-  async downloadRemote(url: string, metadata?: { title?: string; summary?: string; author?: string; size_bytes?: number }): Promise<{ filename: string; jobId?: string }> {
+  async downloadRemote(url: string, metadata?: { title?: string; summary?: string; author?: string; size_bytes?: number; sha256?: string }): Promise<{ filename: string; jobId?: string }> {
     const parsed = new URL(url)
     if (!parsed.pathname.endsWith('.zim')) {
       throw new Error(`Invalid ZIM file URL: ${url}. URL must end with .zim`)
@@ -173,8 +173,8 @@ export class ZimService {
     }
 
     // Extract the filename from the URL
-    const filename = url.split('/').pop()
-    if (!filename) {
+    const filename = decodeURIComponent(parsed.pathname.split('/').pop() ?? '')
+    if (!/^[\w][\w. -]{0,240}\.zim$/i.test(filename)) {
       throw new Error('Could not determine filename from URL')
     }
 
@@ -192,7 +192,7 @@ export class ZimService {
       filepath,
       timeout: 30000,
       allowedMimeTypes: ZIM_MIME_TYPES,
-      forceNew: true,
+      sha256: metadata?.sha256,
       filetype: 'zim',
       title: metadata?.title,
       totalBytes: metadata?.size_bytes,

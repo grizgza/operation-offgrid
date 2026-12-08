@@ -78,25 +78,28 @@ start() {
   printf '%s %s\n' "$pid" "$stamp" > "$record.next"
   mv -f -- "$record.next" "$record"
   for ((i=0; i<40; i++)); do
-    if healthy; then return; fi
+    if healthy; then rm -f -- "$state/failure"; return; fi
     sleep 0.25
   done
   stop
+  : > "$state/failure"
   fail 'Kiwix HTTP readiness failed; inspect its log'
 }
 
 case "$action" in
   install|update)
-    if [[ $action == update ]]; then stop; fi
+    restart_after_update=false
+    if [[ $action == update ]] && running; then restart_after_update=true; stop; fi
     "$prefix/bin/apt-get" update
     "$prefix/bin/apt-get" install -y kiwix-tools
     [[ -x $serve && -x $manage ]] || fail 'Expected Kiwix tools are missing'
     "$serve" --version
+    if [[ $restart_after_update == true ]]; then start; fi
     ;;
   status)
     if [[ ! -x $serve || ! -x $manage ]]; then printf 'not-installed\n'
     elif healthy; then printf 'running\n'
-    elif running; then printf 'failed\n'
+    elif running || [[ -f $state/failure ]]; then printf 'failed\n'
     else printf 'stopped\n'; fi
     ;;
   version) "$serve" --version ;;

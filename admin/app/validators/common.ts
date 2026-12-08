@@ -52,6 +52,7 @@ export const remoteDownloadWithMetadataValidator = vine.compile(
         summary: vine.string().trim().optional(),
         author: vine.string().trim().optional(),
         size_bytes: vine.number().optional(),
+        sha256: vine.string().regex(/^[a-f0-9]{64}$/i).optional(),
       })
       .optional(),
   })

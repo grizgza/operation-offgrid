@@ -58,6 +58,9 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
     app.listen('SIGTERM', stop)
     app.listen('SIGINT', stop)
     app.ready(async () => {
+      const { startKiwixLan, stopKiwixLan } = await import('#services/kiwix_lan')
+      startKiwixLan((error) => console.error('Kiwix LAN listener:', error.message))
+      app.terminating(stopKiwixLan)
       try {
         const collectionManifestService = new (await import('#services/collection_manifest_service')).CollectionManifestService()
         await collectionManifestService.reconcileFromFilesystem()

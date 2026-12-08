@@ -1,7 +1,7 @@
 import { execFile as exec } from 'node:child_process'
 import { constants } from 'node:fs'
 import { access, lstat, mkdir, readFile, readdir, statfs } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 import { XMLParser } from 'fast-xml-parser'
 import { applicationRoot, paths } from '#config/runtime'
@@ -56,26 +56,25 @@ export async function kiwixContent() {
   return {
     freeBytes: fs.bavail * fs.bsize,
     files: await Promise.all(files.filter((file) => file.isFile() && file.name.endsWith('.zim')).map(async (file) => {
-      const book = metadata.find((entry) => typeof entry.path === 'string' && entry.path.endsWith('/' + file.name))
+      const book = metadata.find((entry) => typeof entry.path === 'string' && basename(entry.path) === file.name)
       return { name: file.name, bytes: (await lstat(join(paths.zim, file.name))).size, title: book?.title }
     })),
   }
 }
 
-function archivePath(name: string) {
+function validateArchiveName(name: string) {
   if (!/^[\w][\w. -]{0,240}\.zim$/i.test(name)) throw new Error('Invalid ZIM filename')
-  return join(paths.zim, name)
 }
 
 export async function importKiwixArchive(source: string, name: string) {
   if (!(await isValidZimFile(source))) throw new Error('File does not have a valid ZIM header')
-  archivePath(name)
+  validateArchiveName(name)
   const fs = await statfs(paths.zim)
   if ((await lstat(source)).size > fs.bavail * fs.bsize) throw new Error('Insufficient storage for this ZIM')
   await runKiwix('import', [source, name])
 }
 
 export async function removeKiwixArchive(name: string) {
-  archivePath(name)
+  validateArchiveName(name)
   await runKiwix('remove', [name])
 }

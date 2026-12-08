@@ -5,7 +5,8 @@ import {
 import axios from 'axios'
 import { Transform } from 'stream'
 import { deleteFileIfExists, ensureDirectoryExists, getFileStatsIfExists, isValidZimFile } from './fs.js'
-import { createWriteStream } from 'fs'
+import { createReadStream, createWriteStream } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { rename, statfs } from 'fs/promises'
 import path from 'path'
 
@@ -24,6 +25,7 @@ export async function doResumableDownload({
   onComplete,
   forceNew = false,
   allowedMimeTypes,
+  sha256,
 }: DoResumableDownloadParams): Promise<string> {
   const dirname = path.dirname(filepath)
   await ensureDirectoryExists(dirname)
@@ -52,6 +54,11 @@ export async function doResumableDownload({
   const zim = filepath.endsWith('.zim')
   async function validateArchive(candidate: string) {
     if (zim && !(await isValidZimFile(candidate))) throw new Error('Downloaded file has an invalid ZIM header')
+    if (sha256) {
+      const hash = createHash('sha256')
+      for await (const chunk of createReadStream(candidate)) hash.update(chunk)
+      if (hash.digest('hex') !== sha256.toLowerCase()) throw new Error('Archive SHA-256 mismatch')
+    }
   }
   const supportsRangeRequests = headResponse.headers['accept-ranges'] === 'bytes'
 

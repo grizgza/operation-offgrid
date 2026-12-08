@@ -69,3 +69,7 @@ The operator confirmed the `e79fd43` lightweight update and dashboard on physica
 ## Milestone 2B complete
 
 The physical `e79fd43` Termux core passed SQLite integrity and restart persistence, Redis operation, authentication off and on, graceful shutdown and restart, offline startup and local assets, explicit passwordless LAN and restoration to loopback. Device and resource measurements are recorded in the [physical verification report](ANDROID_VERIFICATION_REPORT.md). All eleven macOS regression tests passed. Milestone 3 is awaiting approval.
+
+## Milestone 3A verification checkpoint
+
+The native Termux Kiwix adapter, Command Center controls, persistent ZIM integration, optional LAN reader, and download validation are implemented. The macOS typecheck, production build, and eleven existing regression tests passed. A checksum-verified archive is ready for the connected phone. The existing verified core still responds while the phone is locked. Physical Kiwix package installation, lifecycle, browsing, search, offline/LAN behavior and resource checks remain open. Maps and CyberChef follow the physical Kiwix gate. See the [Kiwix guide](NATIVE_KIWIX.md).

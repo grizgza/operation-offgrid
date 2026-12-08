@@ -7,6 +7,7 @@ export type DoResumableDownloadParams = {
   onProgress?: (progress: DoResumableDownloadProgress) => void
   onComplete?: (url: string, path: string) => void | Promise<void>
   forceNew?: boolean
+  sha256?: string
 }
 
 export type DoResumableDownloadWithRetryParams = DoResumableDownloadParams & {
