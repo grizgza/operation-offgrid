@@ -52,25 +52,38 @@ On macOS, the TypeScript metadata preflight, typecheck and production build pass
 
 Fresh installs now open the Command Center directly on loopback. Administrator enrollment is optional. Prior credentials continue to require sign-in. Settings can persist authentication, password changes and LAN access independently. Passwordless LAN access requires explicit confirmation. The macOS suite passed eleven tests including credential crash recovery, localhost defaults, state persistence, session invalidation and confirmed passwordless LAN access. The native device must still verify the updated settings and full runtime lifecycle.
 
-## Physical runtime on e79fd43
+## Final physical runtime result for e79fd43
 
-The operator confirmed the lightweight rebuild completed and the Command Center rendered in the phone's Android browser. Verification then used the same physical Moto G Power (2026) with the Termux 0.118.3 runtime. The Mac reached the app through a USB forward to the phone's loopback port. The Access page reported authentication off, no saved password, and LAN disabled.
+**Milestone 2B passed on the Motorola Moto G Power (2026)** with Android 16 API 36, ARM64, and native Termux 0.118.3. The production source was built on the phone. The operator verified that the Android browser rendered the Command Center. The stable Termux main mirror supplied Node.js 24.23.0, npm 12.2.3, Redis 8.12.1, Clang 21.1.8-3, libc++ 30 and OpenSSL 3.6.5. The better-sqlite3 addon opened the physical database and reported SQLite 3.54.1.
 
-| Check | Result |
+| Check | Physical result |
 | --- | --- |
-| HTTP health | Passed over USB. HTTP 200 with `{"status":"ok"}`. The endpoint checks the SQLite settings table and Redis PING. |
-| SQLite | Application schema reachable and settings/API reads passed. Full `integrity_check` and restart persistence still pending. |
-| Redis | The physical process was listening on `127.0.0.1:6379`, and the health endpoint's Redis probe passed. Direct CLI readings and persistence across a core restart still pending. |
-| Authentication disabled | Passed. The root opened the dashboard directly, `/login` redirected to the dashboard, and the services API returned HTTP 200 without credentials. |
-| Optional authentication | Pending physical enable, sign-in, anonymous rejection and restoration checks. |
-| Shutdown and restart | Pending physical checks. |
-| Offline | Local assets passed online. Offline startup and dashboard checks still pending. |
-| LAN | The direct Wi-Fi health request was refused with LAN disabled. Explicit passwordless LAN access and loopback restoration remain pending. |
-| Assets | All 17 dashboard script and stylesheet URLs returned HTTP 200 from the phone over USB. |
-| Unsupported services | Kiwix, Kolibri, Ollama, FlatNotes and CyberChef were reported as unsupported. |
-| Resources | One ADB sample showed Redis RSS 12,516 KiB and the two Node processes at 135,260 KiB and 128,136 KiB. These are single process samples and may include shared pages. Managed-core process count was three. Idle CPU, Redis internal memory, and installed size still pending. |
-| Configuration persistence | Loopback and authentication-disabled settings were observed. Restart comparison still pending. |
+| HTTP and dashboard | The browser rendered the dashboard. USB and on-device requests returned HTTP 200 and `{"status":"ok"}`. |
+| SQLite | `PRAGMA integrity_check` returned `ok` before and after restarts. The DB retained 26 migrations, six seeded service records, and the same service-record digest. The SQLite check used the actual profile database in read-only mode. |
+| Redis | The managed server listened on loopback and returned PONG before and after restart. Core readiness also checked Redis. A temporary Redis key was written, read back and removed during the offline test. |
+| Authentication disabled | Direct dashboard and anonymous services API access passed. `/login` redirected to the dashboard. A forged settings write without a CSRF token was rejected. |
+| Optional authentication | A temporary password enabled sign-in. Anonymous API requests and an incorrect password were rejected, and a correct sign-in restored access. The same sign-in workflow passed again with no active Android network. The tests removed their temporary passwords and returned to the original access mode. |
+| Graceful shutdown and restart | The managed worker, server and Redis stopped successfully. HTTP and Redis probes failed while stopped, then passed after restart. Three starts took 5.843, 7.124 and 9.046 seconds through readiness. |
+| Offline | Wi-Fi and mobile data were disabled while USB ADB stayed connected. Android reported no active default network. The core restarted, SQLite integrity and Redis PING passed, and a fresh dashboard request and its 18 local assets returned HTTP 200. |
+| LAN | The Mac's direct Wi-Fi request failed with loopback binding. Unconfirmed passwordless LAN was rejected. After explicit confirmation and restart, direct Wi-Fi health and anonymous API requests returned HTTP 200. Turning LAN off and restarting returned the listener to loopback. Wi-Fi then refused direct requests again. |
+| Assets and unsupported services | All 17 online dashboard assets and all 18 referenced during the offline run loaded from the device. The Apps page labeled the five visible optional services as unsupported in native mode. |
+| Configuration | The app-key digest matched the baseline through every restart. LAN opt-in remained active across its restart, then the saved loopback setting remained in effect across subsequent restarts. The original authentication-disabled policy and both radio settings were restored. |
 
-The phone fell off the USB transport after Termux was brought to the foreground and before the private diagnostics could run. The script was transferred to Downloads. Pending checks require the authorized connection to return or the operator to run the diagnostics inside Termux. Milestone 2B remains open.
+The TypeScript decorator metadata preflight passed inside Termux. Optional Sharp could not load for Android ARM64 and the Node libzim wrapper could not locate a native binding. The core remained healthy.
 
-The macOS compiler preflight, TypeScript validation and production build passed against an archive of `e79fd43`. All four unit and seven production regression tests passed.
+### Resource baseline
+
+| Measurement | Observed |
+| --- | --- |
+| Managed processes | Three. Redis, HTTP Node process, and download worker. |
+| CPU | Each showed 0.0% in the second 2-second idle `top` sample. This is a short baseline rather than a sustained load measurement. |
+| Idle resident memory | `top` showed about 5 MiB Redis, 51 MiB web, and 28 MiB worker. Direct `/proc` readings varied with time after restart and included shared pages. |
+| Redis internal memory | 1,521,546 bytes used and 5,083,136 bytes RSS at baseline. The offline post-restart sample reported 1,007,667 bytes used and 12,578,816 bytes RSS. |
+| Installed footprint | Checkout including build 22,381 KiB, reused Android node_modules 734,900 KiB, and verification runtime profile 22,186 KiB after the offline restart. `du -sk` measured allocated space separately for each directory. |
+| Device capacity | About 77 GiB free during verification, with 7,842,348 KiB physical RAM reported by Android. |
+
+A transient USB transport loss was resolved by restarting the Mac ADB daemon. The remaining verification ran over the authorized USB connection and required no application changes. The macOS compiler preflight, typecheck, production build and all 11 regression tests passed against an archive of `e79fd43`.
+
+### Milestone 3 handoff
+
+Start with the native service adapter and a small offline Kiwix fixture. Then verify local PMTiles, fonts and glyphs, HTTP range handling, and archive safety. Add other services independently and measure incremental process, memory and storage use against this baseline. Keep authentication and LAN settings intact. Implementation requires approval. [Plan](MODERNIZATION_PLAN.md)

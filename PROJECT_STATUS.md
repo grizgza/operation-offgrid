@@ -64,3 +64,8 @@ The `8738e9e` production build passed on physical ARM64 Android. An `EACCES` har
 The core now defaults to passwordless loopback on fresh installs and retains authentication on existing enrolled profiles. **Settings → Access** controls passwords, authentication and LAN exposure; passwordless LAN access requires confirmation. The dependency manifests are unchanged, and the Termux `rebuild` command can reuse existing native dependencies. The macOS compiler preflight, build and eleven tests passed. The physical runtime checkpoint is still open.
 
 The operator confirmed the `e79fd43` lightweight update and dashboard on physical Android. USB HTTP health, unauthenticated dashboard/API, locally served assets, unsupported-service indicators and default Wi-Fi refusal passed. A USB disconnect interrupted remaining runtime tests. See the [physical verification matrix](ANDROID_VERIFICATION_REPORT.md). Milestone 3 remains paused.
+
+
+## Milestone 2B complete
+
+The physical `e79fd43` Termux core passed SQLite integrity and restart persistence, Redis operation, authentication off and on, graceful shutdown and restart, offline startup and local assets, explicit passwordless LAN and restoration to loopback. Device and resource measurements are recorded in the [physical verification report](ANDROID_VERIFICATION_REPORT.md). All eleven macOS regression tests passed. Milestone 3 is awaiting approval.
