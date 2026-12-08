@@ -42,7 +42,7 @@ export default class MapsController {
   }
 
   async downloadBaseAssets({ request, response }: HttpContext) {
-    const upload = request.file('assets', { extnames: ['gz'], size: '32mb' })
+    const upload = request.file('assets', { extnames: ['tar.gz', 'gz'], size: '32mb' })
     try {
       if (upload) {
         if (!upload.isValid || !upload.tmpPath) {
