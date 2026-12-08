@@ -40,8 +40,10 @@ fi
 run_dir="$NOMAD_HOME/run/core"
 mkdir -p "$run_dir" "$NOMAD_LOG_PATH" "$NOMAD_HOME/redis"
 if [[ $action == install ]]; then
-  pkg update
-  pkg install -y nodejs-lts npm redis clang make python pkg-config util-linux curl
+  apt update || fail 'Termux package index update failed; check the configured mirror.'
+  apt full-upgrade -y || fail 'Termux full upgrade failed; resolve package errors before retrying.'
+  apt install -y nodejs-lts npm redis clang make python pkg-config util-linux curl ||
+    fail 'Termux prerequisites failed to install; check package candidates and storage.'
 fi
 command -v flock >/dev/null || fail 'Install prerequisites with pkg install util-linux, or run install.'
 exec 9>"$run_dir/lock"
@@ -104,11 +106,19 @@ case "$action" in
     node -e 'if (process.platform !== "android" || process.arch !== "arm64" || process.versions.node.split(".")[0] !== "24") process.exit(1)' ||
       fail 'Install ARM64 Node 24 with pkg install nodejs-lts npm. Check node -v first.'
     if running web || running worker; then fail 'Stop the core before rebuilding.'; fi
-    if [[ -f "$PREFIX/include/node/node.h" ]]; then
-      export npm_config_nodedir="$PREFIX"
-    fi
-    npm ci --include=dev --no-audit --no-fund
-    npm run build
+    for tool in npm redis-server redis-cli clang make python pkg-config curl; do
+      command -v "$tool" >/dev/null || fail "Required Termux executable missing: $tool."
+    done
+    [[ -r "$PREFIX/include/node/node.h" ]] ||
+      fail 'Termux Node headers are missing; reinstall nodejs-lts before building better-sqlite3.'
+    export npm_config_nodedir="$PREFIX"
+    npm ci --include=dev --no-audit --no-fund ||
+      fail 'Dependency installation failed; check the npm output for the first native build error.'
+    npm run check:compiler ||
+      fail 'The TypeScript loader failed to emit AdonisJS decorator metadata; inspect the output above.'
+    node --input-type=module -e 'import Database from "better-sqlite3"; const db = new Database(":memory:"); db.close()' ||
+      fail 'The required better-sqlite3 addon could not load; inspect the native compiler and linker output.'
+    npm run build || fail 'Production build failed; inspect the first error above.'
     node build/ace.js migration:run --force
     node build/ace.js db:seed
     printf 'Core built and initialized. Next run admin-setup, then start.\n'
