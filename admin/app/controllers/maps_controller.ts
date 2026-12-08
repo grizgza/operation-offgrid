@@ -50,10 +50,10 @@ export default class MapsController {
   async downloadRemote({ request }: HttpContext) {
     const payload = await request.validateUsing(remoteDownloadValidator)
     assertNotPrivateUrl(payload.url)
-    const filename = await this.mapService.downloadRemote(payload.url)
+    const download = await this.mapService.downloadRemote(payload.url)
     return {
       message: 'Download started successfully',
-      filename,
+      ...download,
       url: payload.url,
     }
   }

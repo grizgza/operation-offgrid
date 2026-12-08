@@ -17,7 +17,7 @@ import {
   getFile,
   ensureDirectoryExists,
 } from '../utils/fs.js'
-import { join, resolve, sep } from 'path'
+import { basename, join, resolve, sep } from 'path'
 import urlJoin from 'url-join'
 import { RunDownloadJob } from '#jobs/run_download_job'
 import logger from '@adonisjs/core/services/logger'
@@ -46,6 +46,18 @@ const BASE_ASSETS_MIME_TYPES = [
 const PMTILES_ATTRIBUTION =
   '<a href="https://github.com/protomaps/basemaps">Protomaps</a> © <a href="https://openstreetmap.org">OpenStreetMap</a>'
 const PMTILES_MIME_TYPES = ['application/vnd.pmtiles', 'application/octet-stream']
+
+function validateMapArchiveName(name: string) {
+  if (!name.endsWith('.pmtiles') || Buffer.byteLength(name) > 255 ||
+    name.startsWith('.') || name !== name.trim() || /[\\/\x00-\x1f]/.test(name)) {
+    throw new Error('Invalid PMTiles filename')
+  }
+  return name
+}
+
+function mapArchiveNameFromUrl(url: string) {
+  return validateMapArchiveName(decodeURIComponent(basename(new URL(url).pathname)))
+}
 
 interface IMapService {
   downloadRemoteSuccessCallback: DownloadRemoteSuccessCallback
@@ -76,7 +88,7 @@ export class MapService implements IMapService {
   }
 
   async importArchive(source: string, name: string) {
-    if (!/^[\w][\w. -]{0,240}\.pmtiles$/.test(name)) throw new Error('Invalid PMTiles filename')
+    validateMapArchiveName(name)
     if (!(await isValidVectorPmtiles(source))) throw new Error('Choose a PMTiles v3 vector archive')
 
     const directory = join(this.baseDirPath, 'pmtiles')
@@ -183,22 +195,18 @@ export class MapService implements IMapService {
     const downloadFilenames: string[] = []
 
     for (const resource of toDownload) {
+      let filename: string
       try {
         assertNotPrivateUrl(resource.url)
+        filename = mapArchiveNameFromUrl(resource.url)
       } catch {
-        logger.warn(`[MapService] Blocked download from private/loopback URL: ${resource.url}`)
+        logger.warn(`[MapService] Skipping invalid or private map URL: ${resource.url}`)
         continue
       }
 
       const existing = await RunDownloadJob.getActiveByUrl(resource.url)
       if (existing) {
         logger.warn(`[MapService] Download already in progress for URL ${resource.url}, skipping.`)
-        continue
-      }
-
-      const filename = resource.url.split('/').pop()
-      if (!filename) {
-        logger.warn(`[MapService] Could not determine filename from URL ${resource.url}, skipping.`)
         continue
       }
 
@@ -256,19 +264,10 @@ export class MapService implements IMapService {
   }
 
   async downloadRemote(url: string): Promise<{ filename: string; jobId?: string }> {
-    const parsed = new URL(url)
-    if (!parsed.pathname.endsWith('.pmtiles')) {
-      throw new Error(`Invalid PMTiles file URL: ${url}. URL must end with .pmtiles`)
-    }
-
+    const filename = mapArchiveNameFromUrl(url)
     const existing = await RunDownloadJob.getActiveByUrl(url)
     if (existing) {
       throw new Error(`Download already in progress for URL ${url}`)
-    }
-
-    const filename = url.split('/').pop()
-    if (!filename) {
-      throw new Error('Could not determine filename from URL')
     }
 
     const filepath = join(this.mapStoragePath, 'pmtiles', filename)
@@ -316,19 +315,11 @@ export class MapService implements IMapService {
   ): Promise<{ filename: string; size: number } | { message: string }> {
     try {
       assertNotPrivateUrl(url)
-      const parsed = new URL(url)
-      if (!parsed.pathname.endsWith('.pmtiles')) {
-        throw new Error(`Invalid PMTiles file URL: ${url}. URL must end with .pmtiles`)
-      }
-
-      const filename = url.split('/').pop()
-      if (!filename) {
-        throw new Error('Could not determine filename from URL')
-      }
+      const filename = mapArchiveNameFromUrl(url)
 
       // Perform a HEAD request to get the content length
       const { default: axios } = await import('axios')
-      const response = await axios.head(url)
+      const response = await axios.head(url, { timeout: 15000 })
 
       if (response.status !== 200) {
         throw new Error(`Failed to fetch file info: ${response.status} ${response.statusText}`)
@@ -543,10 +534,10 @@ export class MapService implements IMapService {
 
   async delete(file: string): Promise<void> {
     let fileName = file
-    if (!/^[\w][\w. -]{0,247}$/.test(fileName)) throw new Error('Invalid filename')
     if (!fileName.endsWith('.pmtiles')) {
       fileName += '.pmtiles'
     }
+    validateMapArchiveName(fileName)
 
     const basePath = resolve(join(this.baseDirPath, 'pmtiles'))
     const fullPath = resolve(join(basePath, fileName))

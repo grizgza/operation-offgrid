@@ -10,14 +10,18 @@ import Map, {
 import type { MapRef, MapLayerMouseEvent } from 'react-map-gl/maplibre'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { Protocol } from 'pmtiles'
 import { useEffect, useRef, useState, useCallback } from 'react'
 
-type ScaleUnit = 'imperial' | 'metric'
 import { useMapMarkers, PIN_COLORS } from '~/hooks/useMapMarkers'
 import type { PinColorId } from '~/hooks/useMapMarkers'
 import MarkerPin from './MarkerPin'
 import MarkerPanel from './MarkerPanel'
+
+maplibregl.setWorkerUrl(workerUrl)
+
+type ScaleUnit = 'imperial' | 'metric'
 
 export default function MapComponent({ archives }: { archives: MapArchive[] }) {
   const mapRef = useRef<MapRef>(null)
@@ -94,7 +98,7 @@ export default function MapComponent({ archives }: { archives: MapArchive[] }) {
         {archives.length > 1 && (
           <select
             aria-label="Go to map region"
-            className="absolute top-24 left-4 z-10 max-w-56 rounded bg-surface-secondary p-2 text-text-primary"
+            className="absolute top-28 left-4 z-10 max-w-56 rounded bg-surface-secondary p-2 text-text-primary"
             defaultValue=""
             onChange={(event) => {
               const archive = archives.find((item) => item.name === event.currentTarget.value)
