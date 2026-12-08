@@ -34,3 +34,5 @@ The installed Noto Sans glyphs retain the SIL Open Font License from the asset b
 [PMTiles v3 specification](https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md) ·
 [N.O.M.A.D. base assets](https://github.com/Crosstalk-Solutions/project-nomad-maps) ·
 [Florence sample](https://pmtiles.io/protomaps(vector)ODbL_firenze.pmtiles)
+
+Both Florence schemas were verified in physical Android Chrome with Wi-Fi and mobile data disabled. [Physical verification report](ANDROID_VERIFICATION_REPORT.md#milestone-3b-physical-android-verification)

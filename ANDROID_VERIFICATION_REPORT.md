@@ -87,3 +87,38 @@ A transient USB transport loss was resolved by restarting the Mac ADB daemon. Th
 ### Milestone 3 handoff
 
 Start with the native service adapter and a small offline Kiwix fixture. Then verify local PMTiles, fonts and glyphs, HTTP range handling, and archive safety. Add other services independently and measure incremental process, memory and storage use against this baseline. Keep authentication and LAN settings intact. Implementation requires approval. [Plan](MODERNIZATION_PLAN.md)
+
+## Milestone 3B physical Android verification
+
+December 8, 2026. The Motorola Moto G Power (2026), Android 16 API 36 and ARM64, built and ran `e0d9b37` with the LAN fix in `3ef0191` and PMTiles schema detection in `ac84308`. Termux used Node 24.23.0, npm 12.2.3, Redis 8.12.1 and the existing Android-built dependencies.
+
+The Mac exported the committed source and verified the same SHA-256 on the phone. All four package manifests and lockfiles matched the previous checkout. The lightweight update linked the existing dependency tree, stopped the managed core, ran the compiler preflight and Vite/TypeScript production build, and started the core against the existing `~/nomad-m2b` profile. The running process already pointed `NOMAD_ENV_FILE` at `~/nomad-m2b/verification.env`, which was absent. The update retained that path and left the file absent. Startup after the build took 11.605 seconds. The later restarts took 10.396–10.486 seconds.
+
+Archive SHA-256 `c21ca712c26c16ec4a236d97e8d1414f9ea287815cbdab367f5e197660a086f7`.
+
+| Check | Physical result |
+| --- | --- |
+| Startup and HTTP health | The web server, Redis and download worker reached readiness. The USB-forwarded `/api/health` returned HTTP 200 and `{"status":"ok"}`. |
+| Protomaps v4 Florence | Android Chrome rendered roads, buildings, the Arno and Mugnone, parks, geographic labels and POIs with icons. Examples included Firenze Santa Maria Novella, Ponte Vecchio and Boboli Gardens. |
+| Legacy Florence | Android Chrome rendered the legacy roads, buildings, Arno, parks and geographic labels from `firenze.pmtiles`. |
+| Automatic style and viewport | The default archive selected the v4 style. Switching to the legacy archive and back changed the style and tile source. Both opened inside the Florence bounds near 11.25434° E, 43.76722° N. The zoom control and panning worked. The legacy archive stopped at zoom 15 and the v4 archive at zoom 14. |
+| Local rendering and radios | With Wi-Fi and mobile data disabled and no active default network, both maps rendered with browser caching disabled. Chrome recorded 23 HTTP 206 PMTiles requests and HTTP 200 responses for the fonts, sprite JSON and image. The MapLibre worker used the local production URL and returned HTTP 200. The browser requested no external map resources. Both radios were restored to enabled. |
+| Map, asset and Kiwix persistence | SHA-256 inventories matched after the deployment and restarts across 1,073 map and base asset files and one ZIM. The existing Kiwix reader returned its Wikipedia 100 catalog, search results and the Thierry Henry article offline. Kiwix 3.8.2 remained on `127.0.0.1:8081`. |
+| SQLite integrity | The active database returned `ok` from read-only `PRAGMA integrity_check` before and after deployment and restarts. SQLite 3.54.1 reported 26 migrations and six service records. The app key matched byte-for-byte. |
+| Passwordless Wi-Fi | Settings rejected LAN opt-in without confirmation. After confirmation and restart, the phone listened on `0.0.0.0:8080`. Direct Mac requests returned HTTP 200 for health and the anonymous services API and HTTP 206 for a PMTiles byte range. Mac Chrome rendered the v4 archive directly over Wi-Fi with local fonts, sprites and worker. |
+| Authenticated Wi-Fi | A temporary administrator password enabled authentication through Command Center. After restart, the socket remained on `0.0.0.0:8080`. The anonymous services API and an incorrect login returned HTTP 401. A valid sign-in received HTTP 200 for the services API and HTTP 206 for a map range. |
+| Localhost-only verification | Saving LAN off blocked the Mac's direct API request with HTTP 403 while the socket was still on all interfaces. After restart, `ss` showed `127.0.0.1:8080`, `activeLan` was false, and the Mac connection was refused. |
+| Restored access policy | The temporary password was removed and the original administrator settings were restored byte-for-byte. The prior build had been listening on localhost despite the original saved passwordless LAN opt-in. The updated build honors that saved setting, so restoring it reopened the listener on `0.0.0.0:8080`. |
+
+The two physical screenshots were captured with the radio indicators and the Android Chrome offline banner visible. They show the legacy and v4 Florence maps after zooming and panning.
+
+### Resource measurements
+
+| Measurement | Observed |
+| --- | --- |
+| Short idle CPU sample | In the second two-second `top` sample, Redis used 0.5%. The web server, download worker and Kiwix reader each showed 0.0%. |
+| Resident memory | Redis 12,908 KiB, web 138,348 KiB, worker 135,056 KiB and Kiwix 8,404 KiB from `VmRSS`. Redis reported 1,421,856 bytes used internally and 13,217,792 bytes RSS. |
+| Allocated storage | Source checkout including the production build 23,663 KiB, reused dependency tree 734,900 KiB, profile 87,002 KiB. Maps used 44,689 KiB of the profile, including 22,908 KiB of PMTiles archives. |
+| Device capacity | 7,842,348 KiB physical RAM and 80,191,992 KiB free filesystem blocks at measurement. |
+
+Physical verification required no application source fixes. Milestone 3C was not started.

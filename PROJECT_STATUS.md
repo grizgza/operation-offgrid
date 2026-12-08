@@ -73,3 +73,7 @@ The physical `e79fd43` Termux core passed SQLite integrity and restart persisten
 ## Milestone 3A verification checkpoint
 
 The native Termux Kiwix adapter, Command Center controls, persistent ZIM integration, optional LAN reader, and download validation are implemented. The macOS typecheck, production build, and eleven existing regression tests passed. A checksum-verified archive is ready for the connected phone. The existing verified core still responds while the phone is locked. Physical Kiwix package installation, lifecycle, browsing, search, offline/LAN behavior and resource checks remain open. Maps and CyberChef follow the physical Kiwix gate. See the [Kiwix guide](NATIVE_KIWIX.md).
+
+## Milestone 3B physical verification
+
+The phone built and ran `e0d9b37` in the existing Termux profile using the existing Android dependencies. Legacy and v4 Florence maps rendered online and offline on Android. Kiwix continued serving local content, map and ZIM checksums matched across restarts, and SQLite integrity passed. Direct Mac Wi-Fi rendering, authentication, explicit passwordless LAN and a restart back to loopback each passed. The [physical verification report](ANDROID_VERIFICATION_REPORT.md#milestone-3b-physical-android-verification) records the final access policy and device measurements.

@@ -70,6 +70,13 @@ curl --connect-timeout 3 -fsS http://192.0.2.10:8080/api/health
 
 For an explicit LAN test, enable LAN access in **Settings → Access** and restart. On a trusted test network, verify from the Mac that health succeeds and that the anonymous API returns 401 with authentication enabled. Disable authentication and confirm the warning to test the optional passwordless LAN mode, then check HTTP 200 for the anonymous services API. Restore the desired authentication mode, turn off LAN access, and restart to return the listener to loopback. See [security limits](SECURITY.md) before sending a password over HTTP.
 
+When updating from a build that ignored the saved LAN preference, record both
+the setting in **Settings → Access** and the listening address. The updated
+server may open a LAN socket on startup if the profile already opted in. To
+verify the address on the device, run `adb -d shell ss -ltn` from the Mac and
+look for the Command Center port. Compare that address with `activeLan` and
+make a direct Wi-Fi request from the Mac to check reachability.
+
 ## 4. Collect diagnostics
 
 Record node/npm/Redis versions, Android/API level, package source, exact failure and relevant logs. The default logs are under `~/nomad/data/logs`.
