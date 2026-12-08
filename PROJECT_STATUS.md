@@ -31,7 +31,7 @@ ADB started with local listener permission and enumerated zero devices. No servi
 | --- | --- |
 | 1 Audit and plan | Documentation and baseline evidence ready for review. |
 | 2 Core modernization | Implemented. See current verification below. |
-| 3 Native offline services | Pending. |
+| 3 Native offline services | Complete for Kiwix, offline maps and CyberChef; physical Android verification passed. |
 | 4 Installation and updates | Pending. |
 | 5 Android lifecycle | Pending. |
 | 6 Web UI and LAN | Pending. |
@@ -84,4 +84,4 @@ The Command Center installs and serves the verified static CyberChef 11.7.0 rele
 
 ## Browser restart and Milestone 3C Android verification
 
-Browser-based restart controls from `7f9b032` were exercised on the phone and Mac; the operator accepted restart verification as complete. CyberChef 11.7.0 passed Android official download, offline ZIP import, local Chrome operation, invalid-update recovery and version detection after restart. Offline operations and final Mac LAN access are recorded in the [physical verification report](ANDROID_VERIFICATION_REPORT.md#milestone-3c-cyberchef-android-verification). The final saved device policy is LAN enabled with authentication disabled, explicitly authorized for this test device. The previous runtime profile, database, Kiwix content, maps and base assets were preserved. Milestone 4 has not started.
+Milestone 3C and browser restart controls are complete. On December 8, 2026, five consecutive browser-initiated restarts passed on the Moto G Power (2026): two Save & Restart access changes, Mac Chrome restart and reconnection, Android Chrome restart and reconnection, and restart with Wi-Fi/mobile data disabled. Final settings were LAN enabled and authentication disabled; the LAN-enabling Save & Restart included explicit passwordless access confirmation. The active socket was `0.0.0.0:8080`, Mac Chrome reached the Command Center over Wi-Fi, and there was no pending restart. The single web, worker, Redis and Kiwix processes remained healthy without duplicates or an orphan restart helper. Fresh SQLite integrity returned `ok`; Kiwix, legacy and Protomaps v4 archives, and CyberChef 11.7.0 remained available. Detailed observations and test results are in the [physical verification report](ANDROID_VERIFICATION_REPORT.md#browser-restart-controls-final-physical-verification). The production build and typecheck passed, as did four unit and 13 production integration tests. Milestone 4 has not started.

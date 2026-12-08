@@ -4,7 +4,7 @@ Audit date: 2026-12-08. Fork baseline: `d64f511`. Scope: Milestone 1. Implementa
 
 ## Execution status update — 2026-12-08
 
-Milestones 2 and 3B are physically verified as recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md) and [ANDROID_VERIFICATION_REPORT.md](ANDROID_VERIFICATION_REPORT.md). Milestone 3C's offline CyberChef implementation (`fb33f38`) and standalone browser restart controls (`7f9b032`) were deployed and verified on the Moto G Power (2026), Android 16, ARM64. CyberChef's official ZIP import, offline operations, failed-update recovery, version persistence after browser restart, and Mac LAN access passed. The final authorized device policy is LAN enabled with authentication disabled. Milestone 4 has not started.
+Milestones 2 and 3B are physically verified as recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md) and [ANDROID_VERIFICATION_REPORT.md](ANDROID_VERIFICATION_REPORT.md). Milestone 3C's offline CyberChef implementation (`fb33f38`) and standalone browser restart controls (`7f9b032`) are complete on the Moto G Power (2026), Android 16, ARM64. CyberChef's official ZIP import, offline operations, failed-update recovery, version persistence after restart, and Mac LAN access passed. Five browser-initiated restarts passed, including Save & Restart LAN changes, Mac and Android Chrome reconnection, and an offline restart. Post-run SQLite integrity and Kiwix/PMTiles/CyberChef persistence passed. The complete production build, typecheck, and automated suite passed (17 tests). The final authorized device policy is LAN enabled with authentication disabled. Milestone 4 has not started.
 
 ## Current architecture
 
