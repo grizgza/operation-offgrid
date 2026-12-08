@@ -277,7 +277,9 @@ test('production boot, authenticated dashboard, CSRF and native service isolatio
   web = launch(process.execPath, ['build/bin/server.js'])
   await awaitCondition(async () => (await request('/api/health')).ok, web.output)
   key = await readFile(join(root, 'config', 'app-key'), 'utf8')
-  assert.equal(await (await request('/api/health')).json().then((body) => body.status), 'ok')
+  const initialHealth = await request('/api/health')
+  assert.equal((await initialHealth.json()).status, 'ok')
+  assert.match(initialHealth.headers.get('X-Nomad-Instance'), /^[0-9a-f-]{36}$/)
   const badHost = await new Promise((resolve, reject) => {
     httpRequest(local + '/api/health', { headers: { Host: 'nomad.invalid' } }, (response) => {
       response.resume()
@@ -298,6 +300,12 @@ test('production boot, authenticated dashboard, CSRF and native service isolatio
   assert.equal(fresh.authEnabled, false)
   assert.equal(fresh.lanEnabled, false)
   assert.equal(fresh.activeLan, false)
+  assert.match(fresh.listeningAddress, /^http:\/\/127\.0\.0\.1:/)
+  assert.equal(fresh.localAccessAddress, `http://127.0.0.1:${webPort}`)
+  assert.equal(fresh.restartRequired, false)
+  assert.equal((await saveAccess({ ...fresh, restart: true })).status, 503,
+    'unsupported hosts cannot persist settings through a Save & Restart request')
+  assert.equal((await accessPage()).revision, fresh.revision)
   assert.equal((await saveAccess({ ...fresh, lanEnabled: true }, false)).status, 403)
   assert.equal((await saveAccess({ ...fresh, lanEnabled: true })).status, 400)
   assert.equal((await saveAccess({ ...fresh, authEnabled: true })).status, 400)
@@ -329,6 +337,42 @@ test('production boot, authenticated dashboard, CSRF and native service isolatio
   assert.equal((await request('/api/system/services/install', { auth: true, method: 'POST', headers: { Accept: 'application/json' } })).status, 403)
   const csrf = cookies.get('XSRF-TOKEN')
   assert.ok(csrf)
+  assert.equal((await request('/api/system/restart', {
+    method: 'POST', headers: { Origin: local, 'X-XSRF-TOKEN': csrf },
+  })).status, 401, 'restart requires administrator authentication when enabled')
+  assert.equal((await request('/api/system/restart', {
+    auth: true, method: 'POST', headers: { Origin: local, 'Content-Type': 'application/json' }, body: '{}',
+  })).status, 403, 'restart requires a CSRF token')
+  assert.equal((await request('/api/system/restart', {
+    auth: true, method: 'POST', headers: { Origin: 'http://other.invalid', 'X-XSRF-TOKEN': csrf },
+  })).status, 403, 'restart rejects a foreign origin')
+  const unsupportedRestart = await request('/api/system/restart', {
+    auth: true, method: 'POST', headers: { Origin: local, 'X-XSRF-TOKEN': csrf, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ command: 'arbitrary input is ignored' }),
+  })
+  assert.equal(unsupportedRestart.status, 503, 'the lifecycle helper is only launched on managed Termux')
+  assert.equal(await readFile(join(root, 'run', 'core', 'restart.request')).catch(() => ''), '')
+  const helpers = run(['--input-type=module', '-e', `
+    const m = await import('./build/app/services/core_restart_service.js')
+    console.log(JSON.stringify({
+      unavailable: m.coreRestartAvailability('darwin', '/prefix').supported,
+      available: m.coreRestartAvailability('android', '/trusted/prefix').supported,
+      changed: m.restartNeedsApply(true, false),
+      same: m.restartNeedsApply(false, false),
+      address: m.listeningAddress({ address: '0.0.0.0', family: 'IPv4', port: 8123 }),
+      reservation: await Promise.allSettled([
+        m.createRestartReservation(process.env.TEST_RUN_DIR, 'first'),
+        m.createRestartReservation(process.env.TEST_RUN_DIR, 'second'),
+      ]).then((values) => values.map((value) => value.status).sort()),
+    }))
+  `], { TEST_RUN_DIR: join(root, 'restart-reservation-test') })
+  assert.equal(helpers.status, 0, helpers.stderr)
+  assert.deepEqual(JSON.parse(helpers.stdout.trim()), {
+    unavailable: false, available: true, changed: true, same: false, address: 'http://0.0.0.0:8123',
+    reservation: ['fulfilled', 'rejected'],
+  })
+  await rm(join(root, 'restart-reservation-test'), { recursive: true, force: true })
+  assert.equal(spawnSync('/bin/bash', ['-n', '../install/termux_core.sh']).status, 0)
   const blocked = await request('/api/system/services/install', {
     auth: true, method: 'POST', headers: { 'X-XSRF-TOKEN': csrf, Origin: local },
   })
@@ -697,12 +741,16 @@ test('map styles select a single compatible archive and use local assets', async
 
 test('workers and HTTP shut down on signals, restart with persisted state, and logout invalidates session', async () => {
   assert.ok(web)
+  const oldInstance = (await request('/api/health')).headers.get('X-Nomad-Instance')
   const worker = launch(process.execPath, ['build/ace.js', 'queue:work', '--queue=downloads'])
   await awaitCondition(() => worker.output().includes('Workers ready'), worker.output)
   await stop(worker, 'SIGINT')
   await stop(web)
   web = launch(process.execPath, ['build/bin/server.js'])
-  await awaitCondition(async () => (await request('/api/health')).ok, web.output)
+  await awaitCondition(async () => {
+    const health = await request('/api/health')
+    return health.ok && health.headers.get('X-Nomad-Instance') !== oldInstance
+  }, web.output)
   assert.equal(await readFile(join(root, 'config', 'app-key'), 'utf8'), key)
   const db = new Database(dbPath, { readonly: true })
   assert.equal(db.prepare("SELECT installed FROM services WHERE service_name = 'nomad_kiwix_server'").get().installed, 1)

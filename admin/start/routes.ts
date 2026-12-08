@@ -130,6 +130,8 @@ router
   .prefix('/api/downloads')
 
 router.get('/api/health', async ({ response }) => {
+  const { coreInstanceId } = await import('#services/core_restart_service')
+  response.header('X-Nomad-Instance', coreInstanceId)
   const checks = await Promise.allSettled([
     db.from('kv_store').select('key').limit(1),
     QueueService.ping(),
@@ -184,6 +186,7 @@ router
     router.get('/debug-info', [SystemController, 'getDebugInfo'])
     router.get('/info', [SystemController, 'getSystemInfo'])
     router.get('/internet-status', [SystemController, 'getInternetStatus'])
+    router.post('/restart', [SystemController, 'restartCore'])
     router.get('/services', [SystemController, 'getServices'])
     router.post('/services/affect', [SystemController, 'affectService'])
     router.post('/services/install', [SystemController, 'installService'])

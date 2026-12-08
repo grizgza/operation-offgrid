@@ -41,6 +41,10 @@ export function trackHttpListener(server: Server) {
   listener = server
 }
 
+export function currentListenerAddress() {
+  return listener?.address() ?? null
+}
+
 export function boundToLan() {
   const address = listener?.address()
   return Boolean(address && typeof address !== 'string' && !isLocalPeer(address.address))

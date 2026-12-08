@@ -12,16 +12,24 @@ fail() { printf 'N.O.M.A.D.: %s\n' "$*" >&2; exit 1; }
 [[ $(id -u) != 0 ]] || fail 'Run as the regular Termux user.'
 
 action=${1:-status}
+restart_token=${2:-}
 case "$action" in
-  install|rebuild|admin-setup|start|stop|status|diagnostics) ;;
-  *) fail 'Usage: bash install/termux_core.sh {install|rebuild|admin-setup|start|stop|status|diagnostics}' ;;
+  install|rebuild|admin-setup|start|stop|restart|status|diagnostics) ;;
+  *) fail 'Usage: bash install/termux_core.sh {install|rebuild|admin-setup|start|stop|restart|status|diagnostics}' ;;
 esac
+if [[ $action == restart ]]; then
+  [[ $restart_token =~ ^[a-f0-9]{48}$ ]] || fail 'Invalid internal restart request.'
+  [[ -f ${NOMAD_HOME:-$HOME/nomad}/run/core/restart.request ]] || fail 'Restart request reservation is missing.'
+  [[ $(cat "${NOMAD_HOME:-$HOME/nomad}/run/core/restart.request") == "$restart_token" ]] ||
+    fail 'Restart request reservation did not match.'
+fi
 
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo_dir/admin"
 if [[ -f ${NOMAD_ENV_FILE:-$HOME/.nomad_env} ]]; then
   source "${NOMAD_ENV_FILE:-$HOME/.nomad_env}"
 fi
+export NOMAD_ENV_FILE=${NOMAD_ENV_FILE:-"$HOME/.nomad_env"}
 
 export NODE_ENV=production NOMAD_SERVICE_BACKEND=native
 export NOMAD_HOME=${NOMAD_HOME:-"$HOME/nomad"}
@@ -39,6 +47,16 @@ export NOMAD_ALLOW_LAN
 
 run_dir="$NOMAD_HOME/run/core"
 mkdir -p "$run_dir" "$NOMAD_LOG_PATH" "$NOMAD_HOME/redis"
+restart_cleanup() {
+  local status=$?
+  if [[ $action == restart ]]; then
+    rm -f -- "$run_dir/restart.request"
+    if [[ $status != 0 ]]; then
+      printf '[%s] Restart failed (exit %s).\n' "$(date -Iseconds)" "$status" >> "$NOMAD_LOG_PATH/restart.log"
+    fi
+  fi
+}
+[[ $action == restart ]] && trap restart_cleanup EXIT
 if [[ $action == install ]]; then
   apt update || fail 'Termux package index update failed; check the configured mirror.'
   apt full-upgrade -y || fail 'Termux full upgrade failed; resolve package errors before retrying.'
@@ -187,6 +205,49 @@ case "$action" in
     stop worker
     stop web
     stop redis
+    ;;
+  restart)
+    restart_log="$NOMAD_LOG_PATH/restart.log"
+    exec >>"$restart_log" 2>&1
+    [[ $(cat "$run_dir/restart.request" 2>/dev/null || true) == "$restart_token" ]] || fail 'Restart request reservation changed.'
+    sleep 2
+    printf '[%s] Restart requested.\n' "$(date -Iseconds)"
+    running web || fail 'The web server is not a managed process; refusing to stop or start an untracked service.'
+    had_redis=false; had_web=false; had_worker=false
+    running redis && had_redis=true
+    running web && had_web=true
+    running worker && had_worker=true
+    stop worker
+    stop web
+    stop redis
+    if [[ $had_redis == true ]]; then
+      launch redis redis-server --bind 127.0.0.1 --port "$REDIS_PORT" --dir "$NOMAD_HOME/redis" --appendonly yes
+      for ((attempt=0; attempt<12; attempt++)); do redis_ready && break; sleep 1; done
+      redis_ready || fail 'Redis did not return PONG after restart.'
+    fi
+    if [[ $had_web == true ]]; then
+      launch web node build/bin/server.js
+      for ((attempt=0; attempt<30; attempt++)); do
+        running web || fail 'Web startup failed after restart; see web.log.'
+        web_ready && break
+        sleep 1
+      done
+      web_ready || fail 'Web health check failed after restart.'
+    fi
+    if [[ $had_worker == true ]]; then
+      worker_log="$NOMAD_LOG_PATH/worker.log"
+      touch "$worker_log"
+      worker_offset=$(( $(wc -c < "$worker_log") + 1 ))
+      launch worker node build/ace.js queue:work --queue=downloads
+      worker_ready=false
+      for ((attempt=0; attempt<20; attempt++)); do
+        running worker || fail 'Download worker failed after restart; see worker.log.'
+        if tail -c "+$worker_offset" "$worker_log" | grep -F 'Workers ready: downloads' >/dev/null; then worker_ready=true; break; fi
+        sleep 1
+      done
+      [[ $worker_ready == true ]] || fail 'Download worker did not become ready after restart.'
+    fi
+    printf '[%s] Restart completed successfully.\n' "$(date -Iseconds)"
     ;;
   status)
     for role in redis web worker; do

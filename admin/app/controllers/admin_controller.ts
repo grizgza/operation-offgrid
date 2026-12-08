@@ -2,6 +2,7 @@ import { closeAccessStreams } from '#services/access_streams'
 import type { HttpContext } from '@adonisjs/core/http'
 import { AccessSettingsError, readAccessSettings, updateAccessSettings, verifyAdministrator } from '#services/local_credentials'
 import { boundToLan, configuredLan } from '#services/access_network'
+import { activeAccessInfo, coreInstanceId, coreRestartAvailability, restartNeedsApply, requestCoreRestart } from '#services/core_restart_service'
 
 const attemptWindow = 60_000
 let windowStart = 0
@@ -54,6 +55,12 @@ export default class AdminController {
         hasPassword: Boolean(settings.passwordHash),
         lanEnabled: configuredLan(settings.lanEnabled),
         activeLan: boundToLan(),
+        listeningAddress: activeAccessInfo().listeningAddress,
+        localAccessAddress: activeAccessInfo().localAccessAddress,
+        restartLogPath: activeAccessInfo().restartLogPath,
+        restartAvailable: coreRestartAvailability().supported,
+        restartRequired: restartNeedsApply(configuredLan(settings.lanEnabled), boundToLan()),
+        instanceId: coreInstanceId,
         revision: settings.revision,
       },
     })
@@ -64,10 +71,14 @@ export default class AdminController {
     if (settings.authEnabled && session.get('administrator') !== settings.revision) {
       return response.unauthorized({ error: 'Administrator authentication required' })
     }
-    const { authEnabled, lanEnabled, confirmed, password, revision } = request.only([
-      'authEnabled', 'lanEnabled', 'confirmed', 'password', 'revision',
+    const { authEnabled, lanEnabled, confirmed, password, revision, restart } = request.only([
+      'authEnabled', 'lanEnabled', 'confirmed', 'password', 'revision', 'restart',
     ])
+    if (restart !== undefined && typeof restart !== 'boolean') return response.badRequest({ error: 'Invalid restart setting.' })
     if (revision !== settings.revision) return response.status(409).send({ error: 'Reload access settings and try again.' })
+    if (restart === true && !coreRestartAvailability().supported) {
+      return response.status(503).send({ error: 'Save & Restart is available in the managed Termux installation.' })
+    }
     if (
       typeof authEnabled !== 'boolean' || typeof lanEnabled !== 'boolean' ||
       (password !== undefined && password !== null && typeof password !== 'string')
@@ -78,10 +89,11 @@ export default class AdminController {
       const updated = await updateAccessSettings(settings, {
         authEnabled, lanEnabled, confirmed: confirmed === true, password,
       }, boundToLan())
+      if (restart === true) await requestCoreRestart()
       closeAccessStreams()
       session.clear()
       session.regenerate()
-      return { authEnabled: updated.authEnabled }
+      return { authEnabled: updated.authEnabled, restartRequested: restart === true }
     } catch (error) {
       if (error instanceof AccessSettingsError) {
         return response.badRequest({ error: error.message })

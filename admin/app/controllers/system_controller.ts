@@ -8,6 +8,7 @@ import { affectServiceValidator, checkLatestVersionValidator, installServiceVali
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
+import { requestCoreRestart } from '#services/core_restart_service'
 
 @inject()
 export default class SystemController {
@@ -20,6 +21,16 @@ export default class SystemController {
 
     async getInternetStatus({ }: HttpContext) {
         return await this.systemService.getInternetStatus();
+    }
+
+    async restartCore({ response }: HttpContext) {
+        try {
+            await requestCoreRestart()
+            return response.accepted({ success: true })
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Could not start the restart helper.'
+            return response.status(message.includes('already in progress') ? 409 : 503).send({ success: false, error: message })
+        }
     }
 
     async getSystemInfo({ }: HttpContext) {

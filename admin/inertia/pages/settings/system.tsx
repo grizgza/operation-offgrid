@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import axios from 'axios'
 import { Head } from '@inertiajs/react'
 import SettingsLayout from '~/layouts/SettingsLayout'
 import { SystemInformationResponse } from '../../../types/system'
@@ -16,8 +17,19 @@ import api from '~/lib/api'
 import StatusCard from '~/components/systeminfo/StatusCard'
 import { IconCpu, IconDatabase, IconServer, IconDeviceDesktop, IconComponents } from '@tabler/icons-react'
 
+type Controls = {
+  listeningAddress: string
+  activeLan: boolean
+  lanStatus: string
+  localAccessAddress: string
+  restartLogPath: string
+  restartRequired: boolean
+  instanceId: string
+  availability: { supported: boolean; reason?: string }
+}
+
 export default function SettingsPage(props: {
-  system: { info: SystemInformationResponse | undefined }
+  system: { info: SystemInformationResponse | undefined; controls: Controls }
 }) {
   const { data: info } = useSystemInfo({
     initialData: props.system.info,
@@ -33,6 +45,8 @@ export default function SettingsPage(props: {
     }
   })
   const [reinstalling, setReinstalling] = useState(false)
+  const [restarting, setRestarting] = useState(false)
+  const [restartError, setRestartError] = useState('')
 
   const handleDismissGpuBanner = () => {
     setGpuBannerDismissed(true)
@@ -82,6 +96,43 @@ export default function SettingsPage(props: {
     )
   }
 
+  async function restartCore() {
+    setRestartError('')
+    setRestarting(true)
+    try {
+      await axios.post('/api/system/restart', {})
+      const deadline = Date.now() + 120_000
+      while (Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+        try {
+          const response = await fetch(`/api/health?restart_probe=${Date.now()}`, { cache: 'no-store' })
+          const instance = response.headers.get('X-Nomad-Instance')
+          if (response.ok && instance && instance !== props.system.controls.instanceId) {
+            window.location.assign('/home')
+            return
+          }
+        } catch {}
+      }
+      setRestarting(false)
+      setRestartError(`N.O.M.A.D. did not reconnect within two minutes. Check ${props.system.controls.restartLogPath}, then start it with: bash install/termux_core.sh start. On the phone, open ${props.system.controls.localAccessAddress}.`)
+    } catch (cause) {
+      setRestarting(false)
+      setRestartError(axios.isAxiosError(cause) ? cause.response?.data?.error || 'Could not request a restart.' : 'Could not request a restart.')
+    }
+  }
+
+  function confirmRestart() {
+    openModal(
+      <StyledModal title="Restart N.O.M.A.D.?" onConfirm={() => { closeAllModals(); void restartCore() }}
+        onCancel={closeAllModals} open={true} confirmText="Restart" cancelText="Cancel">
+        <p className="text-text-primary">Managed N.O.M.A.D. processes will stop gracefully and start again. Your profile, credentials, database, maps and downloaded content will be preserved.</p>
+        {props.system.controls.activeLan && !['localhost', '127.0.0.1', '::1'].includes(window.location.hostname) && (
+          <p className="mt-3 text-amber-700">If the saved settings disable LAN access, this remote browser will disconnect. Use {props.system.controls.localAccessAddress} on the phone after restart.</p>
+        )}
+      </StyledModal>, 'confirm-core-restart'
+    )
+  }
+
   // Use (total - available) to reflect actual memory pressure.
   // mem.used includes reclaimable buff/cache on Linux, which inflates the number.
   const memoryUsed = info?.mem.total && info?.mem.available != null
@@ -120,6 +171,26 @@ export default function SettingsPage(props: {
               Refreshing data every 30 seconds
             </p>
           </div>
+          <section className="mb-12 rounded-lg border border-desert-stone-light bg-desert-white p-6 shadow-sm">
+            <h2 className="mb-4 flex items-center gap-2 text-2xl font-bold text-desert-green">
+              <div className="h-6 w-1 bg-desert-green" />System Controls
+            </h2>
+            <div className="mb-5 space-y-1 text-sm text-desert-stone-dark">
+              <p>Listening address: <strong>{props.system.controls.listeningAddress}</strong></p>
+              <p>LAN access: <strong>{props.system.controls.lanStatus}</strong></p>
+              <p>Phone access: <strong>{props.system.controls.localAccessAddress}</strong></p>
+            </div>
+            {props.system.controls.restartRequired && <p role="status" className="mb-4 rounded border border-amber-400 bg-amber-50 p-3 text-amber-900">Restart Required — saved network settings differ from the active listener. Save access settings first, then restart to apply them.</p>}
+            {restartError && <p role="alert" className="mb-4 rounded border border-red-400 bg-red-50 p-3 text-red-800">{restartError}</p>}
+            {!props.system.controls.availability.supported && <p className="mb-4 text-sm text-desert-stone-dark">{props.system.controls.availability.reason}</p>}
+            <div className="flex flex-wrap gap-3">
+              <button type="button" onClick={confirmRestart} disabled={!props.system.controls.availability.supported || restarting} className="rounded bg-desert-green px-4 py-2 font-semibold text-white disabled:opacity-50">Restart N.O.M.A.D.</button>
+              <button type="button" onClick={confirmRestart} disabled={!props.system.controls.availability.supported || restarting || !props.system.controls.restartRequired} className="rounded border border-desert-green px-4 py-2 font-semibold text-desert-green disabled:opacity-50">Save &amp; Restart</button>
+            </div>
+          </section>
+          {restarting && <div role="alert" aria-live="assertive" className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950 p-8 text-center text-white">
+            <div><div className="mx-auto mb-5 h-12 w-12 animate-spin rounded-full border-4 border-white/30 border-t-white" /><h2 className="text-3xl font-bold">N.O.M.A.D. is restarting</h2><p className="mt-3 text-lg">This page will reconnect automatically when the Command Center is ready.</p></div>
+          </div>}
           {Number(memoryUsagePercent) > 90 && (
             <div className="mb-6">
               <Alert

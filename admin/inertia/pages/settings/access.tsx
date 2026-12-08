@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, useRef, type FormEvent } from 'react'
 import axios from 'axios'
 import SettingsLayout from '~/layouts/SettingsLayout'
 
@@ -8,6 +8,12 @@ type Access = {
   lanEnabled: boolean
   activeLan: boolean
   revision: string
+  listeningAddress: string
+  localAccessAddress: string
+  restartRequired: boolean
+  restartAvailable: boolean
+  restartLogPath: string
+  instanceId: string
 }
 
 export default function AccessPage({ access }: { access: Access }) {
@@ -18,6 +24,10 @@ export default function AccessPage({ access }: { access: Access }) {
   const [confirmed, setConfirmed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [restartOnSave, setRestartOnSave] = useState(false)
+  const [restarting, setRestarting] = useState(false)
+  const [restartError, setRestartError] = useState('')
+  const formRef = useRef<HTMLFormElement>(null)
   const warn = !authEnabled && (lanEnabled || (access.activeLan && access.authEnabled))
   const requiresConfirmation = warn && (access.authEnabled || !access.lanEnabled)
 
@@ -26,14 +36,32 @@ export default function AccessPage({ access }: { access: Access }) {
     setSaving(true)
     setError('')
     try {
-      await axios.put('/api/settings/access', {
+      const response = await axios.put('/api/settings/access', {
         authEnabled, lanEnabled, confirmed, revision: access.revision,
         password: remove ? null : password || undefined,
+        restart: restartOnSave,
       })
+      if (response.data?.restartRequested) {
+        setRestarting(true)
+        const deadline = Date.now() + 120_000
+        while (Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 1500))
+          try {
+            const health = await fetch(`/api/health?restart_probe=${Date.now()}`, { cache: 'no-store' })
+            const instance = health.headers.get('X-Nomad-Instance')
+            if (health.ok && instance && instance !== access.instanceId) { window.location.assign('/home'); return }
+          } catch {}
+        }
+        setRestarting(false)
+        setRestartOnSave(false)
+        setRestartError(`N.O.M.A.D. did not reconnect within two minutes. Check ${access.restartLogPath}, then start it with: bash install/termux_core.sh start. On the phone, open ${access.localAccessAddress}.`)
+        return
+      }
       window.location.assign(authEnabled ? '/login' : '/settings/access')
     } catch (cause) {
       setError(axios.isAxiosError(cause) ? cause.response?.data?.error || 'Could not save access settings.' : 'Could not save access settings.')
       setSaving(false)
+      setRestartOnSave(false)
     }
   }
 
@@ -41,7 +69,10 @@ export default function AccessPage({ access }: { access: Access }) {
     <SettingsLayout>
       <main className="w-full max-w-2xl p-6 text-text-primary">
         <h1 className="mb-5 text-2xl font-semibold">Access</h1>
-        <form className="space-y-5" onSubmit={save}>
+        <p className="mb-4 text-sm text-text-secondary">Active listener: {access.listeningAddress}</p>
+        {access.restartRequired && <p role="status" className="mb-4 rounded border border-amber-500 bg-amber-50 p-3 text-amber-900">Restart Required — saved network settings differ from the active listener.</p>}
+        {restartError && <p role="alert" className="mb-4 rounded border border-red-500 bg-red-50 p-3 text-red-900">{restartError}</p>}
+        <form ref={formRef} className="space-y-5" onSubmit={save}>
           <label className="flex items-center gap-3">
             <input type="checkbox" checked={authEnabled} onChange={(event) => {
               setAuthEnabled(event.target.checked)
@@ -93,7 +124,22 @@ export default function AccessPage({ access }: { access: Access }) {
             disabled={saving || (remove && authEnabled)}>
             {saving ? 'Saving…' : 'Save access settings'}
           </button>
+          {!access.restartAvailable && <p className="text-sm text-text-secondary">Save &amp; Restart is available in the managed Termux installation.</p>}
+          <button type="button" className="ml-3 rounded border border-desert-green px-4 py-2 text-desert-green disabled:opacity-50"
+            disabled={saving || !access.restartAvailable || (remove && authEnabled)}
+            onClick={() => {
+              const remote = !['localhost', '127.0.0.1', '::1'].includes(window.location.hostname)
+              const warning = !lanEnabled && access.activeLan && remote
+                ? `LAN access will be disabled and this browser will disconnect. Continue? Open ${access.localAccessAddress} on the phone after restart.`
+                : 'Save these settings and restart N.O.M.A.D.?'
+              if (!window.confirm(warning)) return
+              setRestartOnSave(true)
+              setTimeout(() => formRef.current?.requestSubmit(), 0)
+            }}>
+            Save &amp; Restart
+          </button>
         </form>
+        {restarting && <div role="alert" aria-live="assertive" className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950 p-8 text-center text-white"><div><div className="mx-auto mb-5 h-12 w-12 animate-spin rounded-full border-4 border-white/30 border-t-white" /><h2 className="text-3xl font-bold">N.O.M.A.D. is restarting</h2><p className="mt-3">This page will reconnect automatically. If LAN access was disabled, open {access.localAccessAddress} on the phone after restart.</p></div></div>}
       </main>
     </SettingsLayout>
   )

@@ -6,6 +6,9 @@ import { SystemService } from '#services/system_service'
 import { getSettingSchema, updateSettingSchema } from '#validators/settings'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import { activeAccessInfo, coreInstanceId, coreRestartAvailability, restartNeedsApply } from '#services/core_restart_service'
+import { boundToLan, configuredLan } from '#services/access_network'
+import { readAccessSettings } from '#services/local_credentials'
 
 @inject()
 export default class SettingsController {
@@ -17,10 +20,17 @@ export default class SettingsController {
   ) {}
 
   async system({ inertia }: HttpContext) {
-    const systemInfo = await this.systemService.getSystemInfo()
+    const [systemInfo, access] = await Promise.all([this.systemService.getSystemInfo(), readAccessSettings()])
+    const network = activeAccessInfo()
     return inertia.render('settings/system', {
       system: {
         info: systemInfo,
+        controls: {
+          ...network,
+          instanceId: coreInstanceId,
+          restartRequired: restartNeedsApply(configuredLan(access.lanEnabled), boundToLan()),
+          availability: coreRestartAvailability(),
+        },
       },
     })
   }
