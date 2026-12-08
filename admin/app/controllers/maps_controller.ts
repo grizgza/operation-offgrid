@@ -34,8 +34,7 @@ export default class MapsController {
     }
 
     try {
-      await this.mapService.importArchive(upload.tmpPath, upload.clientName)
-      return response.created({ filename: upload.clientName })
+      return response.created(await this.mapService.importArchive(upload.tmpPath, upload.clientName))
     } catch (error) {
       return response.badRequest({ message: error instanceof Error ? error.message : 'Map import failed' })
     }

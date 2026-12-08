@@ -4,7 +4,7 @@ import SettingsLayout from '~/layouts/SettingsLayout'
 import StyledButton from '~/components/StyledButton'
 import { useModals } from '~/context/ModalContext'
 import StyledModal from '~/components/StyledModal'
-import { FileEntry } from '../../../types/files'
+import type { MapArchive, MapSchema } from '../../../types/maps'
 import { useNotifications } from '~/context/NotificationContext'
 import { useState } from 'react'
 import api from '~/lib/api'
@@ -20,9 +20,14 @@ import { formatBytes } from '~/lib/util'
 
 const CURATED_COLLECTIONS_KEY = 'curated-map-collections'
 const GLOBAL_MAP_INFO_KEY = 'global-map-info'
+const mapSchemaLabels: Record<MapSchema, string> = {
+  'nomad-legacy': 'Legacy N.O.M.A.D.',
+  'protomaps-v4': 'Protomaps v4',
+  unsupported: 'Unsupported',
+}
 
 export default function MapsManager(props: {
-  maps: { baseAssetsExist: boolean; regionFiles: FileEntry[] }
+  maps: { baseAssetsExist: boolean; regionFiles: MapArchive[] }
 }) {
   const queryClient = useQueryClient()
   const { openModal, closeAllModals } = useModals()
@@ -141,7 +146,7 @@ export default function MapsManager(props: {
     }
   }
 
-  async function confirmDeleteFile(file: FileEntry) {
+  async function confirmDeleteFile(file: MapArchive) {
     openModal(
       <StyledModal
         title="Confirm Delete?"
@@ -361,13 +366,23 @@ export default function MapsManager(props: {
               }}
             />
           </label>
-          <StyledTable<FileEntry & { actions?: any }>
+          <StyledTable<MapArchive & { actions?: any }>
             className="font-semibold mt-4"
             rowLines={true}
             loading={false}
             compact
             columns={[
               { accessor: 'name', title: 'Name' },
+              {
+                accessor: 'schema',
+                title: 'Schema',
+                render: (record) => (
+                  <>
+                    {mapSchemaLabels[record.schema]}
+                    {record.warning && <p className="mt-1 text-sm font-normal">{record.warning}</p>}
+                  </>
+                ),
+              },
               {
                 accessor: 'actions',
                 title: 'Actions',

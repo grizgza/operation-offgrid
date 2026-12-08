@@ -24,7 +24,7 @@ import logger from '@adonisjs/core/services/logger'
 import { assertNotPrivateUrl } from '#validators/common'
 import InstalledResource from '#models/installed_resource'
 import { CollectionManifestService } from './collection_manifest_service.js'
-import { isValidVectorPmtiles, readVectorPmtilesCenter } from '../utils/pmtiles.js'
+import { inspectVectorPmtiles } from '../utils/pmtiles.js'
 import type { CollectionWithStatus, MapsSpec } from '../../types/collections.js'
 
 const PROTOMAPS_BUILDS_METADATA_URL = 'https://build-metadata.protomaps.dev/builds.json'
@@ -78,8 +78,8 @@ export class MapService implements IMapService {
     for (const entry of await listDirectoryContents(directory)) {
       if (entry.type !== 'file' || !entry.name.endsWith('.pmtiles')) continue
       try {
-        const center = await readVectorPmtilesCenter(entry.key)
-        if (center) files.push({ ...entry, center })
+        const metadata = await inspectVectorPmtiles(entry.key)
+        if (metadata) files.push({ ...entry, ...metadata })
       } catch (error) {
         logger.warn({ err: error }, 'Could not read map archive')
       }
@@ -89,7 +89,6 @@ export class MapService implements IMapService {
 
   async importArchive(source: string, name: string) {
     validateMapArchiveName(name)
-    if (!(await isValidVectorPmtiles(source))) throw new Error('Choose a PMTiles v3 vector archive')
 
     const directory = join(this.baseDirPath, 'pmtiles')
     await ensureDirectoryExists(directory)
@@ -103,6 +102,8 @@ export class MapService implements IMapService {
       const candidate = join(stage, name)
       const destination = join(directory, name)
       await copyFile(source, candidate)
+      const metadata = await inspectVectorPmtiles(candidate)
+      if (!metadata) throw new Error('Choose a PMTiles v3 vector archive')
       const lock = new Database(join(directory, '.import.sqlite'), { timeout: 5000 })
       try {
         lock.transaction(() => {
@@ -114,6 +115,7 @@ export class MapService implements IMapService {
       } finally {
         lock.close()
       }
+      return { filename: name, ...metadata }
     } finally {
       await rm(stage, { recursive: true, force: true })
     }

@@ -1,7 +1,7 @@
 import axios, { AxiosError, AxiosInstance } from 'axios'
 import { ListRemoteZimFilesResponse, ListZimFilesResponse } from '../../types/zim'
 import { ServiceSlim } from '../../types/services'
-import { FileEntry } from '../../types/files'
+import type { MapArchive, MapArchiveMetadata } from '../../types/maps'
 import { CheckLatestVersionResult, SystemInformationResponse, SystemUpdateStatus } from '../../types/system'
 import { DownloadJobWithProgress, WikipediaState } from '../../types/downloads'
 import { EmbedJobWithProgress } from '../../types/rag'
@@ -124,7 +124,8 @@ class API {
   async importMapArchive(file: File) {
     const form = new FormData()
     form.set('archive', file)
-    await this.client.post('/maps/import', form)
+    const response = await this.client.post<{ filename: string } & MapArchiveMetadata>('/maps/import', form)
+    return response.data
   }
 
   async downloadRemoteMapRegion(url: string) {
@@ -585,7 +586,7 @@ class API {
 
   async listMapRegionFiles() {
     return catchInternal(async () => {
-      const response = await this.client.get<{ files: FileEntry[] }>('/maps/regions')
+      const response = await this.client.get<{ files: MapArchive[] }>('/maps/regions')
       return response.data.files
     })()
   }

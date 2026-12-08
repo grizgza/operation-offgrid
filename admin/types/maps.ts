@@ -1,7 +1,13 @@
 import type { FileEntry } from './files.js'
 
 export type MapArchiveCenter = { longitude: number; latitude: number; zoom: number }
-export type MapArchive = Extract<FileEntry, { type: 'file' }> & { center: MapArchiveCenter }
+export type MapSchema = 'nomad-legacy' | 'protomaps-v4' | 'unsupported'
+export type MapArchiveMetadata = {
+  center: MapArchiveCenter
+  schema: MapSchema
+  warning?: string
+}
+export type MapArchive = Extract<FileEntry, { type: 'file' }> & MapArchiveMetadata
 
 export type BaseStylesFile = {
   version: number

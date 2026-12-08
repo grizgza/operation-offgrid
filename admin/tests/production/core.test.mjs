@@ -8,6 +8,7 @@ import { request as httpRequest } from 'node:http'
 import { join } from 'node:path'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
+import { brotliCompressSync, gzipSync, zstdCompressSync } from 'node:zlib'
 import Database from 'better-sqlite3'
 
 const root = await mkdtemp(join(tmpdir(), 'nomad-production-'))
@@ -368,6 +369,8 @@ test('local map archives require authentication and stream validated byte ranges
   assert.equal((await request('/pmtiles/linked.pmtiles', { auth: true })).status, 404)
   const regions = await (await request('/api/maps/regions', { auth: true })).json()
   assert.deepEqual(regions.files.map(({ name }) => name), ['fixture.pmtiles'])
+  assert.equal(regions.files[0].schema, 'unsupported')
+  assert.match(regions.files[0].warning, /Unrecognized vector layer schema/)
 
   const assetRoot = join(root, 'asset-fixture')
   const bundleRoot = join(assetRoot, 'bundle')
@@ -394,6 +397,88 @@ test('local map archives require authentication and stream validated byte ranges
   await symlink(join(directory, 'fixture.pmtiles'), join(sprites, 'linked.png'))
   assert.equal((await importAssets()).status, 400)
   assert.equal((await request('/basemaps-assets/sprites/v4/linked.png', { auth: true })).status, 404)
+})
+
+test('map imports report archive schema, center and compatibility without changing byte ranges', async () => {
+  function makeArchive(metadata, compression) {
+    const directory = Buffer.alloc(8)
+    const tile = Buffer.alloc(9)
+    const header = Buffer.alloc(127)
+    header.write('PMTiles')
+    header[7] = 3
+    header.writeBigUInt64LE(127n, 8)
+    header.writeBigUInt64LE(BigInt(directory.length), 16)
+    header.writeBigUInt64LE(BigInt(header.length + directory.length), 24)
+    header.writeBigUInt64LE(BigInt(metadata.length), 32)
+    header.writeBigUInt64LE(BigInt(header.length + directory.length + metadata.length), 56)
+    header.writeBigUInt64LE(BigInt(tile.length), 64)
+    header[97] = compression
+    header[99] = 1
+    header[101] = 14
+    header[118] = 8
+    header.writeInt32LE(112500000, 119)
+    header.writeInt32LE(437500000, 123)
+    return Buffer.concat([header, directory, metadata, tile])
+  }
+
+  function vectorLayers(ids, field) {
+    return ids.map((id) => ({ id, fields: { [field]: 'String' } }))
+  }
+
+  const legacy = Buffer.from(JSON.stringify({
+    name: 'Protomaps Basemap',
+    version: '3.7.1',
+    vector_layers: vectorLayers(['earth', 'water', 'roads', 'places'], 'pmap:kind'),
+  }))
+  const v4Metadata = {
+    name: 'Protomaps Basemap',
+    version: '4.15.2',
+    vector_layers: vectorLayers(['earth', 'water', 'roads', 'places'], 'kind'),
+  }
+  const v4 = Buffer.from(JSON.stringify(v4Metadata))
+  const other = Buffer.from(JSON.stringify({
+    vector_layers: vectorLayers(['earth', 'roads', 'places'], 'kind'),
+  }))
+  const newer = Buffer.from(JSON.stringify({ ...v4Metadata, version: '5.0.0' }))
+  const cases = [
+    ['legacy', gzipSync(legacy), 2, 'nomad-legacy'],
+    ['v4', gzipSync(v4), 2, 'protomaps-v4', /Protomaps v4 requires a compatible map style/],
+    ['other', other, 1, 'unsupported', /Unrecognized vector layer schema/],
+    ['newer', newer, 1, 'unsupported', /Unrecognized vector layer schema/],
+    ['brotli', brotliCompressSync(legacy), 3, 'nomad-legacy', /internal compression/],
+    ['zstd', zstdCompressSync(legacy), 4, 'nomad-legacy', /internal compression/],
+    ['bad-metadata', Buffer.from('invalid gzip'), 2, 'unsupported', /Unrecognized vector layer schema/],
+    ['oversized-metadata', gzipSync(Buffer.concat([legacy, Buffer.alloc(1024 ** 2, ' ')])), 2,
+      'unsupported', /Unrecognized vector layer schema/],
+  ]
+
+  for (const [name, metadata, compression, schema, warning] of cases) {
+    const filename = `${name}.pmtiles`
+    const archive = makeArchive(metadata, compression)
+    const form = new FormData()
+    form.set('archive', new Blob([archive], { type: 'application/vnd.pmtiles' }), filename)
+    const imported = await request('/api/maps/import', {
+      method: 'POST', auth: true, headers: { Origin: local, 'X-XSRF-TOKEN': cookies.get('XSRF-TOKEN') }, body: form,
+    })
+    assert.equal(imported.status, 201, await imported.clone().text())
+    const result = await imported.json()
+    assert.equal(result.filename, filename)
+    assert.deepEqual(result.center, { longitude: 11.25, latitude: 43.75, zoom: 8 })
+    assert.equal(result.schema, schema, filename)
+    if (warning) assert.match(result.warning, warning)
+    else assert.equal(result.warning, undefined)
+
+    const regions = await request('/api/maps/regions', { auth: true })
+    assert.equal(regions.status, 200)
+    const file = (await regions.json()).files.find((entry) => entry.name === filename)
+    assert.deepEqual({ filename: file.name, center: file.center, schema: file.schema, warning: file.warning },
+      { ...result, warning: result.warning })
+
+    const partial = await request(`/pmtiles/${filename}`, { auth: true, headers: { Range: 'bytes=127-134' } })
+    assert.equal(partial.status, 206)
+    assert.equal(partial.headers.get('Content-Range'), `bytes 127-134/${archive.length}`)
+    assert.deepEqual(Buffer.from(await partial.arrayBuffer()), archive.subarray(127, 135))
+  }
 })
 
 test('workers and HTTP shut down on signals, restart with persisted state, and logout invalidates session', async () => {
