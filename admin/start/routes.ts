@@ -1,3 +1,6 @@
+import db from '@adonisjs/lucid/services/db'
+import { QueueService } from '#services/queue_service'
+import AdminController from '#controllers/admin_controller'
 /*
 |--------------------------------------------------------------------------
 | Routes file
@@ -23,6 +26,14 @@ import router from '@adonisjs/core/services/router'
 import transmit from '@adonisjs/transmit/services/main'
 
 transmit.registerRoutes()
+router.get('/login', [AdminController, 'show'])
+router.post('/login', [AdminController, 'login'])
+router.post('/logout', [AdminController, 'logout'])
+router.get('/logout', ({ response, request }) =>
+  response.header('Content-Type', 'text/html; charset=utf-8')
+    .header('Content-Security-Policy', "default-src 'none'; form-action 'self'; frame-ancestors 'none'")
+    .send(`<!doctype html><title>Sign out</title><form method="post"><input type="hidden" name="_csrf" value="${request.csrfToken}"><button>Sign out</button></form>`)
+)
 
 router.get('/', [HomeController, 'index'])
 router.get('/home', [HomeController, 'home'])
@@ -103,7 +114,14 @@ router
   })
   .prefix('/api/downloads')
 
-router.get('/api/health', () => {
+router.get('/api/health', async ({ response }) => {
+  const checks = await Promise.allSettled([
+    db.from('kv_store').select('key').limit(1),
+    QueueService.ping(),
+  ])
+  if (checks.some((check) => check.status === 'rejected')) {
+    return response.status(503).send({ status: 'unavailable' })
+  }
   return { status: 'ok' }
 })
 

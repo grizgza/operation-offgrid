@@ -36,7 +36,7 @@ export class ZimService {
   constructor(private dockerService: DockerService) { }
 
   async list() {
-    const dirPath = join(process.cwd(), ZIM_STORAGE_PATH)
+    const dirPath = ZIM_STORAGE_PATH
     await ensureDirectoryExists(dirPath)
 
     const all = await listDirectoryContents(dirPath)
@@ -176,7 +176,7 @@ export class ZimService {
       throw new Error('Could not determine filename from URL')
     }
 
-    const filepath = join(process.cwd(), ZIM_STORAGE_PATH, filename)
+    const filepath = join(ZIM_STORAGE_PATH, filename)
 
     // Parse resource metadata for the download job
     const parsedFilename = CollectionManifestService.parseZimFilename(filename)
@@ -253,7 +253,7 @@ export class ZimService {
       if (!filename) continue
 
       downloadFilenames.push(filename)
-      const filepath = join(process.cwd(), ZIM_STORAGE_PATH, filename)
+      const filepath = join(ZIM_STORAGE_PATH, filename)
 
       await RunDownloadJob.dispatch({
         url: resource.url,
@@ -350,7 +350,7 @@ export class ZimService {
       const parsed = CollectionManifestService.parseZimFilename(filename)
       if (!parsed) continue
 
-      const filepath = join(process.cwd(), ZIM_STORAGE_PATH, filename)
+      const filepath = join(ZIM_STORAGE_PATH, filename)
       const stats = await getFileStatsIfExists(filepath)
 
       try {
@@ -378,7 +378,7 @@ export class ZimService {
       fileName += '.zim'
     }
 
-    const basePath = resolve(join(process.cwd(), ZIM_STORAGE_PATH))
+    const basePath = resolve(ZIM_STORAGE_PATH)
     const fullPath = resolve(join(basePath, fileName))
 
     // Prevent path traversal — resolved path must stay within the storage directory
@@ -521,7 +521,7 @@ export class ZimService {
       throw new Error('Could not determine filename from URL')
     }
 
-    const filepath = join(process.cwd(), ZIM_STORAGE_PATH, filename)
+    const filepath = join(ZIM_STORAGE_PATH, filename)
 
     // Update or create selection record to show downloading status
     let selection: WikipediaSelection

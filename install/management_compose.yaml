@@ -16,7 +16,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"  # Enables host.docker.internal on Linux
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - /opt/project-nomad/storage:/app/storage # If you change the default storage path (/opt/project-nomad/storage), make sure to update the disk-collector config as well!
       - /var/run/docker.sock:/var/run/docker.sock # Allows the admin service to communicate with the Host's Docker daemon
@@ -26,10 +26,17 @@ services:
       # PORT is the port the admin server listens on *inside* the container and should not be changed. If you want to change which port the admin interface is accessible from on the host, you can change the port mapping in the "ports" section (e.g. "9090:8080" to access it on port 9090 from the host)
       - PORT=8080
       - LOG_LEVEL=info
-      # APP_KEY needs to be at least 16 chars or will fail validation and container won't start!
+      # APP_KEY needs to be at least 32 chars or will fail validation and container won't start!
       - APP_KEY=replaceme
       # # Leave HOST as is so the admin server listens all interfaces within the container - this doesn't affect how you access it from the host, it's just for internal container networking
       - HOST=0.0.0.0
+      - NOMAD_ALLOW_LAN=true # Container binds internally; the host port is loopback-only.
+      - NOMAD_SERVICE_BACKEND=docker
+      - NOMAD_HOME=/app/storage
+      - NOMAD_STORAGE_PATH=/app/storage
+      - NOMAD_CONTAINER_STORAGE_PATH=/opt/project-nomad/storage
+      - DB_FILENAME=/app/storage/nomad.db
+      - NOMAD_UPDATE_SHARED_PATH=/app/update-shared
       # URL should be set to the URL you will access the admin interface at (e.g. http://localhost:8080 or http://192.168.1.x:8080)
       - URL=replaceme
       - DB_HOST=mysql

@@ -1,3 +1,4 @@
+import { applicationRoot } from '#config/runtime'
 import Markdoc from '@markdoc/markdoc'
 import { streamToString } from '../../util/docs.js'
 import { getFile, getFileStatsIfExists, listDirectoryContentsRecursive } from '../utils/fs.js'
@@ -6,7 +7,7 @@ import InternalServerErrorException from '#exceptions/internal_server_error_exce
 import logger from '@adonisjs/core/services/logger'
 
 export class DocsService {
-  private docsPath = path.join(process.cwd(), 'docs')
+  private docsPath = path.join(applicationRoot, 'docs')
 
   private static readonly DOC_ORDER: Record<string, number> = {
     'home': 1,

@@ -1,3 +1,4 @@
+import { isDocker } from '#config/runtime'
 import Service from '#models/service'
 import Docker from 'dockerode'
 import logger from '@adonisjs/core/services/logger'
@@ -17,23 +18,26 @@ import { KIWIX_LIBRARY_CMD } from '../../constants/kiwix.js'
 
 @inject()
 export class DockerService {
-  public docker: Docker
+  private client?: Docker
   private activeInstallations: Set<string> = new Set()
   public static NOMAD_NETWORK = 'project-nomad_default'
 
   private _servicesStatusCache: { data: { service_name: string; status: string }[]; expiresAt: number } | null = null
   private _servicesStatusInflight: Promise<{ service_name: string; status: string }[]> | null = null
 
-  constructor() {
+  get docker(): Docker {
+    if (!isDocker) throw new Error('Docker is disabled in native mode')
+    if (this.client) return this.client
     // Support both Linux (production) and Windows (development with Docker Desktop)
     const isWindows = process.platform === 'win32'
     if (isWindows) {
       // Windows Docker Desktop uses named pipe
-      this.docker = new Docker({ socketPath: '//./pipe/docker_engine' })
+      this.client = new Docker({ socketPath: '//./pipe/docker_engine' })
     } else {
       // Linux uses Unix socket
-      this.docker = new Docker({ socketPath: '/var/run/docker.sock' })
+      this.client = new Docker({ socketPath: '/var/run/docker.sock' })
     }
+    return this.client
   }
 
   async affectContainer(
@@ -167,7 +171,7 @@ export class DockerService {
       }))
     } catch (error: any) {
       logger.error(`Error fetching services status: ${error.message}`)
-      return []
+      throw error
     }
   }
 
@@ -680,7 +684,7 @@ export class DockerService {
     const WIKIPEDIA_ZIM_URL =
       'https://github.com/Crosstalk-Solutions/project-nomad/raw/refs/heads/main/install/wikipedia_en_100_mini_2026-01.zim'
     const filename = 'wikipedia_en_100_mini_2026-01.zim'
-    const filepath = join(process.cwd(), ZIM_STORAGE_PATH, filename)
+    const filepath = join(ZIM_STORAGE_PATH, filename)
     logger.info(`[DockerService] Kiwix Serve pre-install: Downloading ZIM file to ${filepath}`)
 
     this._broadcast(

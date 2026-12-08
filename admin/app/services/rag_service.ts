@@ -1,11 +1,10 @@
+import { applicationRoot, paths } from '#config/runtime'
 import { QdrantClient } from '@qdrant/js-client-rest'
 import { DockerService } from './docker_service.js'
 import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
 import { TokenChunker } from '@chonkiejs/core'
-import sharp from 'sharp'
 import { deleteFileIfExists, determineFileType, getFile, getFileStatsIfExists, listDirectoryContentsRecursive, ZIM_STORAGE_PATH } from '../utils/fs.js'
-import { PDFParse } from 'pdf-parse'
 import { createWorker } from 'tesseract.js'
 import { fromBuffer } from 'pdf2pic'
 import JSZip from 'jszip'
@@ -26,7 +25,7 @@ export class RagService {
   private qdrantInitPromise: Promise<void> | null = null
   private embeddingModelVerified = false
   private resolvedEmbeddingModel: string | null = null
-  public static UPLOADS_STORAGE_PATH = 'storage/kb_uploads'
+  public static UPLOADS_STORAGE_PATH = paths.uploads
   public static CONTENT_COLLECTION_NAME = 'nomad_knowledge_base'
   public static EMBEDDING_MODEL = 'nomic-embed-text:v1.5'
   public static EMBEDDING_DIMENSION = 768 // Nomic Embed Text v1.5 dimension is 768
@@ -395,6 +394,7 @@ export class RagService {
   }
 
   private async preprocessImage(filebuffer: Buffer): Promise<Buffer> {
+    const { default: sharp } = await import('sharp')
     return await sharp(filebuffer)
       .grayscale()
       .normalize()
@@ -415,6 +415,7 @@ export class RagService {
   }
 
   private async extractPDFText(filebuffer: Buffer): Promise<string> {
+    const { PDFParse } = await import('pdf-parse')
     const parser = new PDFParse({ data: filebuffer })
     const data = await parser.getText()
     await parser.destroy()
@@ -1089,7 +1090,7 @@ export class RagService {
       * check to prevent path traversal vulns
       * The trailing sep is to ensure a prefix like "kb_uploads_{something_incorrect}" can't slip through.
       */
-      const uploadsAbsPath = join(process.cwd(), RagService.UPLOADS_STORAGE_PATH)
+      const uploadsAbsPath = RagService.UPLOADS_STORAGE_PATH
       const resolvedSource = resolve(source)
       if (resolvedSource.startsWith(uploadsAbsPath + sep)) {
         await deleteFileIfExists(resolvedSource)
@@ -1107,8 +1108,8 @@ export class RagService {
 
   public async discoverNomadDocs(force?: boolean): Promise<{ success: boolean; message: string }> {
     try {
-      const README_PATH = join(process.cwd(), 'README.md')
-      const DOCS_DIR = join(process.cwd(), 'docs')
+      const README_PATH = join(applicationRoot, 'README.md')
+      const DOCS_DIR = join(applicationRoot, 'docs')
 
       const alreadyEmbeddedRaw = await KVStore.getValue('rag.docsEmbedded')
       if (alreadyEmbeddedRaw && !force) {
@@ -1178,8 +1179,8 @@ export class RagService {
     try {
       logger.info('[RAG] Starting knowledge base sync scan')
 
-      const KB_UPLOADS_PATH = join(process.cwd(), RagService.UPLOADS_STORAGE_PATH)
-      const ZIM_PATH = join(process.cwd(), ZIM_STORAGE_PATH)
+      const KB_UPLOADS_PATH = RagService.UPLOADS_STORAGE_PATH
+      const ZIM_PATH = ZIM_STORAGE_PATH
 
       const filesInStorage: string[] = []
 
@@ -1256,7 +1257,7 @@ export class RagService {
       logger.info(`[RAG] Found ${sourcesInQdrant.size} unique sources in Qdrant`)
 
       // Find files that are in storage, not already in Qdrant, and have an embeddable type.
-      // Non-embeddable files (e.g. kiwix-library.xml in /storage/zim) would otherwise be
+      // Non-embeddable files (e.g. kiwix-library.xml in the ZIM directory) would otherwise be
       // dispatched to EmbedFileJob, fail with "Unsupported file type", and retry on every sync.
       const filesToEmbed = filesInStorage.filter(
         (filePath) => !sourcesInQdrant.has(filePath) && determineFileType(filePath) !== 'unknown'

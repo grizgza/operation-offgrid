@@ -231,6 +231,7 @@ export default function SettingsPage(props: { system: { services: ServiceSlim[] 
     )
 
     if (!record) return null
+    if (record.status === 'unsupported') return <span>Unavailable in native mode</span>
     if (!record.installed) {
       return (
         <div className="flex flex-wrap gap-2">

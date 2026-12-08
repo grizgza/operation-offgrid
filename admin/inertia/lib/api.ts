@@ -289,7 +289,10 @@ class API {
     // Axios doesn't support ReadableStream in browser, so need to use fetch
     const response = await fetch('/api/ollama/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-XSRF-TOKEN': document.cookie.split('; ').find((value) => value.startsWith('XSRF-TOKEN='))?.slice(11) ?? '',
+      },
       body: JSON.stringify({ ...chatRequest, stream: true }),
       signal,
     })

@@ -23,6 +23,7 @@ server.errorHandler(() => import('#exceptions/handler'))
  * the request URL.
  */
 server.use([
+  () => import('#middleware/validate_origin_middleware'),
   () => import('#middleware/container_bindings_middleware'),
   () => import('@adonisjs/cors/cors_middleware'),
   () => import('@adonisjs/vite/vite_middleware'),
@@ -36,9 +37,11 @@ server.use([
  * requests with a registered route.
  */
 router.use([
+  () => import('@adonisjs/session/session_middleware'),
+  () => import('#middleware/require_admin_middleware'),
   () => import('@adonisjs/core/bodyparser_middleware'),
-  // () => import('@adonisjs/session/session_middleware'),
   () => import('@adonisjs/shield/shield_middleware'),
+  () => import('#middleware/native_service_middleware'),
   () => import('#middleware/compression_middleware'),
 ])
 

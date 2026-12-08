@@ -23,6 +23,7 @@ export default function Footer() {
           <IconBug className="size-3.5" />
           Debug Info
         </button>
+        <a href="/logout" className="text-sm text-text-secondary">Sign out</a>
         <ThemeToggle />
       </div>
       <DebugInfoModal open={debugModalOpen} onClose={() => setDebugModalOpen(false)} />

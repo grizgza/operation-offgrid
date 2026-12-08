@@ -1,3 +1,4 @@
+import { isDocker } from '#config/runtime'
 import logger from '@adonisjs/core/services/logger'
 import type { ApplicationService } from '@adonisjs/core/types'
 
@@ -14,7 +15,7 @@ export default class KiwixMigrationProvider {
 
   async boot() {
     // Only run in the web (HTTP server) environment — skip for ace commands and tests
-    if (this.app.getEnvironment() !== 'web') return
+    if (!isDocker || this.app.getEnvironment() !== 'web') return
 
     // Defer past synchronous boot so DB connections and all providers are fully ready
     setImmediate(async () => {

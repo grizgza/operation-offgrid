@@ -30,6 +30,9 @@ export default class HttpExceptionHandler extends ExceptionHandler {
    * response to the client
    */
   async handle(error: unknown, ctx: HttpContext) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'E_BAD_CSRF_TOKEN') {
+      return ctx.response.forbidden({ error: 'Invalid or missing CSRF token' })
+    }
     return super.handle(error, ctx)
   }
 

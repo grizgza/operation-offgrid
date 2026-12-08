@@ -1,3 +1,4 @@
+import { resolveServiceManager } from '#services/service_manager'
 import { DockerService } from '#services/docker_service';
 import { SystemService } from '#services/system_service'
 import { SystemUpdateService } from '#services/system_update_service'
@@ -32,7 +33,7 @@ export default class SystemController {
     async installService({ request, response }: HttpContext) {
         const payload = await request.validateUsing(installServiceValidator);
 
-        const result = await this.dockerService.createContainerPreflight(payload.service_name);
+        const result = await resolveServiceManager(this.dockerService).install(payload.service_name);
         if (result.success) {
             response.send({ success: true, message: result.message });
         } else {
@@ -42,7 +43,7 @@ export default class SystemController {
 
     async affectService({ request, response }: HttpContext) {
         const payload = await request.validateUsing(affectServiceValidator);
-        const result = await this.dockerService.affectContainer(payload.service_name, payload.action);
+        const result = await resolveServiceManager(this.dockerService).control(payload.service_name, payload.action);
         if (!result) {
             response.internalServerError({ error: 'Failed to affect service' });
             return;
@@ -152,7 +153,7 @@ export default class SystemController {
 
     async updateService({ request, response }: HttpContext) {
         const payload = await request.validateUsing(updateServiceValidator)
-        const result = await this.dockerService.updateContainer(
+        const result = await resolveServiceManager(this.dockerService).update(
             payload.service_name,
             payload.target_version
         )

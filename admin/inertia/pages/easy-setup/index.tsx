@@ -304,7 +304,7 @@ export default function EasySetupWizard(props: {
   ])
 
   // Get primary disk/filesystem info for storage projection
-  const storageInfo = getPrimaryDiskInfo(systemInfo?.disk, systemInfo?.fsSize)
+  const storageInfo = getPrimaryDiskInfo(systemInfo?.disk, systemInfo?.fsSize, systemInfo?.storagePath)
 
   const canProceedToNextStep = () => {
     if (!isOnline) return false // Must be online to proceed

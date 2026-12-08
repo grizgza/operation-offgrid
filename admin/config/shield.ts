@@ -16,8 +16,8 @@ const shieldConfig = defineConfig({
    * to learn more
    */
   csrf: {
-    enabled: false, // TODO: Enable CSRF protection
-    exceptRoutes: [],
+    enabled: true,
+    exceptRoutes: ['/__transmit/subscribe', '/__transmit/unsubscribe'],
     enableXsrfCookie: true,
     methods: ['POST', 'PUT', 'PATCH', 'DELETE'],
   },

@@ -1,3 +1,4 @@
+import { paths } from '#config/runtime'
 import { BaseStylesFile, MapLayer } from '../../types/maps.js'
 import {
   DownloadRemoteSuccessCallback,
@@ -47,11 +48,11 @@ interface IMapService {
 }
 
 export class MapService implements IMapService {
-  private readonly mapStoragePath = '/storage/maps'
+  private readonly mapStoragePath = paths.maps
   private readonly baseStylesFile = 'nomad-base-styles.json'
   private readonly basemapsAssetsDir = 'basemaps-assets'
   private readonly baseAssetsTarFile = 'base-assets.tar.gz'
-  private readonly baseDirPath = join(process.cwd(), this.mapStoragePath)
+  private readonly baseDirPath = this.mapStoragePath
   private baseAssetsExistCache: boolean | null = null
 
   async listRegions() {
@@ -89,7 +90,7 @@ export class MapService implements IMapService {
     }
 
     await extract({
-      cwd: join(process.cwd(), this.mapStoragePath),
+      cwd: this.mapStoragePath,
       file: tempTarPath,
       strip: 1,
     })
@@ -140,7 +141,7 @@ export class MapService implements IMapService {
       }
 
       downloadFilenames.push(filename)
-      const filepath = join(process.cwd(), this.mapStoragePath, 'pmtiles', filename)
+      const filepath = join(this.mapStoragePath, 'pmtiles', filename)
 
       await RunDownloadJob.dispatch({
         url: resource.url,
@@ -170,7 +171,7 @@ export class MapService implements IMapService {
       const parsed = CollectionManifestService.parseMapFilename(filename)
       if (!parsed) continue
 
-      const filepath = join(process.cwd(), this.mapStoragePath, 'pmtiles', filename)
+      const filepath = join(this.mapStoragePath, 'pmtiles', filename)
       const stats = await getFileStatsIfExists(filepath)
 
       try {
@@ -208,7 +209,7 @@ export class MapService implements IMapService {
       throw new Error('Could not determine filename from URL')
     }
 
-    const filepath = join(process.cwd(), this.mapStoragePath, 'pmtiles', filename)
+    const filepath = join(this.mapStoragePath, 'pmtiles', filename)
 
 
     // First, ensure base assets are present - regions depend on them
@@ -272,7 +273,7 @@ export class MapService implements IMapService {
       }
 
       const contentLength = response.headers['content-length']
-      const size = contentLength ? parseInt(contentLength, 10) : 0
+      const size = contentLength ? parseInt(String(contentLength), 10) : 0
 
       return { filename, size }
     } catch (error: any) {
@@ -566,8 +567,7 @@ export class MapService implements IMapService {
 
     const host = specifiedHostOrDefault();
     const withProtocol = `${protocol}://${host}`
-    const baseUrlPath =
-      process.env.NODE_ENV === 'production' ? childPath : urlJoin(this.mapStoragePath, childPath)
+    const baseUrlPath = childPath
 
     const baseUrl = new URL(baseUrlPath, withProtocol).toString()
     return baseUrl

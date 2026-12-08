@@ -1,24 +1,22 @@
-#!/bin/sh
+#!/usr/bin/env bash
+set -euo pipefail
 
-set -e
-
-echo "Starting entrypoint script..."
-
-# Ensure required storage directories exist (volume may be freshly mounted)
-mkdir -p /app/storage/logs /app/storage/kb_uploads
-
-# Run AdonisJS migrations
-echo "Running AdonisJS migrations..."
 node ace migration:run --force
-
-# Seed the database if needed
-echo "Seeding the database..."
 node ace db:seed
 
-# Start background workers for all queues
-echo "Starting background workers for all queues..."
 node ace queue:work --all &
+worker_pid=$!
+node bin/server.js &
+web_pid=$!
 
-# Start the AdonisJS application
-echo "Starting AdonisJS application..."
-exec node bin/server.js
+shutdown() {
+  trap '' TERM INT
+  kill -TERM "$web_pid" "$worker_pid" 2>/dev/null || true
+  wait "$web_pid" "$worker_pid" 2>/dev/null || true
+}
+
+trap 'shutdown; exit 0' TERM INT
+result=0
+wait -n "$web_pid" "$worker_pid" || result=$?
+shutdown
+exit "$result"

@@ -1,3 +1,4 @@
+import { paths } from '#config/runtime'
 import axios from 'axios'
 import vine from '@vinejs/vine'
 import logger from '@adonisjs/core/services/logger'
@@ -35,7 +36,7 @@ const VALIDATORS: Record<ManifestType, any> = {
 }
 
 export class CollectionManifestService {
-  private readonly mapStoragePath = '/storage/maps'
+  private readonly mapStoragePath = paths.maps
 
   // ---- Spec management ----
 
@@ -196,7 +197,7 @@ export class CollectionManifestService {
 
     // Reconcile ZIM files
     try {
-      const zimDir = join(process.cwd(), ZIM_STORAGE_PATH)
+      const zimDir = ZIM_STORAGE_PATH
       await ensureDirectoryExists(zimDir)
       const zimItems = await listDirectoryContents(zimDir)
       const zimFiles = zimItems.filter((f) => f.name.endsWith('.zim'))
@@ -259,7 +260,7 @@ export class CollectionManifestService {
 
     // Reconcile map files
     try {
-      const mapDir = join(process.cwd(), this.mapStoragePath, 'pmtiles')
+      const mapDir = join(this.mapStoragePath, 'pmtiles')
       await ensureDirectoryExists(mapDir)
       const mapItems = await listDirectoryContents(mapDir)
       const mapFiles = mapItems.filter((f) => f.name.endsWith('.pmtiles'))

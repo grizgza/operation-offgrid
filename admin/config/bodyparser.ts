@@ -1,3 +1,6 @@
+import { paths } from '#config/runtime'
+import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
 import { defineConfig } from '@adonisjs/core/bodyparser'
 
 const bodyParserConfig = defineConfig({
@@ -40,6 +43,7 @@ const bodyParserConfig = defineConfig({
      * operating system
      */
     autoProcess: true,
+    tmpFileName: () => join(paths.temp, randomUUID()),
     convertEmptyStringsToNull: true,
     processManually: [],
 

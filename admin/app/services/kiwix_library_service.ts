@@ -1,7 +1,6 @@
 import { XMLBuilder, XMLParser } from 'fast-xml-parser'
 import { readFile, writeFile, rename, readdir } from 'fs/promises'
 import { join } from 'path'
-import { Archive } from '@openzim/libzim'
 import { KIWIX_LIBRARY_XML_PATH, ZIM_STORAGE_PATH, ensureDirectoryExists, isValidZimFile } from '../utils/fs.js'
 import logger from '@adonisjs/core/services/logger'
 import { randomUUID } from 'node:crypto'
@@ -30,7 +29,7 @@ interface KiwixBook {
 
 export class KiwixLibraryService {
   getLibraryFilePath(): string {
-    return join(process.cwd(), KIWIX_LIBRARY_XML_PATH)
+    return KIWIX_LIBRARY_XML_PATH
   }
 
   containerLibraryPath(): string {
@@ -60,6 +59,7 @@ export class KiwixLibraryService {
         logger.warn(`[KiwixLibraryService] Skipping invalid/corrupted ZIM file: ${zimFilePath}`)
         return null
       }
+      const { Archive } = await import('@openzim/libzim')
       const archive = new Archive(zimFilePath)
 
       const getMeta = (key: string): string | undefined => {
@@ -188,7 +188,7 @@ export class KiwixLibraryService {
   }
 
   async rebuildFromDisk(opts?: { excludeFilenames?: string[] }): Promise<void> {
-    const dirPath = join(process.cwd(), ZIM_STORAGE_PATH)
+    const dirPath = ZIM_STORAGE_PATH
     await ensureDirectoryExists(dirPath)
 
     let entries: string[] = []
@@ -247,7 +247,7 @@ export class KiwixLibraryService {
       return
     }
 
-    const fullPath = join(process.cwd(), ZIM_STORAGE_PATH, zimFilename)
+    const fullPath = join(ZIM_STORAGE_PATH, zimFilename)
     const meta = await this._readZimMetadata(fullPath)
 
     if (meta === null) {

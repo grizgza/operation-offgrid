@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+import { paths } from '#config/runtime'
 import env from '#start/env'
 import app from '@adonisjs/core/services/app'
 import { defineConfig, targets } from '@adonisjs/core/logger'
@@ -13,12 +15,12 @@ const loggerConfig = defineConfig({
     app: {
       enabled: true,
       name: env.get('APP_NAME'),
-      level: env.get('NODE_ENV') === 'production' ? env.get('LOG_LEVEL') : 'debug', // default to 'debug' in non-production envs
+      level: env.get('NODE_ENV') === 'production' ? env.get('LOG_LEVEL', 'info') : 'debug', // default to 'debug' in non-production envs
       transport: {
         targets:
           targets()
             .pushIf(!app.inProduction, targets.pretty())
-            .pushIf(app.inProduction, targets.file({ destination: "/app/storage/logs/admin.log", mkdir: true }))
+            .pushIf(app.inProduction, targets.file({ destination: join(paths.logs, 'admin.log'), mkdir: true }))
             .toArray(),
       },
     },

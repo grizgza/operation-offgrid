@@ -106,7 +106,7 @@ export default function SettingsPage(props: {
       : `${uptimeMinutes}m`
 
   // Build storage display items - fall back to fsSize when disk array is empty
-  const storageItems = getAllDiskDisplayItems(info?.disk, info?.fsSize)
+  const storageItems = getAllDiskDisplayItems(info?.disk, info?.fsSize, info?.storagePath)
 
   return (
     <SettingsLayout>

@@ -1,14 +1,10 @@
-import env from '#start/env'
 import { defineConfig } from '@adonisjs/transmit'
-import { redis } from '@adonisjs/transmit/transports'
+import app from '@adonisjs/core/services/app'
+import { TransmitTransport } from '#services/transmit_transport'
 
 export default defineConfig({
   pingInterval: '30s',
-  transport: {
-    driver: redis({
-      host: env.get('REDIS_HOST'),
-      port: env.get('REDIS_PORT'),
-      keyPrefix: 'transmit:',
-    })
-  }
+  transport: app.getEnvironment() === 'web' || process.argv[2] === 'queue:work'
+    ? { driver: () => new TransmitTransport() }
+    : null,
 })

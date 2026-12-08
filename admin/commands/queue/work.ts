@@ -1,3 +1,5 @@
+import { QueueService } from '#services/queue_service'
+import { isDocker } from '#config/runtime'
 import { BaseCommand, flags } from '@adonisjs/core/ace'
 import type { CommandOptions } from '@adonisjs/core/types/ace'
 import { Worker } from 'bullmq'
@@ -28,22 +30,46 @@ export default class QueueWork extends BaseCommand {
     // Validate that either --queue or --all is provided
     if (!this.queue && !this.all) {
       this.logger.error('You must specify either --queue=<name> or --all')
-      process.exit(1)
+      process.exitCode = this.exitCode = 1
+      await this.app.terminate()
+      return
     }
 
     if (this.queue && this.all) {
       this.logger.error('Cannot specify both --queue and --all flags')
-      process.exit(1)
+      process.exitCode = this.exitCode = 1
+      await this.app.terminate()
+      return
     }
 
     const [jobHandlers, allQueues] = await this.loadJobHandlers()
 
-    // Determine which queues to process
-    const queuesToProcess = this.all ? Array.from(allQueues.values()) : [this.queue]
+    const queuesToProcess = this.all
+      ? (isDocker ? Array.from(allQueues.values()) : [RunDownloadJob.queue])
+      : [this.queue]
+    if (!isDocker && queuesToProcess.some((name) => name !== RunDownloadJob.queue)) {
+      this.logger.error('Only the downloads queue is supported in native mode')
+      process.exitCode = this.exitCode = 1
+      await this.app.terminate()
+      return
+    }
+
+    try {
+      if (await QueueService.ping() !== 'PONG') throw new Error('Redis did not return PONG')
+    } catch (error) {
+      this.logger.error(`Cannot start workers. Check the configured Redis server: ${String(error)}`)
+      process.exitCode = this.exitCode = 1
+      await this.app.terminate()
+      return
+    }
 
     this.logger.info(`Starting workers for queues: ${queuesToProcess.join(', ')}`)
 
     const workers: Worker[] = []
+    this.app.terminating(async () => {
+      this.logger.info('Closing workers and waiting for active jobs')
+      await Promise.all(workers.map((worker) => worker.close()))
+    })
 
     // Create a worker for each queue
     for (const queueName of queuesToProcess) {
@@ -96,29 +122,20 @@ export default class QueueWork extends BaseCommand {
       })
 
       workers.push(worker)
-      this.logger.info(`Worker started for queue: ${queueName}`)
     }
 
-    // Schedule nightly update checks (idempotent, will persist over restarts)
-    await CheckUpdateJob.scheduleNightly()
-    await CheckServiceUpdatesJob.scheduleNightly()
-
-    // Safety net: log unhandled rejections instead of crashing the worker process.
-    // Individual job errors are already caught by BullMQ; this catches anything that
-    // escapes (e.g. a fire-and-forget promise in a callback that rejects unexpectedly).
-    process.on('unhandledRejection', (reason) => {
-      this.logger.error(
-        `Unhandled promise rejection in worker process: ${reason instanceof Error ? reason.message : String(reason)}`
-      )
-    })
-
-    // Graceful shutdown for all workers
-    process.on('SIGTERM', async () => {
-      this.logger.info('SIGTERM received. Shutting down workers...')
-      await Promise.all(workers.map((worker) => worker.close()))
-      this.logger.info('All workers shut down gracefully.')
-      process.exit(0)
-    })
+    try {
+      await Promise.all(workers.map((worker) => worker.waitUntilReady()))
+      if (isDocker) {
+        await CheckUpdateJob.scheduleNightly()
+        await CheckServiceUpdatesJob.scheduleNightly()
+      }
+      this.logger.info(`Workers ready: ${queuesToProcess.join(', ')}`)
+    } catch (error) {
+      this.logger.error(`Cannot initialize workers: ${String(error)}`)
+      process.exitCode = this.exitCode = 1
+      await this.app.terminate()
+    }
   }
 
   private async loadJobHandlers(): Promise<[Map<string, any>, Map<string, string>]> {

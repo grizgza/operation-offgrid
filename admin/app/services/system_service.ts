@@ -1,3 +1,5 @@
+import { applicationRoot, isDocker, paths } from '#config/runtime'
+import { resolveServiceManager } from './service_manager.js'
 import Service from '#models/service'
 import { inject } from '@adonisjs/core'
 import { DockerService } from '#services/docker_service'
@@ -12,6 +14,7 @@ import {
 } from '../../types/system.js'
 import { SERVICE_NAMES } from '../../constants/service_names.js'
 import { readFileSync } from 'node:fs'
+import { statfs } from 'node:fs/promises'
 import path, { join } from 'node:path'
 import { getAllFilesystems, getFile } from '../utils/fs.js'
 import axios from 'axios'
@@ -24,7 +27,7 @@ import { invalidateAssistantNameCache } from '../../config/inertia.js'
 @inject()
 export class SystemService {
   private static appVersion: string | null = null
-  private static diskInfoFile = '/storage/nomad-disk-info.json'
+  private static diskInfoFile = path.join(paths.data, 'nomad-disk-info.json')
 
   constructor(private dockerService: DockerService) {}
 
@@ -207,7 +210,7 @@ export class SystemService {
   }
 
   async getServices({ installedOnly = true }: { installedOnly?: boolean }): Promise<ServiceSlim[]> {
-    const statuses = await this._syncContainersWithDatabase() // Sync and reuse the fetched status list
+    const statuses = isDocker ? await this._syncContainersWithDatabase() : [] // Sync and reuse the fetched status list
 
     const query = Service.query()
       .orderBy('display_order', 'asc')
@@ -227,6 +230,7 @@ export class SystemService {
         'available_update_version'
       )
       .where('is_dependency_service', false)
+    if (installedOnly && !isDocker) return []
     if (installedOnly) {
       query.where('installed', true)
     }
@@ -246,9 +250,9 @@ export class SystemService {
         friendly_name: service.friendly_name,
         description: service.description,
         icon: service.icon,
-        installed: service.installed,
-        installation_status: service.installation_status,
-        status: status ? status.status : 'unknown',
+        installed: isDocker && service.installed,
+        installation_status: isDocker ? service.installation_status : 'idle',
+        status: isDocker ? status?.status ?? 'unknown' : 'unsupported',
         ui_location: service.ui_location || '',
         powered_by: service.powered_by,
         display_order: service.display_order,
@@ -272,7 +276,7 @@ export class SystemService {
         return 'dev'
       }
 
-      const packageJson = readFileSync(join(process.cwd(), 'version.json'), 'utf-8')
+      const packageJson = readFileSync(join(applicationRoot, 'version.json'), 'utf-8')
       const packageData = JSON.parse(packageJson)
 
       const version = packageData.version || '0.0.0'
@@ -300,9 +304,19 @@ export class SystemService {
       let diskInfo: NomadDiskInfoRaw | undefined
       let disk: NomadDiskInfo[] = []
 
-      try {
+      if (!isDocker) {
+        const filesystem = await statfs(paths.data)
+        const totalSize = filesystem.blocks * filesystem.bsize
+        const totalUsed = (filesystem.blocks - filesystem.bfree) * filesystem.bsize
+        const percentUsed = totalSize ? (totalUsed / totalSize) * 100 : 0
+        disk = [{
+          name: 'N.O.M.A.D. data', model: '', vendor: '', rota: false, tran: '',
+          size: String(totalSize), totalUsed, totalSize, percentUsed,
+          filesystems: [{ fs: paths.data, mount: paths.data, used: totalUsed, size: totalSize, percentUsed }],
+        }]
+      } else try {
         const diskInfoRawString = await getFile(
-          path.join(process.cwd(), SystemService.diskInfoFile),
+          SystemService.diskInfoFile,
           'string'
         )
 
@@ -326,7 +340,7 @@ export class SystemService {
 
       // Query Docker API for host-level info (hostname, OS, GPU runtime)
       // si.osInfo() returns the container's info inside Docker, not the host's
-      try {
+      if (isDocker) try {
         const dockerInfo = await this.dockerService.docker.info()
 
         if (dockerInfo.Name) {
@@ -406,6 +420,7 @@ export class SystemService {
         mem,
         os,
         disk,
+        storagePath: paths.data,
         currentLoad,
         fsSize,
         uptime,
@@ -652,7 +667,7 @@ export class SystemService {
   private async _syncContainersWithDatabase(): Promise<{ service_name: string; status: string }[]> {
     try {
       const allServices = await Service.all()
-      const serviceStatusList = await this.dockerService.getServicesStatus()
+      const serviceStatusList = await resolveServiceManager(this.dockerService).status()
 
       for (const service of allServices) {
         const containerExists = serviceStatusList.find(

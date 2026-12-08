@@ -1,22 +1,51 @@
 import { Queue } from 'bullmq'
-import queueConfig from '#config/queue'
+import { Redis } from 'ioredis'
+import logger from '@adonisjs/core/services/logger'
+import { redisConnection } from '#config/queue'
 
 export class QueueService {
-  private queues: Map<string, Queue> = new Map()
+  private static connection?: Redis
+  private static queues = new Map<string, Queue>()
 
-  getQueue(name: string): Queue {
-    if (!this.queues.has(name)) {
-      const queue = new Queue(name, {
-        connection: queueConfig.connection,
+  private static redis() {
+    if (!this.connection || this.connection.status === 'end') {
+      const connection = new Redis({
+        ...redisConnection,
+        lazyConnect: true,
+        maxRetriesPerRequest: 1,
+        commandTimeout: 3000,
       })
-      this.queues.set(name, queue)
+      connection.on('error', (error) => {
+        logger.error({ err: error }, `Redis unavailable at ${redisConnection.host}:${redisConnection.port}. Check the configured Redis listener.`)
+      })
+      this.connection = connection
     }
-    return this.queues.get(name)!
+    return this.connection
   }
 
-  async close() {
-    for (const queue of this.queues.values()) {
-      await queue.close()
+  static async ping() {
+    return this.redis().ping()
+  }
+
+  getQueue(name: string): Queue {
+    const existing = QueueService.queues.get(name)
+    if (existing) return existing
+
+    const queue = new Queue(name, { connection: QueueService.redis() })
+    queue.on('error', (error) => logger.error({ err: error }, `Redis queue ${name} failed`))
+    QueueService.queues.set(name, queue)
+    return queue
+  }
+
+  static async close() {
+    const queues = [...this.queues.values()]
+    this.queues.clear()
+    const connection = this.connection
+    this.connection = undefined
+    try {
+      await Promise.all(queues.map((queue) => queue.close()))
+    } finally {
+      connection?.disconnect()
     }
   }
 }

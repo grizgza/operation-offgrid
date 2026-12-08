@@ -1,0 +1,82 @@
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { lstat, readFile, link, writeFile, unlink } from 'node:fs/promises'
+import { join } from 'node:path'
+import { initializeRuntimeDirectories, paths } from '#config/runtime'
+
+function derive(password: string, salt: string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scrypt(password, salt, 64, (error, key) => error ? reject(error) : resolve(key))
+  })
+}
+
+async function readPrivateFile(filename: string) {
+  const stat = await lstat(filename)
+  if (!stat.isFile() || (process.platform !== 'win32' && (stat.mode & 0o077) !== 0)) {
+    throw new Error(`Expected a private regular file (mode 600): ${filename}`)
+  }
+  return (await readFile(filename, 'utf8')).trim()
+}
+
+async function writeOnce(filename: string, value: string) {
+  const temporary = `${filename}.${randomBytes(12).toString('hex')}.tmp`
+  await writeFile(temporary, value + '\n', { flag: 'wx', mode: 0o600 })
+  try {
+    await link(temporary, filename)
+  } finally {
+    await unlink(temporary)
+  }
+}
+
+export async function loadAppKey(configured?: string) {
+  await initializeRuntimeDirectories()
+  const filename = join(paths.config, 'app-key')
+  try {
+    const existing = await readPrivateFile(filename)
+    if (existing.length < 32 || (configured && existing !== configured)) {
+      throw new Error('APP_KEY does not match the persisted key or is shorter than 32 characters')
+    }
+    return existing
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+  if (configured && (configured.length < 32 || configured === 'some_random_key')) {
+    throw new Error('APP_KEY must be at least 32 characters. Remove sample keys to generate one.')
+  }
+  try {
+    await writeOnce(filename, configured || randomBytes(32).toString('hex'))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+  }
+  return loadAppKey(configured)
+}
+
+export async function readAdministrator() {
+  try {
+    const value = await readPrivateFile(join(paths.config, 'administrator'))
+    if (!/^[a-f0-9]{64}:[a-f0-9]{128}$/.test(value)) {
+      throw new Error('Invalid administrator credential file')
+    }
+    return value
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  }
+}
+
+export async function createAdministrator(password: string) {
+  if (password.length < 12 || Buffer.byteLength(password) > 256) {
+    throw new Error('Use a password with at least 12 characters and at most 256 bytes.')
+  }
+  await initializeRuntimeDirectories()
+  const salt = randomBytes(32).toString('hex')
+  const hash = (await derive(password, salt)).toString('hex')
+  await writeOnce(join(paths.config, 'administrator'), `${salt}:${hash}`)
+}
+
+export async function verifyAdministrator(password: unknown) {
+  if (typeof password !== 'string' || Buffer.byteLength(password) > 256) return false
+  const credential = await readAdministrator()
+  if (!credential) return false
+  const [salt, expected] = credential.split(':')
+  return timingSafeEqual(await derive(password, salt), Buffer.from(expected, 'hex'))
+}

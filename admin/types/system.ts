@@ -11,6 +11,7 @@ export type SystemInformationResponse = {
   mem: Systeminformation.MemData
   os: Systeminformation.OsData
   disk: NomadDiskInfo[]
+  storagePath: string
   currentLoad: Systeminformation.CurrentLoadData
   fsSize: Systeminformation.FsSizeData[]
   uptime: Systeminformation.TimeData

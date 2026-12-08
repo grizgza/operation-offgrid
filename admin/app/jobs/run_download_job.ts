@@ -1,3 +1,4 @@
+import { isDocker } from '#config/runtime'
 import { Job, UnrecoverableError } from 'bullmq'
 import { RunDownloadJobParams, DownloadProgressData } from '../../types/downloads.js'
 import { QueueService } from '#services/queue_service'
@@ -34,7 +35,7 @@ export class RunDownloadJob {
     const queueService = new QueueService()
     const queue = queueService.getQueue(this.queue)
     const client = await queue.client
-    await client.set(this.cancelKey(jobId), '1', 'EX', 300) // 5 min TTL
+    await client.set(this.cancelKey(jobId), '1', { EX: 300 }) // 5 min TTL
   }
 
   async handle(job: Job) {
@@ -145,7 +146,7 @@ export class RunDownloadJob {
               await zimService.downloadRemoteSuccessCallback([url], true)
 
               // Only dispatch embedding job if AI Assistant (Ollama) is installed
-              const ollamaUrl = await dockerService.getServiceURL('nomad_ollama')
+              const ollamaUrl = isDocker && await dockerService.getServiceURL('nomad_ollama')
               if (ollamaUrl) {
                 try {
                   await EmbedFileJob.dispatch({

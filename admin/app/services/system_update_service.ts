@@ -1,3 +1,4 @@
+import { paths } from '#config/runtime'
 import logger from '@adonisjs/core/services/logger'
 import { readFileSync, existsSync } from 'fs'
 import { writeFile } from 'fs/promises'
@@ -12,7 +13,7 @@ interface UpdateStatus {
 }
 
 export class SystemUpdateService {
-  private static SHARED_DIR = '/app/update-shared'
+  private static SHARED_DIR = paths.updateShared
   private static REQUEST_FILE = join(SystemUpdateService.SHARED_DIR, 'update-request')
   private static STATUS_FILE = join(SystemUpdateService.SHARED_DIR, 'update-status')
   private static LOG_FILE = join(SystemUpdateService.SHARED_DIR, 'update-log')

@@ -1,3 +1,4 @@
+import { paths } from '#config/runtime'
 import logger from '@adonisjs/core/services/logger'
 import env from '#start/env'
 import axios from 'axios'
@@ -12,7 +13,7 @@ import type {
 } from '../../types/collections.js'
 import { NOMAD_API_DEFAULT_BASE_URL } from '../../constants/misc.js'
 
-const MAP_STORAGE_PATH = '/storage/maps'
+const MAP_STORAGE_PATH = paths.maps
 
 const ZIM_MIME_TYPES = ['application/x-zim', 'application/x-openzim', 'application/octet-stream']
 const PMTILES_MIME_TYPES = ['application/vnd.pmtiles', 'application/octet-stream']
@@ -150,8 +151,8 @@ export class CollectionUpdateService {
 
   private buildFilepath(update: ResourceUpdateInfo, filename: string): string {
     if (update.resource_type === 'zim') {
-      return join(process.cwd(), ZIM_STORAGE_PATH, filename)
+      return join(ZIM_STORAGE_PATH, filename)
     }
-    return join(process.cwd(), MAP_STORAGE_PATH, 'pmtiles', filename)
+    return join(MAP_STORAGE_PATH, 'pmtiles', filename)
   }
 }

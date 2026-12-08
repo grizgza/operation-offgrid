@@ -1,16 +1,13 @@
 import Service from '#models/service'
 import { BaseSeeder } from '@adonisjs/lucid/seeders'
 import { ModelAttributes } from '@adonisjs/lucid/types/model'
-import env from '#start/env'
+import { paths } from '#config/runtime'
 import { SERVICE_NAMES } from '../../constants/service_names.js'
 import { KIWIX_LIBRARY_CMD } from '../../constants/kiwix.js'
 
 export default class ServiceSeeder extends BaseSeeder {
   // Use environment variable with fallback to production default
-  private static NOMAD_STORAGE_ABS_PATH = env.get(
-    'NOMAD_STORAGE_PATH',
-    '/opt/project-nomad/storage'
-  )
+  private static NOMAD_STORAGE_ABS_PATH = paths.containerHostStorage
   private static DEFAULT_SERVICES: Omit<
     ModelAttributes<Service>,
     'created_at' | 'updated_at' | 'metadata' | 'id' | 'available_update_version' | 'update_checked_at'
