@@ -232,6 +232,9 @@ export default function SettingsPage(props: { system: { services: ServiceSlim[] 
 
     if (!record) return null
     if (record.ui_location === '/settings/kiwix') return <a href="/settings/kiwix">Manage Kiwix</a>
+    if (record.ui_location === '/settings/cyberchef' || record.ui_location === '/cyberchef') {
+      return <a href="/settings/cyberchef" className="underline">Manage CyberChef</a>
+    }
     if (record.status === 'unsupported') return <span>Unavailable in native mode</span>
     if (!record.installed) {
       return (
@@ -396,7 +399,7 @@ export default function SettingsPage(props: { system: { services: ServiceSlim[] 
                   title: 'Version',
                   render: (record) => {
                     if (!record.installed) return null
-                    const currentTag = extractTag(record.container_image)
+                    const currentTag = record.native_version ?? extractTag(record.container_image)
                     if (record.available_update_version) {
                       return (
                         <div className="flex items-center gap-1.5">

@@ -1,5 +1,6 @@
 import { middleware } from '#start/kernel'
 import NativeKiwixController from '#controllers/native_kiwix_controller'
+import NativeCyberChefController from '#controllers/native_cyberchef_controller'
 import db from '@adonisjs/lucid/services/db'
 import { QueueService } from '#services/queue_service'
 import AdminController from '#controllers/admin_controller'
@@ -33,6 +34,10 @@ router.post('/login', [AdminController, 'login'])
 router.get('/settings/kiwix', [NativeKiwixController, 'page'])
 router.get('/api/kiwix', [NativeKiwixController, 'info'])
 router.post('/api/kiwix', [NativeKiwixController, 'change'])
+router.get('/settings/cyberchef', [NativeCyberChefController, 'page'])
+router.post('/api/cyberchef', [NativeCyberChefController, 'change'])
+router.get('/cyberchef', [NativeCyberChefController, 'open'])
+router.get('/cyberchef/*', [NativeCyberChefController, 'asset'])
 router.get('/settings/access', [AdminController, 'access'])
 router.put('/api/settings/access', [AdminController, 'updateAccess'])
 router.post('/logout', [AdminController, 'logout'])

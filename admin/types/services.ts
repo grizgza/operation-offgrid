@@ -14,4 +14,4 @@ export type ServiceSlim = Pick<
   | 'display_order'
   | 'container_image'
   | 'available_update_version'
-> & { status?: string }
+> & { status?: string; native_version?: string }

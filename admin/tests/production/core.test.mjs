@@ -3,13 +3,14 @@ import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
-import { scryptSync } from 'node:crypto'
+import { createHash, scryptSync } from 'node:crypto'
 import { request as httpRequest } from 'node:http'
 import { join } from 'node:path'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import { brotliCompressSync, gzipSync, zstdCompressSync } from 'node:zlib'
 import Database from 'better-sqlite3'
+import JSZip from 'jszip'
 
 const root = await mkdtemp(join(tmpdir(), 'nomad-production-'))
 const dbPath = join(root, 'data', 'nomad.db')
@@ -337,6 +338,121 @@ test('production boot, authenticated dashboard, CSRF and native service isolatio
   })).status, 403)
 })
 
+test('CyberChef validates, installs and atomically updates offline archives', async () => {
+  const installRoot = join(root, 'data', 'cyberchef')
+  const bootstrap = `
+    import { NativeCyberChef } from './build/app/services/native_cyberchef.js'
+    const release = JSON.parse(process.env.TEST_CYBERCHEF_RELEASE)
+    const app = new NativeCyberChef(process.env.TEST_CYBERCHEF_ROOT, release)
+    try {
+      console.log(JSON.stringify(await app.install(process.env.TEST_CYBERCHEF_ZIP)))
+    } catch (error) {
+      console.error(error.message)
+      process.exitCode = 1
+    }`
+
+  async function fixture(name, version, optionalFiles) {
+    const zip = new JSZip()
+    zip.file(`CyberChef_v${version}.html`, '<!doctype html><title>CyberChef</title><script src="assets/main.js"></script><script>console.log("boot")</script>')
+    zip.file('assets/main.js', `console.log('${version}')`)
+    zip.file('assets/main.css', 'body { color: black; }')
+    zip.file('assets/local.woff2', Buffer.from('font fixture'))
+    zip.file('modules/Compression.js', '/* local operation fixture */')
+    optionalFiles?.(zip)
+    const bytes = await zip.generateAsync({ type: 'nodebuffer', platform: 'UNIX' })
+    const path = join(root, name + '.zip')
+    await writeFile(path, bytes)
+    return {
+      TEST_CYBERCHEF_ROOT: installRoot, TEST_CYBERCHEF_ZIP: path,
+      TEST_CYBERCHEF_RELEASE: JSON.stringify({ version, sha256: createHash('sha256').update(bytes).digest('hex') }),
+    }
+  }
+
+  const oldArchive = await fixture('chef-old', '10.0.0')
+  assert.equal((await request('/cyberchef', { auth: true })).headers.get('location'), '/settings/cyberchef')
+  const oldInstalled = run(['--input-type=module', '-e', bootstrap], oldArchive)
+  assert.equal(oldInstalled.status, 0, oldInstalled.stderr)
+  assert.equal(JSON.parse(oldInstalled.stdout).version, '10.0.0')
+  const old = JSON.parse(await readFile(join(installRoot, 'current.json'), 'utf8'))
+
+  for (const [name, modify, reason] of [
+    ['traversal', (zip) => zip.file('assets/../../escaped.js', ''), /Unsafe path/],
+    ['symlink', (zip) => zip.file('assets/link.js', '/tmp/outside', { unixPermissions: 0o120777 }), /Unsafe path or file type/],
+    ['incomplete', (zip) => zip.remove('assets/main.css'), /distribution is incomplete/],
+  ]) {
+    const bad = await fixture(name, '11.7.0', modify)
+    const result = run(['--input-type=module', '-e', bootstrap], bad)
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, reason)
+    assert.deepEqual(JSON.parse(await readFile(join(installRoot, 'current.json'), 'utf8')), old)
+  }
+  await assert.rejects(stat(join(root, 'escaped.js')), { code: 'ENOENT' })
+
+  const candidate = await fixture('chef-next', '11.7.0')
+  const installed = run(['--input-type=module', '-e', bootstrap], candidate)
+  assert.equal(installed.status, 0, installed.stderr)
+  assert.equal(JSON.parse(installed.stdout).version, '11.7.0')
+  assert.equal((await request(`/cyberchef/${old.directory}/CyberChef_v10.0.0.html`, { auth: true })).status, 404)
+})
+
+test('CyberChef serves authenticated local assets and requires verified installs and confirmed removal', async () => {
+  const options = { auth: true, remember: true }
+  const settings = await request('/settings/cyberchef', options)
+  assert.equal(settings.status, 200)
+  assert.match(await settings.text(), /11\.7\.0/)
+  const services = await (await request('/api/system/services', options)).json()
+  const chef = services.find((service) => service.service_name === 'nomad_cyberchef')
+  assert.equal(chef.native_version, '11.7.0')
+  assert.equal(chef.ui_location, '/cyberchef')
+
+  const launchPage = await request('/cyberchef', options)
+  assert.equal(launchPage.status, 302)
+  const path = launchPage.headers.get('location')
+  assert.match(path, /^\/cyberchef\/release-[A-Za-z0-9]{6}\/CyberChef_v11\.7\.0\.html$/)
+  const page = await request(path, options)
+  assert.equal(page.status, 200)
+  assert.match(page.headers.get('content-type'), /text\/html/)
+  assert.match(page.headers.get('content-security-policy'), /connect-src 'self'/)
+  const inlineHash = createHash('sha256').update('console.log("boot")').digest('base64')
+  assert.ok(page.headers.get('content-security-policy').includes(`'sha256-${inlineHash}'`))
+  assert.doesNotMatch(page.headers.get('content-security-policy'), /script-src[^;]*unsafe-inline/)
+  assert.equal(page.headers.get('cache-control'), 'private, no-store')
+
+  const directory = path.slice(0, path.lastIndexOf('/'))
+  for (const file of ['assets/main.js', 'assets/main.css', 'assets/local.woff2', 'modules/Compression.js', 'LICENSE.txt']) {
+    const publicResponse = await request(`${directory}/${file}`)
+    assert.equal(publicResponse.status, 302)
+    assert.equal(publicResponse.headers.get('location'), '/login')
+    assert.equal((await request(`${directory}/${file}`, options)).status, 200)
+  }
+  assert.equal((await request(`${directory}/assets%2Fmain.js`, options)).status, 404)
+  assert.equal((await request('/api/cyberchef', { method: 'POST' })).status, 401)
+  const form = new FormData()
+  form.set('action', 'import')
+  form.set('archive', new Blob([await readFile(join(root, 'chef-next.zip'))]), 'unverified.zip')
+  const csrf = { Origin: local, 'X-XSRF-TOKEN': cookies.get('XSRF-TOKEN') }
+  const beforeUpload = await readdir(join(root, 'tmp'))
+  const upload = await request('/api/cyberchef', { ...options, method: 'POST', headers: csrf, body: form })
+  assert.equal(upload.status, 400)
+  assert.match((await upload.json()).error, /SHA-256/)
+  assert.deepEqual(await readdir(join(root, 'tmp')), beforeUpload)
+  assert.equal((await request(path, options)).status, 200)
+
+  const remove = (confirmed, headers) => request('/api/cyberchef', {
+    ...options, method: 'POST', headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify({ action: 'remove', confirmed }),
+  })
+  assert.equal((await remove(true, { Origin: local })).status, 403)
+  assert.equal((await remove(true, { ...csrf, Origin: 'http://other.invalid' })).status, 403)
+  assert.equal((await remove(false, csrf)).status, 400)
+  const removed = await remove(true, csrf)
+  assert.equal(removed.status, 200)
+  assert.equal((await removed.json()).version, null)
+  assert.equal((await request(path, options)).status, 404)
+  const remaining = await (await request('/api/system/services', options)).json()
+  assert.ok(!remaining.some((service) => service.service_name === 'nomad_cyberchef'))
+})
+
 test('local map archives require authentication and stream validated byte ranges', async () => {
   const directory = join(root, 'data', 'maps', 'pmtiles')
   await mkdir(directory, { recursive: true })
@@ -646,11 +762,18 @@ test('access settings persist password rotation, confirmed LAN access and passwo
   const lanAddress = Object.values(networkInterfaces()).flat()
     .find((address) => address?.family === 'IPv4' && !address.internal)?.address
   const lanApi = lanAddress && `http://${lanAddress}:${webPort}/api/system/services`
+  const lanCyberChef = lanAddress && `http://${lanAddress}:${webPort}/settings/cyberchef`
   if (lanApi) assert.equal((await fetch(lanApi, { signal: AbortSignal.timeout(3000) })).status, 401)
+  if (lanCyberChef) {
+    const page = await fetch(lanCyberChef, { redirect: 'manual', signal: AbortSignal.timeout(3000) })
+    assert.equal(page.status, 302)
+    assert.equal(page.headers.get('location'), '/login')
+  }
   assert.equal((await saveAccess({ ...next, authEnabled: false })).status, 400)
   assert.equal((await saveAccess({ ...next, authEnabled: false, lanEnabled: false })).status, 400)
   assert.equal((await saveAccess({ ...next, authEnabled: false, confirmed: true })).status, 200)
   if (lanApi) assert.equal((await fetch(lanApi, { signal: AbortSignal.timeout(3000) })).status, 200)
+  if (lanCyberChef) assert.equal((await fetch(lanCyberChef, { signal: AbortSignal.timeout(3000) })).status, 200)
   assert.equal((await request('/api/system/services')).status, 200)
 
   await stop(web)
@@ -665,6 +788,7 @@ test('access settings persist password rotation, confirmed LAN access and passwo
   assert.equal(next.lanEnabled, false)
   assert.equal(next.activeLan, true)
   if (lanApi) assert.equal((await fetch(lanApi, { signal: AbortSignal.timeout(3000) })).status, 403)
+  if (lanCyberChef) assert.equal((await fetch(lanCyberChef, { signal: AbortSignal.timeout(3000) })).status, 403)
   assert.equal(JSON.parse(await readFile(join(root, 'config', 'administrator'), 'utf8')).passwordHash, null)
   await stop(web)
   web = launch(process.execPath, ['build/bin/server.js'], { HOST: '0.0.0.0', NOMAD_ALLOW_LAN: 'true' })

@@ -77,3 +77,7 @@ The native Termux Kiwix adapter, Command Center controls, persistent ZIM integra
 ## Milestone 3B physical verification
 
 The phone built and ran `e0d9b37` in the existing Termux profile using the existing Android dependencies. Legacy and v4 Florence maps rendered online and offline on Android. Kiwix continued serving local content, map and ZIM checksums matched across restarts, and SQLite integrity passed. Direct Mac Wi-Fi rendering, authentication, explicit passwordless LAN and a restart back to loopback each passed. The [physical verification report](ANDROID_VERIFICATION_REPORT.md#milestone-3b-physical-android-verification) records the final access policy and device measurements.
+
+## Milestone 3C macOS verification
+
+The Command Center installs and serves the verified static CyberChef 11.7.0 release. Both the GitHub download and offline ZIP import passed on macOS. Chrome completed Base64, URL and hexadecimal conversions, SHA-256, JSON formatting, gzip compression and decompression, and a multi-operation recipe with external requests blocked. [CyberChef installation and offline use](NATIVE_CYBERCHEF.md)

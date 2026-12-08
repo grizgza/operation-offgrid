@@ -1,5 +1,6 @@
 import { applicationRoot, isDocker, paths } from '#config/runtime'
 import { resolveServiceManager } from './service_manager.js'
+import { cyberChefRelease, nativeCyberChef } from '#services/native_cyberchef'
 import Service from '#models/service'
 import { inject } from '@adonisjs/core'
 import { DockerService } from '#services/docker_service'
@@ -243,7 +244,9 @@ export class SystemService {
 
     for (const service of services) {
       const status = statuses.find((s) => s.service_name === service.service_name)
-      const nativeInstalled = status?.status === 'running' || status?.status === 'stopped'
+      const isNativeCyberChef = !isDocker && service.service_name === SERVICE_NAMES.CYBERCHEF
+      const cyberChefVersion = isNativeCyberChef ? nativeCyberChef.installation()?.version : undefined
+      const nativeInstalled = Boolean(cyberChefVersion) || status?.status === 'running' || status?.status === 'stopped'
       if (!isDocker && installedOnly && !nativeInstalled) continue
       toReturn.push({
         id: service.id,
@@ -253,12 +256,17 @@ export class SystemService {
         icon: service.icon,
         installed: isDocker ? service.installed : nativeInstalled,
         installation_status: isDocker ? service.installation_status : 'idle',
-        status: status?.status ?? (isDocker ? 'unknown' : 'unsupported'),
-        ui_location: !isDocker && status ? '/settings/kiwix' : service.ui_location || '',
+        status: isNativeCyberChef ? (cyberChefVersion ? 'ready' : 'not-installed')
+          : status?.status ?? (isDocker ? 'unknown' : 'unsupported'),
+        ui_location: isNativeCyberChef ? (cyberChefVersion ? '/cyberchef' : '/settings/cyberchef')
+          : !isDocker && status ? '/settings/kiwix' : service.ui_location || '',
         powered_by: service.powered_by,
         display_order: service.display_order,
         container_image: service.container_image,
-        available_update_version: service.available_update_version,
+        native_version: cyberChefVersion,
+        available_update_version: isNativeCyberChef
+          ? (cyberChefVersion && isNewerVersion(cyberChefRelease.version, cyberChefVersion) ? cyberChefRelease.version : null)
+          : service.available_update_version,
       })
     }
 
