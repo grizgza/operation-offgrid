@@ -123,6 +123,84 @@ before(async () => {
   await stat('build/bin/server.js')
 })
 
+const credentialBootstrap = `
+  const { default: fs } = await import('node:fs')
+  const { syncBuiltinESMExports } = await import('node:module')
+  const denyLink = () => { throw Object.assign(new Error('hard links prohibited'), { code: 'EACCES' }) }
+  fs.link = fs.linkSync = fs.promises.link = denyLink
+  const rename = fs.renameSync
+  fs.renameSync = (from, to) => {
+    if (from.endsWith('.pending')) {
+      if (process.env.TEST_INTERRUPT) process.kill(process.pid, 'SIGKILL')
+      if (process.env.TEST_HOLD) {
+        fs.writeSync(1, 'publishing')
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 700)
+      }
+    }
+    rename(from, to)
+  }
+  syncBuiltinESMExports()
+  const { loadAppKey, createAdministrator, verifyAdministrator } =
+    await import('./build/app/services/local_credentials.js')
+  try {
+    await loadAppKey(process.env.TEST_CONFIGURED)
+    if (process.env.TEST_ADMIN) {
+      await createAdministrator(process.env.TEST_ADMIN)
+      if (!(await verifyAdministrator(process.env.TEST_ADMIN))) process.exit(2)
+    }
+  } catch (error) {
+    if (error.code === 'EEXIST' || error.message.includes('persisted key')) process.exit(3)
+    throw error
+  }
+`
+
+const credentialArgs = ['--input-type=module', '-e', credentialBootstrap]
+
+test('credential initialization works without hard links and serializes independent writers', async () => {
+  const config = join(root, 'concurrent-config')
+  const firstKey = 'a'.repeat(64)
+  const writers = {
+    NOMAD_CONFIG_PATH: config,
+    TEST_ADMIN: 'isolated test password',
+  }
+  const first = launch(process.execPath, credentialArgs, {
+    ...writers, TEST_CONFIGURED: firstKey, TEST_HOLD: '1',
+  })
+  await awaitCondition(() => first.output().includes('publishing'), first.output)
+  const second = launch(process.execPath, credentialArgs, {
+    ...writers, TEST_CONFIGURED: 'b'.repeat(64),
+  })
+  assert.equal((await first.exit).code, 0, first.output())
+  assert.equal((await second.exit).code, 3, second.output())
+  const keyfile = join(config, 'app-key')
+  const administrator = join(config, 'administrator')
+  const original = await readFile(administrator, 'utf8')
+  assert.equal((await readFile(keyfile, 'utf8')).trim(), firstKey)
+  assert.equal(run(credentialArgs, {
+    ...writers, TEST_CONFIGURED: firstKey, TEST_ADMIN: 'different test password',
+  }).status, 3)
+  assert.equal(await readFile(administrator, 'utf8'), original)
+  for (const filename of [keyfile, administrator, join(config, 'credential-lock.sqlite')]) {
+    assert.equal((await stat(filename)).mode & 0o777, 0o600)
+  }
+})
+
+test('a process interrupted before credential publication can be retried safely', async () => {
+  const config = join(root, 'interrupted-config')
+  const interrupted = run(credentialArgs, {
+    NOMAD_CONFIG_PATH: config, TEST_CONFIGURED: 'c'.repeat(64), TEST_INTERRUPT: '1',
+  })
+  assert.equal(interrupted.signal, 'SIGKILL')
+  const keyfile = join(config, 'app-key')
+  await assert.rejects(stat(keyfile), { code: 'ENOENT' })
+  await stat(keyfile + '.pending')
+  const nextKey = 'd'.repeat(64)
+  const retried = run(credentialArgs, { NOMAD_CONFIG_PATH: config, TEST_CONFIGURED: nextKey })
+  assert.equal(retried.status, 0, retried.stderr)
+  assert.equal((await readFile(keyfile, 'utf8')).trim(), nextKey)
+  await assert.rejects(stat(keyfile + '.pending'), { code: 'ENOENT' })
+})
+
 test('migrations and seeding exit successfully with Redis offline and preserve the database', () => {
   for (const args of [
     ['build/ace.js', 'migration:run', '--force'],

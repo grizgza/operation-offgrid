@@ -69,3 +69,5 @@ An ARM64 phone is available over USB ADB. Android OS and ABI were identified thr
 ## Compiler follow-up
 
 The original Android build failed during Ace bootstrap because the inherited ts-node configuration enabled SWC and npm did not publish an Android ARM64 binding matching SWC 1.16.30. Ace now uses TypeScript through ts-node-maintained on all hosts, and Assembler continues to emit compiled JavaScript with TypeScript. The local preflight checks AdonisJS legacy decorator metadata. The frontend still needs working Android builds of esbuild, Rollup, Lightning CSS and Tailwind Oxide, and SQLite still needs its native addon. See the [verification report](ANDROID_VERIFICATION_REPORT.md) for physical results.
+
+The `8738e9e` production build passed on physical ARM64 Android. Credential initialization then hit a denied hard-link operation in Termux-private storage. Both credential types now use a SQLite writer reservation and same-directory atomic rename. Verify first-run initialization and restart with the existing private data profile before treating the runtime as verified. See the [physical report](ANDROID_VERIFICATION_REPORT.md).

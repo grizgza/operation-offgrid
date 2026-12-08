@@ -58,3 +58,5 @@ ADB enumerated no Android devices. Native Termux compilation, physical LAN acces
 An authorized Motorola Moto G Power (2026), Android 16 and ARM64, was discovered over USB ADB. The committed source archive was transferred and its checksum matched on the device. Installation from the Termux app context and production acceptance checks are pending. See the [Android verification report](ANDROID_VERIFICATION_REPORT.md).
 
 The first physical install confirmed Node.js 24.23.0 after a full Termux package upgrade and revealed a missing Android ARM64 SWC artifact during Ace bootstrap. The loader now uses TypeScript on every host, with a runtime decorator metadata preflight. The corrected build and all eight tests passed on macOS. Physical acceptance awaits the corrected Termux run.
+
+The `8738e9e` production build passed on physical ARM64 Android. An `EACCES` hard-link failure then blocked initialization. The credential fix is ready for a repeat run using the existing data profile. Milestone 2B remains open.

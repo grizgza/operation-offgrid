@@ -1,5 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
-import { lstat, readFile, link, writeFile, unlink } from 'node:fs/promises'
+import { closeSync, fsyncSync, lstatSync, openSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { lstat, readFile } from 'node:fs/promises'
+import Database from 'better-sqlite3'
 import { join } from 'node:path'
 import { initializeRuntimeDirectories, paths } from '#config/runtime'
 
@@ -17,13 +19,48 @@ async function readPrivateFile(filename: string) {
   return (await readFile(filename, 'utf8')).trim()
 }
 
-async function writeOnce(filename: string, value: string) {
-  const temporary = `${filename}.${randomBytes(12).toString('hex')}.tmp`
-  await writeFile(temporary, value + '\n', { flag: 'wx', mode: 0o600 })
+function createPrivateFile(filename: string) {
+  return openSync(filename, 'wx', 0o600)
+}
+
+function writeOnce(filename: string, value: string) {
+  const lockPath = join(paths.config, 'credential-lock.sqlite')
   try {
-    await link(temporary, filename)
+    closeSync(createPrivateFile(lockPath))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+  }
+  const lockFile = lstatSync(lockPath)
+  if (!lockFile.isFile() || (process.platform !== 'win32' && (lockFile.mode & 0o077) !== 0)) {
+    throw new Error(`Expected a private regular file (mode 600): ${lockPath}`)
+  }
+
+  // SQLite releases the writer reservation on process exit. Keep this short
+  // section synchronous so another caller in this process cannot block it.
+  const lock = new Database(lockPath, { fileMustExist: true, timeout: 5000 })
+  try {
+    lock.transaction(() => {
+      if (lstatSync(filename, { throwIfNoEntry: false })) {
+        throw Object.assign(new Error(`Credential already exists: ${filename}`), { code: 'EEXIST' })
+      }
+      const temporary = `${filename}.pending`
+      // Only the reservation holder may discard a previous interrupted write.
+      rmSync(temporary, { force: true })
+      const fd = createPrivateFile(temporary)
+      try {
+        try {
+          writeFileSync(fd, value + '\n')
+          fsyncSync(fd)
+        } finally {
+          closeSync(fd)
+        }
+        renameSync(temporary, filename)
+      } finally {
+        rmSync(temporary, { force: true })
+      }
+    }).immediate()
   } finally {
-    await unlink(temporary)
+    lock.close()
   }
 }
 
@@ -43,7 +80,7 @@ export async function loadAppKey(configured?: string) {
     throw new Error('APP_KEY must be at least 32 characters. Remove sample keys to generate one.')
   }
   try {
-    await writeOnce(filename, configured || randomBytes(32).toString('hex'))
+    writeOnce(filename, configured || randomBytes(32).toString('hex'))
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
   }
@@ -70,7 +107,7 @@ export async function createAdministrator(password: string) {
   await initializeRuntimeDirectories()
   const salt = randomBytes(32).toString('hex')
   const hash = (await derive(password, salt)).toString('hex')
-  await writeOnce(join(paths.config, 'administrator'), `${salt}:${hash}`)
+  writeOnce(join(paths.config, 'administrator'), `${salt}:${hash}`)
 }
 
 export async function verifyAdministrator(password: unknown) {
