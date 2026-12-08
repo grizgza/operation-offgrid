@@ -2,6 +2,10 @@
 
 Audit date: 2026-12-08. Fork baseline: `d64f511`. Scope: Milestone 1. Implementation begins after approval.
 
+## Execution status update — 2026-12-08
+
+Milestones 2 and 3B are physically verified as recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md) and [ANDROID_VERIFICATION_REPORT.md](ANDROID_VERIFICATION_REPORT.md). Milestone 3C's offline CyberChef implementation (`fb33f38`) and standalone browser restart controls (`7f9b032`) were deployed and verified on the Moto G Power (2026), Android 16, ARM64. CyberChef's official ZIP import, offline operations, failed-update recovery, version persistence after browser restart, and Mac LAN access passed. The final authorized device policy is LAN enabled with authentication disabled. Milestone 4 has not started.
+
 ## Current architecture
 
 - The root npm manifest holds release metadata and a placeholder test. The application lives in `admin/`: AdonisJS boots the HTTP server and Ace CLI, Lucid/Knex read SQLite via better-sqlite3, and Inertia renders the React/Vite UI. Transmit provides server-sent events for progress. Routes cover setup, health, downloads, ZIM, maps, chat, knowledge base, services and settings.

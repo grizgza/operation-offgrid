@@ -25,9 +25,14 @@ settings. Browser asset and operation requests are restricted to the origin
 serving CyberChef, with local blob and data resources supported. Operations
 that require external network services are unavailable in this integration.
 
-The Linux and Android runtime uses the same static distribution. The
-installation and recipe checks for this milestone were performed on macOS.
-Physical Android CyberChef deployment is pending.
+The Linux and Android runtime uses the same static distribution. On a Moto G
+Power (2026), Android 16, ARM64, the official release download and verified ZIP
+import both completed; the app operated in Android Chrome with Wi-Fi and mobile
+data disabled. Base64, URL, hexadecimal, SHA-256, JSON formatting, Gzip/Gunzip,
+and a multi-operation recipe were exercised offline. An invalid archive was
+rejected while version 11.7.0 remained installed. The installation was still
+detected after a browser-initiated service restart. The Mac opened the manager
+over the phone's LAN address. See the [Android verification report](ANDROID_VERIFICATION_REPORT.md#milestone-3c-cyberchef-android-verification).
 
 CyberChef is Crown Copyright and licensed under Apache 2.0. The installation
 includes the upstream license and the third-party notices distributed in the

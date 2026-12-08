@@ -121,4 +121,23 @@ The two physical screenshots were captured with the radio indicators and the And
 | Allocated storage | Source checkout including the production build 23,663 KiB, reused dependency tree 734,900 KiB, profile 87,002 KiB. Maps used 44,689 KiB of the profile, including 22,908 KiB of PMTiles archives. |
 | Device capacity | 7,842,348 KiB physical RAM and 80,191,992 KiB free filesystem blocks at measurement. |
 
-Physical verification required no application source fixes. Milestone 3C was not started.
+The Milestone 3B physical run required no application source fixes. Milestone 3C and browser restart controls were deployed in the source archive for `7f9b032`, with Android dependencies reused.
+
+## Milestone 3C CyberChef Android verification
+
+Verified December 8, 2026 on the USB-connected Moto G Power (2026), Android 16, ARM64, running the deployed `7f9b032` source and the existing Termux profile. The app continued to use `NOMAD_HOME=/data/data/com.termux/files/home/nomad-m2b` and the pre-existing absent `NOMAD_ENV_FILE=.../nomad-m2b/verification.env`; neither path was changed.
+
+| Check | Result |
+| --- | --- |
+| Official download and integrity | CyberChef 11.7.0 downloaded from the official GitHub release; SHA-256 matched the pinned `8860c4ee…b3a7acd`. |
+| Offline ZIP import | With Wi-Fi and mobile data disabled and Android reporting no default network, imported the same verified ZIP from Downloads. The static app opened locally in Android Chrome. |
+| Version and failed update recovery | Command Center reported installed version 11.7.0 before and after importing an invalid ZIP. The invalid archive was rejected with a SHA-256 mismatch and the existing installation stayed available. |
+| Offline operations | Android Chrome executed Base64 encode/decode, URL encode/decode, hexadecimal encode/decode, SHA-256 (`Hello world` → `64ec88ca00b268e5ba1a35678a1b5316d212f4f366b2477232534a8aeca37f3c`), JSON formatting, and a Gzip→Gunzip round-trip. A two-operation `To Hex`→`To Base64` recipe executed in the editor. |
+| Persistence | Initiated a browser-based N.O.M.A.D. restart from Android Chrome. After reconnection, Settings → CyberChef still reported version 11.7.0. |
+| LAN and access policy | Restored Wi-Fi and mobile data. The Mac Chrome session opened Command Center and the CyberChef manager at `192.168.50.54:8080`; the manager showed version 11.7.0. The final saved access configuration remained LAN enabled and authentication disabled, as explicitly authorized for this test device. |
+| Local server model | CyberChef opened at the Command Center's `/cyberchef/` path, served by the existing web application. It required no additional persistent server process. |
+| Radio restoration | Wi-Fi was enabled, WLAN address returned to `192.168.50.54/24`, mobile data setting was `1`, and airplane mode was `0`. |
+
+The earlier deployment verification records the preserved database integrity, Kiwix content, PMTiles archives and base assets. Automated coverage for install validation, local serving and access policies is recorded in the production test suite. This CyberChef run required no source fix. Browser restart functionality is accepted as complete by the operator; this continuation used one restart to check CyberChef persistence. Milestone 4 has not started.
+
+The macOS production build and typecheck passed after this verification, as did all four unit tests. The complete production integration suite could not finish on this host: `npm run test:production` failed because `redis-server` is not installed (`command -v redis-server` returned no path). The first Redis-dependent test timed out waiting for the server, and later connection failures cascaded from that startup failure. Five Redis-independent production checks passed before the failure. No source changes were needed for the physical CyberChef checks.

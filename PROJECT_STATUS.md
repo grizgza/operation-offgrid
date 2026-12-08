@@ -81,3 +81,7 @@ The phone built and ran `e0d9b37` in the existing Termux profile using the exist
 ## Milestone 3C macOS verification
 
 The Command Center installs and serves the verified static CyberChef 11.7.0 release. Both the GitHub download and offline ZIP import passed on macOS. Chrome completed Base64, URL and hexadecimal conversions, SHA-256, JSON formatting, gzip compression and decompression, and a multi-operation recipe with external requests blocked. [CyberChef installation and offline use](NATIVE_CYBERCHEF.md)
+
+## Browser restart and Milestone 3C Android verification
+
+Browser-based restart controls from `7f9b032` were exercised on the phone and Mac; the operator accepted restart verification as complete. CyberChef 11.7.0 passed Android official download, offline ZIP import, local Chrome operation, invalid-update recovery and version detection after restart. Offline operations and final Mac LAN access are recorded in the [physical verification report](ANDROID_VERIFICATION_REPORT.md#milestone-3c-cyberchef-android-verification). The final saved device policy is LAN enabled with authentication disabled, explicitly authorized for this test device. The previous runtime profile, database, Kiwix content, maps and base assets were preserved. Milestone 4 has not started.
