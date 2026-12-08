@@ -31,11 +31,11 @@ export NOMAD_LOG_PATH=${NOMAD_LOG_PATH:-"$NOMAD_STORAGE_PATH/logs"}
 export NOMAD_CONFIG_PATH=${NOMAD_CONFIG_PATH:-"$NOMAD_HOME/config"}
 export REDIS_HOST=${REDIS_HOST:-127.0.0.1} REDIS_PORT=${REDIS_PORT:-6379}
 export PORT=${PORT:-8080}
-if [[ ${NOMAD_ALLOW_LAN:-false} != true ]]; then
-  export HOST=127.0.0.1
-else
-  export HOST=${HOST:-127.0.0.1}
-fi
+# The persisted Command Center access settings are authoritative. The server
+# resolves its bind address from that profile before opening its socket. Environment
+# variables provide a migration fallback only when no saved preference exists.
+export HOST=${HOST:-127.0.0.1}
+export NOMAD_ALLOW_LAN
 
 run_dir="$NOMAD_HOME/run/core"
 mkdir -p "$run_dir" "$NOMAD_LOG_PATH" "$NOMAD_HOME/redis"

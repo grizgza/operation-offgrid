@@ -37,7 +37,7 @@ Configuration can be supplied through exported variables. Use absolute paths for
 
 | Setting | Default or behavior |
 | --- | --- |
-| `HOST` / `PORT` | `127.0.0.1` / `8080`. Choose LAN access in Settings to bind beyond loopback after restart. Existing explicit `NOMAD_ALLOW_LAN` and `HOST` settings remain the fallback until a LAN preference is saved. Unauthenticated LAN requires confirmation in Settings. |
+| `HOST` / `PORT` | `127.0.0.1` / `8080`. After restart, a saved LAN preference selects `0.0.0.0` when enabled or `127.0.0.1` when disabled. Until a preference is saved, `HOST` selects the address and a non-loopback address requires `NOMAD_ALLOW_LAN=true`. Unauthenticated LAN requires confirmation in Settings. |
 | `REDIS_HOST` / `REDIS_PORT` | `127.0.0.1` / `6379`. Set the worker and web server to the same endpoint. |
 | `NOMAD_HOME` | `~/nomad` on Termux, `~/.nomad` on desktop. |
 | `NOMAD_STORAGE_PATH` / `DB_FILENAME` | `$NOMAD_HOME/data` / `$NOMAD_STORAGE_PATH/nomad.db`. Maps, ZIMs and knowledge base uploads follow the data directory. |

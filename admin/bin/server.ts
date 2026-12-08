@@ -10,7 +10,7 @@
 */
 
 import 'reflect-metadata'
-import { createServer } from 'node:http'
+import { createServer, type Server } from 'node:http'
 import type { Socket } from 'node:net'
 import { Ignitor, prettyPrintError } from '@adonisjs/core'
 
@@ -32,6 +32,7 @@ const IMPORTER = (filePath: string) => {
 }
 
 const sockets = new Set<Socket>()
+let registerListener: ((server: Server) => void) | undefined
 let shutdownTimer: NodeJS.Timeout | undefined
 
 new Ignitor(APP_ROOT, { importer: IMPORTER })
@@ -39,7 +40,8 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
     app.booting(async () => {
       const { default: env } = await import('#start/env')
       const { readAccessSettings } = await import('#services/local_credentials')
-      const { listenerHost } = await import('#services/access_network')
+      const { listenerHost, trackHttpListener } = await import('#services/access_network')
+      registerListener = trackHttpListener
       const settings = await readAccessSettings()
       const host = listenerHost(settings.lanEnabled, settings.authEnabled, settings.unauthenticatedLanConfirmed)
       const port = env.get('PORT', 8080)
@@ -73,6 +75,7 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
   .httpServer()
   .start((handler) => {
     const server = createServer(handler)
+    registerListener?.(server)
     server.on('connection', (socket) => {
       sockets.add(socket)
       socket.once('close', () => sockets.delete(socket))

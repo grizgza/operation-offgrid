@@ -1,12 +1,24 @@
-import { isIP } from 'node:net'
+import type { Server } from 'node:http'
+import { BlockList, isIP } from 'node:net'
 import env from '#start/env'
 
+const loopback = new BlockList()
+loopback.addSubnet('127.0.0.0', 8, 'ipv4')
+loopback.addAddress('::1', 'ipv6')
+let listener: Server | undefined
+
 export function isLoopbackHost(host: string) {
-  return ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(host)
+  return host.toLowerCase() === 'localhost' || isLocalPeer(unbracket(host))
 }
 
 export function isLocalPeer(address?: string) {
-  return Boolean(address && (address === '::1' || address.startsWith('127.') || address.startsWith('::ffff:127.')))
+  if (!address) return false
+  const family = isIP(address)
+  return family !== 0 && loopback.check(address, family === 4 ? 'ipv4' : 'ipv6')
+}
+
+function unbracket(host: string) {
+  return host.replace(/^\[|\]$/g, '')
 }
 
 export function configuredLan(saved: boolean | null) {
@@ -18,18 +30,22 @@ export function listenerHost(saved: boolean | null, authEnabled: boolean, confir
   if (saved === null && !isLoopbackHost(host) && !env.get('NOMAD_ALLOW_LAN', false)) {
     throw new Error('Non-loopback binding requires NOMAD_ALLOW_LAN=true or explicit LAN access in Settings.')
   }
-  if (!configuredLan(saved)) return isLoopbackHost(host) ? host : '127.0.0.1'
-  if (!authEnabled && !confirmed) {
+  if (configuredLan(saved) && !authEnabled && !confirmed) {
     throw new Error('Confirm unauthenticated LAN access in Settings before binding to the network.')
   }
-  return isLoopbackHost(host) ? '0.0.0.0' : host
+  if (saved !== null) return saved ? '0.0.0.0' : '127.0.0.1'
+  return host.toLowerCase() === 'localhost' ? '127.0.0.1' : unbracket(host)
+}
+
+export function trackHttpListener(server: Server) {
+  listener = server
 }
 
 export function boundToLan() {
-  return !isLoopbackHost(process.env.HOST ?? '127.0.0.1')
+  const address = listener?.address()
+  return Boolean(address && typeof address !== 'string' && !isLocalPeer(address.address))
 }
 
 export function validLanHost(hostname: string) {
-  const address = hostname.replace(/^\[|\]$/g, '')
-  return isIP(address) !== 0 || hostname === process.env.HOST
+  return isIP(unbracket(hostname)) !== 0 || hostname === process.env.HOST
 }

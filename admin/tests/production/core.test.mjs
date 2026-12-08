@@ -247,6 +247,28 @@ test('non-loopback listener rejects implicit opt-in and unconfirmed passwordless
   }
 })
 
+test('active LAN state follows the bound socket, including a listener before it binds', () => {
+  const result = run(['--input-type=module', '-e', `
+    import assert from 'node:assert/strict'
+    import { once } from 'node:events'
+    import { createServer } from 'node:http'
+    import { boundToLan, trackHttpListener } from './build/app/services/access_network.js'
+
+    const server = createServer()
+    trackHttpListener(server)
+    assert.equal(boundToLan(), false)
+    for (const [address, expected] of [['127.0.0.1', false], ['0.0.0.0', true]]) {
+      server.listen(0, address)
+      await once(server, 'listening')
+      assert.equal(boundToLan(), expected)
+      server.close()
+      await once(server, 'close')
+      assert.equal(boundToLan(), false)
+    }
+  `], { HOST: '0.0.0.0' })
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+})
+
 test('production boot, authenticated dashboard, CSRF and native service isolation', async () => {
   redis = launch('redis-server', ['--bind', '127.0.0.1', '--port', String(redisPort), '--save', '', '--appendonly', 'no'])
   await awaitCondition(() => redis.output().includes('Ready to accept connections'), redis.output)
@@ -434,7 +456,7 @@ test('access settings persist password rotation, confirmed LAN access and passwo
   assert.equal(next.activeLan, false)
 
   await stop(web)
-  web = launch(process.execPath, ['build/bin/server.js'])
+  web = launch(process.execPath, ['build/bin/server.js'], { HOST: '192.0.2.1', NOMAD_ALLOW_LAN: 'false' })
   await awaitCondition(async () => (await request('/api/health')).ok, web.output)
   next = await accessPage()
   assert.equal(next.activeLan, true)
@@ -456,13 +478,21 @@ test('access settings persist password rotation, confirmed LAN access and passwo
   assert.equal(next.authEnabled, false)
   assert.equal(next.hasPassword, true)
   assert.equal((await saveAccess({ ...next, lanEnabled: false, password: null })).status, 200)
+  next = await accessPage()
+  assert.equal(next.lanEnabled, false)
+  assert.equal(next.activeLan, true)
   if (lanApi) assert.equal((await fetch(lanApi, { signal: AbortSignal.timeout(3000) })).status, 403)
   assert.equal(JSON.parse(await readFile(join(root, 'config', 'administrator'), 'utf8')).passwordHash, null)
   await stop(web)
-  web = launch(process.execPath, ['build/bin/server.js'])
+  web = launch(process.execPath, ['build/bin/server.js'], { HOST: '0.0.0.0', NOMAD_ALLOW_LAN: 'true' })
   await awaitCondition(async () => (await request('/api/health')).ok, web.output)
   next = await accessPage()
   assert.equal(next.activeLan, false)
+  assert.equal(next.lanEnabled, false)
+  if (lanApi) {
+    await assert.rejects(fetch(lanApi, { signal: AbortSignal.timeout(3000) }),
+      (error) => error.cause?.code === 'ECONNREFUSED')
+  }
   assert.equal(next.hasPassword, false)
   assert.equal(next.authEnabled, false)
   assert.equal(await readFile(join(root, 'config', 'app-key'), 'utf8'), key)
