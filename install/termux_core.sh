@@ -165,10 +165,21 @@ case "$action" in
       sleep 1
     done
     web_ready || fail "No healthy HTTP response. Check $NOMAD_LOG_PATH/web.log and admin.log."
-    if [[ ${NOMAD_START_WORKER:-true} == true ]]; then
+    if [[ ${NOMAD_START_WORKER:-true} == true ]] && ! running worker; then
+      worker_log="$NOMAD_LOG_PATH/worker.log"
+      touch "$worker_log"
+      worker_offset=$(( $(wc -c < "$worker_log") + 1 ))
       launch worker node build/ace.js queue:work --queue=downloads
-      sleep 1
-      running worker || fail "Download worker failed. Check $NOMAD_LOG_PATH/worker.log."
+      worker_ready=false
+      for ((attempt=0; attempt<20; attempt++)); do
+        running worker || fail "Download worker failed. Check $worker_log."
+        if tail -c "+$worker_offset" "$worker_log" | grep -F 'Workers ready: downloads' >/dev/null; then
+          worker_ready=true
+          break
+        fi
+        sleep 1
+      done
+      [[ $worker_ready == true ]] || fail "Download worker never reported readiness. Check $worker_log."
     fi
     printf 'Core healthy at %s\n' "$reachable_url"
     ;;
