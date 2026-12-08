@@ -1,3 +1,5 @@
+import { isDocker } from '#config/runtime'
+import { refreshKiwixIfInstalled } from '#services/native_kiwix'
 import {
   ListRemoteZimFilesResponse,
   RawRemoteZimFileEntry,
@@ -283,6 +285,11 @@ export class ZimService {
       }
     }
     
+    if (!isDocker) {
+      await refreshKiwixIfInstalled()
+      return
+    }
+
     // Update the kiwix library XML after all downloaded ZIM files are in place.
     // This covers all ZIM types including Wikipedia. Rebuilding once from disk
     // avoids repeated XML parse/write cycles and reduces the chance of write races
@@ -395,7 +402,7 @@ export class ZimService {
 
     // Remove from kiwix library XML so --monitorLibrary stops serving the deleted file
     const kiwixLibraryService = new KiwixLibraryService()
-    await kiwixLibraryService.removeBook(fileName).catch((err) => {
+    await (isDocker ? kiwixLibraryService.removeBook(fileName) : refreshKiwixIfInstalled()).catch((err) => {
       logger.error(`[ZimService] Failed to remove ${fileName} from kiwix library:`, err)
     })
 

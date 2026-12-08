@@ -1,3 +1,4 @@
+import NativeKiwixController from '#controllers/native_kiwix_controller'
 import db from '@adonisjs/lucid/services/db'
 import { QueueService } from '#services/queue_service'
 import AdminController from '#controllers/admin_controller'
@@ -28,6 +29,9 @@ import transmit from '@adonisjs/transmit/services/main'
 transmit.registerRoutes()
 router.get('/login', [AdminController, 'show'])
 router.post('/login', [AdminController, 'login'])
+router.get('/settings/kiwix', [NativeKiwixController, 'page'])
+router.get('/api/kiwix', [NativeKiwixController, 'info'])
+router.post('/api/kiwix', [NativeKiwixController, 'change'])
 router.get('/settings/access', [AdminController, 'access'])
 router.put('/api/settings/access', [AdminController, 'updateAccess'])
 router.post('/logout', [AdminController, 'logout'])

@@ -210,7 +210,7 @@ export class SystemService {
   }
 
   async getServices({ installedOnly = true }: { installedOnly?: boolean }): Promise<ServiceSlim[]> {
-    const statuses = isDocker ? await this._syncContainersWithDatabase() : [] // Sync and reuse the fetched status list
+    const statuses = isDocker ? await this._syncContainersWithDatabase() : await resolveServiceManager(this.dockerService).status() // Sync and reuse the fetched status list
 
     const query = Service.query()
       .orderBy('display_order', 'asc')
@@ -230,8 +230,7 @@ export class SystemService {
         'available_update_version'
       )
       .where('is_dependency_service', false)
-    if (installedOnly && !isDocker) return []
-    if (installedOnly) {
+    if (installedOnly && isDocker) {
       query.where('installed', true)
     }
 
@@ -244,16 +243,18 @@ export class SystemService {
 
     for (const service of services) {
       const status = statuses.find((s) => s.service_name === service.service_name)
+      const nativeInstalled = status?.status === 'running' || status?.status === 'stopped'
+      if (!isDocker && installedOnly && !nativeInstalled) continue
       toReturn.push({
         id: service.id,
         service_name: service.service_name,
         friendly_name: service.friendly_name,
         description: service.description,
         icon: service.icon,
-        installed: isDocker && service.installed,
+        installed: isDocker ? service.installed : nativeInstalled,
         installation_status: isDocker ? service.installation_status : 'idle',
-        status: isDocker ? status?.status ?? 'unknown' : 'unsupported',
-        ui_location: service.ui_location || '',
+        status: status?.status ?? (isDocker ? 'unknown' : 'unsupported'),
+        ui_location: !isDocker && status ? '/settings/kiwix' : service.ui_location || '',
         powered_by: service.powered_by,
         display_order: service.display_order,
         container_image: service.container_image,

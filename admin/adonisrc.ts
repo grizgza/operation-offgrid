@@ -115,6 +115,10 @@ export default defineConfig({
       reloadServer: false,
     },
     {
+      pattern: 'resources/native/**',
+      reloadServer: false,
+    },
+    {
       pattern: 'public/**',
       reloadServer: false,
     },

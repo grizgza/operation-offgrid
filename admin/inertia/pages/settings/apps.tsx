@@ -231,6 +231,7 @@ export default function SettingsPage(props: { system: { services: ServiceSlim[] 
     )
 
     if (!record) return null
+    if (record.ui_location === '/settings/kiwix') return <a href="/settings/kiwix">Manage Kiwix</a>
     if (record.status === 'unsupported') return <span>Unavailable in native mode</span>
     if (!record.installed) {
       return (

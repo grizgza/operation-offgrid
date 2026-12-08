@@ -1,3 +1,5 @@
+import { kiwixStatus, runKiwix, supportsNativeKiwix } from '#services/native_kiwix'
+import { SERVICE_NAMES } from '../../constants/service_names.js'
 import { isDocker } from '#config/runtime'
 import type { DockerService } from '#services/docker_service'
 
@@ -16,16 +18,31 @@ export interface ServiceManager {
   resources(name: string): Promise<unknown>
 }
 
-const unavailable = async () => ({ success: false, message: nativeServiceMessage })
+async function nativeAction(name: string, action: 'install' | 'start' | 'stop' | 'restart' | 'update'): Promise<Result> {
+  if (name !== SERVICE_NAMES.KIWIX || !supportsNativeKiwix) {
+    return { success: false, message: nativeServiceMessage }
+  }
+  try {
+    await runKiwix(action)
+    return { success: true, message: `Kiwix ${action} complete` }
+  } catch (error) {
+    return { success: false, message: error instanceof Error ? error.message : 'Kiwix action failed' }
+  }
+}
+
 const native: ServiceManager = {
-  install: unavailable,
-  control: unavailable,
-  status: async () => [],
-  health: async () => 'unsupported',
-  version: async () => null,
-  update: unavailable,
-  logs: async () => null,
-  resources: async () => null,
+  install: (name) => nativeAction(name, 'install'),
+  control: (name, action) => nativeAction(name, action),
+  status: async () => supportsNativeKiwix ? [{ service_name: SERVICE_NAMES.KIWIX, status: await kiwixStatus() }] : [],
+  health: async (name) => name === SERVICE_NAMES.KIWIX ? kiwixStatus() : 'unsupported',
+  version: (name) => nativeDetail(name, 'version'),
+  update: (name) => nativeAction(name, 'update'),
+  logs: (name) => nativeDetail(name, 'logs'),
+  resources: (name) => nativeDetail(name, 'resources'),
+}
+
+function nativeDetail(name: string, action: 'version' | 'logs' | 'resources') {
+  return name === SERVICE_NAMES.KIWIX && supportsNativeKiwix ? runKiwix(action).catch(() => null) : Promise.resolve(null)
 }
 
 export function resolveServiceManager(docker: DockerService): ServiceManager {

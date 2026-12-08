@@ -4,9 +4,9 @@ import {
 } from '../../types/downloads.js'
 import axios from 'axios'
 import { Transform } from 'stream'
-import { deleteFileIfExists, ensureDirectoryExists, getFileStatsIfExists } from './fs.js'
+import { deleteFileIfExists, ensureDirectoryExists, getFileStatsIfExists, isValidZimFile } from './fs.js'
 import { createWriteStream } from 'fs'
-import { rename } from 'fs/promises'
+import { rename, statfs } from 'fs/promises'
 import path from 'path'
 
 /**
@@ -49,6 +49,10 @@ export async function doResumableDownload({
 
   const contentType = String(headResponse.headers['content-type'] ?? '')
   const totalBytes = parseInt(String(headResponse.headers['content-length'] ?? '0'), 10)
+  const zim = filepath.endsWith('.zim')
+  async function validateArchive(candidate: string) {
+    if (zim && !(await isValidZimFile(candidate))) throw new Error('Downloaded file has an invalid ZIM header')
+  }
   const supportsRangeRequests = headResponse.headers['accept-ranges'] === 'bytes'
 
   // If allowedMimeTypes is provided, check content type
@@ -62,11 +66,13 @@ export async function doResumableDownload({
   // If final file already exists at correct size, return early (idempotent)
   const finalFileStats = await getFileStatsIfExists(filepath)
   if (finalFileStats && Number(finalFileStats.size) === totalBytes && totalBytes > 0 && !forceNew) {
+    await validateArchive(filepath)
     return filepath
   }
 
   // If .tmp file is already at correct size (complete but never renamed), just rename it
   if (startByte === totalBytes && totalBytes > 0 && !forceNew) {
+    await validateArchive(tempPath)
     await rename(tempPath, filepath)
     if (onComplete) {
       await onComplete(url, filepath)
@@ -81,6 +87,10 @@ export async function doResumableDownload({
     appendMode = false
   }
 
+  if (zim && totalBytes > 0) {
+    const storage = await statfs(dirname)
+    if (totalBytes - startByte > storage.bavail * storage.bsize) throw new Error('Insufficient storage for this ZIM')
+  }
   const headers: Record<string, string> = {}
   if (supportsRangeRequests && startByte > 0) {
     headers.Range = `bytes=${startByte}-`
@@ -181,6 +191,12 @@ export async function doResumableDownload({
 
     writeStream.on('finish', async () => {
       clearStallTimer()
+      try {
+        await validateArchive(tempPath)
+      } catch (error) {
+        reject(error)
+        return
+      }
       try {
         // Atomically move the completed .tmp file to the final path
         await rename(tempPath, filepath)
