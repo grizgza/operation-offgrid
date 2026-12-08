@@ -10,7 +10,23 @@
 |
 */
 
-process.env.NODE_ENV = 'test'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+
+const fixture = await mkdtemp(join(tmpdir(), 'nomad-japa-'))
+Object.assign(process.env, {
+  NODE_ENV: 'test',
+  NOMAD_HOME: fixture,
+  NOMAD_CONFIG_PATH: join(fixture, 'config'),
+  NOMAD_LOG_PATH: join(fixture, 'logs'),
+  NOMAD_STORAGE_PATH: join(fixture, 'data'),
+  DB_FILENAME: join(fixture, 'database.sqlite'),
+  HOST: '127.0.0.1',
+  NOMAD_ALLOW_LAN: 'false',
+  NOMAD_SERVICE_BACKEND: 'native',
+})
+delete process.env.APP_KEY
 
 import 'reflect-metadata'
 import { Ignitor, prettyPrintError } from '@adonisjs/core'
@@ -51,7 +67,10 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
       ...config,
       ...{
         setup: runnerHooks.setup,
-        teardown: runnerHooks.teardown.concat([() => app.terminate()]),
+        teardown: runnerHooks.teardown.concat([async () => {
+      await app.terminate()
+      await rm(fixture, { recursive: true, force: true })
+    }]),
       },
     })
   })
