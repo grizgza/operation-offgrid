@@ -64,3 +64,13 @@ Use isolated fixtures for migrations, state upgrades, concurrent lifecycle chang
 - The native core has a separate service-management boundary. Docker remains an explicit legacy adapter. Native service operations return unavailable while the UI displays the service catalog. Status comes from runtime inspection for Docker and capability declarations for native mode, and native listing leaves stored legacy service state intact.
 - SQLite and Redis remain independent. Console migrations and seeding do not start Redis transports. HTTP and workers use bounded connection policies. Workers wait for active jobs during shutdown and optional service update schedules stay disabled in native mode.
 - Milestone 3 should implement a Kiwix adapter and on-device storage/range verification for the existing offline maps first. Bring up additional services independently after the core passes [physical Android checks](ANDROID_TESTING.md). Preserve the [security requirements](SECURITY.md) through service integration.
+
+## Proposed Milestone 3 implementation
+
+Begin after Milestone 2B closes and the operator approves.
+
+1. Establish a native service adapter contract for package discovery, start/stop, runtime health and unavailable state. Keep process identity and data paths consistent with the core. Keep child listeners on loopback by default.
+2. Integrate Kiwix first using the Termux package. Reuse the existing ZIM catalog and metadata where practical. Test import, search, archive replacement, restart, and browser access with an offline fixture. Keep the core usable when Kiwix is missing or fails.
+3. Verify offline maps with a small PMTiles fixture on the physical device. Check byte ranges, sprites, glyphs, marker persistence and constrained storage. Audit archive entry handling before enabling downloaded bundles.
+4. Add a static CyberChef bundle, then evaluate education and notes separately. Keep optional AI and vector dependencies behind capability checks and produce an on-device compatibility report before expanding their scope.
+5. Rerun the core baseline and add a physical smoke check for each enabled adapter. Treat loopback binding, authentication mode, genuine offline use, graceful restart and incremental process/storage impact as acceptance checks.

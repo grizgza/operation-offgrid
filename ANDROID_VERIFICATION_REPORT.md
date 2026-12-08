@@ -1,6 +1,6 @@
 # Milestone 2B Android verification
 
-Verification checkpoint on December 8, 2026. Source under test is `f34b803` on `modernize-termux`.
+December 8, 2026. Physical runtime was observed at `e79fd43` on `modernize-termux`. Earlier checkpoints follow in order.
 
 ## Device and source transfer
 
@@ -16,7 +16,7 @@ Verification checkpoint on December 8, 2026. Source under test is `f34b803` on `
 
 Archive SHA-256: `db70d0a9dce5de5231a807e92946431e6212c97e7e7f8ba194ce95354259f5c5`.
 
-## Outstanding checks
+## Initial checklist
 
 - Clean Termux installation, native toolchain and production build. SQLite's better-sqlite3 addon is required. SWC and the matching esbuild, Rollup and CSS tooling belong to the build. Sharp and Node libzim are optional runtime features and should be probed independently.
 - SQLite migration, seed, integrity and persistence. Node-gyp failures need the compiler output and installed Node header path before changing the lockfile. Redis and production HTTP startup must also pass.
@@ -51,3 +51,26 @@ On macOS, the TypeScript metadata preflight, typecheck and production build pass
 ## Optional access controls
 
 Fresh installs now open the Command Center directly on loopback. Administrator enrollment is optional. Prior credentials continue to require sign-in. Settings can persist authentication, password changes and LAN access independently. Passwordless LAN access requires explicit confirmation. The macOS suite passed eleven tests including credential crash recovery, localhost defaults, state persistence, session invalidation and confirmed passwordless LAN access. The native device must still verify the updated settings and full runtime lifecycle.
+
+## Physical runtime on e79fd43
+
+The operator confirmed the lightweight rebuild completed and the Command Center rendered in the phone's Android browser. Verification then used the same physical Moto G Power (2026) with the Termux 0.118.3 runtime. The Mac reached the app through a USB forward to the phone's loopback port. The Access page reported authentication off, no saved password, and LAN disabled.
+
+| Check | Result |
+| --- | --- |
+| HTTP health | Passed over USB. HTTP 200 with `{"status":"ok"}`. The endpoint checks the SQLite settings table and Redis PING. |
+| SQLite | Application schema reachable and settings/API reads passed. Full `integrity_check` and restart persistence still pending. |
+| Redis | The physical process was listening on `127.0.0.1:6379`, and the health endpoint's Redis probe passed. Direct CLI readings and persistence across a core restart still pending. |
+| Authentication disabled | Passed. The root opened the dashboard directly, `/login` redirected to the dashboard, and the services API returned HTTP 200 without credentials. |
+| Optional authentication | Pending physical enable, sign-in, anonymous rejection and restoration checks. |
+| Shutdown and restart | Pending physical checks. |
+| Offline | Local assets passed online. Offline startup and dashboard checks still pending. |
+| LAN | The direct Wi-Fi health request was refused with LAN disabled. Explicit passwordless LAN access and loopback restoration remain pending. |
+| Assets | All 17 dashboard script and stylesheet URLs returned HTTP 200 from the phone over USB. |
+| Unsupported services | Kiwix, Kolibri, Ollama, FlatNotes and CyberChef were reported as unsupported. |
+| Resources | One ADB sample showed Redis RSS 12,516 KiB and the two Node processes at 135,260 KiB and 128,136 KiB. These are single process samples and may include shared pages. Managed-core process count was three. Idle CPU, Redis internal memory, and installed size still pending. |
+| Configuration persistence | Loopback and authentication-disabled settings were observed. Restart comparison still pending. |
+
+The phone fell off the USB transport after Termux was brought to the foreground and before the private diagnostics could run. The script was transferred to Downloads. Pending checks require the authorized connection to return or the operator to run the diagnostics inside Termux. Milestone 2B remains open.
+
+The macOS compiler preflight, TypeScript validation and production build passed against an archive of `e79fd43`. All four unit and seven production regression tests passed.

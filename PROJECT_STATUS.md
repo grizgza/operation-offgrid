@@ -62,3 +62,5 @@ The first physical install confirmed Node.js 24.23.0 after a full Termux package
 The `8738e9e` production build passed on physical ARM64 Android. An `EACCES` hard-link failure then blocked initialization. The credential fix is ready for a repeat run using the existing data profile. Milestone 2B remains open.
 
 The core now defaults to passwordless loopback on fresh installs and retains authentication on existing enrolled profiles. **Settings → Access** controls passwords, authentication and LAN exposure; passwordless LAN access requires confirmation. The dependency manifests are unchanged, and the Termux `rebuild` command can reuse existing native dependencies. The macOS compiler preflight, build and eleven tests passed. The physical runtime checkpoint is still open.
+
+The operator confirmed the `e79fd43` lightweight update and dashboard on physical Android. USB HTTP health, unauthenticated dashboard/API, locally served assets, unsupported-service indicators and default Wi-Fi refusal passed. A USB disconnect interrupted remaining runtime tests. See the [physical verification matrix](ANDROID_VERIFICATION_REPORT.md). Milestone 3 remains paused.
