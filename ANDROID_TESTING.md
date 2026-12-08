@@ -83,3 +83,31 @@ tail -n 80 "$HOME/nomad/data/logs/worker.log"
 ```
 
 If npm or SQLite compilation fails, include the npm debug log and the output of `clang --version`, `python --version`, and `ls "$PREFIX/include/node/node.h"`. Review logs for private data before sharing. Native ELF diagnostics should show Android-compatible libraries. Conventional Linux ARM64 results do not establish Bionic compatibility. Full service integration, reboot policy, complete installer update/rollback, and low-storage recovery belong to later milestones.
+
+## Milestone 2B recording
+
+Collect `apt-cache policy nodejs-lts nodejs redis` after the package index is refreshed. Record the SQLite version from `SELECT sqlite_version()` and whether loading each optional addon succeeds. Use an isolated profile for first-run and restart checks. Record elapsed time from `start` invocation to readiness, `du -sk` separately for the checkout and profile, and sample CPU and RSS for the managed PIDs during idle. For Redis, `redis-cli INFO memory` reports `used_memory` and `used_memory_rss`. Keep production results in the [Android verification report](ANDROID_VERIFICATION_REPORT.md). If USB is unavailable, arrange another recovery path before changing connectivity.
+
+After startup, collect the baseline from the verification terminal. The process sample is taken while the dashboard is idle:
+
+```bash
+termux-info
+apt-cache policy nodejs-lts nodejs redis
+node -p 'process.platform + " " + process.arch + " " + process.versions.node'
+npm --version
+redis-server --version
+df -h "$HOME"
+awk '/MemTotal|MemAvailable/ {print}' /proc/meminfo
+du -sk "$HOME/nomad-src-m2b" "$HOME/nomad-src-m2b/admin/node_modules" "$NOMAD_HOME"
+redis-cli -h 127.0.0.1 INFO memory | awk -F: '/^used_memory:|^used_memory_rss:/'
+for record in "$NOMAD_HOME"/run/core/*.pid; do
+  [ -f "$record" ] || continue
+  read -r pid started < "$record"
+  printf '%s PID %s\n' "${record##*/}" "$pid"
+  awk '/^VmRSS:|^Threads:/ {print}' "/proc/$pid/status"
+done
+pids=$(awk '{print $1}' "$NOMAD_HOME"/run/core/*.pid | paste -sd, -)
+top -b -d 2 -n 2 -p "$pids"
+```
+
+Use the second top sample for idle CPU. For a measured restart in the same profile, run `bash install/termux_core.sh stop` and then `time bash install/termux_core.sh start`. Keep the terminal output, including the readiness message and elapsed time.

@@ -52,3 +52,7 @@ npm audit moved from 74 to 19 affected package records (190 to 28 distinct advis
 ## Pending platform verification
 
 ADB enumerated no Android devices. Native Termux compilation, physical LAN access and screen-off behavior remain open. The preliminary bootstrap and [exact Termux test procedure](ANDROID_TESTING.md) are available. Linux runtime and the legacy Docker adapter were not exercised. Full optional service integration belongs to Milestone 3 and awaits approval.
+
+## Milestone 2B device checkpoint
+
+An authorized Motorola Moto G Power (2026), Android 16 and ARM64, was discovered over USB ADB. The committed source archive was transferred and its checksum matched on the device. Installation from the Termux app context and production acceptance checks are pending. See the [Android verification report](ANDROID_VERIFICATION_REPORT.md).

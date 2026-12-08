@@ -61,3 +61,7 @@ Use a user-owned supervisor such as a small existing Termux-compatible process s
 The core now resolves data paths without container mounts and can build and boot on the development host. The preliminary Termux script checks ARM64, Termux and Node 24, and uses a package-provided Node header path when present. The build still needs Android confirmation for better-sqlite3, SWC or its fallback, Tailwind Oxide, Lightning CSS, esbuild and Rollup. Sharp and node-libzim are optional and load only in the features that need them. The package resolver and macOS build cannot certify an Android linker or addon ABI.
 
 Use the [complete Android core procedure](ANDROID_TESTING.md). The earlier stand-alone Kiwix commands remain useful for the next milestone. The core bootstrap does not install Kiwix or the other optional services.
+
+## Milestone 2B device discovery
+
+An ARM64 phone is available over USB ADB. Android OS and ABI were identified through ADB; package candidates, native linkage and runtime checks require the Termux app environment. Results are tracked in the [Android verification report](ANDROID_VERIFICATION_REPORT.md).
