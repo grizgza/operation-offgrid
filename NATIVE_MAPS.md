@@ -3,7 +3,8 @@
 Open **Settings → Maps Manager** to download the base assets, choose a curated
 region, queue a compatible PMTiles URL, or import a local archive up to 100 MiB.
 Refresh collections explicitly to update the local catalog. Use a small region
-first. For larger archives copied with Termux, place a complete file in the
+first. If the device is offline during setup, import the official
+`base-assets.tar.gz` bundle (up to 32 MiB) in Maps Manager. For larger archives copied with Termux, place a complete file in the
 profile's `data/maps/pmtiles` directory and reload Maps Manager. Keep that
 directory and the base assets under `data/maps` across source updates.
 

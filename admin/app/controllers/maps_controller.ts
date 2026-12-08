@@ -8,6 +8,7 @@ import {
   remoteDownloadValidatorOptional,
 } from '#validators/common'
 import { inject } from '@adonisjs/core'
+import logger from '@adonisjs/core/services/logger'
 import type { HttpContext } from '@adonisjs/core/http'
 import vine from '@vinejs/vine'
 
@@ -40,11 +41,24 @@ export default class MapsController {
     }
   }
 
-  async downloadBaseAssets({ request }: HttpContext) {
-    const payload = await request.validateUsing(remoteDownloadValidatorOptional)
-    if (payload.url) assertNotPrivateUrl(payload.url)
-    await this.mapService.downloadBaseAssets(payload.url)
-    return { success: true }
+  async downloadBaseAssets({ request, response }: HttpContext) {
+    const upload = request.file('assets', { extnames: ['gz'], size: '32mb' })
+    try {
+      if (upload) {
+        if (!upload.isValid || !upload.tmpPath) {
+          return response.badRequest({ message: 'Choose a base map archive up to 32 MiB' })
+        }
+        await this.mapService.installBaseAssets({ archive: upload.tmpPath })
+      } else {
+        const payload = await request.validateUsing(remoteDownloadValidatorOptional)
+        if (payload.url) assertNotPrivateUrl(payload.url)
+        await this.mapService.installBaseAssets({ url: payload.url })
+      }
+      return { success: true }
+    } catch (error) {
+      logger.warn({ message: error instanceof Error ? error.message : String(error) }, 'Map asset installation failed')
+      return response.badRequest({ message: 'Map assets could not be installed. Check the connection or import a valid archive.' })
+    }
   }
 
   async downloadRemote({ request }: HttpContext) {

@@ -68,6 +68,12 @@ export default class MapsStaticMiddleware {
       response.header('Accept-Ranges', 'bytes')
       response.header('ETag', etag)
 
+      response.header('Content-Type', 'application/vnd.pmtiles')
+      if (request.method() === 'HEAD') {
+        response.header('Content-Length', size)
+        return response
+      }
+
       const ifRange = request.header('If-Range')
       const rangeHeader = ifRange && ifRange !== etag ? undefined : request.header('Range')
       const range = rangeHeader ? byteRange(rangeHeader, size) : { start: 0, end: size - 1 }
@@ -80,9 +86,7 @@ export default class MapsStaticMiddleware {
         response.header('Content-Range', `bytes ${range.start}-${range.end}/${size}`)
       }
 
-      response.header('Content-Type', 'application/vnd.pmtiles')
       response.header('Content-Length', range.end - range.start + 1)
-      if (request.method() === 'HEAD') return response.send(null)
       response.stream(file.createReadStream(range))
       streaming = true
     } finally {

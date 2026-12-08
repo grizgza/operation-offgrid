@@ -115,6 +115,12 @@ class API {
     await this.client.delete(`/maps/${encodeURIComponent(filename)}`)
   }
 
+  async importBaseMapAssets(file: File) {
+    const form = new FormData()
+    form.set('assets', file)
+    await this.client.post('/maps/download-base-assets', form)
+  }
+
   async importMapArchive(file: File) {
     const form = new FormData()
     form.set('archive', file)

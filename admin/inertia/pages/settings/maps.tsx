@@ -47,6 +47,17 @@ export default function MapsManager(props: {
     enabled: false,
   })
 
+  const importBaseAssets = useMutation({
+    mutationFn: (file: File) => api.importBaseMapAssets(file),
+    onSuccess: () => {
+      router.reload()
+      addNotification({ type: 'success', message: 'Base map assets installed.' })
+    },
+    onError: () => {
+      addNotification({ type: 'error', message: 'Base map asset import failed.' })
+    },
+  })
+
   const importMap = useMutation({
     mutationFn: (file: File) => api.importMapArchive(file),
     onSuccess: () => {
@@ -264,6 +275,22 @@ export default function MapsManager(props: {
                 onClick: () => downloadBaseAssets(),
               }}
             />
+          )}
+          {!props.maps.baseAssetsExist && (
+            <label className="my-4 block text-text-secondary">
+              Import a base-assets.tar.gz bundle (up to 32 MiB)
+              <input
+                type="file"
+                accept=".gz"
+                className="block"
+                disabled={importBaseAssets.isPending}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0]
+                  if (file) importBaseAssets.mutate(file)
+                  event.currentTarget.value = ''
+                }}
+              />
+            </label>
           )}
           {!globalMapInfo && (
             <StyledButton onClick={() => void loadGlobalMapInfo()}>

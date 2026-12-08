@@ -332,6 +332,10 @@ test('local map archives require authentication and stream validated byte ranges
   const path = '/pmtiles/fixture.pmtiles'
   const headers = { Range: 'bytes=0-7', 'Accept-Encoding': 'gzip' }
   assert.equal((await request(path, { headers })).status, 302)
+  const head = await request(path, { method: 'HEAD', headers, auth: true })
+  assert.equal(head.status, 200)
+  assert.equal(head.headers.get('Content-Length'), '144')
+  assert.equal(await head.text(), '')
   const response = await request(path, { headers, auth: true })
   assert.equal(response.status, 206)
   assert.equal(response.headers.get('Content-Range'), 'bytes 0-7/144')
@@ -342,6 +346,32 @@ test('local map archives require authentication and stream validated byte ranges
   assert.equal((await request('/pmtiles/linked.pmtiles', { auth: true })).status, 404)
   const regions = await (await request('/api/maps/regions', { auth: true })).json()
   assert.deepEqual(regions.files.map(({ name }) => name), ['fixture.pmtiles'])
+
+  const assetRoot = join(root, 'asset-fixture')
+  const bundleRoot = join(assetRoot, 'bundle')
+  const sprites = join(bundleRoot, 'basemaps-assets', 'sprites', 'v4')
+  await mkdir(sprites, { recursive: true })
+  await mkdir(join(bundleRoot, 'basemaps-assets', 'fonts'), { recursive: true })
+  await writeFile(join(bundleRoot, 'nomad-base-styles.json'), JSON.stringify({ version: 8, layers: [] }))
+  await writeFile(join(sprites, 'light.png'), Buffer.from('local sprite'))
+  await writeFile(join(sprites, 'light.json'), '{}')
+  const bundlePath = join(assetRoot, 'base-assets.tar.gz')
+  async function importAssets() {
+    assert.equal(spawnSync('tar', ['-czf', bundlePath, '-C', assetRoot, 'bundle']).status, 0)
+    const form = new FormData()
+    form.set('assets', new Blob([await readFile(bundlePath)], { type: 'application/gzip' }), 'base-assets.tar.gz')
+    return request('/api/maps/download-base-assets', {
+      method: 'POST', auth: true, headers: { Origin: local, 'X-XSRF-TOKEN': cookies.get('XSRF-TOKEN') }, body: form,
+    })
+  }
+
+  assert.equal((await request('/api/maps/styles', { auth: true })).status, 404)
+  assert.equal((await importAssets()).status, 200)
+  assert.equal((await request('/api/maps/styles', { auth: true })).status, 200)
+  assert.equal(await (await request('/basemaps-assets/sprites/v4/light.png', { auth: true })).text(), 'local sprite')
+  await symlink(join(directory, 'fixture.pmtiles'), join(sprites, 'linked.png'))
+  assert.equal((await importAssets()).status, 400)
+  assert.equal((await request('/basemaps-assets/sprites/v4/linked.png', { auth: true })).status, 404)
 })
 
 test('workers and HTTP shut down on signals, restart with persisted state, and logout invalidates session', async () => {

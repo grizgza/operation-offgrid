@@ -119,23 +119,28 @@ export class MapService implements IMapService {
     }
   }
 
-  async downloadBaseAssets(url?: string) {
+  async installBaseAssets(options: { url?: string; archive?: string } = {}) {
     await ensureDirectoryExists(this.mapStoragePath)
     const stage = await mkdtemp(join(this.mapStoragePath, '.assets-'))
     try {
-      const archive = join(stage, this.baseAssetsTarFile)
-      const defaultURL = new URL(
-        this.baseAssetsTarFile,
-        'https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad-maps/master/'
-      )
-      await doResumableDownloadWithRetry({
-        url: url ?? defaultURL.toString(),
-        filepath: archive,
-        timeout: 30000,
-        max_retries: 2,
-        allowedMimeTypes: BASE_ASSETS_MIME_TYPES,
-        maxBytes: 32 * 1024 ** 2,
-      })
+      const archive = options.archive ?? join(stage, this.baseAssetsTarFile)
+      const archiveLimit = 32 * 1024 ** 2
+      if (options.archive) {
+        if ((await stat(archive)).size > archiveLimit) throw new Error('Map asset archive is too large')
+      } else {
+        const defaultURL = new URL(
+          this.baseAssetsTarFile,
+          'https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad-maps/master/'
+        )
+        await doResumableDownloadWithRetry({
+          url: options.url ?? defaultURL.toString(),
+          filepath: archive,
+          timeout: 30000,
+          max_retries: 2,
+          allowedMimeTypes: BASE_ASSETS_MIME_TYPES,
+          maxBytes: archiveLimit,
+        })
+      }
 
       let entries = 0
       let unpackedBytes = 0
@@ -385,7 +390,7 @@ export class MapService implements IMapService {
       return true
     }
 
-    return await this.downloadBaseAssets()
+    return this.installBaseAssets()
   }
 
   async checkBaseAssetsExist(useCache: boolean = true): Promise<boolean> {
