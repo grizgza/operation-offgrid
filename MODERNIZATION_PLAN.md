@@ -57,3 +57,10 @@ Estimates assume one engineer and access to representative ARM64 devices. Native
 ## Test strategy
 
 Use isolated fixtures for migrations, state upgrades, concurrent lifecycle changes and failing downloads. On host CI run lockfile install, build, typecheck, lint, app HTTP smoke tests, shell checks and dependency audit. Add Linux coverage separately. On Android verify original paths and service isolation, screen-off/Doze, restart after reboot, disconnected browser resources, another device over LAN and recovery under constrained storage. Run backups against a live fixture and restore to a clean profile, checking media hashes, settings and DB integrity. See [device checkpoints](ANDROID_COMPATIBILITY.md).
+
+## Milestone 2 implementation decisions
+
+- The core now uses one path resolver. Legacy Termux env files and explicit SQLite/content paths are retained. New secrets and credentials are stored in a private configuration directory, with immutable first-run enrollment and server-side sessions.
+- The native core has a separate service-management boundary. Docker remains an explicit legacy adapter. Native service operations return unavailable while the UI displays the service catalog. Status comes from runtime inspection for Docker and capability declarations for native mode, and native listing leaves stored legacy service state intact.
+- SQLite and Redis remain independent. Console migrations and seeding do not start Redis transports. HTTP and workers use bounded connection policies. Workers wait for active jobs during shutdown and optional service update schedules stay disabled in native mode.
+- Milestone 3 should implement a Kiwix adapter and on-device storage/range verification for the existing offline maps first. Bring up additional services independently after the core passes [physical Android checks](ANDROID_TESTING.md). Preserve the [security requirements](SECURITY.md) through service integration.

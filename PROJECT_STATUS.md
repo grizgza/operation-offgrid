@@ -1,8 +1,8 @@
 # Project status
 
-2026-12-08. Milestone 1 audit of fork `d64f511` in the modernization branch. Implementation awaits approval. The application source, scripts and lockfiles were preserved during the audit.
+December 8, 2026. Milestone 1 baseline at `d64f511` followed by Milestone 2 on `modernize-termux`. Milestone 3 awaits approval.
 
-## macOS baseline
+## Milestone 1 macOS baseline
 
 Apple Silicon macOS, Darwin 25.6.0. Tested from a temporary `git archive` checkout with a disposable database and loopback listeners. System Node 26.13.1 triggered engine mismatches for better-sqlite3 and node-libzim. The initial sandboxed registry request failed DNS resolution. Network-approved retry with Node 24.23.0 and npm 11.20.0 completed installation.
 
@@ -19,7 +19,7 @@ Apple Silicon macOS, Darwin 25.6.0. Tested from a temporary `git archive` checko
 | Shell syntax | `bash -n` passed for installer, lifecycle and sidecar shell scripts. |
 | npm security audit | 74 affected package records, 4 critical and 31 high. Full inventory and remediation priorities are in the dependency audit. |
 
-## Linux and Android
+## Milestone 1 Linux and Android
 
 Linux runtime verification was outside this host baseline. Upstream explicitly supports a containerized Linux deployment. No claim is made about the fork's Linux runtime.
 
@@ -30,7 +30,7 @@ ADB started with local listener permission and enumerated zero devices. No servi
 | Milestone | Status |
 | --- | --- |
 | 1 Audit and plan | Documentation and baseline evidence ready for review. |
-| 2 Core modernization | Pending approval. |
+| 2 Core modernization | Implemented. See current verification below. |
 | 3 Native offline services | Pending. |
 | 4 Installation and updates | Pending. |
 | 5 Android lifecycle | Pending. |
@@ -39,3 +39,16 @@ ADB started with local listener permission and enumerated zero devices. No servi
 | 8 Testing and release | Pending. |
 
 [Modernization plan](MODERNIZATION_PLAN.md) · [Dependency audit](DEPENDENCY_AUDIT.md) · [Android compatibility and checks](ANDROID_COMPATIBILITY.md)
+
+
+## Milestone 2 verification
+
+Apple Silicon macOS with Node 24.23.0, npm 11.20.0 and Redis 7.2.13. Clean install and native SQLite compilation passed with an empty Node headers cache. Build and TypeScript check passed. Japa ran four tests with four passes. The separate production suite ran four tests with four passes. The suite uses a disposable database, private temporary directories and loopback Redis. Docker was absent. All four production tests also passed against a standalone bundle installed with `npm ci --omit=dev`, with outbound connections blocked and only loopback allowed. The real terminal enrollment command completed without echoing the password.
+
+Production migrations and seeding completed with Redis stopped. SQLite integrity returned `ok`. The suite checked local assets, first-run enrollment gating, login, CSRF rejection, API authorization, session invalidation and login throttling. HTTP and worker SIGINT/SIGTERM checks passed. Restarting the HTTP process retained its application key and SQLite fixture. Legacy installed rows were preserved while native mode reported the matching services as unavailable. A real existing user installation was not migrated during the tests.
+
+npm audit moved from 74 to 19 affected package records (190 to 28 distinct advisory URLs). No critical records remain. The three remaining high records concern the Lucid factory dependency and Node-gyp's nested tar. See [dependency audit](DEPENDENCY_AUDIT.md) for production and development breakdowns, blockers and upgrade decisions.
+
+## Pending platform verification
+
+ADB enumerated no Android devices. Native Termux compilation, physical LAN access and screen-off behavior remain open. The preliminary bootstrap and [exact Termux test procedure](ANDROID_TESTING.md) are available. Linux runtime and the legacy Docker adapter were not exercised. Full optional service integration belongs to Milestone 3 and awaits approval.

@@ -2,11 +2,11 @@
 
 Find answers to some of the most common questions about Project N.O.M.A.D. (Native Termux Fork).
 
-> This is the **de-containerized** Termux fork of Project N.O.M.A.D. — all services run natively inside Termux. Docker is not required. For the original Docker-based upstream project, see [Crosstalk-Solutions/project-nomad](https://github.com/Crosstalk-Solutions/project-nomad).
+> This is the Termux fork of Project N.O.M.A.D. Its core runs without Docker. Optional native integrations are tracked in [project status](PROJECT_STATUS.md). For the original Docker-based upstream project, see [Crosstalk-Solutions/project-nomad](https://github.com/Crosstalk-Solutions/project-nomad).
 
 ## Does this fork require root or a custom kernel?
 
-No. This fork is specifically designed to run without root access, without custom kernels, and without any Docker containers. Everything runs as native background processes inside Termux.
+No. This fork is specifically designed to run without root access, without custom kernels, and without any Docker containers. The Command Center and Redis run as regular Termux processes.
 
 ## Can I customize the port(s) that NOMAD uses?
 
@@ -25,15 +25,15 @@ bash ~/nomad-termux/install/start_termux.sh
 
 Yes. Edit the `NOMAD_STORAGE_PATH` variable in `~/.nomad_env` before running `setup_termux.sh`, or after setup by stopping all services, moving the data directory, updating the variable, and restarting.
 
-The default path is `~/nomad/data` (`/data/data/com.termux/files/home/nomad/data`).
+The default path is `~/nomad/data`.
 
 ## Can I store NOMAD's data on external storage?
 
-Android's external storage (SD card / USB OTG) can be mounted and referenced via `NOMAD_STORAGE_PATH` in `~/.nomad_env`, but this depends on your device's storage permissions and Android version. On Android 11+, scoped storage restrictions may limit write access to external volumes. Internal Termux home storage is the most reliable option.
+Keep the database, configuration, logs and runtime files in Termux's private home. Shared media can be imported after checking permissions and device filesystem limits. See [Android compatibility](ANDROID_COMPATIBILITY.md) for storage verification.
 
 ## What platform does this fork run on?
 
-This fork runs on **Android** via [Termux](https://termux.dev/). It has been tested on arm64-v8a (64-bit ARM) devices, which covers the vast majority of modern Android phones.
+This fork runs on **Android** via [Termux](https://termux.dev/). The target is ARM64 Android. Follow the [physical device procedure](ANDROID_TESTING.md) for the current verification checkpoint.
 
 ## What are the hardware requirements?
 
@@ -49,28 +49,15 @@ See the [Device Requirements](README.md#device-requirements) section of the READ
 | Cache / Queues | Redis (installed via `pkg install redis`) |
 | Runtime | Native Termux processes (no Docker) |
 
-This fork does **not** use Docker or the Docker-outside-of-Docker (DooD) pattern. All services run directly as native Termux background processes.
+The native core keeps service management separate and reports unported services as unavailable.
 
 ## Does this fork require Docker?
 
-No. The entire purpose of this fork is to remove the Docker dependency. All services that previously ran in Docker containers now run natively in Termux.
+The native Command Center and Redis run without Docker. The optional service adapters are staged separately.
 
 ## Can I use any AI models?
 
-NOMAD supports any Ollama-compatible or OpenAI API-compatible backend. On Android, the practical option is a llama.cpp-based backend running on CPU since GPU acceleration is generally unavailable through Termux. You can:
-
-- Point the AI Assistant to an Ollama instance running on another machine on your local network.
-- Use a compatible API server (LM Studio, llama.cpp with server mode) on another host.
-- Download and run models locally via Ollama if your device has sufficient RAM (7B+ models require 6–8 GB RAM).
-
-To download a model via the API:
-
-```bash
-curl -X POST \
-  -H "Content-Type: application/json" \
-  -d '{"model":"MODEL_NAME_HERE"}' \
-  http://127.0.0.1:8080/api/ollama/models
-```
+There is currently no supported native AI adapter. Ollama and llama.cpp candidates and evaluation steps are tracked in [Android compatibility](ANDROID_COMPATIBILITY.md).
 
 ## Do I have to install the AI features?
 

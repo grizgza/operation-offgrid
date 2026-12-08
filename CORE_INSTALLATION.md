@@ -1,0 +1,54 @@
+# Install the N.O.M.A.D. core
+
+The core includes the Command Center, SQLite, Redis-backed downloads and administrative authentication. The native backend lists the existing service catalog with services marked unavailable pending their native adapters. Install and test on Termux using [Android testing](ANDROID_TESTING.md).
+
+## macOS or Linux development host
+
+Use a maintained Node 24 LTS release, npm, Python 3, make, a C/C++ compiler and a local Redis server. macOS uses the Command Line Tools compiler. The SQLite addon compiles during installation for the installed Node runtime.
+
+In one terminal, start a disposable test Redis instance. For an installation that must retain queued jobs, use your existing persistent loopback Redis profile or configure append-only persistence in an app-private directory.
+
+```sh
+redis-server --bind 127.0.0.1 --port 16379 --save '' --appendonly no
+```
+
+In a second terminal at the checkout root:
+
+```sh
+cd admin
+export NODE_ENV=production
+export NOMAD_HOME="$HOME/.nomad"
+export REDIS_PORT=16379
+npm ci --include=dev
+npm run build
+cd build
+node ace.js migration:run --force
+node ace.js db:seed
+node ace.js admin:setup
+node bin/server.js
+```
+
+Open `http://127.0.0.1:8080/login` and sign in with the password entered in the terminal. In another terminal, `curl -fsS http://127.0.0.1:8080/api/health` should return `{"status":"ok"}`. For file downloads, run `node ace.js queue:work --queue=downloads` from the built app with the same environment. Stop the worker, then the web server, then the Redis instance you started. Ctrl-C and SIGTERM initiate shutdown. The worker waits for active jobs. Production HTTP shutdown allows five seconds for open sockets, including event streams.
+
+To verify a deployment using the production manifests independently of the source dependency tree, copy `admin/build` to a separate directory, run `npm ci --omit=dev` there, then launch it using the same procedure. Build once for the target runtime and install its native runtime dependencies for the target architecture and libc.
+
+## Configuration and data
+
+Configuration can be supplied through exported variables. Use absolute paths for a stable configuration when launching from different directories.
+
+| Setting | Default or behavior |
+| --- | --- |
+| `HOST` / `PORT` | `127.0.0.1` / `8080`. A non-loopback address requires `NOMAD_ALLOW_LAN=true` and completed local enrollment. |
+| `REDIS_HOST` / `REDIS_PORT` | `127.0.0.1` / `6379`. Set the worker and web server to the same endpoint. |
+| `NOMAD_HOME` | `~/nomad` on Termux, `~/.nomad` on desktop. |
+| `NOMAD_STORAGE_PATH` / `DB_FILENAME` | `$NOMAD_HOME/data` / `$NOMAD_STORAGE_PATH/nomad.db`. Maps, ZIMs and knowledge base uploads follow the data directory. |
+| `NOMAD_CONFIG_PATH` / `NOMAD_LOG_PATH` | `$NOMAD_HOME/config` / `$NOMAD_STORAGE_PATH/logs`. |
+| `APP_KEY` | Optional import of the existing production key. When absent, the application creates and persists a private random key. |
+| `NOMAD_SECURE_COOKIE` | `false` for loopback HTTP. Set `true` for an HTTPS deployment and configure `URL` as the public HTTPS origin. The proxy must preserve the original Host header. |
+| `NOMAD_SERVICE_BACKEND` | `native`. Legacy Docker deployments select `docker` explicitly. |
+
+Keep the existing SQLite file, configuration, key, content and Redis directory when upgrading. On Termux the script reads an existing `~/.nomad_env` unless you specify `NOMAD_ENV_FILE`. Retain the previous home, database and storage values, and stop the old installation before rebuilding. The native script only stops processes it started. Keep a backup snapshot before migrating. Core migrations and seeds leave existing service rows intact.
+
+For legacy Docker deployments, point `NOMAD_STORAGE_PATH` and `DB_FILENAME` to the mounted data volume, `NOMAD_CONTAINER_STORAGE_PATH` to the matching host location, and `NOMAD_UPDATE_SHARED_PATH` to the existing updater volume. Run `docker compose run --rm --no-deps --entrypoint node admin ace.js admin:setup` with those same mounts and environment before starting a wildcard listener inside the container. The host publication stays on loopback unless you change it. The old MySQL container and backup are needed only to export historical MySQL-backed installs. The core uses SQLite. The Docker runtime path has separate verification coverage pending.
+
+Check `$NOMAD_LOG_PATH/admin.log` and the process logs before retrying a failed start. If health returns 503, verify Redis PING on the configured host and port and confirm the SQLite path is accessible. A key mismatch indicates that the supplied `APP_KEY` differs from the persisted one. Restore the matching configuration from the existing installation.

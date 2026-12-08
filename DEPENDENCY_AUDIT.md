@@ -1230,3 +1230,48 @@ The admin lockfile contains 1,305 package locations across 1,151 distinct names.
 | `zwitch` | 2.0.4 | 2.0.4 | MIT | — |
 
 </details>
+
+## Milestone 2 lockfile and advisories
+
+The inventory above remains the Milestone 1 baseline. The checked-in admin lockfile is the authoritative resolved inventory for Milestone 2. npm 12 lifecycle approvals are version-scoped to better-sqlite3, SWC and esbuild. Optional library setup remains independent of core boot.
+
+| Component | Milestone 1 | Milestone 2 |
+| --- | --- | --- |
+| Node | Docker 22 and unpinned Termux Node | Node 24 LTS, macOS tested at 24.23.0 |
+| Adonis core / bodyparser | 6.19.3 / 10.1.3 | 6.21.0 / 10.1.7 |
+| Assembler / Lucid / Adonis Inertia | 7.8.2 / 21.8.2 / 3.1.1 | same compatible major set |
+| Session / Shield / Transmit | 7.7.1 / 8.2.0 / 2.0.2 | same versions, enabled sessions and CSRF; bounded Redis event transport |
+| React / React DOM | 19.2.4 / 19.2.4 | 19.3.1 / 19.3.1 |
+| Vite / TypeScript | 6.4.2 / 5.8.3 | 6.4.6 / 5.9.3 |
+| better-sqlite3 / bundled SQLite (macOS) | 12.6.2 / 3.51.2 | 13.2.0 / 3.54.1 |
+| BullMQ / ioredis | 5.67.2 / 5.9.2 | 5.81.6 / 5.11.1 |
+| Sharp / SWC / Node libzim | 0.34.5 / 1.11.24 / 4.0.0 | 0.35.6 / 1.16.30 / 4.7.0 |
+| MapLibre / react-map-gl | 4.7.1 / 8.1.0 | 6.21.0 / 8.1.3 |
+| PMTiles / Protomaps basemaps | 4.4.0 / 5.7.0 | 4.5.0 / 5.7.2 |
+| Axios / tar | 1.15.0 / 7.5.11 | 1.22.0 / 8.1.5 application; node-gyp resolves 7.5.24 |
+| Dockerode | 4.0.9 | 5.0.1, explicit legacy adapter |
+| mysql2 / Adonis auth | 3.16.2 / 9.6.0 | removed; SQLite and local administrator session cover current use |
+| cross-spawn / proxy-addr | 7.0.6 / 2.0.7 | 7.1.2 / 2.0.8 |
+
+Audit records can represent a vulnerable package or a parent affected by a transitive dependency. Distinct advisories count unique advisory URLs in npm's `via` objects. Production audit includes optional and production peer dependencies. Development-only here means records present in the full audit and absent from `--omit=dev`, so it is not a standalone audit of all dev packages.
+
+| Lockfile/profile | Affected records | Critical | High | Moderate | Low | Distinct advisories |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before, full | 74 | 4 | 31 | 38 | 1 | 190 |
+| Before, production | 58 | 4 | 23 | 30 | 1 | 182 |
+| Before, development-only difference | 16 | 0 | 8 | 8 | 0 | 8 |
+| After, full | 19 | 0 | 3 | 16 | 0 | 28 |
+| After, production | 18 | 0 | 3 | 15 | 0 | 28 |
+| After, development-only difference | 1 | 0 | 0 | 1 | 0 | 0 |
+
+To reproduce against either revision, run `npm audit --package-lock-only --json` and `npm audit --package-lock-only --omit=dev --json` from its `admin` directory. Results can change as npm updates advisories. The final lockfile has zero critical records. The application uses patched tar, MapLibre, cross-spawn and proxy-addr resolutions.
+
+### Remaining compatibility constraints
+
+- **Adonis 6.21.0 and companions → Adonis 7.7.2, Lucid 22.5.1 and Assembler 8.6.2.** Core 7 needs a coordinated peer upgrade, including Vite, Inertia, sessions, Shield and Transmit. Two high records remain, both attributable to Faker 9.9.0 in Lucid's factory dependency. The core does not call Faker factories with user input. Adonis core/HTTP server and Assembler minimatch account for the other advisory families. Keep loopback as the default, restrict network access and run migration, auth and build parity tests in a dedicated framework upgrade. [Faker advisory](https://github.com/advisories/GHSA-qxc2-j82w-r537) · [Adonis releases](https://github.com/adonisjs/core/releases)
+- **Vite 6.4.6 → 8.4.2.** Adonis Vite 4.0.0 constrains the current build to Vite 6. Upgrade the framework adapter and check browser manifests, Tailwind and MapLibre bundling together. The current Vite lock resolution had no direct Vite advisory in the final npm snapshot.
+- **TypeScript 5.9.3 → newer compatible compiler.** A TypeScript 6.0.3 probe failed on existing catch handlers that assume an Error shape. TypeScript 7's native compiler package list does not include Android ARM64. Narrow the error-handling types with a focused compiler update. Evaluate the next compatible compiler line separately or compile in host CI and ship the verified build to Termux.
+- **BullMQ 5.81.6 / ioredis 5.11.1 → BullMQ 6 / ioredis 6.** Preserve the currently matched Redis adapter. BullMQ 5 changed its application-facing Redis call signatures within the major line. Test delayed jobs, cancellation and worker shutdown again before moving both majors.
+- **Ace jsonschema 1.4.1 → patched upstream release.** The existing Ace 13 range selected 1.5.0, which threw `Invalid URL` during command metadata discovery on Node 24.23.0. The override applies only to Ace. Current npm audit listed no advisory for the selected pin. Remove it after a compatible release passes compiled command discovery, worker startup and enrollment.
+- **Node-gyp 13.1.0 → release supporting tar 8.** The third high record is confined to Node-gyp's nested tar 7.5.24 used at build time. A scoped upgrade probe replacing it with tar 8.1.5 failed extracting a clean official Node headers download with `extract needs input or file`. The compatible lockfile built from an empty header cache. Use official Termux Node headers when available, retain verified artifact sources and move to an upstream Node-gyp release with a compatible patched extractor. Application archive extraction uses tar 8.1.5.
+- **Native modules.** better-sqlite3 13.2.0 compiled and reported SQLite 3.54.1 on macOS. Sharp, SWC and Node libzim loaded there. Sharp and Node libzim are optional runtime imports to keep a failed optional addon from blocking core boot. Termux still needs a successful Bionic build/load of better-sqlite3 and platform evaluation of SWC, Tailwind, Lightning CSS, esbuild and Rollup. Preserve the SQLite interface while investigating compiler and header errors. The sunset GraphicsMagick wrapper remains in optional document processing scope.

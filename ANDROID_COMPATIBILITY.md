@@ -55,3 +55,9 @@ After the native application reaches its implementation milestones, run `curl -f
 ## Android lifecycle
 
 Use a user-owned supervisor such as a small existing Termux-compatible process supervisor or a narrow process runner with a state lock, health checks, process identity, capped restart backoff and bounded logs. Run one worker where practical and start resource-heavy services on demand. Support opt-in Termux:Boot after first unlock and an opt-in wake lock that is released on shutdown. Record behavior under battery optimization, screen-off, low memory, network changes and OEM background process restrictions. A wake lock does not prevent all Android process termination. Limit model downloads and index concurrency by measured available RAM/disk. [Doze and App Standby](https://developer.android.com/training/monitoring-device-state/doze-standby)
+
+## Milestone 2 checkpoint
+
+The core now resolves data paths without container mounts and can build and boot on the development host. The preliminary Termux script checks ARM64, Termux and Node 24, and uses a package-provided Node header path when present. The build still needs Android confirmation for better-sqlite3, SWC or its fallback, Tailwind Oxide, Lightning CSS, esbuild and Rollup. Sharp and node-libzim are optional and load only in the features that need them. The package resolver and macOS build cannot certify an Android linker or addon ABI.
+
+Use the [complete Android core procedure](ANDROID_TESTING.md). The earlier stand-alone Kiwix commands remain useful for the next milestone. The core bootstrap does not install Kiwix or the other optional services.
