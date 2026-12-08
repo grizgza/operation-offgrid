@@ -1,3 +1,4 @@
+import { middleware } from '#start/kernel'
 import NativeKiwixController from '#controllers/native_kiwix_controller'
 import db from '@adonisjs/lucid/services/db'
 import { QueueService } from '#services/queue_service'
@@ -46,6 +47,8 @@ router.get('/home', [HomeController, 'home'])
 router.on('/about').renderInertia('about')
 router.get('/chat', [ChatsController, 'inertia'])
 router.get('/maps', [MapsController, 'index'])
+router.get('/pmtiles/:filename', ({ response }) => response.notFound()).use(middleware.mapsStatic())
+router.get('/basemaps-assets/*', ({ response }) => response.notFound()).use(middleware.mapsStatic())
 router.on('/knowledge-base').redirectToPath('/chat?knowledge_base=true') // redirect for legacy knowledge-base links
 
 router.get('/easy-setup', [EasySetupController, 'index'])
@@ -88,6 +91,7 @@ router
 router
   .group(() => {
     router.get('/regions', [MapsController, 'listRegions'])
+    router.post('/import', [MapsController, 'importArchive'])
     router.get('/styles', [MapsController, 'styles'])
     router.get('/curated-collections', [MapsController, 'listCuratedCollections'])
     router.post('/fetch-latest-collections', [MapsController, 'fetchLatestCollections'])

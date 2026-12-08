@@ -40,10 +40,22 @@ export default function MapsManager(props: {
     enabled: true,
   })
 
-  const { data: globalMapInfo } = useQuery({
+  const { data: globalMapInfo, refetch: loadGlobalMapInfo } = useQuery({
     queryKey: [GLOBAL_MAP_INFO_KEY],
     queryFn: () => api.getGlobalMapInfo(),
     refetchOnWindowFocus: false,
+    enabled: false,
+  })
+
+  const importMap = useMutation({
+    mutationFn: (file: File) => api.importMapArchive(file),
+    onSuccess: () => {
+      router.reload()
+      addNotification({ type: 'success', message: 'Map archive imported.' })
+    },
+    onError: () => {
+      addNotification({ type: 'error', message: 'Map import failed. Check the archive and available space.' })
+    },
   })
 
   const downloadGlobalMap = useMutation({
@@ -122,7 +134,9 @@ export default function MapsManager(props: {
     openModal(
       <StyledModal
         title="Confirm Delete?"
-        onConfirm={() => {
+        onConfirm={async () => {
+          await api.deleteMapRegion(file.name)
+          router.reload()
           closeAllModals()
         }}
         onCancel={closeAllModals}
@@ -251,6 +265,11 @@ export default function MapsManager(props: {
               }}
             />
           )}
+          {!globalMapInfo && (
+            <StyledButton onClick={() => void loadGlobalMapInfo()}>
+              Check Global Map Download
+            </StyledButton>
+          )}
           {globalMapInfo && (
             <Alert
               title="Global Map Coverage Available"
@@ -301,6 +320,20 @@ export default function MapsManager(props: {
               Download a Custom Map File
             </StyledButton>
           </div>
+          <label className="block text-text-secondary">
+            Import a PMTiles archive (up to 100 MiB)
+            <input
+              type="file"
+              accept=".pmtiles"
+              className="block"
+              disabled={importMap.isPending}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0]
+                if (file) importMap.mutate(file)
+                event.currentTarget.value = ''
+              }}
+            />
+          </label>
           <StyledTable<FileEntry & { actions?: any }>
             className="font-semibold mt-4"
             rowLines={true}

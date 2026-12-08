@@ -1,5 +1,8 @@
 import { paths } from '#config/runtime'
-import { BaseStylesFile, MapLayer } from '../../types/maps.js'
+import Database from 'better-sqlite3'
+import { lstatSync, renameSync } from 'node:fs'
+import { copyFile, cp, mkdtemp, readFile, rename, rm, stat, statfs } from 'node:fs/promises'
+import { BaseStylesFile, MapArchive, MapLayer } from '../../types/maps.js'
 import {
   DownloadRemoteSuccessCallback,
   FileEntry,
@@ -8,7 +11,7 @@ import { doResumableDownloadWithRetry } from '../utils/downloads.js'
 import { extract } from 'tar'
 import env from '#start/env'
 import {
-  listDirectoryContentsRecursive,
+  listDirectoryContents,
   getFileStatsIfExists,
   deleteFileIfExists,
   getFile,
@@ -21,6 +24,7 @@ import logger from '@adonisjs/core/services/logger'
 import { assertNotPrivateUrl } from '#validators/common'
 import InstalledResource from '#models/installed_resource'
 import { CollectionManifestService } from './collection_manifest_service.js'
+import { isValidVectorPmtiles, readVectorPmtilesCenter } from '../utils/pmtiles.js'
 import type { CollectionWithStatus, MapsSpec } from '../../types/collections.js'
 
 const PROTOMAPS_BUILDS_METADATA_URL = 'https://build-metadata.protomaps.dev/builds.json'
@@ -56,51 +60,109 @@ export class MapService implements IMapService {
   private baseAssetsExistCache: boolean | null = null
 
   async listRegions() {
-    const files = (await this.listAllMapStorageItems()).filter(
-      (item) => item.type === 'file' && item.name.endsWith('.pmtiles')
-    )
+    const directory = join(this.baseDirPath, 'pmtiles')
+    await ensureDirectoryExists(directory)
+    const files: MapArchive[] = []
+    for (const entry of await listDirectoryContents(directory)) {
+      if (entry.type !== 'file' || !entry.name.endsWith('.pmtiles')) continue
+      try {
+        const center = await readVectorPmtilesCenter(entry.key)
+        if (center) files.push({ ...entry, center })
+      } catch (error) {
+        logger.warn({ err: error }, 'Could not read map archive')
+      }
+    }
+    return { files }
+  }
 
-    return {
-      files,
+  async importArchive(source: string, name: string) {
+    if (!/^[\w][\w. -]{0,240}\.pmtiles$/.test(name)) throw new Error('Invalid PMTiles filename')
+    if (!(await isValidVectorPmtiles(source))) throw new Error('Choose a PMTiles v3 vector archive')
+
+    const directory = join(this.baseDirPath, 'pmtiles')
+    await ensureDirectoryExists(directory)
+    const space = await statfs(directory)
+    if ((await stat(source)).size > space.bavail * space.bsize) {
+      throw new Error('Insufficient storage for this map archive')
+    }
+
+    const stage = await mkdtemp(join(directory, '.import-'))
+    try {
+      const candidate = join(stage, name)
+      const destination = join(directory, name)
+      await copyFile(source, candidate)
+      const lock = new Database(join(directory, '.import.sqlite'), { timeout: 5000 })
+      try {
+        lock.transaction(() => {
+          if (lstatSync(destination, { throwIfNoEntry: false })) {
+            throw new Error('A map archive with this filename already exists')
+          }
+          renameSync(candidate, destination)
+        }).immediate()
+      } finally {
+        lock.close()
+      }
+    } finally {
+      await rm(stage, { recursive: true, force: true })
     }
   }
 
   async downloadBaseAssets(url?: string) {
-    const tempTarPath = join(this.baseDirPath, this.baseAssetsTarFile)
+    await ensureDirectoryExists(this.mapStoragePath)
+    const stage = await mkdtemp(join(this.mapStoragePath, '.assets-'))
+    try {
+      const archive = join(stage, this.baseAssetsTarFile)
+      const defaultURL = new URL(
+        this.baseAssetsTarFile,
+        'https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad-maps/master/'
+      )
+      await doResumableDownloadWithRetry({
+        url: url ?? defaultURL.toString(),
+        filepath: archive,
+        timeout: 30000,
+        max_retries: 2,
+        allowedMimeTypes: BASE_ASSETS_MIME_TYPES,
+        maxBytes: 32 * 1024 ** 2,
+      })
 
-    const defaultTarFileURL = new URL(
-      this.baseAssetsTarFile,
-      'https://github.com/Crosstalk-Solutions/project-nomad-maps/raw/refs/heads/master/'
-    )
+      let entries = 0
+      let unpackedBytes = 0
+      let rejected = false
+      await extract({
+        cwd: stage,
+        file: archive,
+        strip: 1,
+        strict: true,
+        filter: (name, entry) => {
+          entries++
+          if ('size' in entry) unpackedBytes += entry.size ?? 0
+          const parts = name.replace(/\/$/, '').split('/')
+          if (entries > 4096 || unpackedBytes > 128 * 1024 ** 2 ||
+            parts.some((part) => !part || part === '.' || part === '..' || part.includes('\\')) ||
+            !('type' in entry) || !['File', 'Directory'].includes(entry.type)) {
+            rejected = true
+            return false
+          }
+          if (entry.type === 'Directory') return parts[1] === this.basemapsAssetsDir
+          return (parts.length === 2 && parts[1] === this.baseStylesFile) ||
+            (parts[1] === this.basemapsAssetsDir && /\.(pbf|png|json|webp)$/.test(name))
+        },
+      })
+      if (rejected) throw new Error('Map asset archive contains unsafe entries or exceeds extraction limits')
 
-    const resolvedURL = url ? new URL(url) : defaultTarFileURL
-    await doResumableDownloadWithRetry({
-      url: resolvedURL.toString(),
-      filepath: tempTarPath,
-      timeout: 30000,
-      max_retries: 2,
-      allowedMimeTypes: BASE_ASSETS_MIME_TYPES,
-      onAttemptError(error, attempt) {
-        console.error(`Attempt ${attempt} to download tar file failed: ${error.message}`)
-      },
-    })
-    const tarFileBuffer = await getFileStatsIfExists(tempTarPath)
-    if (!tarFileBuffer) {
-      throw new Error(`Failed to download tar file`)
+      const localAssets = join(stage, this.basemapsAssetsDir)
+      const style = JSON.parse(await readFile(join(stage, this.baseStylesFile), 'utf8')) as BaseStylesFile
+      if (style.version !== 8 || !Array.isArray(style.layers)) throw new Error('Invalid map style')
+      for (const asset of ['fonts', 'sprites/v4/light.png', 'sprites/v4/light.json']) {
+        await stat(join(localAssets, asset))
+      }
+      await cp(localAssets, join(this.mapStoragePath, this.basemapsAssetsDir), { recursive: true })
+      await rename(join(stage, this.baseStylesFile), join(this.mapStoragePath, this.baseStylesFile))
+      this.baseAssetsExistCache = true
+      return true
+    } finally {
+      await rm(stage, { recursive: true, force: true })
     }
-
-    await extract({
-      cwd: this.mapStoragePath,
-      file: tempTarPath,
-      strip: 1,
-    })
-
-    await deleteFileIfExists(tempTarPath)
-
-    // Invalidate cache since we just downloaded new assets
-    this.baseAssetsExistCache = true
-
-    return true
   }
 
   async downloadCollection(slug: string): Promise<string[] | null> {
@@ -335,7 +397,7 @@ export class MapService implements IMapService {
     return await this.downloadBaseAssets()
   }
 
-  private async checkBaseAssetsExist(useCache: boolean = true): Promise<boolean> {
+  async checkBaseAssetsExist(useCache: boolean = true): Promise<boolean> {
     // Return cached result if available and caching is enabled
     if (useCache && this.baseAssetsExistCache !== null) {
       return this.baseAssetsExistCache
@@ -346,22 +408,15 @@ export class MapService implements IMapService {
     const baseStylePath = join(this.baseDirPath, this.baseStylesFile)
     const basemapsAssetsPath = join(this.baseDirPath, this.basemapsAssetsDir)
 
-    const [baseStyleExists, basemapsAssetsExists] = await Promise.all([
-      getFileStatsIfExists(baseStylePath),
-      getFileStatsIfExists(basemapsAssetsPath),
-    ])
+    const baseStyleExists = lstatSync(baseStylePath, { throwIfNoEntry: false })
+    const basemapsAssetsExists = lstatSync(basemapsAssetsPath, { throwIfNoEntry: false })
 
-    const exists = !!baseStyleExists && !!basemapsAssetsExists
+    const exists = !!baseStyleExists?.isFile() && !!basemapsAssetsExists?.isDirectory()
 
     // update cache
     this.baseAssetsExistCache = exists
 
     return exists
-  }
-
-  private async listAllMapStorageItems(): Promise<FileEntry[]> {
-    await ensureDirectoryExists(this.baseDirPath)
-    return await listDirectoryContentsRecursive(this.baseDirPath)
   }
 
   private generateSourcesArray(host: string | null, regions: FileEntry[], protocol: string = 'http'): BaseStylesFile['sources'][] {
@@ -370,11 +425,9 @@ export class MapService implements IMapService {
 
     for (const region of regions) {
       if (region.type === 'file' && region.name.endsWith('.pmtiles')) {
-        // Strip .pmtiles and date suffix (e.g. "alaska_2025-12" -> "alaska") for stable source names
-        const parsed = CollectionManifestService.parseMapFilename(region.name)
-        const regionName = parsed ? parsed.resource_id : region.name.replace('.pmtiles', '')
+        const regionName = `archive-${region.name.slice(0, -'.pmtiles'.length)}`
         const source: BaseStylesFile['sources'] = {}
-        const sourceUrl = urlJoin(baseUrl, region.name)
+        const sourceUrl = urlJoin(baseUrl, encodeURIComponent(region.name))
 
         source[regionName] = {
           type: 'vector',
@@ -414,10 +467,8 @@ export class MapService implements IMapService {
       template.sources = Object.assign(template.sources, source)
     }
 
-    template.sprite = sprites
-    template.glyphs = glyphs
-
-    return template
+    const { version, sources: localSources, layers } = template
+    return { version, sources: localSources, layers, sprite: sprites, glyphs }
   }
 
   async getGlobalMapInfo(): Promise<ProtomapsBuildInfo> {
@@ -492,6 +543,7 @@ export class MapService implements IMapService {
 
   async delete(file: string): Promise<void> {
     let fileName = file
+    if (!/^[\w][\w. -]{0,247}$/.test(fileName)) throw new Error('Invalid filename')
     if (!fileName.endsWith('.pmtiles')) {
       fileName += '.pmtiles'
     }

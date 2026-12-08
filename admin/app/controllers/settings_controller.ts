@@ -43,7 +43,7 @@ export default class SettingsController {
   }
 
   async maps({ inertia }: HttpContext) {
-    const baseAssetsCheck = await this.mapService.ensureBaseAssets()
+    const baseAssetsCheck = await this.mapService.checkBaseAssetsExist()
     const regionFiles = await this.mapService.listRegions()
     return inertia.render('settings/maps', {
       maps: {

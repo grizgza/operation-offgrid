@@ -111,6 +111,16 @@ class API {
     })()
   }
 
+  async deleteMapRegion(filename: string) {
+    await this.client.delete(`/maps/${encodeURIComponent(filename)}`)
+  }
+
+  async importMapArchive(file: File) {
+    const form = new FormData()
+    form.set('archive', file)
+    await this.client.post('/maps/import', form)
+  }
+
   async downloadRemoteMapRegion(url: string) {
     return catchInternal(async () => {
       const response = await this.client.post<{ message: string; filename: string; url: string }>(

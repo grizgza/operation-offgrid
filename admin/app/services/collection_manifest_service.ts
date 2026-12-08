@@ -106,7 +106,7 @@ export class CollectionManifestService {
   }
 
   async getMapCollectionsWithStatus(): Promise<CollectionWithStatus[]> {
-    const spec = await this.getSpecWithFallback<MapsSpec>('maps')
+    const spec = await this.getCachedSpec<MapsSpec>('maps')
     if (!spec) return []
 
     const installedResources = await InstalledResource.query().where('resource_type', 'map')

@@ -1,7 +1,7 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { scryptSync } from 'node:crypto'
 import { request as httpRequest } from 'node:http'
@@ -312,6 +312,36 @@ test('production boot, authenticated dashboard, CSRF and native service isolatio
   assert.equal((await request('/__transmit/subscribe', {
     auth: true, method: 'POST', headers: { Origin: 'http://other.invalid' },
   })).status, 403)
+})
+
+test('local map archives require authentication and stream validated byte ranges', async () => {
+  const directory = join(root, 'data', 'maps', 'pmtiles')
+  await mkdir(directory, { recursive: true })
+  const bytes = Buffer.alloc(144)
+  bytes.write('PMTiles')
+  bytes[7] = 3
+  bytes.writeBigUInt64LE(127n, 8)
+  bytes.writeBigUInt64LE(8n, 16)
+  bytes.writeBigUInt64LE(135n, 56)
+  bytes.writeBigUInt64LE(9n, 64)
+  bytes[99] = 1
+  await writeFile(join(directory, 'fixture.pmtiles'), bytes)
+  await writeFile(join(directory, 'corrupt.pmtiles'), bytes.subarray(0, 127))
+  await symlink(join(directory, 'fixture.pmtiles'), join(directory, 'linked.pmtiles'))
+
+  const path = '/pmtiles/fixture.pmtiles'
+  const headers = { Range: 'bytes=0-7', 'Accept-Encoding': 'gzip' }
+  assert.equal((await request(path, { headers })).status, 302)
+  const response = await request(path, { headers, auth: true })
+  assert.equal(response.status, 206)
+  assert.equal(response.headers.get('Content-Range'), 'bytes 0-7/144')
+  assert.equal(response.headers.get('Content-Encoding'), null)
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes.subarray(0, 8))
+  assert.equal((await request(path, { auth: true, headers: { Range: 'bytes=900-' } })).status, 416)
+  assert.equal((await request('/pmtiles/corrupt.pmtiles', { auth: true })).status, 404)
+  assert.equal((await request('/pmtiles/linked.pmtiles', { auth: true })).status, 404)
+  const regions = await (await request('/api/maps/regions', { auth: true })).json()
+  assert.deepEqual(regions.files.map(({ name }) => name), ['fixture.pmtiles'])
 })
 
 test('workers and HTTP shut down on signals, restart with persisted state, and logout invalidates session', async () => {

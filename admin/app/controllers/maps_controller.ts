@@ -16,7 +16,7 @@ export default class MapsController {
   constructor(private mapService: MapService) {}
 
   async index({ inertia }: HttpContext) {
-    const baseAssetsCheck = await this.mapService.ensureBaseAssets()
+    const baseAssetsCheck = await this.mapService.checkBaseAssetsExist()
     const regionFiles = await this.mapService.listRegions()
     return inertia.render('maps', {
       maps: {
@@ -24,6 +24,20 @@ export default class MapsController {
         regionFiles: regionFiles.files,
       },
     })
+  }
+
+  async importArchive({ request, response }: HttpContext) {
+    const upload = request.file('archive', { extnames: ['pmtiles'], size: '100mb' })
+    if (!upload?.isValid || !upload.tmpPath) {
+      return response.badRequest({ message: 'Choose a PMTiles archive up to 100 MiB' })
+    }
+
+    try {
+      await this.mapService.importArchive(upload.tmpPath, upload.clientName)
+      return response.created({ filename: upload.clientName })
+    } catch (error) {
+      return response.badRequest({ message: error instanceof Error ? error.message : 'Map import failed' })
+    }
   }
 
   async downloadBaseAssets({ request }: HttpContext) {
@@ -88,22 +102,12 @@ export default class MapsController {
   }
 
   async styles({ request, response }: HttpContext) {
-    // Automatically ensure base assets are present before generating styles
-    const baseAssetsExist = await this.mapService.ensureBaseAssets()
+    const baseAssetsExist = await this.mapService.checkBaseAssetsExist()
     if (!baseAssetsExist) {
-      return response.status(500).send({
-        message:
-          'Base map assets are missing and could not be downloaded. Please check your connection and try again.',
-      })
+      return response.notFound({ message: 'Install the local base map assets in Map Settings.' })
     }
 
-    const forwardedProto = request.headers()['x-forwarded-proto'];
-
-    const protocol: string = forwardedProto
-      ? (typeof forwardedProto === 'string' ? forwardedProto : request.protocol())
-      : request.protocol();
-
-    const styles = await this.mapService.generateStylesJSON(request.host(), protocol)
+    const styles = await this.mapService.generateStylesJSON(request.host(), request.protocol())
     return response.json(styles)
   }
 

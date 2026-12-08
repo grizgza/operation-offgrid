@@ -1,3 +1,4 @@
+import type { MapArchive } from '../../../types/maps'
 import Map, {
   FullscreenControl,
   NavigationControl,
@@ -18,7 +19,7 @@ import type { PinColorId } from '~/hooks/useMapMarkers'
 import MarkerPin from './MarkerPin'
 import MarkerPanel from './MarkerPanel'
 
-export default function MapComponent() {
+export default function MapComponent({ archives }: { archives: MapArchive[] }) {
   const mapRef = useRef<MapRef>(null)
   const { markers, addMarker, deleteMarker } = useMapMarkers()
   const [placingMarker, setPlacingMarker] = useState<{ lng: number; lat: number } | null>(null)
@@ -85,15 +86,28 @@ export default function MapComponent() {
           width: '100%',
           height: '100vh',
         }}
-        mapStyle={`${window.location.protocol}//${window.location.hostname}:${window.location.port}/api/maps/styles`}
+        mapStyle="/api/maps/styles"
         mapLib={maplibregl}
-        initialViewState={{
-          longitude: -101,
-          latitude: 40,
-          zoom: 3.5,
-        }}
+        initialViewState={archives[0]?.center}
         onClick={handleMapClick}
       >
+        {archives.length > 1 && (
+          <select
+            aria-label="Go to map region"
+            className="absolute top-24 left-4 z-10 max-w-56 rounded bg-surface-secondary p-2 text-text-primary"
+            defaultValue=""
+            onChange={(event) => {
+              const archive = archives.find((item) => item.name === event.currentTarget.value)
+              if (archive) {
+                const { longitude, latitude, zoom } = archive.center
+                mapRef.current?.jumpTo({ center: [longitude, latitude], zoom })
+              }
+            }}
+          >
+            <option value="" disabled>Go to map region</option>
+            {archives.map((archive) => <option key={archive.name}>{archive.name}</option>)}
+          </select>
+        )}
         <NavigationControl style={{ marginTop: '110px', marginRight: '36px' }} />
         <FullscreenControl style={{ marginTop: '30px', marginRight: '36px' }} />
         <ScaleControl position="bottom-left" maxWidth={150} unit={scaleUnit} />

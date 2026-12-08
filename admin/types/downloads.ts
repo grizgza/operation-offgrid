@@ -8,6 +8,7 @@ export type DoResumableDownloadParams = {
   onComplete?: (url: string, path: string) => void | Promise<void>
   forceNew?: boolean
   sha256?: string
+  maxBytes?: number
 }
 
 export type DoResumableDownloadWithRetryParams = DoResumableDownloadParams & {

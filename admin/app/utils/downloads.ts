@@ -9,6 +9,7 @@ import { createReadStream, createWriteStream } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { rename, statfs } from 'fs/promises'
 import path from 'path'
+import { isValidVectorPmtiles } from './pmtiles.js'
 
 /**
  * Perform a resumable download with progress tracking
@@ -26,6 +27,7 @@ export async function doResumableDownload({
   forceNew = false,
   allowedMimeTypes,
   sha256,
+  maxBytes,
 }: DoResumableDownloadParams): Promise<string> {
   const dirname = path.dirname(filepath)
   await ensureDirectoryExists(dirname)
@@ -52,8 +54,13 @@ export async function doResumableDownload({
   const contentType = String(headResponse.headers['content-type'] ?? '')
   const totalBytes = parseInt(String(headResponse.headers['content-length'] ?? '0'), 10)
   const zim = filepath.endsWith('.zim')
+  const pmtiles = filepath.endsWith('.pmtiles')
+  if (maxBytes !== undefined && totalBytes > maxBytes) throw new Error('Download exceeds size limit')
   async function validateArchive(candidate: string) {
     if (zim && !(await isValidZimFile(candidate))) throw new Error('Downloaded file has an invalid ZIM header')
+    if (pmtiles && !(await isValidVectorPmtiles(candidate))) {
+      throw new Error('Downloaded file is not a supported PMTiles v3 vector archive')
+    }
     if (sha256) {
       const hash = createHash('sha256')
       for await (const chunk of createReadStream(candidate)) hash.update(chunk)
@@ -94,9 +101,9 @@ export async function doResumableDownload({
     appendMode = false
   }
 
-  if (zim && totalBytes > 0) {
+  if ((zim || pmtiles || maxBytes) && totalBytes > 0) {
     const storage = await statfs(dirname)
-    if (totalBytes - startByte > storage.bavail * storage.bsize) throw new Error('Insufficient storage for this ZIM')
+    if (totalBytes - startByte > storage.bavail * storage.bsize) throw new Error('Insufficient storage for this download')
   }
   const headers: Record<string, string> = {}
   if (supportsRangeRequests && startByte > 0) {
@@ -153,6 +160,10 @@ export async function doResumableDownload({
     const progressStream = new Transform({
       transform(chunk: Buffer, _: any, callback: Function) {
         downloadedBytes += chunk.length
+        if (maxBytes !== undefined && downloadedBytes > maxBytes) {
+          callback(new Error('Download exceeds size limit'))
+          return
+        }
         resetStallTimer()
 
         // Update progress tracking
@@ -248,6 +259,7 @@ export async function doResumableDownloadWithRetry({
   max_retries = 3,
   retry_delay = 2000,
   onAttemptError,
+  maxBytes,
   allowedMimeTypes,
 }: DoResumableDownloadWithRetryParams): Promise<string> {
   const dirname = path.dirname(filepath)
@@ -265,6 +277,7 @@ export async function doResumableDownloadWithRetry({
         timeout,
         allowedMimeTypes,
         onProgress,
+        maxBytes,
       })
 
       return result // return on success

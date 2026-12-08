@@ -3,11 +3,11 @@ import { Head, Link, router } from '@inertiajs/react'
 import MapComponent from '~/components/maps/MapComponent'
 import StyledButton from '~/components/StyledButton'
 import { IconArrowLeft } from '@tabler/icons-react'
-import { FileEntry } from '../../types/files'
+import type { MapArchive } from '../../types/maps'
 import Alert from '~/components/Alert'
 
 export default function Maps(props: {
-  maps: { baseAssetsExist: boolean; regionFiles: FileEntry[] }
+  maps: { baseAssetsExist: boolean; regionFiles: MapArchive[] }
 }) {
   const alertMessage = !props.maps.baseAssetsExist
     ? 'The base map assets have not been installed. Please download them first to enable map functionality.'
@@ -48,7 +48,7 @@ export default function Maps(props: {
           </div>
         )}
         <div className="absolute inset-0">
-          <MapComponent />
+          {!alertMessage && <MapComponent archives={props.maps.regionFiles} />}
         </div>
       </div>
     </MapsLayout>
