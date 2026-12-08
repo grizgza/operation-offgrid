@@ -1,11 +1,12 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import { scryptSync } from 'node:crypto'
 import { request as httpRequest } from 'node:http'
 import { join } from 'node:path'
-import { tmpdir } from 'node:os'
+import { networkInterfaces, tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import Database from 'better-sqlite3'
 
@@ -98,6 +99,23 @@ function token(html) {
   const match = html.match(/name="_csrf" value="([^"]+)"/)
   assert.ok(match, html)
   return match[1]
+}
+
+async function accessPage() {
+  const response = await request('/settings/access', { auth: true, remember: true })
+  assert.equal(response.status, 200)
+  const body = await response.text()
+  const page = body.match(/data-page="([^"]+)"/)?.[1]
+  assert.ok(page, 'Expected Inertia access page props')
+  return JSON.parse(page.replace(/&quot;/g, '"').replace(/&amp;/g, '&')).props.access
+}
+
+async function saveAccess(settings, includeCsrf = true) {
+  const headers = { 'Content-Type': 'application/json', Origin: local }
+  if (includeCsrf) headers['X-XSRF-TOKEN'] = cookies.get('XSRF-TOKEN')
+  return request('/api/settings/access', {
+    auth: true, remember: true, method: 'PUT', headers, body: JSON.stringify(settings),
+  })
 }
 
 async function logIn(value = password) {
@@ -221,11 +239,11 @@ test('migrations and seeding exit successfully with Redis offline and preserve t
   }
 })
 
-test('non-loopback listener is blocked even with explicit LAN opt-in before administrator setup', () => {
+test('non-loopback listener rejects implicit opt-in and unconfirmed passwordless access', () => {
   for (const optIn of ['true', 'false']) {
     const result = run(['build/bin/server.js'], { HOST: '0.0.0.0', NOMAD_ALLOW_LAN: optIn })
     assert.equal(result.status, 1)
-    assert.match(result.stdout + result.stderr, /admin:setup/)
+    assert.match(result.stdout + result.stderr, optIn === 'true' ? /Confirm unauthenticated LAN/ : /Non-loopback binding requires/)
   }
 })
 
@@ -243,16 +261,30 @@ test('production boot, authenticated dashboard, CSRF and native service isolatio
     }).on('error', reject).end()
   })
   assert.equal(badHost, 403)
+  assert.equal((await request('/home')).status, 200)
+  assert.equal((await request('/api/system/services')).status, 200)
+  assert.equal((await request('/api/system/services/install', {
+    method: 'POST', headers: { Origin: 'http://other.invalid' },
+  })).status, 403)
+  const loginPage = await request('/login')
+  assert.equal(loginPage.status, 302)
+  assert.equal(loginPage.headers.get('Location'), '/home')
+  const fresh = await accessPage()
+  assert.equal(fresh.authEnabled, false)
+  assert.equal(fresh.lanEnabled, false)
+  assert.equal(fresh.activeLan, false)
+  assert.equal((await saveAccess({ ...fresh, lanEnabled: true }, false)).status, 403)
+  assert.equal((await saveAccess({ ...fresh, lanEnabled: true })).status, 400)
+  assert.equal((await saveAccess({ ...fresh, authEnabled: true })).status, 400)
+
+  const salt = 'a'.repeat(64)
+  const legacy = salt + ':' + scryptSync(password, salt, 64).toString('hex')
+  const file = join(root, 'config', 'administrator')
+  await writeFile(file, legacy + '\n', { flag: 'wx', mode: 0o600 })
   assert.equal((await request('/home')).status, 302)
   assert.equal((await request('/api/system/services')).status, 401)
   assert.equal((await request('/__transmit/events')).status, 401)
-  assert.match(await (await request('/login')).text(), /admin:setup/)
-
-  const setup = run(['--input-type=module', '-e', `
-    const { createAdministrator } = await import('./build/app/services/local_credentials.js')
-    await createAdministrator(${JSON.stringify(password)})
-  `])
-  assert.equal(setup.status, 0, setup.stderr + setup.stdout)
+  assert.equal(await readFile(file, 'utf8'), legacy + '\n')
   assert.equal((await logIn('incorrect password')).status, 401)
   const result = await logIn()
   assert.equal(result.status, 302, await result.text())
@@ -312,5 +344,67 @@ test('workers and HTTP shut down on signals, restart with persisted state, and l
   assert.equal(limited.status, 429)
   assert.ok(Number(limited.headers.get('Retry-After')) > 0)
   await stop(web, 'SIGINT')
+  await stop(redis)
+})
+
+
+test('access settings persist password rotation, confirmed LAN access and password removal', async () => {
+  redis = launch('redis-server', ['--bind', '127.0.0.1', '--port', String(redisPort), '--save', '', '--appendonly', 'no'])
+  await awaitCondition(() => redis.output().includes('Ready to accept connections'), redis.output)
+  web = launch(process.execPath, ['build/bin/server.js'])
+  await awaitCondition(async () => (await request('/api/health')).ok, web.output)
+  assert.equal((await logIn()).status, 302)
+  const previous = await accessPage()
+  const previousCookies = new Map(cookies)
+  const stream = await request('/__transmit/events?uid=settings-revocation', { auth: true })
+  assert.equal(stream.status, 200)
+  const streamClosed = stream.text()
+  streamClosed.catch(() => {})
+  const newPassword = 'different test administrator password'
+  assert.equal((await saveAccess({ ...previous, password: newPassword, lanEnabled: true })).status, 200)
+  await streamClosed
+  for (const [name, value] of previousCookies) cookies.set(name, value)
+  assert.equal((await request('/api/system/services', { auth: true })).status, 401)
+  assert.equal((await logIn()).status, 401)
+  assert.equal((await logIn(newPassword)).status, 302)
+  let next = await accessPage()
+  assert.equal(next.authEnabled, true)
+  assert.equal(next.lanEnabled, true)
+  assert.equal(next.activeLan, false)
+
+  await stop(web)
+  web = launch(process.execPath, ['build/bin/server.js'])
+  await awaitCondition(async () => (await request('/api/health')).ok, web.output)
+  next = await accessPage()
+  assert.equal(next.activeLan, true)
+  const lanAddress = Object.values(networkInterfaces()).flat()
+    .find((address) => address?.family === 'IPv4' && !address.internal)?.address
+  const lanApi = lanAddress && `http://${lanAddress}:${webPort}/api/system/services`
+  if (lanApi) assert.equal((await fetch(lanApi, { signal: AbortSignal.timeout(3000) })).status, 401)
+  assert.equal((await saveAccess({ ...next, authEnabled: false })).status, 400)
+  assert.equal((await saveAccess({ ...next, authEnabled: false, lanEnabled: false })).status, 400)
+  assert.equal((await saveAccess({ ...next, authEnabled: false, confirmed: true })).status, 200)
+  if (lanApi) assert.equal((await fetch(lanApi, { signal: AbortSignal.timeout(3000) })).status, 200)
+  assert.equal((await request('/api/system/services')).status, 200)
+
+  await stop(web)
+  web = launch(process.execPath, ['build/bin/server.js'])
+  await awaitCondition(async () => (await request('/api/health')).ok, web.output)
+  next = await accessPage()
+  assert.equal(next.activeLan, true)
+  assert.equal(next.authEnabled, false)
+  assert.equal(next.hasPassword, true)
+  assert.equal((await saveAccess({ ...next, lanEnabled: false, password: null })).status, 200)
+  if (lanApi) assert.equal((await fetch(lanApi, { signal: AbortSignal.timeout(3000) })).status, 403)
+  assert.equal(JSON.parse(await readFile(join(root, 'config', 'administrator'), 'utf8')).passwordHash, null)
+  await stop(web)
+  web = launch(process.execPath, ['build/bin/server.js'])
+  await awaitCondition(async () => (await request('/api/health')).ok, web.output)
+  next = await accessPage()
+  assert.equal(next.activeLan, false)
+  assert.equal(next.hasPassword, false)
+  assert.equal(next.authEnabled, false)
+  assert.equal(await readFile(join(root, 'config', 'app-key'), 'utf8'), key)
+  await stop(web)
   await stop(redis)
 })

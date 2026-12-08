@@ -60,3 +60,5 @@ An authorized Motorola Moto G Power (2026), Android 16 and ARM64, was discovered
 The first physical install confirmed Node.js 24.23.0 after a full Termux package upgrade and revealed a missing Android ARM64 SWC artifact during Ace bootstrap. The loader now uses TypeScript on every host, with a runtime decorator metadata preflight. The corrected build and all eight tests passed on macOS. Physical acceptance awaits the corrected Termux run.
 
 The `8738e9e` production build passed on physical ARM64 Android. An `EACCES` hard-link failure then blocked initialization. The credential fix is ready for a repeat run using the existing data profile. Milestone 2B remains open.
+
+The core now defaults to passwordless loopback on fresh installs and retains authentication on existing enrolled profiles. **Settings → Access** controls passwords, authentication and LAN exposure; passwordless LAN access requires confirmation. The dependency manifests are unchanged, and the Termux `rebuild` command can reuse existing native dependencies. The macOS compiler preflight, build and eleven tests passed. The physical runtime checkpoint is still open.

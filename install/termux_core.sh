@@ -13,8 +13,8 @@ fail() { printf 'N.O.M.A.D.: %s\n' "$*" >&2; exit 1; }
 
 action=${1:-status}
 case "$action" in
-  install|admin-setup|start|stop|status|diagnostics) ;;
-  *) fail 'Usage: bash install/termux_core.sh {install|admin-setup|start|stop|status|diagnostics}' ;;
+  install|rebuild|admin-setup|start|stop|status|diagnostics) ;;
+  *) fail 'Usage: bash install/termux_core.sh {install|rebuild|admin-setup|start|stop|status|diagnostics}' ;;
 esac
 
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -93,7 +93,16 @@ stop() {
 }
 
 redis_ready() { [[ $(redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" ping 2>/dev/null) == PONG ]]; }
-web_ready() { curl -fsS --max-time 2 "$probe_url/api/health" >/dev/null; }
+web_ready() {
+  local endpoint
+  for endpoint in "http://127.0.0.1:$PORT" "$probe_url"; do
+    if curl -fsS --max-time 2 "$endpoint/api/health" >/dev/null 2>&1; then
+      reachable_url=$endpoint
+      return 0
+    fi
+  done
+  return 1
+}
 case "$HOST" in
   0.0.0.0|localhost) probe_url="http://127.0.0.1:$PORT" ;;
   ::|::1) probe_url="http://[::1]:$PORT" ;;
@@ -102,18 +111,23 @@ case "$HOST" in
 esac
 
 case "$action" in
-  install)
+  install|rebuild)
     node -e 'if (process.platform !== "android" || process.arch !== "arm64" || process.versions.node.split(".")[0] !== "24") process.exit(1)' ||
       fail 'Install ARM64 Node 24 with pkg install nodejs-lts npm. Check node -v first.'
     if running web || running worker; then fail 'Stop the core before rebuilding.'; fi
-    for tool in npm redis-server redis-cli clang make python pkg-config curl; do
-      command -v "$tool" >/dev/null || fail "Required Termux executable missing: $tool."
-    done
-    [[ -r "$PREFIX/include/node/node.h" ]] ||
-      fail 'Termux Node headers are missing; reinstall nodejs-lts before building better-sqlite3.'
-    export npm_config_nodedir="$PREFIX"
-    npm ci --include=dev --no-audit --no-fund ||
-      fail 'Dependency installation failed; check the npm output for the first native build error.'
+    if [[ $action == install ]]; then
+      for tool in npm redis-server redis-cli clang make python pkg-config curl; do
+        command -v "$tool" >/dev/null || fail "Required Termux executable missing: $tool."
+      done
+      [[ -r "$PREFIX/include/node/node.h" ]] ||
+        fail 'Termux Node headers are missing; reinstall nodejs-lts before building better-sqlite3.'
+      export npm_config_nodedir="$PREFIX"
+      npm ci --include=dev --no-audit --no-fund ||
+        fail 'Dependency installation failed; check the npm output for the first native build error.'
+    else
+      [[ -f node_modules/typescript/package.json ]] ||
+        fail 'The existing build dependencies are missing; run install.'
+    fi
     npm run check:compiler ||
       fail 'The TypeScript loader failed to emit AdonisJS decorator metadata; inspect the output above.'
     node --input-type=module -e 'import Database from "better-sqlite3"; const db = new Database(":memory:"); db.close()' ||
@@ -121,7 +135,7 @@ case "$action" in
     npm run build || fail 'Production build failed; inspect the first error above.'
     node build/ace.js migration:run --force
     node build/ace.js db:seed
-    printf 'Core built and initialized. Next run admin-setup, then start.\n'
+    printf 'Core built and initialized. Run start, then open the Command Center.\n'
     ;;
   admin-setup)
     node build/ace.js admin:setup
@@ -137,8 +151,12 @@ case "$action" in
       done
       redis_ready || fail "Redis did not return PONG. Check $NOMAD_LOG_PATH/redis.log."
     fi
-    if ! running web && curl -sS --max-time 2 "$probe_url/api/health" >/dev/null 2>&1; then
-      fail 'The configured HTTP port already serves requests outside this bootstrap.'
+    if ! running web; then
+      for endpoint in "http://127.0.0.1:$PORT" "$probe_url"; do
+        if curl -sS --max-time 2 "$endpoint/api/health" >/dev/null 2>&1; then
+          fail 'The configured HTTP port already serves requests outside this bootstrap.'
+        fi
+      done
     fi
     launch web node build/bin/server.js
     for ((attempt=0; attempt<12; attempt++)); do
@@ -152,7 +170,7 @@ case "$action" in
       sleep 1
       running worker || fail "Download worker failed. Check $NOMAD_LOG_PATH/worker.log."
     fi
-    printf 'Core healthy at %s. Sign in at %s/login\n' "$probe_url" "$probe_url"
+    printf 'Core healthy at %s\n' "$reachable_url"
     ;;
   stop)
     stop worker

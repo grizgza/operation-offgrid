@@ -38,15 +38,12 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
   .tap((app) => {
     app.booting(async () => {
       const { default: env } = await import('#start/env')
-      const { readAdministrator } = await import('#services/local_credentials')
-      const host = env.get('HOST', '127.0.0.1')
+      const { readAccessSettings } = await import('#services/local_credentials')
+      const { listenerHost } = await import('#services/access_network')
+      const settings = await readAccessSettings()
+      const host = listenerHost(settings.lanEnabled, settings.authEnabled, settings.unauthenticatedLanConfirmed)
       const port = env.get('PORT', 8080)
       if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be 1–65535')
-      if (!['127.0.0.1', '::1', 'localhost'].includes(host)) {
-        if (!env.get('NOMAD_ALLOW_LAN', false) || !(await readAdministrator())) {
-          throw new Error('Non-loopback binding requires NOMAD_ALLOW_LAN=true and admin:setup')
-        }
-      }
       process.env.HOST = host
       process.env.PORT = String(port)
     })

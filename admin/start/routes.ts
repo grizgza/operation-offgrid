@@ -28,6 +28,8 @@ import transmit from '@adonisjs/transmit/services/main'
 transmit.registerRoutes()
 router.get('/login', [AdminController, 'show'])
 router.post('/login', [AdminController, 'login'])
+router.get('/settings/access', [AdminController, 'access'])
+router.put('/api/settings/access', [AdminController, 'updateAccess'])
 router.post('/logout', [AdminController, 'logout'])
 router.get('/logout', ({ response, request }) =>
   response.header('Content-Type', 'text/html; charset=utf-8')

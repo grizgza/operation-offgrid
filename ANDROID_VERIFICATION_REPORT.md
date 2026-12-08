@@ -46,3 +46,8 @@ The filesystem review found no remaining hard-link operations in application or 
 The physical production **build gate passed**. Migration, enrollment, HTTP startup, offline and LAN checks, restart, persistence and resource measurements still require the credential-fixed on-device run.
 
 On macOS, the TypeScript metadata preflight, typecheck and production build passed. All four Japa tests and six production tests passed. The new production regressions deny hard links with `EACCES`, race independent credential writers, check file modes and unchanged credentials, and interrupt a writer before publication to prove the next attempt can recover.
+
+
+## Optional access controls
+
+Fresh installs now open the Command Center directly on loopback. Administrator enrollment is optional. Prior credentials continue to require sign-in. Settings can persist authentication, password changes and LAN access independently. Passwordless LAN access requires explicit confirmation. The macOS suite passed eleven tests including credential crash recovery, localhost defaults, state persistence, session invalidation and confirmed passwordless LAN access. The native device must still verify the updated settings and full runtime lifecycle.

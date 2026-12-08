@@ -24,11 +24,10 @@ npm run build
 cd build
 node ace.js migration:run --force
 node ace.js db:seed
-node ace.js admin:setup
 node bin/server.js
 ```
 
-Open `http://127.0.0.1:8080/login` and sign in with the password entered in the terminal. In another terminal, `curl -fsS http://127.0.0.1:8080/api/health` should return `{"status":"ok"}`. For file downloads, run `node ace.js queue:work --queue=downloads` from the built app with the same environment. Stop the worker, then the web server, then the Redis instance you started. Ctrl-C and SIGTERM initiate shutdown. The worker waits for active jobs. Production HTTP shutdown allows five seconds for open sockets, including event streams.
+Open `http://127.0.0.1:8080`. Use **Settings → Access** to enable authentication or LAN access as needed. Upgraded profiles keep existing credentials and authentication settings. In another terminal, `curl -fsS http://127.0.0.1:8080/api/health` should return `{"status":"ok"}`. For file downloads, run `node ace.js queue:work --queue=downloads` from the built app with the same environment. Stop the worker, then the web server, then the Redis instance you started. Ctrl-C and SIGTERM initiate shutdown. The worker waits for active jobs. Production HTTP shutdown allows five seconds for open sockets, including event streams.
 
 To verify a deployment using the production manifests independently of the source dependency tree, copy `admin/build` to a separate directory, run `npm ci --omit=dev` there, then launch it using the same procedure. Build once for the target runtime and install its native runtime dependencies for the target architecture and libc.
 
@@ -38,7 +37,7 @@ Configuration can be supplied through exported variables. Use absolute paths for
 
 | Setting | Default or behavior |
 | --- | --- |
-| `HOST` / `PORT` | `127.0.0.1` / `8080`. A non-loopback address requires `NOMAD_ALLOW_LAN=true` and completed local enrollment. |
+| `HOST` / `PORT` | `127.0.0.1` / `8080`. Choose LAN access in Settings to bind beyond loopback after restart. Existing explicit `NOMAD_ALLOW_LAN` and `HOST` settings remain the fallback until a LAN preference is saved. Unauthenticated LAN requires confirmation in Settings. |
 | `REDIS_HOST` / `REDIS_PORT` | `127.0.0.1` / `6379`. Set the worker and web server to the same endpoint. |
 | `NOMAD_HOME` | `~/nomad` on Termux, `~/.nomad` on desktop. |
 | `NOMAD_STORAGE_PATH` / `DB_FILENAME` | `$NOMAD_HOME/data` / `$NOMAD_STORAGE_PATH/nomad.db`. Maps, ZIMs and knowledge base uploads follow the data directory. |
@@ -56,3 +55,17 @@ Check `$NOMAD_LOG_PATH/admin.log` and the process logs before retrying a failed 
 For a physical verification run, set `NOMAD_HOME="$HOME/nomad-m2b"` and `NOMAD_ENV_FILE="$HOME/nomad-m2b/verification.env"` in Termux before running the bootstrap. This uses a disposable profile, so enrollment and persistence can be tested independently of any existing installation. Keep these variables in the same terminal session across install, start and restart.
 
 The Termux installer refreshes package indexes and performs a full package upgrade before installing prerequisites. This keeps Node, libc++ and OpenSSL on a consistent Termux package set. It then checks the Node headers, AdonisJS decorator metadata through the TypeScript loader, and better-sqlite3 loading before building. Run `npm --prefix admin run check:compiler` after a clean install to check the compiler separately.
+
+
+## Lightweight Termux update
+
+Stop the old core with its existing checkout and make a backup of the existing profile. Extract the updated source to a new directory. If `admin/package.json` and `admin/package-lock.json` match the installed revision, reuse its existing Android-built `admin/node_modules`. You can symlink it from the new checkout to keep the old checkout available for rollback. Keep the old directory while the link is in use.
+
+From the new checkout, use the same `NOMAD_HOME`, `NOMAD_ENV_FILE` and any overrides as before:
+
+```sh
+bash install/termux_core.sh rebuild
+bash install/termux_core.sh start
+```
+
+Rebuild runs the compiler and SQLite preflights, compiles the source and runs the database initialization steps. Package upgrades and dependency installation are skipped. Use the normal `install` action if the manifests differ or dependencies are missing. Administrator enrollment is optional.

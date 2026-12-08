@@ -44,14 +44,13 @@ The command should report `android arm64 24.x.y` and SQLite `ok`. Record optiona
 ## 2. Enrollment, health, and offline use
 
 ```sh
-bash install/termux_core.sh admin-setup
 bash install/termux_core.sh start
 bash install/termux_core.sh status
 curl -fsS http://127.0.0.1:8080/api/health
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/api/system/services
 ```
 
-Look for the hidden enrollment prompts, managed web and download worker processes, health `{"status":"ok"}` and an unauthenticated API response of `401`. Open `http://127.0.0.1:8080/login` in a fresh browser tab and enter the password. Expect the Command Center and native-unavailable indicators under Apps. Disable Internet and reload the dashboard and Apps after clearing the page cache or using a fresh browser profile. CSS, JS, login and navigation should load from the local server. Catalog downloads and online checks require separate network access.
+Look for managed web and download worker processes and health `{"status":"ok"}`. On a fresh profile, open `http://127.0.0.1:8080` and expect direct access to the Command Center. The services API should return HTTP 200 on loopback while authentication is disabled. Use **Settings → Access** to enter a password and enable authentication, then sign in. Repeat the anonymous services API check and expect HTTP 401. On a previously enrolled profile, verify the existing password still works. Repeat the dashboard and Apps checks offline.
 
 ## 3. Restart and network defaults
 
@@ -69,7 +68,7 @@ The first curl should fail to connect. The second should return healthy. Sign in
 curl --connect-timeout 3 -fsS http://192.0.2.10:8080/api/health
 ```
 
-For an explicit LAN test on an isolated trusted network after enrollment, stop the core and start it with `HOST=0.0.0.0 NOMAD_ALLOW_LAN=true bash install/termux_core.sh start`. If an existing `~/.nomad_env` exports these values, adjust that file for the test. Repeat the remote curl and confirm health succeeds and admin API access still requires authentication. Stop the core and restart with default loopback settings after the test. Read [security limits](SECURITY.md) before sending a password over HTTP.
+For an explicit LAN test, enable LAN access in **Settings → Access** and restart. On a trusted test network, verify from the Mac that health succeeds and that the anonymous API returns 401 with authentication enabled. Disable authentication and confirm the warning to test the optional passwordless LAN mode, then check HTTP 200 for the anonymous services API. Restore the desired authentication mode, turn off LAN access, and restart to return the listener to loopback. See [security limits](SECURITY.md) before sending a password over HTTP.
 
 ## 4. Collect diagnostics
 

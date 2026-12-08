@@ -102,11 +102,10 @@ On a clean ARM64 Android device, open official Termux and transfer this checkout
 
 ```sh
 bash install/termux_core.sh install
-bash install/termux_core.sh admin-setup
 bash install/termux_core.sh start
 ```
 
-Open `http://127.0.0.1:8080/login` and sign in with the password entered in Termux. Services awaiting native adapters are shown as unavailable.
+Open `http://127.0.0.1:8080`. New installations open the Command Center directly. Use **Settings → Access** to set a password, enable authentication, or allow LAN access. Services awaiting native adapters are shown as unavailable.
 
 See the [installation and configuration guide](CORE_INSTALLATION.md) and [physical Android test procedure](ANDROID_TESTING.md) for package, build and lifecycle checks.
 
@@ -155,7 +154,7 @@ To test internet connectivity, N.O.M.A.D. attempts to make a request to Cloudfla
 
 ## About Security
 
-Administrative pages and APIs require local administrator sign-in. The server binds to loopback by default. LAN access requires explicit opt-in after enrollment. See [security](SECURITY.md) for session behavior, passwords and HTTP limitations.
+The server binds to loopback by default. Authentication and LAN access are separate settings. Enabling access without a password from the LAN requires confirmation. See [security](SECURITY.md) for session behavior, passwords and HTTP limitations.
 
 ## Contributing
 

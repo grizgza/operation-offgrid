@@ -6,7 +6,7 @@ import { IconBug } from '@tabler/icons-react'
 import DebugInfoModal from './DebugInfoModal'
 
 export default function Footer() {
-  const { appVersion } = usePage().props as unknown as UsePageProps
+  const { appVersion, authenticationEnabled } = usePage().props as unknown as UsePageProps & { authenticationEnabled?: boolean }
   const [debugModalOpen, setDebugModalOpen] = useState(false)
 
   return (
@@ -23,7 +23,7 @@ export default function Footer() {
           <IconBug className="size-3.5" />
           Debug Info
         </button>
-        <a href="/logout" className="text-sm text-text-secondary">Sign out</a>
+        {authenticationEnabled && <a href="/logout" className="text-sm text-text-secondary">Sign out</a>}
         <ThemeToggle />
       </div>
       <DebugInfoModal open={debugModalOpen} onClose={() => setDebugModalOpen(false)} />
