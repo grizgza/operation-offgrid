@@ -17,6 +17,8 @@ import { BROADCAST_CHANNELS } from '../../constants/broadcast.js'
 import env from '#start/env'
 import { NOMAD_API_DEFAULT_BASE_URL } from '../../constants/misc.js'
 import KVStore from '#models/kv_store'
+import { isDocker } from '#config/runtime'
+import { NativeInferenceError, NativeInferenceService } from '#services/native_inference_service'
 
 const NOMAD_MODELS_API_PATH = '/api/v1/ollama/models'
 const MODELS_CACHE_FILE = path.join(paths.data, 'ollama-models-cache.json')
@@ -46,6 +48,7 @@ type ChatInput = {
   think?: boolean | 'medium'
   stream?: boolean
   numCtx?: number
+  signal?: AbortSignal
 }
 
 @inject()
@@ -55,6 +58,7 @@ export class OllamaService {
   private initPromise: Promise<void> | null = null
   private isOllamaNative: boolean | null = null
   private activeDownloads: Map<string, Promise<{ success: boolean; message: string; retryable?: boolean }>> = new Map()
+  private readonly nativeInference = NativeInferenceService.instance()
 
   constructor() {}
 
@@ -65,6 +69,8 @@ export class OllamaService {
         const customUrl = (await KVStore.getValue('ai.remoteOllamaUrl')) as string | null
         if (customUrl && customUrl.trim()) {
           this.baseUrl = customUrl.trim().replace(/\/$/, '')
+        } else if (!isDocker) {
+          this.baseUrl = await this.nativeInference.baseUrl()
         } else {
           // Fall back to the local Ollama container managed by Docker
           const dockerService = new (await import('./docker_service.js')).DockerService()
@@ -317,6 +323,12 @@ export class OllamaService {
   }
 
   public async chat(chatRequest: ChatInput): Promise<NomadChatResponse> {
+    if (await this.usesNativeInference()) {
+      return this.nativeInference.withModel(chatRequest.model, false, async (url, model) => {
+        this.openai = new OpenAI({ apiKey: 'nomad', baseURL: `${url}/v1` })
+        return this.generateChat(chatRequest, model)
+      })
+    }
     await this._ensureDependencies()
     if (!this.openai) {
       throw new Error('AI client is not initialized.')
@@ -334,7 +346,7 @@ export class OllamaService {
       params.num_ctx = chatRequest.numCtx
     }
 
-    const response = await this.openai.chat.completions.create(params)
+    const response = await this.openai.chat.completions.create(params, { signal: chatRequest.signal })
     const choice = response.choices[0]
 
     return {
@@ -348,6 +360,13 @@ export class OllamaService {
   }
 
   public async chatStream(chatRequest: ChatInput): Promise<AsyncIterable<NomadChatStreamChunk>> {
+    if (await this.usesNativeInference()) {
+      const native = this.nativeInference.withModelStream(chatRequest.model, false, async (url, model) => {
+        this.openai = new OpenAI({ apiKey: 'nomad', baseURL: `${url}/v1` })
+        return this.createChatStream(chatRequest, model)
+      })
+      return this.normalizeStream(native)
+    }
     await this._ensureDependencies()
     if (!this.openai) {
       throw new Error('AI client is not initialized.')
@@ -365,7 +384,42 @@ export class OllamaService {
       params.num_ctx = chatRequest.numCtx
     }
 
-    const stream = (await this.openai.chat.completions.create(params)) as unknown as Stream<ChatCompletionChunk>
+    const stream = (await this.openai.chat.completions.create(params, { signal: chatRequest.signal })) as unknown as Stream<ChatCompletionChunk>
+
+    return this.normalizeStream(stream)
+  }
+
+  private async generateChat(chatRequest: ChatInput, model: string): Promise<NomadChatResponse> {
+    if (!this.openai) throw new Error('AI client is not initialized.')
+    const maxTokens = await this.contextBudget(chatRequest)
+    const response = await this.openai.chat.completions.create({
+      model, messages: chatRequest.messages as ChatCompletionMessageParam[], stream: false, max_tokens: maxTokens,
+    }, { signal: chatRequest.signal })
+    const choice = response.choices[0]
+    return { message: { content: choice.message.content ?? '', thinking: (choice.message as any).thinking ?? undefined }, done: true, model: response.model }
+  }
+
+  private async createChatStream(chatRequest: ChatInput, model: string): Promise<AsyncIterable<ChatCompletionChunk>> {
+    if (!this.openai) throw new Error('AI client is not initialized.')
+    const stream = await this.openai.chat.completions.create({
+      model, messages: chatRequest.messages as ChatCompletionMessageParam[], stream: true,
+      max_tokens: await this.contextBudget(chatRequest),
+    }, { signal: chatRequest.signal })
+    return stream as unknown as Stream<ChatCompletionChunk>
+  }
+
+  private async contextBudget(chatRequest: ChatInput) {
+    const configured = await KVStore.getValue('ai.nativeContext')
+    const context = typeof configured === 'number' && configured >= 128 && configured <= 32768 ? configured : 512
+    const promptTokens = chatRequest.messages.reduce((sum, item) => sum + Math.ceil(item.content.length / 3.5) + 4, 0)
+    const maxTokens = Math.min(128, context - promptTokens)
+    if (promptTokens >= context || maxTokens < 1) {
+      throw new NativeInferenceError(`This conversation needs approximately ${promptTokens} context tokens, but the configured window is ${context}. Reduce the conversation or increase the configured context. No message was truncated.`, 413)
+    }
+    return maxTokens
+  }
+
+  private normalizeStream(stream: AsyncIterable<ChatCompletionChunk>): AsyncIterable<NomadChatStreamChunk> {
 
     // Returns how many trailing chars of `text` could be the start of `tag`
     function partialTagSuffix(tag: string, text: string): number {
@@ -433,7 +487,15 @@ export class OllamaService {
     return normalize()
   }
 
+  private async usesNativeInference() {
+    const remote = await KVStore.getValue('ai.remoteOllamaUrl')
+    return !isDocker && !(typeof remote === 'string' && remote.trim())
+  }
+
+  public async isNativeMode() { return this.usesNativeInference() }
+
   public async checkModelHasThinking(modelName: string): Promise<boolean> {
+    if (await this.usesNativeInference()) return false
     await this._ensureDependencies()
     if (!this.baseUrl) return false
 
@@ -451,6 +513,7 @@ export class OllamaService {
   }
 
   public async deleteModel(modelName: string): Promise<{ success: boolean; message: string }> {
+    if (await this.usesNativeInference()) throw new NativeInferenceError('Deleting native GGUF files is not supported in Milestone 4B. Manage model files in the local models folder.', 501)
     await this._ensureDependencies()
     if (!this.baseUrl) {
       return { success: false, message: 'AI service is not initialized.' }
@@ -475,6 +538,18 @@ export class OllamaService {
    * Tries the Ollama native /api/embed endpoint first, falls back to /v1/embeddings.
    */
   public async embed(model: string, input: string[]): Promise<{ embeddings: number[][] }> {
+    if (await this.usesNativeInference()) {
+      if (!input.length) return { embeddings: [] }
+      return this.nativeInference.withModel(model, true, async (url, modelId) => {
+        const client = new OpenAI({ apiKey: 'nomad', baseURL: `${url}/v1` })
+        const results = await client.embeddings.create({ model: modelId, input, encoding_format: 'float' })
+        const embeddings = results.data.map((item) => item.embedding as number[])
+        if (embeddings.some((vector) => vector.length !== 768)) {
+          throw new NativeInferenceError('The selected embedding model did not return 768-dimensional vectors required by the current RAG contract.', 422)
+        }
+        return { embeddings }
+      })
+    }
     await this._ensureDependencies()
     if (!this.baseUrl || !this.openai) {
       throw new Error('AI service is not initialized.')
@@ -504,6 +579,14 @@ export class OllamaService {
   }
 
   public async getModels(includeEmbeddings = false): Promise<NomadInstalledModel[]> {
+    if (await this.usesNativeInference()) {
+      const models = await this.nativeInference.listModels()
+      const active = await this.nativeInference.status()
+      return models.filter((item) => includeEmbeddings || !item.name.toLowerCase().includes('embed')).map((item) => ({
+        name: item.name, size: item.size,
+        details: { format: 'gguf', size_bytes: item.size, state: item.name === active.model ? 'loaded' : 'available' },
+      }))
+    }
     await this._ensureDependencies()
     if (!this.baseUrl) {
       throw new Error('AI service is not initialized.')

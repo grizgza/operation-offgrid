@@ -35,7 +35,9 @@ export default class KVStore extends BaseModel {
       return null
     }
     const raw = String(setting.value)
-    return (KV_STORE_SCHEMA[key] === 'boolean' ? parseBoolean(raw) : raw) as KVStoreValue<K>
+    if (KV_STORE_SCHEMA[key] === 'boolean') return parseBoolean(raw) as KVStoreValue<K>
+    if (KV_STORE_SCHEMA[key] === 'number') return Number(raw) as KVStoreValue<K>
+    return raw as KVStoreValue<K>
   }
 
   /**

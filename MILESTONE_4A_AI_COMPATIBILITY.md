@@ -61,6 +61,10 @@ Categories: **1** reuse unchanged; **2** reuse with minor modifications; **3** a
 | Vision/image chat | **3/5** | Preserve upstream workflow/API compatibility if desired, but capability-gate on model metadata and memory. Defer broad vision inference on the verified low-memory phone until a quantized model and resource envelope pass physical testing. |
 | Large models, large corpora, OCR-heavy indexing and concurrent inference | **5** | Offer clear capability/resource warnings, storage preflight, bounded concurrency and cancellation. Do not imply all upstream model sizes are practical on every Android device. |
 
+### Milestone 4B disposition
+
+The 4B implementation applies these dispositions without changing the baseline table: chat UI and conversation persistence remain **1**; chat/SSE and cancellation use **2**; the Ollama facade maps native GGUF chat, local file metadata, lifecycle and embeddings through **3**. Docker and configured remote backends remain available. Native model installation/deletion, Qdrant/RAG, ingestion jobs, vision, tool calls and large-context Android workloads remain deferred/capability-gated; no existing UI workflow or database schema was removed or rewritten.
+
 ## Upstream feature baseline
 
 The source baseline is the current fork plus official Project N.O.M.A.D. stable `v1.35.2`, not a fresh rewrite. The release notes and tagged source add or describe features beyond this fork, including image attachments/model vision capability, source/date citations, context-window budgeting, response-style profiles, structured task calls for titles/chips/query rewriting, optional retrieval/relevance checks, task-model configuration, per-file knowledge-base enablement/collections, and model thinking controls. Each is a parity item to account for before its area is declared complete; Android hardware may change availability, not erase the feature from the parity record.
@@ -155,18 +159,25 @@ Recommended starting capability profile for this device:
 
 The 3B result shows that this phone can load and generate with a 3B Q4 model at 512 context, but it does not justify making 3B the default. Larger models, larger active contexts, multiple resident models, OCR-heavy ingestion, and simultaneous RAG/chat remain unverified or resource-limited. Do not promise these capabilities for other Android devices based on this one handset.
 
-### Milestone 4B proposal (not started)
+### Milestone 4B implementation and remaining work
 
-Milestone 4B should retain all feature-preservation gates in this report and implement behind the existing AI services, without rewriting React or conversation persistence:
+The 4B implementation is complete and macOS-verified. It followed the feature-preservation gates above and added a native inference supervisor behind the existing backend service; it did not rewrite React, conversation persistence, or the database schema.
 
-1. Add a native inference capability/service interface and a fixed-argument Termux process supervisor. Keep model API listeners loopback-only; serialize start/stop/load/unload; prevent duplicate processes; retain stderr/log limits and health timeouts.
-2. Adapt `OllamaService` to choose a native llama.cpp backend while preserving current Adonis routes and payloads. Add contract tests for streamed/non-stream chat, thinking extraction where supported, disconnect/abort behavior, metadata, embeddings and explicit unsupported operations. Keep the current remote Ollama/OpenAI mode and Docker-compatible mode.
-3. Add model metadata/catalog records and safe GGUF installation to an app-owned model directory: source/license/checksum provenance, size preflight, staged download, validation, atomic promotion, rollback, cancellation and deletion. Do not download or alter any existing model/content without an explicit UI action.
-4. Keep all current chat/session SQLite tables, settings keys, React components and user workflows intact. Do not migrate conversation data. Gate unsupported context, vision, tool-call and thinking options as capabilities instead of silently ignoring controls.
-5. Implement the 768-dimensional Nomic embedding adapter and test task prefixes/output shape. Evaluate document parsing in Termux independently.
-6. Replace the Docker-only Qdrant dependency behind the RAG service with a durable native vector store only after a fixture migration/rollback test preserves vector values, IDs, payloads and retrieval scores. Keep Redis/BullMQ job semantics or provide a durable compatible queue adapter; do not silently disable uploads/jobs.
-7. Add tests for API parity, install/update failure preservation, stream cancellation, auth/CSRF/LAN access, offline operation, restart, data backup/migration and resource preflight. Compare UI and retrieval behavior against the Docker baseline.
-8. Physical acceptance must repeat cold/warm starts, 512/2048 contexts, long prompt and generation throughput, cancellation, embedding batch throughput, concurrent service responsiveness, memory recovery and a sustained thermal run. Verify all existing map, Kiwix, CyberChef, Command Center, credentials and SQLite data before/after. Do not switch the active runtime profile until those gates pass.
+Completed in 4B:
+
+1. A fixed-argument `llama-server` supervisor binds to `127.0.0.1`, supports on-demand loading, a configurable idle unload, process leasing, crash recovery, runtime version/health, start/stop/restart, cancellation, serialized inference and graceful application shutdown.
+2. `OllamaService` routes native chat and streaming through llama.cpp while retaining Docker and configured remote Ollama/OpenAI-compatible paths. It reports local GGUF file metadata and returns explicit unsupported responses for native model pull/delete and native RAG routes.
+3. Settings expose the recommended Qwen2.5-1.5B Q4_K_M filename, 512 context, two threads, idle unload and a configurable available-memory reserve. Complete prompt history is budgeted with generation reserve; context shifting is disabled so the server fails rather than silently discarding prior context.
+4. Native Nomic embeddings return and validate 768-dimensional vectors. The existing React model settings show native runtime state and files without invoking the remote model catalog in native mode.
+5. Automated integration coverage exercises request/SSE contracts, cancellation and recovery, serialization, context overflow, missing models, explicit unsupported model operations, 768-dimensional embeddings, service controls, idle unload, crash recovery, restart and process cleanup. The production suite also covers existing maps, Kiwix and CyberChef.
+
+Not included in 4B: production GGUF download/import/update/delete UI, native vector persistence and RAG, document ingestion/job replacement, vision, tool calling or Android deployment. The active Android runtime profile remains unchanged. Android installation and physical acceptance require a later authorized deployment task; Milestone 4C has not started.
+
+## Milestone 4B macOS verification
+
+Homebrew `llama.cpp` 1.1.1 ran the actual Qwen2.5-1.5B-Instruct Q4_K_M model (1,117,320,736 bytes) and Nomic Embed Text v1.5 Q4_K_M from local files in a disposable profile. The non-stream response succeeded with a 14.2-second cold request including load. Warm SSE produced its first content at about 1.2 seconds. Stream cancellation was followed by a successful chat. Nomic returned one 768-dimensional vector. `lsof` confirmed the runtime socket listened only on `127.0.0.1`; configured idle unload stopped the model. An earlier preflight probe based on `os.freemem()` was corrected to use `systeminformation.mem().available`, which reported 13.0 GiB available on this macOS host while free pages were low.
+
+The real Mac test kept host connectivity enabled; it verified that inference used only local model files and loopback APIs. The separately recorded 4A Android bench verified inference with Wi-Fi and mobile data disabled. The Mac test profile was temporary and removed after verification; no production app data or Android profile was changed. Detailed operating instructions and capability boundaries are in [NATIVE_AI_RUNTIME.md](NATIVE_AI_RUNTIME.md).
 
 ### Reproducible Termux setup and benchmark
 
@@ -201,4 +212,4 @@ The harness writes only to `$HOME/nomad-ai-benchmark` and `/sdcard/Download/noma
 
 ## Milestone 4A.2 disposition
 
-**Physical runtime evaluation complete; production integration remains unstarted.** `llama.cpp` is the recommended Termux engine, with the existing Ollama facade retained as the compatibility boundary. The benchmark validated offline streaming, cancellation, one compatible embedding model, runtime restarts, localhost binding and concurrent Command Center/Kiwix health. Throughput varied materially in repeated 0.5B samples, and this was a short run rather than a thermal soak; the Milestone 4B gates above require repeatable long-context, sustained and RAG-throughput measurements before enabling native AI in the active runtime.
+**Physical runtime evaluation complete.** `llama.cpp` is the selected Termux engine, with the existing Ollama facade retained as the compatibility boundary. The 4A benchmark validated offline streaming, cancellation, one compatible embedding model, runtime restarts, localhost binding and concurrent Command Center/Kiwix health. Throughput varied materially in repeated 0.5B samples, and this was a short run rather than a thermal soak. Android production enablement remains unperformed; long-context, sustained-load and RAG-throughput work remains deferred.

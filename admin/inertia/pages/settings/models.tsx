@@ -26,7 +26,7 @@ export default function ModelsPage(props: {
   models: {
     availableModels: NomadOllamaModel[]
     installedModels: NomadInstalledModel[]
-    settings: { chatSuggestionsEnabled: boolean; aiAssistantCustomName: string; remoteOllamaUrl: string; ollamaFlashAttention: boolean }
+    settings: { chatSuggestionsEnabled: boolean; aiAssistantCustomName: string; remoteOllamaUrl: string; ollamaFlashAttention: boolean; nativeMode: boolean; nativeModel: string; nativeContext: number; nativeThreads: number; nativeIdleSeconds: number; nativeMemoryReserveMb: number; nativeModelsPath: string; nativeStatus: any }
   }
 }) {
   const { aiAssistantName } = usePage<{ aiAssistantName: string }>().props
@@ -104,6 +104,11 @@ export default function ModelsPage(props: {
   const [remoteOllamaUrl, setRemoteOllamaUrl] = useState(props.models.settings.remoteOllamaUrl)
   const [remoteOllamaError, setRemoteOllamaError] = useState<string | null>(null)
   const [remoteOllamaSaving, setRemoteOllamaSaving] = useState(false)
+  const [nativeModel, setNativeModel] = useState(props.models.settings.nativeModel)
+  const [nativeContext, setNativeContext] = useState(props.models.settings.nativeContext)
+  const [nativeThreads, setNativeThreads] = useState(props.models.settings.nativeThreads)
+  const [nativeIdleSeconds, setNativeIdleSeconds] = useState(props.models.settings.nativeIdleSeconds)
+  const [nativeMemoryReserveMb, setNativeMemoryReserveMb] = useState(props.models.settings.nativeMemoryReserveMb)
 
   async function handleSaveRemoteOllama() {
     setRemoteOllamaError(null)
@@ -152,6 +157,7 @@ export default function ModelsPage(props: {
 
   const { data: availableModelData, isFetching, refetch } = useQuery({
     queryKey: ['ollama', 'availableModels', query, limit],
+    enabled: !props.models.settings.nativeMode,
     queryFn: async () => {
       const force = forceRefreshRef.current
       forceRefreshRef.current = false
@@ -241,7 +247,7 @@ export default function ModelsPage(props: {
   }
 
   const updateSettingMutation = useMutation({
-    mutationFn: async ({ key, value }: { key: string; value: boolean | string }) => {
+    mutationFn: async ({ key, value }: { key: string; value: boolean | string | number }) => {
       return await api.updateSetting(key, value)
     },
     onSuccess: () => {
@@ -337,6 +343,28 @@ export default function ModelsPage(props: {
             </div>
           </div>
 
+          {props.models.settings.nativeMode && (
+            <>
+              <StyledSectionHeader title="Native llama.cpp Runtime" className="mt-8 mb-4" />
+              <div className="bg-surface-primary rounded-lg border-2 border-border-subtle p-6 space-y-4">
+                <p className="text-sm text-text-secondary">
+                  CPU inference runs locally through the existing AI API. Put verified GGUF model files in <code>{props.models.settings.nativeModelsPath}</code>. The default profile uses one model, 512 context tokens and two threads.
+                </p>
+                <p className="text-sm text-text-muted">
+                  Runtime: {props.models.settings.nativeStatus?.available ? props.models.settings.nativeStatus.version || 'available' : 'llama-server not found'} · Listener: {props.models.settings.nativeStatus?.host || '127.0.0.1'}:{props.models.settings.nativeStatus?.port || 11434} · State: {props.models.settings.nativeStatus?.running ? props.models.settings.nativeStatus.healthy ? 'healthy' : 'starting/unhealthy' : 'unloaded'}
+                </p>
+                <Input name="nativeModel" label="Default GGUF filename" value={nativeModel} onChange={(e) => setNativeModel(e.target.value)} onBlur={() => updateSettingMutation.mutate({ key: 'ai.nativeModel', value: nativeModel })} />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Input name="nativeContext" type="number" min={128} max={32768} label="Context tokens" value={nativeContext} onChange={(e) => setNativeContext(Number(e.target.value))} onBlur={() => updateSettingMutation.mutate({ key: 'ai.nativeContext', value: nativeContext })} />
+                  <Input name="nativeThreads" type="number" min={1} max={64} label="CPU threads" value={nativeThreads} onChange={(e) => setNativeThreads(Number(e.target.value))} onBlur={() => updateSettingMutation.mutate({ key: 'ai.nativeThreads', value: nativeThreads })} />
+                  <Input name="nativeIdleSeconds" type="number" min={0} max={86400} label="Idle unload seconds (0 unloads after each request)" value={nativeIdleSeconds} onChange={(e) => setNativeIdleSeconds(Number(e.target.value))} onBlur={() => updateSettingMutation.mutate({ key: 'ai.nativeIdleSeconds', value: nativeIdleSeconds })} />
+                  <Input name="nativeMemoryReserveMb" type="number" min={128} max={65536} label="Free memory reserve (MiB)" value={nativeMemoryReserveMb} onChange={(e) => setNativeMemoryReserveMb(Number(e.target.value))} onBlur={() => updateSettingMutation.mutate({ key: 'ai.nativeMemoryReserveMb', value: nativeMemoryReserveMb })} />
+                </div>
+                <p className="text-sm text-text-muted">Installed local files: {props.models.installedModels.length ? props.models.installedModels.map((model) => `${model.name} (${formatBytes(model.size)})`).join(', ') : 'none'}</p>
+              </div>
+            </>
+          )}
+
           <StyledSectionHeader title="Installed Models" className="mt-12 mb-4" />
           <div className="bg-surface-primary rounded-lg border-2 border-border-subtle p-6">
             {props.models.installedModels.length === 0 ? (
@@ -378,14 +406,14 @@ export default function ModelsPage(props: {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <StyledButton
+                        {!props.models.settings.nativeMode && <StyledButton
                           variant="danger"
                           size="sm"
                           onClick={() => confirmDeleteModel(model.name)}
                           icon="IconTrash"
                         >
                           Delete
-                        </StyledButton>
+                        </StyledButton>}
                       </td>
                     </tr>
                   ))}
@@ -394,6 +422,7 @@ export default function ModelsPage(props: {
             )}
           </div>
 
+          {!props.models.settings.nativeMode && <>
           <StyledSectionHeader title="Remote Connection" className="mt-8 mb-4" />
           <div className="bg-surface-primary rounded-lg border-2 border-border-subtle p-6">
             <p className="text-sm text-text-secondary mb-4">
@@ -583,6 +612,7 @@ export default function ModelsPage(props: {
               </StyledButton>
             )}
           </div>
+          </>}
         </main>
       </div>
     </SettingsLayout>

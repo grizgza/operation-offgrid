@@ -23,3 +23,8 @@ export const getAvailableModelsSchema = vine.compile(
     force: vine.boolean().optional(),
   })
 )
+
+export const embeddingsSchema = vine.compile(vine.object({
+  model: vine.string().trim().minLength(1),
+  input: vine.array(vine.string().maxLength(32768)).minLength(1).maxLength(32),
+}))

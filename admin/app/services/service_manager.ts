@@ -2,6 +2,8 @@ import { kiwixStatus, runKiwix, supportsNativeKiwix } from '#services/native_kiw
 import { SERVICE_NAMES } from '../../constants/service_names.js'
 import { isDocker } from '#config/runtime'
 import type { DockerService } from '#services/docker_service'
+import { NativeInferenceService } from '#services/native_inference_service'
+import KVStore from '#models/kv_store'
 
 export const nativeServiceMessage = 'This service has no native Termux integration in this release.'
 type Result = { success: boolean; message: string }
@@ -18,7 +20,23 @@ export interface ServiceManager {
   resources(name: string): Promise<unknown>
 }
 
+async function remoteInferenceConfigured() {
+  try { return Boolean(await KVStore.getValue('ai.remoteOllamaUrl')) }
+  catch { return false }
+}
+
 async function nativeAction(name: string, action: 'install' | 'start' | 'stop' | 'restart' | 'update'): Promise<Result> {
+  if (name === SERVICE_NAMES.OLLAMA) {
+    if (await remoteInferenceConfigured()) return { success: false, message: 'The configured remote AI backend is controlled by its host.' }
+    if (action === 'install' || action === 'update') return { success: false, message: 'Install llama.cpp using the platform package manager; model downloads are not managed here.' }
+    try {
+      const inference = NativeInferenceService.instance()
+      if (action === 'stop') await inference.shutdown()
+      else if (action === 'restart') await inference.restart()
+      else await inference.startConfigured()
+      return { success: true, message: `Native llama.cpp ${action} complete` }
+    } catch (error) { return { success: false, message: error instanceof Error ? error.message : 'Native inference action failed' } }
+  }
   if (name !== SERVICE_NAMES.KIWIX || !supportsNativeKiwix) {
     return { success: false, message: nativeServiceMessage }
   }
@@ -33,8 +51,17 @@ async function nativeAction(name: string, action: 'install' | 'start' | 'stop' |
 const native: ServiceManager = {
   install: (name) => nativeAction(name, 'install'),
   control: (name, action) => nativeAction(name, action),
-  status: async () => supportsNativeKiwix ? [{ service_name: SERVICE_NAMES.KIWIX, status: await kiwixStatus() }] : [],
-  health: async (name) => name === SERVICE_NAMES.KIWIX ? kiwixStatus() : 'unsupported',
+  status: async () => {
+    const result: Status[] = []
+    if (supportsNativeKiwix) result.push({ service_name: SERVICE_NAMES.KIWIX, status: await kiwixStatus() })
+    if (await remoteInferenceConfigured()) result.push({ service_name: SERVICE_NAMES.OLLAMA, status: 'remote' })
+    else {
+      const status = await NativeInferenceService.instance().status()
+      if (status.available) result.push({ service_name: SERVICE_NAMES.OLLAMA, status: status.running ? (await NativeInferenceService.instance().health()) : 'stopped' })
+    }
+    return result
+  },
+  health: async (name) => name === SERVICE_NAMES.KIWIX ? kiwixStatus() : name === SERVICE_NAMES.OLLAMA ? ((await remoteInferenceConfigured()) ? 'remote' : NativeInferenceService.instance().health()) : 'unsupported',
   version: (name) => nativeDetail(name, 'version'),
   update: (name) => nativeAction(name, 'update'),
   logs: (name) => nativeDetail(name, 'logs'),
@@ -42,6 +69,12 @@ const native: ServiceManager = {
 }
 
 function nativeDetail(name: string, action: 'version' | 'logs' | 'resources') {
+  if (name === SERVICE_NAMES.OLLAMA) {
+    const service = NativeInferenceService.instance()
+    if (action === 'version') return service.version().catch(() => null)
+    if (action === 'logs') return service.status().then((status) => status.error)
+    return service.status().then((status) => JSON.stringify({ host: status.host, port: status.port, model: status.model, running: status.running }))
+  }
   return name === SERVICE_NAMES.KIWIX && supportsNativeKiwix ? runKiwix(action).catch(() => null) : Promise.resolve(null)
 }
 

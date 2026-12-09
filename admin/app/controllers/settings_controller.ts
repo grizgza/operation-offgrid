@@ -9,6 +9,8 @@ import type { HttpContext } from '@adonisjs/core/http'
 import { activeAccessInfo, coreInstanceId, coreRestartAvailability, restartNeedsApply } from '#services/core_restart_service'
 import { boundToLan, configuredLan } from '#services/access_network'
 import { readAccessSettings } from '#services/local_credentials'
+import { isDocker, paths } from '#config/runtime'
+import { NativeInferenceService } from '#services/native_inference_service'
 
 @inject()
 export default class SettingsController {
@@ -68,7 +70,8 @@ export default class SettingsController {
   }
 
   async models({ inertia }: HttpContext) {
-    const availableModels = await this.ollamaService.getAvailableModels({
+    const nativeMode = !isDocker && await this.ollamaService.isNativeMode()
+    const availableModels = nativeMode ? null : await this.ollamaService.getAvailableModels({
       sort: 'pulls',
       recommendedOnly: false,
       query: null,
@@ -79,6 +82,11 @@ export default class SettingsController {
     const aiAssistantCustomName = await KVStore.getValue('ai.assistantCustomName')
     const remoteOllamaUrl = await KVStore.getValue('ai.remoteOllamaUrl')
     const ollamaFlashAttention = await KVStore.getValue('ai.ollamaFlashAttention')
+    const [nativeModel, nativeContext, nativeThreads, nativeIdleSeconds, nativeMemoryReserveMb, nativeStatus] = await Promise.all([
+      KVStore.getValue('ai.nativeModel'), KVStore.getValue('ai.nativeContext'), KVStore.getValue('ai.nativeThreads'),
+      KVStore.getValue('ai.nativeIdleSeconds'), KVStore.getValue('ai.nativeMemoryReserveMb'),
+      nativeMode ? NativeInferenceService.instance().status() : Promise.resolve(null),
+    ])
     return inertia.render('settings/models', {
       models: {
         availableModels: availableModels?.models || [],
@@ -88,6 +96,14 @@ export default class SettingsController {
           aiAssistantCustomName: aiAssistantCustomName ?? '',
           remoteOllamaUrl: remoteOllamaUrl ?? '',
           ollamaFlashAttention: ollamaFlashAttention ?? true,
+          nativeMode,
+          nativeModel: nativeModel ?? 'qwen2.5-1.5b-instruct-q4_k_m.gguf',
+          nativeContext: nativeContext ?? 512,
+          nativeThreads: nativeThreads ?? 2,
+          nativeIdleSeconds: nativeIdleSeconds ?? 300,
+          nativeMemoryReserveMb: nativeMemoryReserveMb ?? 512,
+          nativeModelsPath: paths.models,
+          nativeStatus,
         },
       },
     })
@@ -132,6 +148,18 @@ export default class SettingsController {
 
   async updateSetting({ request, response }: HttpContext) {
     const reqData = await request.validateUsing(updateSettingSchema)
+    if (reqData.key === 'ai.nativeModel' && reqData.value !== undefined && reqData.value !== '' &&
+      (typeof reqData.value !== 'string' || !/^[A-Za-z0-9_.+-]+\.gguf$/i.test(reqData.value))) {
+      return response.status(400).send({ success: false, message: 'The native model setting must be a GGUF filename without a directory path.' })
+    }
+    const nativeNumberLimits: Partial<Record<string, [number, number]>> = {
+      'ai.nativeContext': [128, 32768], 'ai.nativeThreads': [1, 64],
+      'ai.nativeIdleSeconds': [0, 86400], 'ai.nativeMemoryReserveMb': [128, 65536],
+    }
+    const limits = nativeNumberLimits[reqData.key]
+    if (limits && (typeof reqData.value !== 'number' || !Number.isInteger(reqData.value) || reqData.value < limits[0] || reqData.value > limits[1])) {
+      return response.status(400).send({ success: false, message: `The ${reqData.key} setting must be an integer between ${limits[0]} and ${limits[1]}.` })
+    }
     await this.systemService.updateSetting(reqData.key, reqData.value)
     return response.status(200).send({ success: true, message: 'Setting updated successfully' })
   }

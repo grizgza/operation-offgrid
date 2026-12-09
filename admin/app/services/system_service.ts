@@ -245,8 +245,9 @@ export class SystemService {
     for (const service of services) {
       const status = statuses.find((s) => s.service_name === service.service_name)
       const isNativeCyberChef = !isDocker && service.service_name === SERVICE_NAMES.CYBERCHEF
+      const isNativeInference = !isDocker && service.service_name === SERVICE_NAMES.OLLAMA
       const cyberChefVersion = isNativeCyberChef ? nativeCyberChef.installation()?.version : undefined
-      const nativeInstalled = Boolean(cyberChefVersion) || status?.status === 'running' || status?.status === 'stopped'
+      const nativeInstalled = Boolean(cyberChefVersion) || status?.status === 'running' || status?.status === 'stopped' || status?.status === 'healthy' || status?.status === 'remote'
       if (!isDocker && installedOnly && !nativeInstalled) continue
       toReturn.push({
         id: service.id,
@@ -259,6 +260,7 @@ export class SystemService {
         status: isNativeCyberChef ? (cyberChefVersion ? 'ready' : 'not-installed')
           : status?.status ?? (isDocker ? 'unknown' : 'unsupported'),
         ui_location: isNativeCyberChef ? (cyberChefVersion ? '/cyberchef' : '/settings/cyberchef')
+          : isNativeInference ? '/settings/models'
           : !isDocker && status ? '/settings/kiwix' : service.ui_location || '',
         powered_by: service.powered_by,
         display_order: service.display_order,

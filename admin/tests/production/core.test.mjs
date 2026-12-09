@@ -14,6 +14,7 @@ import JSZip from 'jszip'
 
 const root = await mkdtemp(join(tmpdir(), 'nomad-production-'))
 const dbPath = join(root, 'data', 'nomad.db')
+const fakeRuntimeBin = join(root, 'fake-runtime-bin')
 const password = 'test administrator password'
 const owned = new Set()
 
@@ -30,6 +31,7 @@ const redisPort = await freePort()
 const local = `http://127.0.0.1:${webPort}`
 const env = {
   ...process.env, NODE_ENV: 'production', HOST: '', PORT: String(webPort),
+  PATH: `${fakeRuntimeBin}:${process.env.PATH || ''}`,
   REDIS_PORT: String(redisPort), REDIS_HOST: '127.0.0.1',
   NOMAD_HOME: root, NOMAD_STORAGE_PATH: join(root, 'data'), NOMAD_CONFIG_PATH: join(root, 'config'),
   NOMAD_LOG_PATH: join(root, 'logs'), DB_FILENAME: dbPath,
@@ -274,7 +276,52 @@ test('active LAN state follows the bound socket, including a listener before it 
 test('production boot, authenticated dashboard, CSRF and native service isolation', async () => {
   redis = launch('redis-server', ['--bind', '127.0.0.1', '--port', String(redisPort), '--save', '', '--appendonly', 'no'])
   await awaitCondition(() => redis.output().includes('Ready to accept connections'), redis.output)
-  web = launch(process.execPath, ['build/bin/server.js'])
+  await mkdir(join(root, 'data', 'models'), { recursive: true })
+  await mkdir(fakeRuntimeBin, { recursive: true })
+  await writeFile(join(root, 'data', 'models', 'fixture-qwen.gguf'), 'offline test model fixture')
+  await writeFile(join(root, 'data', 'models', 'nomic-embed-text-v1.5.Q4_K_M.gguf'), 'offline embedding test model fixture')
+  await writeFile(join(fakeRuntimeBin, 'llama-server'), `#!/usr/bin/env node
+import http from 'node:http'
+import fs from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
+if (process.argv.includes('--version')) { console.log('llama.cpp fixture 1.0'); process.exit(0) }
+const arg = (key, fallback) => process.argv.includes(key) ? process.argv[process.argv.indexOf(key) + 1] : fallback
+const host = arg('--host', '127.0.0.1'), port = Number(arg('--port', '11434')), model = arg('--alias', 'fixture')
+const eventFile = process.env.NOMAD_HOME + '/data/fake-llama-events.json'
+const events = () => { try { return JSON.parse(fs.readFileSync(eventFile, 'utf8')) } catch { return { max: 0, active: 0, pid: 0, requests: 0, starts: 0 } } }
+const save = (next) => fs.writeFileSync(eventFile, JSON.stringify(next))
+const server = http.createServer(async (req, res) => {
+  if (req.url === '/health') { res.writeHead(200).end('{"status":"ok"}'); return }
+  if (req.url === '/v1/models') { res.writeHead(200, {'content-type':'application/json'}).end(JSON.stringify({data:[{id:model,object:'model'}]})); return }
+  if (req.url === '/v1/embeddings') {
+    let body=''; for await (const chunk of req) body += chunk
+    const count = JSON.parse(body).input.length
+    res.writeHead(200, {'content-type':'application/json'}).end(JSON.stringify({data:Array.from({length:count}, (_,index) => ({index,embedding:Array(768).fill(0.125)}))}))
+    return
+  }
+  if (req.url === '/v1/chat/completions') {
+    let body=''; for await (const chunk of req) body += chunk
+    const payload=JSON.parse(body), state=events(); state.active++; state.max=Math.max(state.max,state.active); state.requests++; state.pid=process.pid; save(state)
+    if (payload.stream) {
+      res.writeHead(200, {'content-type':'text/event-stream','cache-control':'no-cache'})
+      res.write('data: {"choices":[{"delta":{"content":"native "},"finish_reason":null}]}\\n\\n')
+      await delay(120)
+      if (!res.destroyed) res.write('data: {"choices":[{"delta":{"content":"reply"},"finish_reason":null}]}\\n\\n')
+      await delay(120)
+      if (!res.destroyed) res.end('data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\\n\\ndata: [DONE]\\n\\n')
+    } else {
+      await delay(120)
+      if (!res.destroyed) res.writeHead(200, {'content-type':'application/json'}).end(JSON.stringify({id:'fixture',object:'chat.completion',model,choices:[{index:0,message:{role:'assistant',content:'native reply'},finish_reason:'stop'}]}))
+    }
+    const current=events(); current.active=Math.max(0,current.active-1); save(current)
+    return
+  }
+  res.writeHead(404).end()
+})
+const startState=events(); startState.starts++; startState.pid=process.pid; save(startState)
+server.listen(port, host)
+` , { mode: 0o700 })
+  web = launch(process.execPath, ['build/bin/server.js'], { PATH: `${fakeRuntimeBin}:${process.env.PATH}` })
   await awaitCondition(async () => (await request('/api/health')).ok, web.output)
   key = await readFile(join(root, 'config', 'app-key'), 'utf8')
   const initialHealth = await request('/api/health')
@@ -333,10 +380,71 @@ test('production boot, authenticated dashboard, CSRF and native service isolatio
   const apps = await request('/settings/apps', { auth: true })
   assert.equal(apps.status, 200)
   assert.match(await apps.text(), /unsupported/)
-  assert.deepEqual(await (await request('/api/system/services', { auth: true })).json(), [])
+  const nativeServices = await (await request('/api/system/services', { auth: true })).json()
+  const inferenceService = nativeServices.find((service) => service.service_name === 'nomad_ollama')
+  assert.equal(inferenceService?.status, 'stopped')
   assert.equal((await request('/api/system/services/install', { auth: true, method: 'POST', headers: { Accept: 'application/json' } })).status, 403)
   const csrf = cookies.get('XSRF-TOKEN')
   assert.ok(csrf)
+  const postHeaders = { Origin: local, 'X-XSRF-TOKEN': csrf, 'Content-Type': 'application/json' }
+  const nativeStatus = await request('/api/ollama/runtime-status', { auth: true })
+  assert.equal(nativeStatus.status, 200)
+  assert.equal((await nativeStatus.json()).mode, 'native')
+  assert.equal((await request('/api/system/settings', {auth:true,method:'PATCH',headers:postHeaders,body:JSON.stringify({key:'ai.nativeModel',value:'../outside.gguf'})})).status, 400)
+  assert.equal((await request('/api/system/settings', {auth:true,method:'PATCH',headers:postHeaders,body:JSON.stringify({key:'ai.nativeModel',value:'fixture-qwen.gguf'})})).status, 200)
+  assert.equal((await request('/api/ollama/installed-models', { auth: true })).status, 200)
+  assert.equal((await request('/api/system/settings', {auth:true,method:'PATCH',headers:postHeaders,body:JSON.stringify({key:'ai.nativeIdleSeconds',value:1})})).status, 200)
+  const nativeChat = await request('/api/ollama/chat', { auth: true, method: 'POST', headers: postHeaders, body: JSON.stringify({ model: 'fixture-qwen.gguf', messages: [{role:'user',content:'Say hello'}] }) })
+  const nativeChatBody = await nativeChat.json()
+  assert.equal(nativeChat.status, 200, JSON.stringify(nativeChatBody))
+  assert.equal(nativeChatBody.message.content, 'native reply')
+  const streamedChat = await request('/api/ollama/chat', { auth: true, method: 'POST', headers: postHeaders, body: JSON.stringify({ model: 'fixture-qwen.gguf', stream: true, messages: [{role:'user',content:'Say hello'}] }) })
+  assert.equal(streamedChat.status, 200)
+  const streamText = await streamedChat.text()
+  assert.match(streamText, /native /)
+  assert.match(streamText, /reply/)
+  const canceled = new AbortController()
+  const cancelRequest = fetch(local + '/api/ollama/chat', { method:'POST', headers:{...postHeaders, Cookie:Array.from(cookies, ([k,v]) => `${k}=${v}`).join('; ')}, body:JSON.stringify({model:'fixture-qwen.gguf',stream:true,messages:[{role:'user',content:'cancel test'}]}), signal:canceled.signal })
+  const cancelResponse = await cancelRequest
+  const cancelReader = cancelResponse.body.getReader()
+  await cancelReader.read()
+  canceled.abort()
+  await assert.rejects(cancelReader.read())
+  const embedding = await request('/api/ollama/embeddings', {auth:true,method:'POST',headers:postHeaders,body:JSON.stringify({model:'nomic-embed-text:v1.5',input:['offline embedding fixture']})})
+  const embeddingBody = await embedding.json()
+  assert.equal(embedding.status, 200, JSON.stringify(embeddingBody))
+  const vectors = embeddingBody.embeddings
+  assert.equal(vectors.length, 1)
+  assert.equal(vectors[0].length, 768)
+  const modelDetails = (await (await request('/api/ollama/installed-models',{auth:true})).json()).find((item) => item.name === 'fixture-qwen.gguf')
+  assert.equal(modelDetails.details.format, 'gguf')
+  assert.ok(modelDetails.size > 0)
+  const concurrent = await Promise.all(Array.from({length:3}, () => request('/api/ollama/chat', {auth:true,method:'POST',headers:postHeaders,body:JSON.stringify({model:'fixture-qwen.gguf',messages:[{role:'user',content:'one'}]})})))
+  assert.deepEqual(concurrent.map((response) => response.status), [200,200,200])
+  assert.equal(JSON.parse(await readFile(join(root,'data','fake-llama-events.json'),'utf8')).max, 1)
+  await awaitCondition(async () => !(await (await request('/api/ollama/runtime-status',{auth:true})).json()).running, web.output)
+  const missingModel = await request('/api/ollama/chat', {auth:true,method:'POST',headers:postHeaders,body:JSON.stringify({model:'missing.gguf',messages:[{role:'user',content:'hello'}]})})
+  assert.equal(missingModel.status, 404)
+  const unsupported = await request('/api/ollama/models', {auth:true,method:'POST',headers:postHeaders,body:JSON.stringify({model:'any-model'})})
+  assert.equal(unsupported.status, 501)
+  const unsupportedDelete = await request('/api/ollama/models', {auth:true,method:'DELETE',headers:postHeaders,body:JSON.stringify({model:'fixture-qwen.gguf'})})
+  assert.equal(unsupportedDelete.status, 501)
+  const startControl = async (action) => request('/api/system/services/affect', {auth:true,method:'POST',headers:postHeaders,body:JSON.stringify({service_name:'nomad_ollama',action})})
+  assert.equal((await startControl('start')).status, 200)
+  const initialStarts = JSON.parse(await readFile(join(root,'data','fake-llama-events.json'),'utf8')).starts
+  assert.equal((await startControl('start')).status, 200)
+  assert.equal(JSON.parse(await readFile(join(root,'data','fake-llama-events.json'),'utf8')).starts, initialStarts)
+  assert.equal((await startControl('restart')).status, 200)
+  assert.equal(JSON.parse(await readFile(join(root,'data','fake-llama-events.json'),'utf8')).starts, initialStarts + 1)
+  const crashedPid = JSON.parse(await readFile(join(root,'data','fake-llama-events.json'),'utf8')).pid
+  process.kill(crashedPid, 'SIGKILL')
+  await awaitCondition(async () => !(await (await request('/api/ollama/runtime-status',{auth:true})).json()).running, web.output)
+  assert.equal((await request('/api/ollama/chat', {auth:true,method:'POST',headers:postHeaders,body:JSON.stringify({model:'fixture-qwen.gguf',messages:[{role:'user',content:'recover after crash'}]})})).status, 200)
+  assert.equal(JSON.parse(await readFile(join(root,'data','fake-llama-events.json'),'utf8')).starts, initialStarts + 2)
+  assert.equal((await startControl('stop')).status, 200)
+  assert.equal((await (await request('/api/ollama/runtime-status',{auth:true})).json()).running, false)
+  const tooLong = await request('/api/ollama/chat', {auth:true,method:'POST',headers:postHeaders,body:JSON.stringify({model:'fixture-qwen.gguf',messages:[{role:'user',content:'x'.repeat(2000)}]})})
+  assert.equal(tooLong.status, 413)
   assert.equal((await request('/api/system/restart', {
     method: 'POST', headers: { Origin: local, 'X-XSRF-TOKEN': csrf },
   })).status, 401, 'restart requires administrator authentication when enabled')
@@ -742,10 +850,17 @@ test('map styles select a single compatible archive and use local assets', async
 test('workers and HTTP shut down on signals, restart with persisted state, and logout invalidates session', async () => {
   assert.ok(web)
   const oldInstance = (await request('/api/health')).headers.get('X-Nomad-Instance')
+  const inferenceHeaders = { Origin: local, 'X-XSRF-TOKEN': cookies.get('XSRF-TOKEN'), 'Content-Type': 'application/json' }
+  assert.equal((await request('/api/system/settings', {auth:true,method:'PATCH',headers:inferenceHeaders,body:JSON.stringify({key:'ai.nativeIdleSeconds',value:300})})).status, 200)
+  const activeInference = await request('/api/ollama/chat', {auth:true,method:'POST',headers:inferenceHeaders,body:JSON.stringify({model:'fixture-qwen.gguf',messages:[{role:'user',content:'shutdown test'}]})})
+  assert.equal(activeInference.status, 200, await activeInference.text())
+  const inferencePid = JSON.parse(await readFile(join(root,'data','fake-llama-events.json'),'utf8')).pid
+  assert.ok(inferencePid > 0)
   const worker = launch(process.execPath, ['build/ace.js', 'queue:work', '--queue=downloads'])
   await awaitCondition(() => worker.output().includes('Workers ready'), worker.output)
   await stop(worker, 'SIGINT')
   await stop(web)
+  assert.throws(() => process.kill(inferencePid, 0), (error) => error.code === 'ESRCH', 'N.O.M.A.D. shutdown stops its managed llama-server child')
   web = launch(process.execPath, ['build/bin/server.js'])
   await awaitCondition(async () => {
     const health = await request('/api/health')

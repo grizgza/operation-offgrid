@@ -9,6 +9,7 @@ test('Termux paths follow HOME and PREFIX; explicit data and database paths win'
   const native = resolveRuntimePaths({ home: '/example/home', prefix: '/example/usr' })
   assert.equal(native.database, '/example/home/nomad/data/nomad.db')
   assert.equal(native.binaries, '/example/usr/bin')
+  assert.equal(native.models, '/example/home/nomad/data/models')
   const custom = resolveRuntimePaths({
     home: '/example/home', storage: '/mnt/nomad-media', database: '/private/existing.db',
   })
@@ -18,7 +19,7 @@ test('Termux paths follow HOME and PREFIX; explicit data and database paths win'
 
 test('initialization creates writable private state directories', async ({ assert }) => {
   await initializeRuntimeDirectories()
-  for (const directory of [paths.data, paths.config, paths.logs, paths.temp, paths.backups, paths.cache]) {
+  for (const directory of [paths.data, paths.config, paths.logs, paths.temp, paths.backups, paths.cache, paths.models]) {
     const entry = await stat(directory)
     assert.isTrue(entry.isDirectory())
     assert.equal(entry.mode & 0o077, 0)
@@ -34,7 +35,10 @@ test('application secrets survive repeated and concurrent initialization', async
 
 test('native service manager has no Docker runtime requirement', async ({ assert }) => {
   const manager = resolveServiceManager(new DockerService())
-  assert.deepEqual(await manager.status(), [])
+  const statuses = await manager.status()
+  assert.deepEqual(statuses.filter((status) => status.service_name !== 'nomad_ollama'), [])
+  const runtime = statuses.find((status) => status.service_name === 'nomad_ollama')
+  if (runtime) assert.equal(runtime.status, 'stopped')
   assert.equal(await manager.health('nomad_kiwix'), 'unsupported')
   assert.isFalse((await manager.install('nomad_kiwix')).success)
   assert.isFalse((await manager.control('nomad_kiwix', 'restart')).success)

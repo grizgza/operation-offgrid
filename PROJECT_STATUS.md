@@ -1,6 +1,6 @@
 # Project status
 
-December 8, 2026. Milestone 1 baseline at `d64f511` followed by Milestone 2 on `modernize-termux`. Milestone 3 awaits approval.
+December 8, 2026. Starting from baseline `d64f511`, the `modernize-termux` branch has completed the verified native core, physical Milestone 3 services, AI compatibility audit/benchmark, and the macOS Milestone 4B native inference integration. Android AI deployment remains separate and unperformed.
 
 ## Milestone 1 macOS baseline
 
@@ -89,4 +89,10 @@ Milestone 3C and browser restart controls are complete. On December 8, 2026, fiv
 
 ## Milestone 4A AI compatibility audit
 
-Milestone 4A.1 architecture audit and 4A.2 physical runtime evaluation are complete for the `modernize-termux` baseline at `03f5c4c`, using upstream Project N.O.M.A.D. `v1.35.2` as the feature parity baseline. The [Milestone 4A report](MILESTONE_4A_AI_COMPATIBILITY.md) includes the frontend/backend inventory and feature parity gates, Moto G Power (2026) ARM64 measurements for llama.cpp/Ollama, offline streamed chat/cancellation, model metadata and embeddings, runtime recommendation, and the proposed 4B gates. Direct Termux `llama.cpp` behind the existing Ollama facade is recommended; Qwen2.5-1.5B Q4_K_M is the starting model recommendation for this device, with smaller/larger capability options documented. Production AI integration has not started. Only the native benchmark packages and isolated test models under Termux's `$HOME/nomad-ai-benchmark` were added; `NOMAD_HOME`, `NOMAD_ENV_FILE`, the Android runtime profile, application database, credentials, installed content, and authorized LAN/authentication settings were left unchanged. Wi-Fi and mobile data were restored to their originally enabled state.
+Milestone 4A.1 architecture audit and 4A.2 physical runtime evaluation are complete for the `modernize-termux` baseline at `03f5c4c`, using upstream Project N.O.M.A.D. `v1.35.2` as the feature parity baseline. The [Milestone 4A report](MILESTONE_4A_AI_COMPATIBILITY.md) contains the source inventory, feature gates and Android ARM64 benchmark evidence. The Android runtime profile and application data remained unchanged by 4A.
+
+## Milestone 4B native inference integration
+
+The native llama.cpp adapter is implemented and verified on macOS. It preserves the current chat UI, API response/SSE shapes, SQLite conversations, Docker Ollama path and configured remote backend. The Mac run used llama.cpp 1.1.1, the benchmark-recommended 1.5B Q4_K_M model and Nomic 768-dimensional embeddings from a temporary profile. Chat streaming, cancellation recovery, loopback binding, context checks, idle unload, process serialization and shutdown are covered by production integration tests. Build, typecheck, unit tests and the complete production suite pass. Full results and operating instructions are in [NATIVE_AI_RUNTIME.md](NATIVE_AI_RUNTIME.md); 4A measurements and the updated feature parity matrix are in [MILESTONE_4A_AI_COMPATIBILITY.md](MILESTONE_4A_AI_COMPATIBILITY.md).
+
+This work was not deployed to Android. Native RAG/vector storage, full model installation/download management, vision/tool calls and Milestone 4C remain out of scope. The Android production data, runtime profile, credentials and authorized network settings were not modified.

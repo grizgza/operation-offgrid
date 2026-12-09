@@ -5,12 +5,14 @@ import { RagService } from '#services/rag_service'
 import Service from '#models/service'
 import KVStore from '#models/kv_store'
 import { modelNameSchema } from '#validators/download'
-import { chatSchema, getAvailableModelsSchema } from '#validators/ollama'
+import { chatSchema, embeddingsSchema, getAvailableModelsSchema } from '#validators/ollama'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import { RAG_CONTEXT_LIMITS, SYSTEM_PROMPTS } from '../../constants/ollama.js'
 import { SERVICE_NAMES } from '../../constants/service_names.js'
 import logger from '@adonisjs/core/services/logger'
+import { isDocker } from '#config/runtime'
+import { NativeInferenceError, NativeInferenceService } from '#services/native_inference_service'
 type Message = { role: 'system' | 'user' | 'assistant'; content: string }
 
 @inject()
@@ -46,23 +48,29 @@ export default class OllamaController {
     }
 
     try {
+      const abortController = new AbortController()
+      const abort = () => abortController.abort()
+      request.request.once('aborted', abort)
+      response.response.once('close', () => { if (!response.response.writableEnded) abort() })
+      const chatRequest = { ...reqData, signal: abortController.signal }
+      const nativeMode = await this.ollamaService.isNativeMode()
       // If there are no system messages in the chat inject system prompts
-      const hasSystemMessage = reqData.messages.some((msg) => msg.role === 'system')
+      const hasSystemMessage = chatRequest.messages.some((msg) => msg.role === 'system')
       if (!hasSystemMessage) {
         const systemPrompt = {
           role: 'system' as const,
           content: SYSTEM_PROMPTS.default,
         }
         logger.debug('[OllamaController] Injecting system prompt')
-        reqData.messages.unshift(systemPrompt)
+        chatRequest.messages.unshift(systemPrompt)
       }
 
       // Query rewriting for better RAG retrieval with manageable context
       // Will return user's latest message if no rewriting is needed
-      const rewrittenQuery = await this.rewriteQueryWithContext(reqData.messages, reqData.model)
+      const rewrittenQuery = nativeMode ? '' : await this.rewriteQueryWithContext(chatRequest.messages, chatRequest.model)
 
       logger.debug(`[OllamaController] Rewritten query for RAG: "${rewrittenQuery}"`)
-      if (rewrittenQuery) {
+      if (rewrittenQuery && !nativeMode) {
         const relevantDocs = await this.ragService.searchSimilarDocuments(
           rewrittenQuery,
           5, // Top 5 most relevant chunks
@@ -102,15 +110,15 @@ export default class OllamaController {
           }
 
           // Insert system message at the beginning (after any existing system messages)
-          const firstNonSystemIndex = reqData.messages.findIndex((msg) => msg.role !== 'system')
+          const firstNonSystemIndex = chatRequest.messages.findIndex((msg) => msg.role !== 'system')
           const insertIndex = firstNonSystemIndex === -1 ? 0 : firstNonSystemIndex
-          reqData.messages.splice(insertIndex, 0, systemMessage)
+          chatRequest.messages.splice(insertIndex, 0, systemMessage)
         }
       }
 
       // If system messages are large (e.g. due to RAG context), request a context window big
       // enough to fit them. Ollama respects num_ctx per-request; LM Studio ignores it gracefully.
-      const systemChars = reqData.messages
+      const systemChars = chatRequest.messages
         .filter((m) => m.role === 'system')
         .reduce((sum, m) => sum + m.content.length, 0)
       const estimatedSystemTokens = Math.ceil(systemChars / 3.5)
@@ -127,12 +135,12 @@ export default class OllamaController {
       const think: boolean | 'medium' = thinkingCapability ? (reqData.model.startsWith('gpt-oss') ? 'medium' : true) : false
 
       // Separate sessionId from the Ollama request payload — Ollama rejects unknown fields
-      const { sessionId, ...ollamaRequest } = reqData
+      const { sessionId, ...ollamaRequest } = chatRequest
 
       // Save user message to DB before streaming if sessionId provided
       let userContent: string | null = null
       if (sessionId) {
-        const lastUserMsg = [...reqData.messages].reverse().find((m) => m.role === 'user')
+          const lastUserMsg = [...chatRequest.messages].reverse().find((m) => m.role === 'user')
         if (lastUserMsg) {
           userContent = lastUserMsg.content
           await this.chatService.addMessage(sessionId, 'user', userContent)
@@ -180,11 +188,29 @@ export default class OllamaController {
 
       return result
     } catch (error) {
+      const message = error instanceof Error ? error.message : 'Inference request failed.'
       if (reqData.stream) {
-        response.response.write(`data: ${JSON.stringify({ error: true })}\n\n`)
-        response.response.end()
+        if (!response.response.destroyed) {
+          response.response.write(`data: ${JSON.stringify({ error: true, message })}\n\n`)
+          response.response.end()
+        }
         return
       }
+      if (error instanceof NativeInferenceError) return response.status(error.status).send({ error: true, message })
+      throw error
+    }
+  }
+
+  async runtimeStatus() {
+    if (isDocker || !(await this.ollamaService.isNativeMode())) return { mode: isDocker ? 'docker' : 'remote' }
+    return { mode: 'native', ...(await NativeInferenceService.instance().status()), healthy: await NativeInferenceService.instance().health() === 'healthy' }
+  }
+
+  async embeddings({ request, response }: HttpContext) {
+    const { model, input } = await request.validateUsing(embeddingsSchema)
+    try { return await this.ollamaService.embed(model, input) }
+    catch (error) {
+      if (error instanceof NativeInferenceError) return response.status(error.status).send({ error: true, message: error.message })
       throw error
     }
   }
@@ -195,8 +221,11 @@ export default class OllamaController {
       return { configured: false, connected: false }
     }
     try {
-      const testResponse = await fetch(`${remoteUrl.replace(/\/$/, '')}/v1/models`, {
+      const parsed = new URL(remoteUrl)
+      if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) return { configured: true, connected: false }
+      const testResponse = await fetch(`${parsed.toString().replace(/\/$/, '')}/v1/models`, {
         signal: AbortSignal.timeout(3000),
+        redirect: 'error',
       })
       return { configured: true, connected: testResponse.ok }
     } catch {
@@ -217,6 +246,14 @@ export default class OllamaController {
     // the service marked installed. Otherwise fall back to uninstalled.
     if (!remoteUrl || remoteUrl.trim() === '') {
       await KVStore.clearValue('ai.remoteOllamaUrl')
+      if (!isDocker) {
+        await NativeInferenceService.instance().shutdown()
+        const runtime = await NativeInferenceService.instance().status()
+        ollamaService.installed = runtime.available
+        ollamaService.installation_status = 'idle'
+        await ollamaService.save()
+        return { success: true, message: runtime.available ? 'Remote backend cleared. Native llama.cpp is ready.' : 'Remote backend cleared. Install llama.cpp to use local inference.' }
+      }
       const hasLocalContainer = await this._startLocalOllamaContainerIfExists()
       ollamaService.installed = hasLocalContainer
       ollamaService.installation_status = 'idle'
@@ -229,18 +266,24 @@ export default class OllamaController {
       }
     }
 
-    // Validate URL format
-    if (!remoteUrl.startsWith('http')) {
+    // Validate URL format and avoid embedded credentials or redirects in the server-side probe.
+    let parsedRemote: URL
+    try { parsedRemote = new URL(remoteUrl.trim()) }
+    catch {
       return response.status(400).send({
         success: false,
         message: 'Invalid URL. Must start with http:// or https://',
       })
     }
+    if (!['http:', 'https:'].includes(parsedRemote.protocol) || !parsedRemote.hostname || parsedRemote.username || parsedRemote.password) {
+      return response.status(400).send({ success: false, message: 'Remote backend URL must use HTTP or HTTPS and cannot contain embedded credentials.' })
+    }
 
     // Test connectivity via OpenAI-compatible /v1/models endpoint (works with Ollama, LM Studio, llama.cpp, etc.)
     try {
-      const testResponse = await fetch(`${remoteUrl.replace(/\/$/, '')}/v1/models`, {
+      const testResponse = await fetch(`${parsedRemote.toString().replace(/\/$/, '')}/v1/models`, {
         signal: AbortSignal.timeout(5000),
+        redirect: 'error',
       })
       if (!testResponse.ok) {
         return response.status(400).send({
@@ -256,10 +299,15 @@ export default class OllamaController {
     }
 
     // Save remote URL and mark service as installed
-    await KVStore.setValue('ai.remoteOllamaUrl', remoteUrl.trim())
+    await KVStore.setValue('ai.remoteOllamaUrl', parsedRemote.toString().replace(/\/$/, ''))
     ollamaService.installed = true
     ollamaService.installation_status = 'idle'
     await ollamaService.save()
+
+    if (!isDocker) {
+      await NativeInferenceService.instance().shutdown()
+      return { success: true, message: 'Remote Ollama/OpenAI-compatible backend configured.' }
+    }
 
     // Stop the local nomad_ollama container (if running) so it doesn't compete with the
     // remote host for GPU / port 11434. Preserves the container and its models volume.
@@ -326,7 +374,8 @@ export default class OllamaController {
     }
   }
 
-  async deleteModel({ request }: HttpContext) {
+  async deleteModel({ request, response }: HttpContext) {
+    if (await this.ollamaService.isNativeMode()) return response.status(501).send({ success: false, message: 'Deleting native GGUF files is not supported in Milestone 4B.' })
     const reqData = await request.validateUsing(modelNameSchema)
     await this.ollamaService.deleteModel(reqData.model)
     return {
@@ -335,7 +384,10 @@ export default class OllamaController {
     }
   }
 
-  async dispatchModelDownload({ request }: HttpContext) {
+  async dispatchModelDownload({ request, response }: HttpContext) {
+    if (await this.ollamaService.isNativeMode()) {
+      return response.status(501).send({ success: false, message: 'Native GGUF downloads are not managed in Milestone 4B. Place a verified GGUF file in the local models folder.' })
+    }
     const reqData = await request.validateUsing(modelNameSchema)
     await this.ollamaService.dispatchModelDownload(reqData.model)
     return {

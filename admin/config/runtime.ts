@@ -31,6 +31,7 @@ export function resolveRuntimePaths(settings: {
     maps: join(data, 'maps'),
     zim: join(data, 'zim'),
     uploads: join(data, 'kb_uploads'),
+    models: join(data, 'models'),
     updateShared: resolve(process.env.NOMAD_UPDATE_SHARED_PATH || join(root, 'update-shared')),
     containerHostStorage: process.env.NOMAD_CONTAINER_STORAGE_PATH || data,
   }
@@ -51,6 +52,6 @@ export const paths = resolveRuntimePaths({
 export async function initializeRuntimeDirectories() {
   await Promise.all([
     paths.data, dirname(paths.database), paths.config, paths.logs, paths.temp,
-    paths.backups, paths.cache, paths.maps, paths.zim, paths.uploads,
+    paths.backups, paths.cache, paths.maps, paths.zim, paths.uploads, paths.models,
   ].map((path) => mkdir(path, { recursive: true, mode: 0o700 })))
 }

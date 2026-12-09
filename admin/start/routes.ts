@@ -145,12 +145,14 @@ router.get('/api/health', async ({ response }) => {
 router
   .group(() => {
     router.post('/chat', [OllamaController, 'chat'])
+    router.post('/embeddings', [OllamaController, 'embeddings'])
     router.get('/models', [OllamaController, 'availableModels'])
     router.post('/models', [OllamaController, 'dispatchModelDownload'])
     router.delete('/models', [OllamaController, 'deleteModel'])
     router.get('/installed-models', [OllamaController, 'installedModels'])
     router.post('/configure-remote', [OllamaController, 'configureRemote'])
     router.get('/remote-status', [OllamaController, 'remoteStatus'])
+    router.get('/runtime-status', [OllamaController, 'runtimeStatus'])
   })
   .prefix('/api/ollama')
 
