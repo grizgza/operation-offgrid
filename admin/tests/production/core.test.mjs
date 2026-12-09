@@ -523,6 +523,69 @@ server.listen(port, host)
   assert.ok([200, 201].includes(folderCreate.status), await folderCreate.text())
   assert.equal((await stat(join(sharedPath, 'Downloads', 'gateway-created'))).isDirectory(), true,
     'Copyparty multipart folder operations stream through the gateway')
+
+  const uploadViaUp2k = async (name, bytes, resumeAfterFirstChunk = false) => {
+    const chunkSize = 1024 * 1024
+    const hashes = []
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+      hashes.push(createHash('sha512').update(bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length))).digest().subarray(0, 33).toString('base64url'))
+    }
+    const handshake = { name, size: bytes.length, lmod: Math.floor(Date.now() / 1000), life: null, hash: hashes }
+    const sendHandshake = () => request('/file-manager/Downloads/', {
+      auth: true, method: 'POST', headers: { Origin: local, 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify(handshake),
+    })
+    let response = await sendHandshake()
+    const handshakeBody = await response.text()
+    assert.equal(response.status, 200, `up2k handshake must pass through the gateway: ${handshakeBody}`)
+    let session = JSON.parse(handshakeBody)
+    assert.equal(session.name, name)
+    assert.equal(session.hash.length, hashes.length)
+    const uploadChunk = async (index) => {
+      const start = index * chunkSize
+      const chunk = bytes.subarray(start, Math.min(start + chunkSize, bytes.length))
+      const uploaded = await request('/file-manager/Downloads/', {
+        auth: true, method: 'POST',
+        headers: {
+          Origin: local, 'Content-Type': 'application/octet-stream',
+          'X-Up2k-Hash': hashes[index], 'X-Up2k-Wark': session.wark,
+        },
+        body: chunk,
+      })
+      assert.equal(uploaded.status, 200, `up2k chunk ${index} must be accepted: ${await uploaded.text()}`)
+    }
+
+    let firstUnsent = 0
+    for (; firstUnsent < hashes.length; firstUnsent++) {
+      await uploadChunk(firstUnsent)
+      if (resumeAfterFirstChunk && firstUnsent === 0 && hashes.length > 1) {
+        firstUnsent++
+        break
+      }
+    }
+    if (resumeAfterFirstChunk && firstUnsent < hashes.length) {
+      response = await sendHandshake()
+      const resumedBody = await response.text()
+      assert.equal(response.status, 200, `resumed up2k handshake must pass through the gateway: ${resumedBody}`)
+      session = JSON.parse(resumedBody)
+      assert.deepEqual(session.hash, hashes.slice(firstUnsent), 'resume handshake requests only the missing chunks')
+      for (let index = firstUnsent; index < hashes.length; index++) await uploadChunk(index)
+    }
+    response = await sendHandshake()
+    const completedBody = await response.text()
+    assert.equal(response.status, 200, `up2k final handshake must pass through the gateway: ${completedBody}`)
+    const completed = JSON.parse(completedBody)
+    assert.deepEqual(completed.hash, [], 'final handshake confirms that no chunks are missing')
+    const saved = await readFile(join(sharedPath, 'Downloads', name))
+    assert.equal(createHash('sha256').update(saved).digest('hex'), createHash('sha256').update(bytes).digest('hex'))
+  }
+  await uploadViaUp2k('gateway-up2k-small.bin', Buffer.from('actual Copyparty up2k small upload'))
+  const up2kLargeBytes = Buffer.alloc(2 * 1024 * 1024 + 137)
+  up2kLargeBytes.fill(0x51, 0, 1024 * 1024)
+  up2kLargeBytes.fill(0x52, 1024 * 1024, 2 * 1024 * 1024)
+  up2kLargeBytes.fill(0x53, 2 * 1024 * 1024)
+  await uploadViaUp2k('gateway-up2k-large-resume.bin', up2kLargeBytes, true)
+
   const fileUpload = await request('/file-manager/Downloads/gateway-large.bin', {
     auth: true, method: 'PUT', headers: { Origin: local }, body: fileSharingBytes,
   })
@@ -539,7 +602,9 @@ server.listen(port, host)
     'gateway writes reject foreign origins')
   assert.equal((await request('/api/file-sharing', { auth: true, method: 'POST', headers: { Origin: local, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'stop' }) })).status, 403,
     'File Sharing management controls retain N.O.M.A.D. CSRF protection')
-  assert.deepEqual((await readdir(join(sharedPath, 'Downloads'))).sort(), ['gateway-created', 'gateway-large.bin'])
+  assert.deepEqual((await readdir(join(sharedPath, 'Downloads'))).sort(), [
+    'gateway-created', 'gateway-large.bin', 'gateway-up2k-large-resume.bin', 'gateway-up2k-small.bin',
+  ])
   assert.equal((await request('/api/custom-service-cards', { auth: true, method: 'POST', headers: { Origin: local, 'Content-Type': 'application/json' }, body: '{}' })).status, 403,
     'custom card mutations require CSRF')
   assert.equal((await request('/api/custom-service-cards', { auth: true, method: 'POST', headers: { ...postHeaders, Origin: 'http://other.invalid' }, body: '{}' })).status, 403,
@@ -1187,6 +1252,8 @@ test('workers and HTTP shut down on signals, restart with persisted state, and l
   const fileSharingAfterRestart = await (await request('/api/file-sharing', { auth: true })).json()
   assert.equal(fileSharingAfterRestart.status, 'running', 'enabled Copyparty starts automatically after N.O.M.A.D. restarts')
   assert.deepEqual(await readFile(join(sharedPath, 'Downloads', 'gateway-large.bin')), fileSharingBytes)
+  assert.equal(createHash('sha256').update(await readFile(join(sharedPath, 'Downloads', 'gateway-up2k-small.bin'))).digest('hex'),
+    createHash('sha256').update('actual Copyparty up2k small upload').digest('hex'))
   const persistedCards = await (await request('/api/custom-service-cards', { auth: true })).json()
   assert.deepEqual(persistedCards.cards.map((card) => card.name), ['Library', 'Plex'], 'dashboard cards survive process restart in SQLite')
   const postHeaders = { Origin: local, 'X-XSRF-TOKEN': cookies.get('XSRF-TOKEN'), 'Content-Type': 'application/json' }

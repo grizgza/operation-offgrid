@@ -31,6 +31,12 @@ const bodyParserConfig = defineConfig({
       'application/csp-report',
     ],
   },
+  // Copyparty's up2k handshake is JSON sent as text/plain. The default text/*
+  // parser consumes that stream before the file-sharing gateway can proxy it.
+  // No N.O.M.A.D. endpoint consumes raw text bodies, so keep these streams raw.
+  raw: {
+    types: [],
+  },
 
   /**
    * Config for the "multipart/form-data" content-type parser.
