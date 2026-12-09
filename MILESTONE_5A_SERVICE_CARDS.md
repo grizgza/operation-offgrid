@@ -1,6 +1,6 @@
 # Milestone 5A — Custom Local Service Cards and Plex
 
-**Status:** Complete on macOS; Android deployment was not in scope.  
+**Status:** Complete on macOS; deployed to the physical Moto G Power (2026) on December 9, 2026.
 **Branch:** `modernize-termux`  
 **Date:** December 9, 2026
 
@@ -20,4 +20,12 @@ Automated tests cover URL and port validation, icon allowlisting and PNG bounds,
 
 On macOS, `npm run typecheck` and `npm run build` passed. `npm test` passed all 11 unit tests and `npm run test:production` passed all 13 production integration tests. The production suite includes the new service-card coverage plus the existing restart, Kiwix, PMTiles, CyberChef, LAN, and SQLite regression checks. Vite reported the existing large-chunk advisory; the build completed successfully.
 
-No physical Android or Plex-server verification was performed. The feature is link-based, so live Plex availability depends on the configured address and the browser's network access.
+Plex-server playback was not verified because no Plex server was configured for this deployment. The feature is link-based, so live Plex availability depends on the configured address and the browser's network access.
+
+## Physical Android deployment
+
+Commit `7f9e0f4` was deployed using the established lightweight Termux update procedure. The deployment used the existing `nomad-src-m4b-lifecycle-fix` source checkout, Node 24.23.0 on ARM64, npm 12.2.3, and the preinstalled Android dependency tree. All four package manifests and lockfiles matched, so dependencies were reused without package installation or upgrades. The Vite production build and TypeScript compilation completed, then only the additive `custom_service_cards` migration was applied.
+
+The running profile remains `NOMAD_HOME=~/nomad-m2b` and `NOMAD_ENV_FILE=~/nomad-m2b/verification.env`; that env file was already absent and remains absent. Application-key and administrator-credential SHA-256 values matched before and after deployment. SQLite integrity returned `ok`. The file path and size inventory matched before and after for the three GGUF models, four PMTiles archives, and the Wikipedia ZIM. No installed content or base asset was removed.
+
+After restart, health, dashboard, Service Cards settings, and maps returned HTTP 200 through both Termux-local checks and Mac USB forwarding. The access settings page reported the actual active listener as `http://0.0.0.0:8080`, LAN enabled, and authentication disabled, preserving the previously authorized device policy. The deployment introduced no additional persistent process. Plex itself was not configured or tested because this deployment verifies the integration and the phone has no Plex server configured.

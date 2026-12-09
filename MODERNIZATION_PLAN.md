@@ -6,7 +6,7 @@ Audit date: 2026-12-08. Fork baseline: `d64f511`. Scope: Milestone 1. Implementa
 
 Milestone 4D is complete through user acceptance testing. Milestones 4E Performance and Resource Optimization, 4F Document Intelligence and RAG, and 4G Final Android AI Verification are deferred. Preserve the outstanding physical Android force-kill/crash-recovery check for 4G and the uninduced low-storage device condition noted in the 4C verification record. No working AI feature has been removed or disabled.
 
-Milestone 5A is implemented and verified on macOS. The Command Center now stores custom dashboard service cards in SQLite, supports safe URL/icon management and ordering, and provides a configurable Plex link template. See [Milestone 5A verification](MILESTONE_5A_SERVICE_CARDS.md). Android deployment is not part of this milestone. Milestone 5B has not started.
+Milestone 5A is implemented, tested on macOS, and deployed to the Moto G Power (2026). The Command Center now stores custom dashboard service cards in SQLite, supports safe URL/icon management and ordering, and provides a configurable Plex link template. The Android build, additive migration, startup, health and feature routes passed; profile, credentials, SQLite integrity, models, maps and ZIM were preserved. See [Milestone 5A verification](MILESTONE_5A_SERVICE_CARDS.md). Milestone 5B has not started.
 
 ## Execution status update — 2026-12-08
 
