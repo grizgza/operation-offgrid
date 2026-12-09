@@ -87,8 +87,118 @@ For vectors, preserve Qdrant-backed behavior where Docker remains available. For
 - [Project N.O.M.A.D. stable releases](https://github.com/Crosstalk-Solutions/project-nomad/releases) and [v1.35.2 release](https://github.com/Crosstalk-Solutions/project-nomad/releases/tag/v1.35.2)
 - Tagged upstream implementation: [`ollama_service.ts`](https://github.com/Crosstalk-Solutions/project-nomad/blob/v1.35.2/admin/app/services/ollama_service.ts), [`rag_service.ts`](https://github.com/Crosstalk-Solutions/project-nomad/blob/v1.35.2/admin/app/services/rag_service.ts), [`embed_file_job.ts`](https://github.com/Crosstalk-Solutions/project-nomad/blob/v1.35.2/admin/app/jobs/embed_file_job.ts), [`models.tsx`](https://github.com/Crosstalk-Solutions/project-nomad/blob/v1.35.2/admin/inertia/pages/settings/models.tsx), [`routes.ts`](https://github.com/Crosstalk-Solutions/project-nomad/blob/v1.35.2/admin/start/routes.ts)
 - [`llama.cpp` Android/Termux build documentation](https://github.com/ggml-org/llama.cpp/blob/master/docs/android.md) and [`llama-server` API documentation](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)
+- [Ollama API documentation](https://github.com/ollama/ollama/blob/main/docs/api.md) and the tested [Ollama v0.40.21 release](https://github.com/ollama/ollama/releases/tag/v0.40.21)
+- Tested model cards and license metadata: [Qwen2.5 0.5B](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF), [Qwen2.5 1.5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF), [Qwen2.5 3B](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF), and [Nomic Embed Text v1.5](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF)
 - Fork source reviewed: `admin/inertia/components/chat/`, `admin/inertia/pages/{chat,settings/models}.tsx`, `admin/inertia/lib/api.ts`, `admin/start/routes.ts`, `admin/app/{controllers,services,jobs,models}`, `admin/config/runtime.ts`, `admin/database/`, and `admin/app/utils/fs.ts`.
 
 ## Milestone 4A disposition
 
 **Audit complete; production implementation not started.** The recommended direction is to preserve the upstream UI, visual design, workflows, database and API contracts; introduce native adapters behind existing services; keep Docker mode functional for legacy environments; and capability-gate device-limited features. No AI source, runtime profile, database, downloaded content or model data was changed by this audit.
+
+## Milestone 4A.2 physical runtime evaluation
+
+Evaluation date: 2026-12-08. Device: connected Moto G Power (2026), Android 16/API 36, Termux 0.118.3 (F-Droid), AArch64/ARM64. The 4A.1 audit was committed first as `3c53996`. This milestone evaluated packages and models in Termux's separate `$HOME/nomad-ai-benchmark` directory. It did not change `NOMAD_HOME`, `NOMAD_ENV_FILE`, the Android runtime profile, the application database, existing credentials, Kiwix content, PMTiles archives, or base assets. The two radios were temporarily disabled for the offline check and restored to their original enabled state. The authorized Command Center policy (LAN enabled, authentication disabled) was left unchanged.
+
+### Physical device and installed runtime
+
+| Measurement | Result |
+| --- | --- |
+| Physical RAM | 7,842,348 kB (about 7.48 GiB) |
+| CPU | 8 ARM64 cores: 6 Cortex-A55 plus 2 Cortex-A76; NEON available |
+| Storage | `/data` 107 GiB total; 72 GiB free after the benchmark files and Termux packages were installed |
+| Available RAM before individual model runs | Varied from about 2.7 to 3.8 GiB with background services and memory reclaim |
+| Termux native packages | `llama-cpp` 1.1.1-1 (23,660 kB installed); `ollama` 0.40.21 (63,692 kB); `libandroid-spawn` 0.3 (96 kB) |
+| Package change | 22.2 MB downloaded; no package upgrades or removals |
+| llama.cpp build | `llama-server` 1.1.1, Clang 21.0.0, Android AArch64 |
+
+The Termux package build ran natively on the phone. The Ollama Termux package also ran natively; its model runner identified itself as `llamacpp`. No root, Docker, proot, persistent helper, or model-serving LAN listener was used. The temporary inference endpoints were `127.0.0.1:18180`, `127.0.0.1:18181` and `127.0.0.1:18182`. Socket inspection confirmed loopback binding. After each benchmark, the temporary servers were stopped; final process inspection showed only the pre-existing Command Center, worker, Redis and Kiwix processes.
+
+### Model sizes, provenance and measured results
+
+The GGUF files were downloaded from the authors' Hugging Face repositories while the device was online, hashed on-device, and then used for offline tests. File sizes below are exact decimal bytes. Qwen2.5 0.5B/1.5B/3B and Nomic Embed Text v1.5 publish Apache-2.0 model licenses; the model-specific license and notices still need to travel with any redistributed weight. [Qwen 0.5B GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF), [Qwen 1.5B GGUF](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF), [Qwen 3B GGUF](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF), [Nomic Embed Text v1.5 GGUF](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF).
+
+| Model | File size | SHA-256 | Model/context | Load | Stream first token | Prompt processing | Decode | Idle RSS / peak RSS |
+| --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen2.5-0.5B-Instruct Q4_K_M | 491,400,032 B | `74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db` | 512 | 3–4 s | 1.22–1.92 s | 30.23–32.95 tokens/s in two short runs | 21.64–21.85 tokens/s in two runs; a separate 12-token sample was an anomalous 0.35 tokens/s | 594,452 / 819,268 kB |
+| Qwen2.5-1.5B-Instruct Q4_K_M | 1,117,320,736 B | `6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e` | 512 | 7 s | 2.76 s | 12.53 tokens/s | 7.50 tokens/s | 1,404,400 / 1,614,720 kB |
+| Qwen2.5-3B-Instruct Q4_K_M | 2,104,932,768 B | `626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d` | 512 | 12 s | 11.70 s | 2.72 tokens/s | 4.18 tokens/s | 2,597,368 / 2,851,844 kB |
+| Nomic Embed Text v1.5 Q4_K_M | 84,106,624 B | `d4e388894e09cf3816e8b0896d81d265b55e7a9fff9ab03fe8bf4ef5e11295ac` | 512, 2 threads | about 0.5 s to server-ready | n/a | 10-token embedding took about 0.9 s | n/a | 121,404 kB RSS at readiness |
+
+The table's chat rates come from the server's own prompt/eval timings. The browser-style API client separately measured first-token and total latency. The 0.5B results varied materially between repeated runs; treat its 21.6–21.9 tokens/s samples as indicative, not a sustained guarantee. During a separate 4-thread, 24-token comparison the response did not complete within the 120-second client timeout. Two-thread runs completed and are the basis for the recommendations below. A single on-device `top` sample during active inference showed the 3B process using about 84–100% of one core (the Android display has 800% for all eight cores); the earlier 4-thread attempt reached about 190% before timeout. CPU was not pegged across all cores.
+
+At idle, Qwen 0.5B RSS was 593,920 kB at 512 context and 612,292 kB at 2048 context, a measured 18,372 kB increase. `MemAvailable` fell by about 21–26 MiB between those loaded states. This measures model/server idle allocation only; KV cache grows as prompts and generated tokens occupy the context. Do not treat the idle comparison as a bound on a full 2k-token conversation. Qwen 0.5B peak RSS during generation was about 800 MiB; the 1.5B and 3B peaks were about 1.54 GiB and 2.72 GiB. After unload, available memory returned to roughly 3.0–3.9 GiB in the sampled runs. The embedding model returned one 768-dimensional vector, matching the current RAG dimension.
+
+Android thermal status remained `0` (no reported throttling). Available thermal readings during this short session were approximately 45–49 °C for CPU and 32–36 °C for the skin sensor; the device did not reach its reported CPU throttling threshold. This was not a prolonged soak test, so it does not establish sustained thermal performance.
+
+During active inference, Command Center `/api/health` and Kiwix both returned HTTP 200. In the first 0.5B comparison the health samples were 31.7 and 33.5 ms for Command Center and about 4.5 ms for Kiwix; later model runs again returned 200. SQLite and production data paths were not opened or modified by the benchmark.
+
+### Offline, streaming, cancellation and lifecycle findings
+
+- With Wi-Fi and mobile data disabled, llama-server `/v1/models` and a local `/v1/chat/completions` request returned HTTP 200 and generated `OK.`. No DNS, internet connection, CDN or remote model registry was involved in inference. Wi-Fi and mobile data were restored to their original enabled state after the test.
+- llama-server's OpenAI-compatible SSE stream delivered tokens. Closing the client stream after the first content delta was acknowledged by the server (`cancel task` in its log); the client cancelled after 1.56 s, `/health` returned 200, and a subsequent chat returned 200. The API server remained responsive after cancellation.
+- A 512-context llama.cpp server started, served, stopped and was started again at the same loopback address during the repeated tests. No server process or listener remained afterward.
+- Ollama `0.40.21` started, imported a local Qwen GGUF without fetching model weights, and exposed `/api/version`, `/api/tags`, `/api/show`, streaming `/api/chat`, and OpenAI-compatible `/v1/chat/completions`. `/api/show` reported Qwen2 metadata, 630,167,424 parameters, Q4_K_M, 32,768 trained context, 896 embedding width, and the requested 512 serving context. This is useful for compatibility but is not identical to the app's installed-model shape.
+- Calling Ollama `/api/embed` on the text-generation model returned HTTP 501, as expected for a model without the embedding capability. Importing Nomic locally enabled both Ollama `/api/embed` and `/v1/embeddings`; each returned one 768-dimensional vector. In this sample those embedding endpoints took 8.9 s and 7.44 s respectively. Ollama's generation and embedding paths therefore need explicit model capability selection, not just endpoint fallback.
+- Ollama's `create`/tags/show routes make local GGUF import and metadata discovery possible; `api/delete` can remove an installed model. Its loopback daemon starts a separate llama.cpp runner, so it adds a manager process and a roughly 64 MiB installed package over the direct llama.cpp package. The Ollama model registry/pull lifecycle is not a drop-in substitute for the current catalog/download UI: native Termux must still stage and validate weights, report download progress/cancel, maintain hashes/licenses, and represent unsupported remote catalog operations. A server restart and model cleanup were exercised in an isolated benchmark-only model store.
+- Neither engine test called the existing React AI screens or mutating AI routes. This report makes no claim that production frontend/API integration is complete; that is gated for Milestone 4B.
+
+### Runtime and model recommendation
+
+**Select direct Termux `llama.cpp`/`llama-server` behind an application-owned Ollama-compatibility adapter.** It is already a successful local ARM64 package, has the smallest package footprint, exposes the exact OpenAI-compatible chat/stream/embedding protocols the current facade uses, binds to loopback, and avoids Ollama's additional supervisor/runner layer. Keep Ollama as the comparison/fallback adapter for environments that already use it; its API behavior is closer for model tags/show/delete, while direct llama.cpp requires those shapes to be synthesized by the app's model registry. The two runtimes share the llama.cpp engine in this Termux package comparison, so the evaluation did not establish a performance advantage for Ollama.
+
+Recommended starting capability profile for this device:
+
+- Default model: Qwen2.5-1.5B-Instruct Q4_K_M, one active model, 512-token configured context, two inference threads. It completed locally with 7.5 generated tokens/s and a 2.76-second first token while using about 1.54 GiB peak RSS. Use Qwen2.5-0.5B Q4_K_M as a low-memory option; its lower memory cost is attractive but measured generation varied sharply. Offer Qwen2.5-3B Q4_K_M only as an explicitly slower, memory-heavy option; its 11.7-second first token and 4.18 tokens/s are materially worse for chat on this phone.
+- Start with 512 context for 1.5B and 3B; allow 512–2048 for 0.5B after conversation-length behavior is validated. Do not equate a model's metadata maximum with a safe Android setting. Bound batch/ubatch size, use one concurrent generation, and unload when idle. Set a 2-thread default; allow tuning only after a repeatable device benchmark.
+- Use free-memory preflight rather than just physical RAM. Suggested initial gates: 0.5B requires at least 1 GiB available; 1.5B at least 2 GiB; 3B at least 3 GiB. Keep an additional system reserve and refuse to load if the configured model/context would exceed it. Revisit these thresholds using cold-start and sustained-load measurements before shipping.
+- Nomic Embed Text v1.5 Q4_K_M is compatible with the current 768-dimensional RAG vectors. Use `search_query:` and the appropriate document/task prefix as prescribed by its model card. Keep embedding concurrency low and measure full-document ingestion separately; this single-input endpoint test did not evaluate corpus throughput or retrieval quality.
+
+The 3B result shows that this phone can load and generate with a 3B Q4 model at 512 context, but it does not justify making 3B the default. Larger models, larger active contexts, multiple resident models, OCR-heavy ingestion, and simultaneous RAG/chat remain unverified or resource-limited. Do not promise these capabilities for other Android devices based on this one handset.
+
+### Milestone 4B proposal (not started)
+
+Milestone 4B should retain all feature-preservation gates in this report and implement behind the existing AI services, without rewriting React or conversation persistence:
+
+1. Add a native inference capability/service interface and a fixed-argument Termux process supervisor. Keep model API listeners loopback-only; serialize start/stop/load/unload; prevent duplicate processes; retain stderr/log limits and health timeouts.
+2. Adapt `OllamaService` to choose a native llama.cpp backend while preserving current Adonis routes and payloads. Add contract tests for streamed/non-stream chat, thinking extraction where supported, disconnect/abort behavior, metadata, embeddings and explicit unsupported operations. Keep the current remote Ollama/OpenAI mode and Docker-compatible mode.
+3. Add model metadata/catalog records and safe GGUF installation to an app-owned model directory: source/license/checksum provenance, size preflight, staged download, validation, atomic promotion, rollback, cancellation and deletion. Do not download or alter any existing model/content without an explicit UI action.
+4. Keep all current chat/session SQLite tables, settings keys, React components and user workflows intact. Do not migrate conversation data. Gate unsupported context, vision, tool-call and thinking options as capabilities instead of silently ignoring controls.
+5. Implement the 768-dimensional Nomic embedding adapter and test task prefixes/output shape. Evaluate document parsing in Termux independently.
+6. Replace the Docker-only Qdrant dependency behind the RAG service with a durable native vector store only after a fixture migration/rollback test preserves vector values, IDs, payloads and retrieval scores. Keep Redis/BullMQ job semantics or provide a durable compatible queue adapter; do not silently disable uploads/jobs.
+7. Add tests for API parity, install/update failure preservation, stream cancellation, auth/CSRF/LAN access, offline operation, restart, data backup/migration and resource preflight. Compare UI and retrieval behavior against the Docker baseline.
+8. Physical acceptance must repeat cold/warm starts, 512/2048 contexts, long prompt and generation throughput, cancellation, embedding batch throughput, concurrent service responsiveness, memory recovery and a sustained thermal run. Verify all existing map, Kiwix, CyberChef, Command Center, credentials and SQLite data before/after. Do not switch the active runtime profile until those gates pass.
+
+### Reproducible Termux setup and benchmark
+
+Use the existing Termux app and install only the native packages needed for the comparison. Do not run a broad package upgrade for this benchmark:
+
+```sh
+pkg install -y llama-cpp ollama
+mkdir -p "$HOME/nomad-ai-benchmark/models"
+cd "$HOME/nomad-ai-benchmark/models"
+```
+
+Download the exact model files used above while online (then disconnect the network for inference):
+
+```sh
+curl -fL 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf' -o qwen05-q4km.gguf
+curl -fL 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf' -o qwen15-q4km.gguf
+curl -fL 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf' -o qwen30-q4km.gguf
+curl -fL 'https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/main/nomic-embed-text-v1.5.Q4_K_M.gguf' -o nomic-embed-q4km.gguf
+```
+
+Verify the downloads against the hashes in the model table (`sha256sum *.gguf`), then push and run the repository harness:
+
+```sh
+# On the Mac, from the project repository:
+adb push scripts/benchmark-termux-ai.sh /sdcard/Download/benchmark-termux-ai.sh
+
+# In Termux:
+bash /sdcard/Download/benchmark-termux-ai.sh
+```
+
+The harness writes only to `$HOME/nomad-ai-benchmark` and `/sdcard/Download/nomad-ai-benchmark-results`, never `NOMAD_HOME`. It starts one localhost-only server at a time, records load/first-token/server prompt and decode timings/RSS/health, then stops the server. The device run used Wi-Fi and mobile-data disable through `adb shell svc wifi disable` and `adb shell svc data disable`; after the offline test, restore the device's pre-test radio states. For direct manual API checks use `curl http://127.0.0.1:PORT/health`, `/v1/models`, `/v1/chat/completions`, and `/v1/embeddings`; do not change `--host 127.0.0.1`.
+
+## Milestone 4A.2 disposition
+
+**Physical runtime evaluation complete; production integration remains unstarted.** `llama.cpp` is the recommended Termux engine, with the existing Ollama facade retained as the compatibility boundary. The benchmark validated offline streaming, cancellation, one compatible embedding model, runtime restarts, localhost binding and concurrent Command Center/Kiwix health. Throughput varied materially in repeated 0.5B samples, and this was a short run rather than a thermal soak; the Milestone 4B gates above require repeatable long-context, sustained and RAG-throughput measurements before enabling native AI in the active runtime.
