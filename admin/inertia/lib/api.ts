@@ -69,9 +69,32 @@ class API {
 
   async deleteModel(model: string): Promise<{ success: boolean; message: string }> {
     return catchInternal(async () => {
-      const response = await this.client.delete('/ollama/models', { data: { model } })
+      const response = await this.client.delete('/ollama/models', { data: { model, confirmed: true } })
       return response.data
     })()
+  }
+
+  async getNativeModelManagement() {
+    return catchInternal(async () => (await this.client.get('/ollama/native-models')).data)()
+  }
+
+  async importNativeModel(file: File) {
+    return catchInternal(async () => {
+      const body = new FormData()
+      body.append('model', file, file.name)
+      return (await this.client.post('/ollama/native-models/import', body, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 0,
+      })).data
+    })()
+  }
+
+  async verifyNativeModel(model: string) {
+    return catchInternal(async () => (await this.client.post('/ollama/native-models/verify', { model })).data)()
+  }
+
+  async cancelNativeModelDownload(jobId: string) {
+    return catchInternal(async () => (await this.client.delete(`/ollama/native-models/jobs/${encodeURIComponent(jobId)}`)).data)()
   }
 
   async downloadBaseMapAssets() {

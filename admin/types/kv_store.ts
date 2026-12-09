@@ -13,6 +13,7 @@ export const KV_STORE_SCHEMA = {
   'ai.remoteOllamaUrl':         'string',
   'ai.ollamaFlashAttention':    'boolean',
   'ai.nativeModel':             'string',
+  'ai.nativeEmbeddingModel':    'string',
   'ai.nativeContext':           'number',
   'ai.nativeThreads':           'number',
   'ai.nativeIdleSeconds':       'number',

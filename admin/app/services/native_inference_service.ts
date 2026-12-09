@@ -11,6 +11,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 
 const LOOPBACK = '127.0.0.1'
 const DEFAULT_MODEL = 'qwen2.5-1.5b-instruct-q4_k_m.gguf'
+const DEFAULT_EMBEDDING_MODEL = 'nomic-embed-text-v1.5.Q4_K_M.gguf'
 const DEFAULT_CONTEXT = 512
 const DEFAULT_THREADS = 2
 const DEFAULT_IDLE_SECONDS = 300
@@ -24,7 +25,7 @@ export class NativeInferenceError extends Error {
   }
 }
 
-type NativeConfig = { model: string; context: number; threads: number; idleSeconds: number; memoryReserveMb: number }
+type NativeConfig = { model: string; embeddingModel: string; context: number; threads: number; idleSeconds: number; memoryReserveMb: number }
 
 /** Supervises one fixed-argument, loopback-only llama-server process. */
 export class NativeInferenceService {
@@ -47,13 +48,14 @@ export class NativeInferenceService {
   private constructor() {}
 
   private async config(): Promise<NativeConfig> {
-    const [model, context, threads, idleSeconds, memoryReserveMb] = await Promise.all([
-      KVStore.getValue('ai.nativeModel'), KVStore.getValue('ai.nativeContext'),
+    const [model, embeddingModel, context, threads, idleSeconds, memoryReserveMb] = await Promise.all([
+      KVStore.getValue('ai.nativeModel'), KVStore.getValue('ai.nativeEmbeddingModel'), KVStore.getValue('ai.nativeContext'),
       KVStore.getValue('ai.nativeThreads'), KVStore.getValue('ai.nativeIdleSeconds'),
       KVStore.getValue('ai.nativeMemoryReserveMb'),
     ])
     return {
       model: typeof model === 'string' && model.trim() ? model.trim() : DEFAULT_MODEL,
+      embeddingModel: typeof embeddingModel === 'string' && embeddingModel.trim() ? embeddingModel.trim() : DEFAULT_EMBEDDING_MODEL,
       context: this.boundedInteger(context, DEFAULT_CONTEXT, 128, 32768),
       threads: this.boundedInteger(threads, DEFAULT_THREADS, 1, 64),
       idleSeconds: this.boundedInteger(idleSeconds, DEFAULT_IDLE_SECONDS, 0, 86400),
@@ -70,12 +72,9 @@ export class NativeInferenceService {
   async resolveModel(requested?: string, embedding = false): Promise<{ name: string; file: string; size: number }> {
     const config = await this.config()
     const models = await this.listModels()
-    const selected = requested && requested !== 'nomic-embed-text:v1.5' ? requested : config.model
-    if (embedding && (!requested || requested === 'nomic-embed-text:v1.5' || requested.toLowerCase().includes('embed'))) {
-      const match = models.find((item) => item.name.toLowerCase().includes('nomic') && item.name.toLowerCase().includes('embed'))
-      if (!match) throw new NativeInferenceError('No Nomic embedding GGUF is installed in the local models folder.', 404)
-      return match
-    }
+    const selected = embedding
+      ? (!requested || requested === 'nomic-embed-text:v1.5' || requested.toLowerCase().includes('embed') ? config.embeddingModel : requested)
+      : (requested || config.model)
     if (path.basename(selected) !== selected || !selected.toLowerCase().endsWith('.gguf')) {
       throw new NativeInferenceError('Native model IDs must be installed GGUF filenames.', 400)
     }
@@ -91,6 +90,16 @@ export class NativeInferenceService {
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.gguf')) continue
       const file = path.join(paths.models, entry.name)
+      const handle = await open(file, 'r').catch(() => null)
+      if (!handle) continue
+      const header = Buffer.alloc(24)
+      try {
+        const { bytesRead } = await handle.read(header, 0, header.length, 0)
+        const version = header.readUInt32LE(4)
+        if (bytesRead < 24 || header.toString('ascii', 0, 4) !== 'GGUF' || ![1, 2, 3].includes(version) ||
+          header.readBigUInt64LE(8) < 1n || header.readBigUInt64LE(16) < 1n) continue
+      } catch { continue }
+      finally { await handle.close() }
       const info = await stat(file)
       result.push({ name: entry.name, file, size: info.size })
     }
@@ -393,4 +402,12 @@ export class NativeInferenceService {
     this.child?.kill('SIGTERM')
   }
   async shutdown() { await this.exclusive(() => this.stopProcess()) }
+
+  /** Keep model deletion serialized against requests and unload the selected file first. */
+  async removeModelForManagement(name: string, remove: () => Promise<void>) {
+    await this.exclusive(async () => {
+      if (this.activeModel === name) await this.stopProcess()
+      await remove()
+    })
+  }
 }

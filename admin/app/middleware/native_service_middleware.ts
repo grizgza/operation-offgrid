@@ -9,7 +9,7 @@ export default class NativeServiceMiddleware {
     if (!isDocker && (
       (pattern.startsWith('/api/system/services/') && pattern !== '/api/system/services/affect') ||
       pattern === '/api/system/update' || pattern.startsWith('/api/system/update/') ||
-      (pattern.startsWith('/api/ollama/') && !['/api/ollama/chat', '/api/ollama/embeddings', '/api/ollama/models', '/api/ollama/installed-models', '/api/ollama/configure-remote', '/api/ollama/remote-status', '/api/ollama/runtime-status'].includes(pattern)) || pattern.startsWith('/api/rag/') ||
+      (pattern.startsWith('/api/ollama/') && !['/api/ollama/chat', '/api/ollama/embeddings', '/api/ollama/models', '/api/ollama/installed-models', '/api/ollama/configure-remote', '/api/ollama/remote-status', '/api/ollama/runtime-status', '/api/ollama/native-models', '/api/ollama/native-models/import', '/api/ollama/native-models/verify'].includes(pattern) && !pattern.startsWith('/api/ollama/native-models/jobs/')) || pattern.startsWith('/api/rag/') ||
       pattern.startsWith('/api/benchmark/run')
     )) {
       return response.status(503).send({ success: false, message: nativeServiceMessage })

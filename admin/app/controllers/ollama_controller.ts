@@ -13,6 +13,8 @@ import { SERVICE_NAMES } from '../../constants/service_names.js'
 import logger from '@adonisjs/core/services/logger'
 import { isDocker } from '#config/runtime'
 import { NativeInferenceError, NativeInferenceService } from '#services/native_inference_service'
+import { NativeModelManagerService, NATIVE_MODEL_CATALOG } from '#services/native_model_manager_service'
+import { rm } from 'node:fs/promises'
 type Message = { role: 'system' | 'user' | 'assistant'; content: string }
 
 @inject()
@@ -25,6 +27,17 @@ export default class OllamaController {
   ) { }
 
   async availableModels({ request }: HttpContext) {
+    if (await this.ollamaService.isNativeMode()) {
+      const catalog = NATIVE_MODEL_CATALOG.map((model) => ({
+        id: model.id, name: model.name, description: `${model.description} ${model.license} · ${model.sizeLabel}`,
+        estimated_pulls: 'Recommended', model_last_updated: model.revision, first_seen: model.revision,
+        tags: [{ name: model.id, size: model.sizeLabel, context: model.task === 'embedding' ? '2048' : '512 default',
+          input: model.task, cloud: false, thinking: false }],
+      }))
+      const query = String(request.qs().query ?? '').toLowerCase()
+      const filtered = query ? catalog.filter((model) => `${model.name} ${model.description}`.toLowerCase().includes(query)) : catalog
+      return { models: filtered, hasMore: false }
+    }
     const reqData = await request.validateUsing(getAvailableModelsSchema)
     return await this.ollamaService.getAvailableModels({
       sort: reqData.sort,
@@ -206,6 +219,45 @@ export default class OllamaController {
     return { mode: 'native', ...(await NativeInferenceService.instance().status()), healthy: await NativeInferenceService.instance().health() === 'healthy' }
   }
 
+  async nativeModelManagement() {
+    if (!(await this.ollamaService.isNativeMode())) return { mode: 'external', catalog: [], installed: [], jobs: [] }
+    return { mode: 'native', ...(await NativeModelManagerService.instance().snapshot()) }
+  }
+
+  async importNativeModel({ request, response }: HttpContext) {
+    if (!(await this.ollamaService.isNativeMode())) return response.status(409).send({ error: 'Browser model import is available only for the native GGUF backend.' })
+    const upload = request.file('model', { extnames: ['gguf'], size: '4gb' })
+    if (!upload?.isValid || !upload.tmpPath) return response.badRequest({ error: 'Choose a GGUF model file up to 4 GiB.' })
+    try {
+      return await NativeModelManagerService.instance().importFile(upload.tmpPath, upload.clientName)
+    } catch (error) {
+      if (error instanceof NativeInferenceError) return response.status(error.status).send({ error: error.message })
+      logger.warn({ err: error }, 'Native GGUF import failed')
+      return response.status(503).send({ error: 'The GGUF file could not be imported. Check free storage and try again.' })
+    } finally {
+      if (upload.tmpPath) await rm(upload.tmpPath, { force: true }).catch(() => {})
+    }
+  }
+
+  async verifyNativeModel({ request, response }: HttpContext) {
+    if (!(await this.ollamaService.isNativeMode())) return response.status(409).send({ error: 'Native model verification is unavailable for the selected backend.' })
+    try { return await NativeModelManagerService.instance().verifyModel(request.input('model')) }
+    catch (error) {
+      if (error instanceof NativeInferenceError) return response.status(error.status).send({ error: error.message })
+      logger.warn({ err: error }, 'Native GGUF verification failed')
+      return response.status(503).send({ error: 'Model verification failed.' })
+    }
+  }
+
+  async cancelNativeModelDownload({ params, response }: HttpContext) {
+    if (!(await this.ollamaService.isNativeMode())) return response.status(409).send({ error: 'Native model downloads are unavailable for the selected backend.' })
+    try { return await NativeModelManagerService.instance().cancelDownload(params.id) }
+    catch (error) {
+      if (error instanceof NativeInferenceError) return response.status(error.status).send({ error: error.message })
+      throw error
+    }
+  }
+
   async embeddings({ request, response }: HttpContext) {
     const { model, input } = await request.validateUsing(embeddingsSchema)
     try { return await this.ollamaService.embed(model, input) }
@@ -375,8 +427,15 @@ export default class OllamaController {
   }
 
   async deleteModel({ request, response }: HttpContext) {
-    if (await this.ollamaService.isNativeMode()) return response.status(501).send({ success: false, message: 'Deleting native GGUF files is not supported in Milestone 4B.' })
     const reqData = await request.validateUsing(modelNameSchema)
+    if (await this.ollamaService.isNativeMode()) {
+      try { return await NativeModelManagerService.instance().removeModel(reqData.model, request.input('confirmed')) }
+      catch (error) {
+        if (error instanceof NativeInferenceError) return response.status(error.status).send({ success: false, message: error.message })
+        logger.warn({ err: error }, 'Native GGUF removal failed')
+        return response.status(503).send({ success: false, message: 'The model could not be removed.' })
+      }
+    }
     await this.ollamaService.deleteModel(reqData.model)
     return {
       success: true,
@@ -386,7 +445,13 @@ export default class OllamaController {
 
   async dispatchModelDownload({ request, response }: HttpContext) {
     if (await this.ollamaService.isNativeMode()) {
-      return response.status(501).send({ success: false, message: 'Native GGUF downloads are not managed in Milestone 4B. Place a verified GGUF file in the local models folder.' })
+      const reqData = await request.validateUsing(modelNameSchema)
+      try { return await NativeModelManagerService.instance().startDownload(reqData.model) }
+      catch (error) {
+        if (error instanceof NativeInferenceError) return response.status(error.status).send({ success: false, message: error.message })
+        logger.warn({ err: error }, 'Native GGUF download could not start')
+        return response.status(503).send({ success: false, message: 'The model download could not start. Check available storage and connectivity.' })
+      }
     }
     const reqData = await request.validateUsing(modelNameSchema)
     await this.ollamaService.dispatchModelDownload(reqData.model)

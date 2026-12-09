@@ -513,7 +513,10 @@ export class OllamaService {
   }
 
   public async deleteModel(modelName: string): Promise<{ success: boolean; message: string }> {
-    if (await this.usesNativeInference()) throw new NativeInferenceError('Deleting native GGUF files is not supported in Milestone 4B. Manage model files in the local models folder.', 501)
+    if (await this.usesNativeInference()) {
+      const { NativeModelManagerService } = await import('#services/native_model_manager_service')
+      return NativeModelManagerService.instance().removeModel(modelName, true)
+    }
     await this._ensureDependencies()
     if (!this.baseUrl) {
       return { success: false, message: 'AI service is not initialized.' }
@@ -580,12 +583,9 @@ export class OllamaService {
 
   public async getModels(includeEmbeddings = false): Promise<NomadInstalledModel[]> {
     if (await this.usesNativeInference()) {
-      const models = await this.nativeInference.listModels()
-      const active = await this.nativeInference.status()
-      return models.filter((item) => includeEmbeddings || !item.name.toLowerCase().includes('embed')).map((item) => ({
-        name: item.name, size: item.size,
-        details: { format: 'gguf', size_bytes: item.size, state: item.name === active.model ? 'loaded' : 'available' },
-      }))
+      const { NativeModelManagerService } = await import('#services/native_model_manager_service')
+      const models = await NativeModelManagerService.instance().installedModels()
+      return models.filter((item) => includeEmbeddings || item.details.task !== 'embedding')
     }
     await this._ensureDependencies()
     if (!this.baseUrl) {

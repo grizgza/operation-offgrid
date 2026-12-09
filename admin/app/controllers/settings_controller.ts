@@ -82,10 +82,11 @@ export default class SettingsController {
     const aiAssistantCustomName = await KVStore.getValue('ai.assistantCustomName')
     const remoteOllamaUrl = await KVStore.getValue('ai.remoteOllamaUrl')
     const ollamaFlashAttention = await KVStore.getValue('ai.ollamaFlashAttention')
-    const [nativeModel, nativeContext, nativeThreads, nativeIdleSeconds, nativeMemoryReserveMb, nativeStatus] = await Promise.all([
-      KVStore.getValue('ai.nativeModel'), KVStore.getValue('ai.nativeContext'), KVStore.getValue('ai.nativeThreads'),
-      KVStore.getValue('ai.nativeIdleSeconds'), KVStore.getValue('ai.nativeMemoryReserveMb'),
+    const [nativeModel, nativeEmbeddingModel, nativeContext, nativeThreads, nativeIdleSeconds, nativeMemoryReserveMb, nativeStatus, nativeManagement] = await Promise.all([
+      KVStore.getValue('ai.nativeModel'), KVStore.getValue('ai.nativeEmbeddingModel'), KVStore.getValue('ai.nativeContext'),
+      KVStore.getValue('ai.nativeThreads'), KVStore.getValue('ai.nativeIdleSeconds'), KVStore.getValue('ai.nativeMemoryReserveMb'),
       nativeMode ? NativeInferenceService.instance().status() : Promise.resolve(null),
+      nativeMode ? (await import('#services/native_model_manager_service')).NativeModelManagerService.instance().snapshot() : Promise.resolve(null),
     ])
     return inertia.render('settings/models', {
       models: {
@@ -98,6 +99,7 @@ export default class SettingsController {
           ollamaFlashAttention: ollamaFlashAttention ?? true,
           nativeMode,
           nativeModel: nativeModel ?? 'qwen2.5-1.5b-instruct-q4_k_m.gguf',
+          nativeEmbeddingModel: nativeEmbeddingModel ?? 'nomic-embed-text-v1.5.Q4_K_M.gguf',
           nativeContext: nativeContext ?? 512,
           nativeThreads: nativeThreads ?? 2,
           nativeIdleSeconds: nativeIdleSeconds ?? 300,
@@ -105,6 +107,7 @@ export default class SettingsController {
           nativeModelsPath: paths.models,
           nativeStatus,
         },
+        nativeManagement,
       },
     })
   }
@@ -148,7 +151,7 @@ export default class SettingsController {
 
   async updateSetting({ request, response }: HttpContext) {
     const reqData = await request.validateUsing(updateSettingSchema)
-    if (reqData.key === 'ai.nativeModel' && reqData.value !== undefined && reqData.value !== '' &&
+    if ((reqData.key === 'ai.nativeModel' || reqData.key === 'ai.nativeEmbeddingModel') && reqData.value !== undefined && reqData.value !== '' &&
       (typeof reqData.value !== 'string' || !/^[A-Za-z0-9_.+-]+\.gguf$/i.test(reqData.value))) {
       return response.status(400).send({ success: false, message: 'The native model setting must be a GGUF filename without a directory path.' })
     }

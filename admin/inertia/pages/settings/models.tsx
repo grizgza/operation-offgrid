@@ -26,7 +26,8 @@ export default function ModelsPage(props: {
   models: {
     availableModels: NomadOllamaModel[]
     installedModels: NomadInstalledModel[]
-    settings: { chatSuggestionsEnabled: boolean; aiAssistantCustomName: string; remoteOllamaUrl: string; ollamaFlashAttention: boolean; nativeMode: boolean; nativeModel: string; nativeContext: number; nativeThreads: number; nativeIdleSeconds: number; nativeMemoryReserveMb: number; nativeModelsPath: string; nativeStatus: any }
+    settings: { chatSuggestionsEnabled: boolean; aiAssistantCustomName: string; remoteOllamaUrl: string; ollamaFlashAttention: boolean; nativeMode: boolean; nativeModel: string; nativeEmbeddingModel: string; nativeContext: number; nativeThreads: number; nativeIdleSeconds: number; nativeMemoryReserveMb: number; nativeModelsPath: string; nativeStatus: any }
+    nativeManagement: any
   }
 }) {
   const { aiAssistantName } = usePage<{ aiAssistantName: string }>().props
@@ -105,10 +106,44 @@ export default function ModelsPage(props: {
   const [remoteOllamaError, setRemoteOllamaError] = useState<string | null>(null)
   const [remoteOllamaSaving, setRemoteOllamaSaving] = useState(false)
   const [nativeModel, setNativeModel] = useState(props.models.settings.nativeModel)
+  const [nativeEmbeddingModel, setNativeEmbeddingModel] = useState(props.models.settings.nativeEmbeddingModel)
   const [nativeContext, setNativeContext] = useState(props.models.settings.nativeContext)
   const [nativeThreads, setNativeThreads] = useState(props.models.settings.nativeThreads)
   const [nativeIdleSeconds, setNativeIdleSeconds] = useState(props.models.settings.nativeIdleSeconds)
   const [nativeMemoryReserveMb, setNativeMemoryReserveMb] = useState(props.models.settings.nativeMemoryReserveMb)
+  const [importingModel, setImportingModel] = useState(false)
+  const [verifyingModel, setVerifyingModel] = useState<string | null>(null)
+  const nativeManagement = useQuery({
+    queryKey: ['native-model-management'],
+    queryFn: async () => await api.getNativeModelManagement(),
+    enabled: props.models.settings.nativeMode,
+    initialData: props.models.nativeManagement,
+    refetchInterval: props.models.settings.nativeMode ? 1500 : false,
+  })
+  const managedModels = nativeManagement.data?.installed || props.models.installedModels
+
+  async function handleImportNativeModel(file?: File) {
+    if (!file) return
+    setImportingModel(true)
+    try {
+      const result = await api.importNativeModel(file)
+      addNotification({ message: `Imported and verified ${result.model.name}.`, type: 'success' })
+      await nativeManagement.refetch()
+    } catch (error: any) {
+      addNotification({ message: error?.response?.data?.error || error?.message || 'GGUF import failed.', type: 'error' })
+    } finally { setImportingModel(false) }
+  }
+
+  async function handleVerifyNativeModel(model: string) {
+    setVerifyingModel(model)
+    try {
+      const result = await api.verifyNativeModel(model)
+      addNotification({ message: `${result.name} passed GGUF and SHA-256 verification.`, type: 'success' })
+      await nativeManagement.refetch()
+    } catch (error: any) {
+      addNotification({ message: error?.response?.data?.error || error?.message || 'Model verification failed.', type: 'error' })
+    } finally { setVerifyingModel(null) }
+  }
 
   async function handleSaveRemoteOllama() {
     setRemoteOllamaError(null)
@@ -194,6 +229,7 @@ export default function ModelsPage(props: {
           message: `Model download initiated for ${modelName}. It may take some time to complete.`,
           type: 'success',
         })
+        if (props.models.settings.nativeMode) await nativeManagement.refetch()
       }
     } catch (error) {
       console.error('Error installing model:', error)
@@ -348,26 +384,70 @@ export default function ModelsPage(props: {
               <StyledSectionHeader title="Native llama.cpp Runtime" className="mt-8 mb-4" />
               <div className="bg-surface-primary rounded-lg border-2 border-border-subtle p-6 space-y-4">
                 <p className="text-sm text-text-secondary">
-                  CPU inference runs locally through the existing AI API. Put verified GGUF model files in <code>{props.models.settings.nativeModelsPath}</code>. The default profile uses one model, 512 context tokens and two threads.
+                  CPU inference runs locally through the existing AI API. Manage GGUF files here or import a compatible local model. The default profile uses one model, 512 context tokens and two threads.
                 </p>
                 <p className="text-sm text-text-muted">
                   Runtime: {props.models.settings.nativeStatus?.available ? props.models.settings.nativeStatus.version || 'available' : 'llama-server not found'} · Listener: {props.models.settings.nativeStatus?.host || '127.0.0.1'}:{props.models.settings.nativeStatus?.port || 11434} · State: {props.models.settings.nativeStatus?.running ? props.models.settings.nativeStatus.healthy ? 'healthy' : 'starting/unhealthy' : 'unloaded'}
                 </p>
-                <Input name="nativeModel" label="Default GGUF filename" value={nativeModel} onChange={(e) => setNativeModel(e.target.value)} onBlur={() => updateSettingMutation.mutate({ key: 'ai.nativeModel', value: nativeModel })} />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <label className="block text-sm text-text-primary">Default chat model
+                    <select className="mt-1 w-full rounded-md border border-border-subtle bg-surface-primary px-3 py-2" value={nativeModel} onChange={(e) => { setNativeModel(e.target.value); updateSettingMutation.mutate({ key: 'ai.nativeModel', value: e.target.value }) }}>
+                      {!managedModels.some((model: any) => model.name === nativeModel) && <option value={nativeModel}>{nativeModel} (not installed)</option>}
+                      {managedModels.filter((model: any) => model.details?.task !== 'embedding').map((model: any) => <option key={model.name} value={model.name}>{model.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="block text-sm text-text-primary">Default embedding model
+                    <select className="mt-1 w-full rounded-md border border-border-subtle bg-surface-primary px-3 py-2" value={nativeEmbeddingModel} onChange={(e) => { setNativeEmbeddingModel(e.target.value); updateSettingMutation.mutate({ key: 'ai.nativeEmbeddingModel', value: e.target.value }) }}>
+                      {!managedModels.some((model: any) => model.name === nativeEmbeddingModel) && <option value={nativeEmbeddingModel}>{nativeEmbeddingModel} (not installed)</option>}
+                      {managedModels.filter((model: any) => model.details?.task === 'embedding').map((model: any) => <option key={model.name} value={model.name}>{model.name}</option>)}
+                    </select>
+                  </label>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Input name="nativeContext" type="number" min={128} max={32768} label="Context tokens" value={nativeContext} onChange={(e) => setNativeContext(Number(e.target.value))} onBlur={() => updateSettingMutation.mutate({ key: 'ai.nativeContext', value: nativeContext })} />
                   <Input name="nativeThreads" type="number" min={1} max={64} label="CPU threads" value={nativeThreads} onChange={(e) => setNativeThreads(Number(e.target.value))} onBlur={() => updateSettingMutation.mutate({ key: 'ai.nativeThreads', value: nativeThreads })} />
                   <Input name="nativeIdleSeconds" type="number" min={0} max={86400} label="Idle unload seconds (0 unloads after each request)" value={nativeIdleSeconds} onChange={(e) => setNativeIdleSeconds(Number(e.target.value))} onBlur={() => updateSettingMutation.mutate({ key: 'ai.nativeIdleSeconds', value: nativeIdleSeconds })} />
                   <Input name="nativeMemoryReserveMb" type="number" min={128} max={65536} label="Free memory reserve (MiB)" value={nativeMemoryReserveMb} onChange={(e) => setNativeMemoryReserveMb(Number(e.target.value))} onBlur={() => updateSettingMutation.mutate({ key: 'ai.nativeMemoryReserveMb', value: nativeMemoryReserveMb })} />
                 </div>
-                <p className="text-sm text-text-muted">Installed local files: {props.models.installedModels.length ? props.models.installedModels.map((model) => `${model.name} (${formatBytes(model.size)})`).join(', ') : 'none'}</p>
+                <p className="text-sm text-text-muted">Storage available: {formatBytes(nativeManagement.data?.availableStorageBytes || 0)} · Memory available: {formatBytes(nativeManagement.data?.availableMemoryBytes || 0)}. Model memory is an estimate and varies with context and runtime.</p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className={`inline-flex cursor-pointer items-center rounded-md bg-desert-green px-4 py-2 text-sm font-semibold text-white ${importingModel ? 'opacity-50' : ''}`}>
+                    {importingModel ? 'Importing…' : 'Import local GGUF'}
+                    <input className="sr-only" type="file" accept=".gguf,application/octet-stream" disabled={importingModel} onChange={(event) => { void handleImportNativeModel(event.target.files?.[0]); event.currentTarget.value = '' }} />
+                  </label>
+                  <span className="text-xs text-text-muted">Up to 4 GiB. The upload is staged and verified before installation.</span>
+                </div>
+                <div className="mt-6 space-y-3">
+                  <h3 className="font-semibold text-text-primary">Recommended GGUF models</h3>
+                  {nativeManagement.data?.catalog?.map((model: any) => (
+                    <div key={model.id} className="rounded-lg border border-border-subtle p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-text-primary">{model.name}</p>
+                          <p className="text-sm text-text-secondary">{model.description}</p>
+                          <p className="mt-2 text-xs text-text-muted">{model.sizeLabel} · estimated memory {formatBytes(model.estimatedMemoryBytes)} · {model.hardware}</p>
+                          {(model.estimatedMemoryBytes > (nativeManagement.data?.availableMemoryBytes || 0) || model.sizeBytes > (nativeManagement.data?.availableStorageBytes || 0)) && <p className="mt-1 text-xs font-medium text-amber-700">This model may exceed currently available memory or storage. Estimates are approximate; check device capacity before downloading or loading.</p>}
+                          <p className="mt-1 text-xs text-text-muted">License: <a className="underline" href={model.licenseUrl} target="_blank" rel="noreferrer">{model.license}</a> · pinned revision <code>{model.revision}</code></p>
+                          {model.partialBytes > 0 && <p className="mt-1 text-xs text-amber-700">Recoverable partial download: {formatBytes(model.partialBytes)}. The next attempt resumes when the source supports ranges.</p>}
+                        </div>
+                        {model.installed ? <span className="rounded bg-green-100 px-3 py-1 text-sm text-green-800">Installed</span> : <StyledButton variant="primary" size="sm" disabled={Boolean(nativeManagement.data?.jobs?.some((job: any) => job.status === 'downloading'))} onClick={() => void handleInstallModel(model.id)}>Download</StyledButton>}
+                      </div>
+                      {model.download?.status === 'downloading' && <div className="mt-3">
+                        <div className="flex justify-between text-xs text-text-muted"><span>{formatBytes(model.download.downloadedBytes)} / {model.download.totalBytes ? formatBytes(model.download.totalBytes) : model.sizeLabel}</span><span>{Math.floor(model.download.percent)}%</span></div>
+                        <div className="mt-1 h-2 overflow-hidden rounded bg-surface-secondary"><div className="h-full bg-desert-green" style={{ width: `${model.download.percent}%` }} /></div>
+                        <button className="mt-2 text-sm text-red-600 underline" onClick={async () => { await api.cancelNativeModelDownload(model.download.id); await nativeManagement.refetch() }}>Cancel download</button>
+                      </div>}
+                      {model.download?.status === 'failed' && <p className="mt-2 text-sm text-red-600">{model.download.error}</p>}
+                    </div>
+                  ))}
+                </div>
               </div>
             </>
           )}
 
           <StyledSectionHeader title="Installed Models" className="mt-12 mb-4" />
           <div className="bg-surface-primary rounded-lg border-2 border-border-subtle p-6">
-            {props.models.installedModels.length === 0 ? (
+            {managedModels.length === 0 ? (
               <p className="text-text-muted">
                 No models installed. Browse the model catalog below to get started.
               </p>
@@ -390,7 +470,7 @@ export default function ModelsPage(props: {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-subtle">
-                  {props.models.installedModels.map((model) => (
+                  {managedModels.map((model: any) => (
                     <tr key={model.name} className="hover:bg-surface-secondary">
                       <td className="px-4 py-3">
                         <span className="text-sm font-medium text-text-primary">{model.name}</span>
@@ -406,6 +486,10 @@ export default function ModelsPage(props: {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
+                        {props.models.settings.nativeMode && <div className="flex justify-end gap-2">
+                          <StyledButton variant="secondary" size="sm" loading={verifyingModel === model.name} onClick={() => void handleVerifyNativeModel(model.name)}>Verify</StyledButton>
+                          <StyledButton variant="danger" size="sm" onClick={() => confirmDeleteModel(model.name)}>Delete</StyledButton>
+                        </div>}
                         {!props.models.settings.nativeMode && <StyledButton
                           variant="danger"
                           size="sm"

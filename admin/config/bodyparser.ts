@@ -51,7 +51,9 @@ const bodyParserConfig = defineConfig({
      * Maximum limit of data to parse including all files
      * and fields
      */
-    limit: '110mb', // Set to 110MB to allow for some overhead beyond the 100MB file size limit
+    // Multipart uploads are first streamed to a temporary file. Individual model routes
+    // enforce a 4 GiB file limit; this request cap allows multipart framing overhead.
+    limit: '5gb',
     types: ['multipart/form-data'],
   },
 })

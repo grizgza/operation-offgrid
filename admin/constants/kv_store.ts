@@ -1,3 +1,3 @@
 import { KVStoreKey } from "../types/kv_store.js";
 
-export const SETTINGS_KEYS: KVStoreKey[] = ['chat.suggestionsEnabled', 'chat.lastModel', 'ui.hasVisitedEasySetup', 'ui.theme', 'system.earlyAccess', 'ai.assistantCustomName', 'ai.remoteOllamaUrl', 'ai.ollamaFlashAttention', 'ai.nativeModel', 'ai.nativeContext', 'ai.nativeThreads', 'ai.nativeIdleSeconds', 'ai.nativeMemoryReserveMb'];
+export const SETTINGS_KEYS: KVStoreKey[] = ['chat.suggestionsEnabled', 'chat.lastModel', 'ui.hasVisitedEasySetup', 'ui.theme', 'system.earlyAccess', 'ai.assistantCustomName', 'ai.remoteOllamaUrl', 'ai.ollamaFlashAttention', 'ai.nativeModel', 'ai.nativeEmbeddingModel', 'ai.nativeContext', 'ai.nativeThreads', 'ai.nativeIdleSeconds', 'ai.nativeMemoryReserveMb'];
