@@ -1,7 +1,7 @@
 # Milestone 5B.2 — Native Copyparty File Sharing Integration
 
-**Status:** Complete on macOS; Android deployment and physical storage/browser acceptance remain for a later task.  
-**Base:** `modernize-termux` at `ad0b09e`  
+**Status:** Implemented and macOS-verified; deployed to Android with partial physical verification. Physical acceptance remains open.
+**Base:** `modernize-termux` at `ad0b09e`; implementation `23080bd`; LAN-policy correction `23000c1`
 **Selected service:** Copyparty v1.20.29 portable Python SFX
 
 ## Implementation
@@ -22,7 +22,7 @@ Storage selection accepts an absolute readable/writable directory, resolves it c
 
 Copyparty listens only on `127.0.0.1:39241` by default (`NOMAD_COPYPARTY_PORT` may select another port). It is not published directly to the LAN. Browser traffic passes through the authenticated Command Center route and host/LAN middleware. Proxy writes require a same-origin `Origin`; the proxy removes the Command Center session cookie and untrusted forwarded headers, preserves byte ranges, and streams request and response bodies instead of buffering files in Node memory. Multipart proxy requests bypass automatic body parsing so Copyparty's chunked/resumable transfer flow remains a stream.
 
-When Command Center authentication is enabled, its existing session requirement gates file access. Passwordless local access remains usable from the phone. Remote file operations are refused when authentication is disabled, even if passwordless LAN access is otherwise confirmed; the File Sharing settings page explains that the service grants read/write/move/delete access to the configured shared folder. This prevents an unauthenticated LAN share from inheriting broad Command Center access.
+When Command Center authentication is enabled, its existing session requirement gates file access. Passwordless local access remains usable from the phone. Remote file operations require authentication or saved LAN access plus the explicit passwordless-LAN confirmation. The File Sharing settings page explains that unauthenticated LAN peers receive read, upload, move and delete access to the configured shared folder. The physical deployment uses the previously authorized LAN-enabled, authentication-disabled test configuration.
 
 FTP, SFTP, SMB, TFTP and discovery services are not started. The only service process is the existing N.O.M.A.D.-managed Python child. No FFmpeg, ffprobe, Docker, root, proot, cloud service or external runtime asset is required.
 
@@ -33,12 +33,12 @@ Verification used the bundled SFX, a disposable storage directory and local loop
 | Check | Result |
 | --- | --- |
 | Production build and typecheck | Passed. |
-| Complete unit/functional suite (`npm test`) | Passed: 15 tests. |
+| Complete unit/functional suite (`npm test`) | Passed: 16 tests. |
 | Complete production integration suite (`npm run test:production`) | Passed: 13 tests. |
 | Install and version/hash detection | Passed with Copyparty 1.20.29 and the pinned SHA-256. |
 | Duplicate start and service lifecycle | Passed; repeated starts reuse the managed child, an occupied listener blocks a second instance, and install/start/stop/restart/update/remove are covered. |
 | UI and gateway | Apps/settings routes, dashboard card, and upstream file browser passed through the authenticated Command Center. Copyparty CSS and JavaScript use local paths; no CDN assets were found in the served HTML. |
-| Access controls | Unauthenticated browser and status API denied; management API CSRF rejection, missing/foreign Origin rejection, and passwordless remote file-operation refusal passed. |
+| Access controls | Unauthenticated browser and status API denied; management API CSRF rejection, missing/foreign Origin rejection and explicit passwordless-LAN policy behavior passed. |
 | File transfer | A 4 MiB disposable file uploaded and downloaded through the gateway; a byte range returned `206` with the expected length. |
 | Filesystem boundary | Broad/private storage roots rejected; symlink escape did not return the outside sentinel. Removing Copyparty retained the shared files. |
 | Restart behavior | Enabled service automatically returned after a N.O.M.A.D. process restart; explicit server shutdown stopped the Copyparty child. |
@@ -50,15 +50,28 @@ The selected artifact is the official release SFX, which uses the existing Pytho
 
 Copyparty is MIT licensed. The license and copyright notice are included at `admin/resources/native/copyparty/LICENSE` and retained with the SFX. No optional media dependencies were enabled, so their licensing and supply chain are not included.
 
-## Remaining physical verification
+## Physical Android verification (December 9, 2026; partial)
 
-This implementation has not been deployed to Android. Verify on the Moto before marking physical acceptance complete:
+Commit `23080bd` and the access-policy correction `23000c1` were deployed to the Moto G Power (2026) through the established lightweight Termux workflow. Dependency manifests and lockfiles matched, so the existing Termux dependencies and Python runtime were reused without package upgrades. The existing runtime profile, `NOMAD_HOME`, `NOMAD_ENV_FILE`, database, credentials, maps, Kiwix archives and base assets were preserved. Copyparty v1.20.29 remains installed, enabled and operational at the configured shared root; no FFmpeg or transcoding dependency was installed. Device Wi-Fi and mobile data were restored after offline checks, and the authorized final policy remains LAN enabled with authentication disabled.
 
-- Termux startup, listener binding, normal shutdown, browser restart and orphan-process checks.
-- Android Chrome touch layout, browser uploads and interrupted/resumable upload recovery.
-- Storage selection under existing Termux shared-storage grants and removable SD-card mounts.
-- Offline file operations and media types supported directly by Android Chrome without transcoding.
-- Remote Mac access with authentication on; confirm passwordless LAN access is refused with the actionable warning.
-- Persistence of the chosen storage path and all user files after app/service restart and app removal.
+| Check | Observed result |
+| --- | --- |
+| Deployment and health | Android production build and typecheck passed; `npm test` passed 16/16. Health returned HTTP 200. Copyparty status reported installed, v1.20.29, running and enabled at startup, storage `$HOME/nomad-shared`, gateway `/file-manager/`. |
+| Android integration UI | Mac Chrome over the phone's LAN showed the File Sharing dashboard card, Settings → Apps entry, and File Sharing management page with version, running/enabled status, storage root and passwordless-LAN warning. |
+| Gateway and LAN policy | Mac Chrome reached the browser file manager over the N.O.M.A.D. LAN gateway under the explicitly authorized passwordless-LAN setting. Direct access to Copyparty's port 39241 from the Mac was refused; only the gateway was reachable. Authenticated-LAN behavior and remote refusal after disabling LAN were not exercised on the device. |
+| Browser file management | In Mac Chrome, created a disposable folder under Photos, renamed it, then moved it to Downloads; Copyparty returned success for rename and move. The final irreversible delete confirmation was canceled, and the exact disposable folder was removed through the Termux cleanup workflow. Browser-based delete itself was not verified. |
+| Large streamed download | A 32 MiB synthetic file was fetched from the phone through the LAN gateway with HTTP 200. The downloaded SHA-256 matched the phone source (`dee6c1cd7addbbec153132313a33e4efe32df2ca112222a0555ea038dbfd0aef`). A 1 MiB range request returned HTTP 206 and the expected length. With Wi-Fi and mobile data disabled, the same full transfer through the USB-forwarded gateway returned HTTP 200 and the same hash. This verifies gateway streaming by CLI, not browser download controls. |
+| Upload and resumability | The Mac Chrome file picker did not yield a file chooser to the automation. No upload was performed, and upload progress/cancel/resume are therefore unverified physically. The 64 MiB Mac test file was not sent to the phone. |
+| Transfer memory sample | During repeated 32 MiB streamed downloads, short ADB samples showed Node RSS from about 150,856 to 182,744 KiB (baseline about 154,848 KiB), Copyparty RSS about 61,200 KiB, and `MemAvailable` low sample about 2,750,580 KiB. This is a brief concurrent sample, not an isolated peak or a browser-upload measurement. |
+| Offline behavior | With Wi-Fi and mobile data disabled, the 32 MiB gateway download completed through USB forwarding and matched the expected SHA-256. Radios were restored immediately afterward. Offline Android Chrome browsing itself was not verified. |
+| Storage and isolation | The configured private Termux shared root was reported correctly. Physical removable-SD selection, Android shared-storage grant behavior, symlink escape attempts, and negative access to internal databases/credentials were not repeated on this deployment; the prior compatibility assessment and macOS regression suite cover disposable symlink isolation. |
+| SQLite and processes | A read-only `PRAGMA integrity_check` returned `ok`. Process inspection showed one Copyparty Python process, one Command Center Node process, and the expected existing managed services; no duplicate Copyparty listener was observed. A full orphan audit across every managed process was not completed. |
+| Physical production suite | `npm run test:production` ran 13 tests: 7 passed and 6 failed on this live Termux profile. Failures were unsupported-host Save & Restart expected 503 but received 200; CyberChef auth expected 302 but received 200; map auth expected 302 but received 206; map style fixture expected 200 but received 404; an intentionally fake llama model caused the real runtime fixture to return 503; and a Redis port collision on 39931 followed an earlier failed assertion. These environment/fixture mismatches are not counted as passing. The complete macOS suite passed: build, typecheck, 16/16 unit tests and 13/13 production tests. |
 
-No Android runtime profile, installed packages, application database, credentials or user content was modified as part of this macOS implementation.
+The following requested physical checks remain open: Android Chrome file operations and browser upload/download progress, cancellation and resumption; browser-initiated restart persistence; physical Copyparty stop/start/restart controls; media playback; removable SD-card selection; authenticated LAN access and LAN-disabled remote refusal; physical traversal/internal-file negative tests; fresh live Kiwix, both map schemas, CyberChef and AI behavior; and full orphan-process verification. No claim is made that the entire Android production suite or all device checks passed.
+
+### Chrome upload limitation
+
+The browser file chooser could not be reached through the available Chrome automation. Chrome's documented upload troubleshooting step is: “To enable file upload, open `chrome://extensions`, click Details under the ChatGPT browser extension, and enable ‘Allow access to file URLs.’” That extension permission was not changed. A manual normal Chrome file selection or extension permission change is required for browser upload verification.
+
+Android `npm run test:production` output was captured at `/private/tmp/nomad-5b2-android-tests.log` during the verification session. The detailed physical result above supersedes the earlier “not deployed” status; this milestone remains partially verified rather than complete for physical acceptance.
