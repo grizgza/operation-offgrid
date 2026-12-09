@@ -100,12 +100,13 @@ export class NativeModelManagerService {
   constructor(
     private readonly modelsDir = paths.models,
     private readonly fetcher: typeof fetch = fetch,
-    private readonly freeStorage?: () => Promise<number>
+    private readonly freeStorage?: () => Promise<number>,
+    private readonly catalog: CatalogModel[] = NATIVE_MODEL_CATALOG
   ) {}
 
   private modelForId(id: unknown) {
     if (typeof id !== 'string') throw new NativeInferenceError('Choose a model from the verified catalog.', 400)
-    const model = NATIVE_MODEL_CATALOG.find((entry) => entry.id === id)
+    const model = this.catalog.find((entry) => entry.id === id)
     if (!model) throw new NativeInferenceError('This model is not in the pinned download catalog. Import other compatible GGUF files instead.', 400)
     return model
   }

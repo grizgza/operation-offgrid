@@ -2,8 +2,9 @@ import { test } from '@japa/runner'
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
-import { NativeModelManagerService } from '#services/native_model_manager_service'
+import { NativeModelManagerService, NATIVE_MODEL_CATALOG } from '#services/native_model_manager_service'
 import { validateGgufHeader } from '../../app/utils/gguf.js'
 
 function validHeader() {
@@ -23,9 +24,9 @@ function validHeader() {
   return buffer
 }
 
-async function until(predicate: () => boolean, assert: (message: string) => never) {
+async function until(predicate: () => boolean | Promise<boolean>, assert: (message: string) => never) {
   for (let i = 0; i < 100; i++) {
-    if (predicate()) return
+    if (await predicate()) return
     await delay(10)
   }
   assert('Timed out waiting for the local model management task.')
@@ -42,6 +43,8 @@ test('GGUF validation checks magic, version, and structural counts', ({ assert }
 test('native downloads resume partial files, report progress, and publish atomically', async ({ assert }) => {
   const root = await mkdtemp(join(tmpdir(), 'nomad-model-resume-'))
   const full = validHeader()
+  const testModel = { ...NATIVE_MODEL_CATALOG.find((model) => model.id === 'qwen2.5-3b-q4km')!,
+    sizeBytes: full.length, sha256: createHash('sha256').update(full).digest('hex') }
   const calls: Array<string | null> = []
   const fetcher: typeof fetch = async (_input, init) => {
     const range = new Headers(init?.headers).get('range')
@@ -50,12 +53,12 @@ test('native downloads resume partial files, report progress, and publish atomic
     assert.equal(range, 'bytes=12-')
     return new Response(full.subarray(12), { status: 206, headers: { 'content-range': `bytes 12-${full.length - 1}/${full.length}`, 'content-length': String(full.length - 12) } })
   }
-  const manager = new NativeModelManagerService(root, fetcher, async () => 10_000_000_000)
+  const manager = new NativeModelManagerService(root, fetcher, async () => 10_000_000_000, [testModel])
   try {
     const first = await manager.startDownload('qwen2.5-3b-q4km')
     await until(() => manager.publicJobs().find((job) => job.id === first.jobId)?.status === 'failed', (message) => assert.fail(message))
     assert.equal((await stat(join(root, 'qwen2.5-3b-instruct-q4_k_m.gguf.part'))).size, 12)
-    const resumedManager = new NativeModelManagerService(root, fetcher, async () => 10_000_000_000)
+    const resumedManager = new NativeModelManagerService(root, fetcher, async () => 10_000_000_000, [testModel])
     const second = await resumedManager.startDownload('qwen2.5-3b-q4km')
     await until(() => resumedManager.publicJobs().find((job) => job.id === second.jobId)?.status === 'complete', (message) => assert.fail(message))
     assert.deepEqual(calls, [null, 'bytes=12-'])
@@ -78,10 +81,14 @@ test('native download cancellation retains the streamed partial for later resume
     })
     return new Response(stream, { status: 200, headers: { 'content-length': '24' } })
   }
-  const manager = new NativeModelManagerService(root, fetcher, async () => 10_000_000_000)
+  const manager = new NativeModelManagerService(root, fetcher, async () => 10_000_000_000,
+    [{ ...NATIVE_MODEL_CATALOG.find((model) => model.id === 'qwen2.5-0.5b-q4km')!, sizeBytes: bytes.length }])
   try {
     const job = await manager.startDownload('qwen2.5-0.5b-q4km')
     await until(() => (manager.publicJobs().find((item) => item.id === job.jobId)?.downloadedBytes ?? 0) >= 12, (message) => assert.fail(message))
+    await until(async () => {
+      try { return (await stat(join(root, 'qwen2.5-0.5b-instruct-q4_k_m.gguf.part'))).size >= 12 } catch { return false }
+    }, (message) => assert.fail(message))
     await manager.cancelDownload(job.jobId)
     await until(() => manager.publicJobs().find((item) => item.id === job.jobId)?.status === 'cancelled', (message) => assert.fail(message))
     assert.equal((await stat(join(root, 'qwen2.5-0.5b-instruct-q4_k_m.gguf.part'))).size, 12)

@@ -79,14 +79,12 @@ class API {
   }
 
   async importNativeModel(file: File) {
-    return catchInternal(async () => {
-      const body = new FormData()
-      body.append('model', file, file.name)
-      return (await this.client.post('/ollama/native-models/import', body, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 0,
-      })).data
-    })()
+    const body = new FormData()
+    body.append('model', file, file.name)
+    return (await this.client.post('/ollama/native-models/import', body, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 0,
+    })).data
   }
 
   async verifyNativeModel(model: string) {
