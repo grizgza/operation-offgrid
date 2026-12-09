@@ -2,6 +2,12 @@
 
 Audit date: 2026-12-08. Fork baseline: `d64f511`. Scope: Milestone 1. Implementation begins after approval.
 
+## Current execution status — 2026-12-09
+
+Milestone 4D is complete through user acceptance testing. Milestones 4E Performance and Resource Optimization, 4F Document Intelligence and RAG, and 4G Final Android AI Verification are deferred. Preserve the outstanding physical Android force-kill/crash-recovery check for 4G and the uninduced low-storage device condition noted in the 4C verification record. No working AI feature has been removed or disabled.
+
+Milestone 5A is implemented and verified on macOS. The Command Center now stores custom dashboard service cards in SQLite, supports safe URL/icon management and ordering, and provides a configurable Plex link template. See [Milestone 5A verification](MILESTONE_5A_SERVICE_CARDS.md). Android deployment is not part of this milestone. Milestone 5B has not started.
+
 ## Execution status update — 2026-12-08
 
 Milestones 2, 3B, 3C, browser restart controls and 4C are physically verified as recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md) and [ANDROID_VERIFICATION_REPORT.md](ANDROID_VERIFICATION_REPORT.md). On the Moto G Power (2026), five browser-initiated restarts passed, including Save & Restart LAN changes, Mac and Android Chrome reconnection, and an offline restart. CyberChef, SQLite, Kiwix and both map schemas persisted. Milestones 4A.1, 4A.2 and 4B—including physical Android deployment, offline inference, active-stream restart recovery, embeddings, context protection and regression tests—are complete. Milestone 4C now also includes browser local-file import, a 491 MB upload with Android memory sampling, real imported-model inference, active-model unloading/removal, restart persistence, offline CyberChef operation and fresh Kiwix/map checks. Available-storage reporting passed; a low-storage condition was not induced by filling the phone, and deterministic rejection is covered by tests. The final authorized device policy remains LAN enabled with authentication disabled. The Android force-kill crash recovery check remains open for Milestone 4G.

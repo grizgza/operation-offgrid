@@ -1,6 +1,7 @@
 import { middleware } from '#start/kernel'
 import NativeKiwixController from '#controllers/native_kiwix_controller'
 import NativeCyberChefController from '#controllers/native_cyberchef_controller'
+import CustomServiceCardsController from '#controllers/custom_service_cards_controller'
 import db from '@adonisjs/lucid/services/db'
 import { QueueService } from '#services/queue_service'
 import AdminController from '#controllers/admin_controller'
@@ -32,6 +33,13 @@ transmit.registerRoutes()
 router.get('/login', [AdminController, 'show'])
 router.post('/login', [AdminController, 'login'])
 router.get('/settings/kiwix', [NativeKiwixController, 'page'])
+router.get('/settings/service-cards', [SettingsController, 'customServiceCards'])
+router.get('/api/custom-service-cards', [CustomServiceCardsController, 'index'])
+router.post('/api/custom-service-cards', [CustomServiceCardsController, 'create'])
+router.put('/api/custom-service-cards/:id', [CustomServiceCardsController, 'update'])
+router.delete('/api/custom-service-cards/:id', [CustomServiceCardsController, 'remove'])
+router.post('/api/custom-service-cards/reorder', [CustomServiceCardsController, 'reorder'])
+router.get('/api/custom-service-cards/:id/icon', [CustomServiceCardsController, 'icon'])
 router.get('/api/kiwix', [NativeKiwixController, 'info'])
 router.post('/api/kiwix', [NativeKiwixController, 'change'])
 router.get('/settings/cyberchef', [NativeCyberChefController, 'page'])

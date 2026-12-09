@@ -1,6 +1,6 @@
 # Project status
 
-December 8, 2026. The `modernize-termux` branch has completed physical Android verification through Milestone 4B, including the native core, offline services, AI compatibility audit/benchmark and native llama.cpp integration. Detailed results are in [ANDROID_VERIFICATION_REPORT.md](ANDROID_VERIFICATION_REPORT.md).
+Updated December 9, 2026. Milestone 4D is complete through user acceptance testing. Milestones 4E (Performance and Resource Optimization), 4F (Document Intelligence and RAG), and 4G (Final Android AI Verification) are deferred. The physical Android force-kill crash recovery check remains outstanding for 4G; the 4C low-storage device condition was not induced, while deterministic insufficient-storage handling passed automated tests. Milestone 5A custom local service cards and Plex linking are implemented and verified on macOS; see [Milestone 5A verification](MILESTONE_5A_SERVICE_CARDS.md). Earlier device and AI checks remain recorded below and in the [Android verification report](ANDROID_VERIFICATION_REPORT.md).
 
 ## Milestone 1 macOS baseline
 
@@ -37,6 +37,17 @@ ADB started with local listener permission and enumerated zero devices. No servi
 | 6 Web UI and LAN | Pending. |
 | 7 Security hardening | Pending. |
 | 8 Testing and release | Pending. |
+
+## Current milestone status
+
+| Milestone | Status | Outstanding items |
+| --- | --- | --- |
+| 4D | Complete through user acceptance testing. | None reported for the accepted scope. |
+| 4E Performance and Resource Optimization | Deferred. | Preserve as future work. |
+| 4F Document Intelligence and RAG | Deferred. | Preserve as future work; production RAG remains unimplemented. |
+| 4G Final Android AI Verification | Deferred. | Physical force-kill/crash-recovery check remains open. |
+| 5A Custom Local Service Cards and Plex Integration | Complete on macOS; automated verification passed. | Android deployment/verification was not requested. |
+| 5B | Not started. | Await future approval. |
 
 [Modernization plan](MODERNIZATION_PLAN.md) · [Dependency audit](DEPENDENCY_AUDIT.md) · [Android compatibility and checks](ANDROID_COMPATIBILITY.md)
 

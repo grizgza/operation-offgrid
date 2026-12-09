@@ -37,6 +37,8 @@ These proposals are a backlog for later development. They leave the current mile
 
 ### Plex integration
 
+**Milestone 5A delivered:** The Command Center includes a configurable Plex service-card template that opens an existing local Plex web interface. N.O.M.A.D. does not install Plex Media Server or require Plex cloud authentication. A later read-only Plex API integration remains a separate proposal.
+
 - **Implementation and effort** — Low for a configurable local service card that opens a user-supplied Plex server URL. Medium to high for a later, read-only metadata or status adapter using the official Plex API. Jellyfin is an open-source alternative for an independently hosted media server and can use the same link mechanism. [Plex developer documentation](https://developer.plex.tv/) · [Jellyfin](https://github.com/jellyfin/jellyfin)
 - **Android, resources, and offline use** — The phone needs only a browser for the card. Playback, transcoding, and most storage stay on the existing media server. Test Plex's local reachability and sign-in behavior with WAN disconnected. The card itself works offline and remains useful when the configured server and client can communicate locally.
 - **Security and licensing** — Open the configured URL directly. Keep any later token server-side and out of links and logs, and restrict API requests to the configured endpoint. Plex is proprietary and subject to its terms. A link does not redistribute Plex. Separately review Jellyfin's GPL obligations if shipping its code, as well as media and artwork rights.
@@ -98,6 +100,8 @@ These proposals are a backlog for later development. They leave the current mile
 - **Security and licensing** — Keep credentials out of URLs and logs and restrict any server-side requests to approved cameras. Protect access to feeds and account for recording consent and retention. hls.js is Apache-2.0. Verify camera vendor terms, applicable codec requirements, and rights to redistribute recordings.
 
 ### Custom service cards and external local links
+
+**Milestone 5A delivered:** Users can manage custom local-service cards, including a name, description, HTTP(S) address and optional port, built-in or PNG icons, accent color, new-tab behavior, optional browser-side availability indication, and ordering. Card data and icon files persist locally. Additional link discovery, service-specific integrations, and shared configurable cards remain future work.
 
 - **Implementation and effort** — Low. Reuse the existing React service cards and SQLite metadata to store labels, local icons, and approved service URLs. Defer optional status checks to the monitoring feature. [React](https://github.com/facebook/react)
 - **Android, resources, and offline use** — Test browser navigation, local DNS, and IP-based links on Android Chrome. Metadata and icon storage are negligible for a small catalog. The dashboard works offline. Destination availability depends on the configured LAN host.

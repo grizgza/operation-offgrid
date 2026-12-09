@@ -11,6 +11,7 @@ import { boundToLan, configuredLan } from '#services/access_network'
 import { readAccessSettings } from '#services/local_credentials'
 import { isDocker, paths } from '#config/runtime'
 import { NativeInferenceService } from '#services/native_inference_service'
+import { customServiceCards } from '#services/custom_service_cards'
 
 @inject()
 export default class SettingsController {
@@ -52,6 +53,13 @@ export default class SettingsController {
 
   async support({ inertia }: HttpContext) {
     return inertia.render('settings/support')
+  }
+
+  async customServiceCards({ inertia }: HttpContext) {
+    const cards = await customServiceCards.list()
+    return inertia.render('settings/service-cards', {
+      cards: cards.map((card) => customServiceCards.publicCard(card)),
+    })
   }
 
   async maps({ inertia }: HttpContext) {

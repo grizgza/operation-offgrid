@@ -83,6 +83,7 @@ async function awaitCondition(predicate, diagnostics) {
 let redis
 let web
 let key
+let customCardIds = []
 const cookies = new Map()
 
 async function request(path, options = {}) {
@@ -344,7 +345,8 @@ server.listen(port, host)
     }).on('error', reject).end()
   })
   assert.equal(badHost, 403)
-  assert.equal((await request('/home')).status, 200)
+  const initialHome = await request('/home')
+  assert.equal(initialHome.status, 200, await readFile(join(root, 'logs', 'admin.log'), 'utf8').catch(() => web.output()))
   assert.equal((await request('/api/system/services')).status, 200)
   assert.equal((await request('/api/kiwix')).status, 503)
   assert.equal((await request('/api/system/services/install', {
@@ -397,6 +399,71 @@ server.listen(port, host)
   const csrf = cookies.get('XSRF-TOKEN')
   assert.ok(csrf)
   const postHeaders = { Origin: local, 'X-XSRF-TOKEN': csrf, 'Content-Type': 'application/json' }
+  assert.equal((await request('/api/custom-service-cards', { auth: true, method: 'POST', headers: { Origin: local, 'Content-Type': 'application/json' }, body: '{}' })).status, 403,
+    'custom card mutations require CSRF')
+  assert.equal((await request('/api/custom-service-cards', { auth: true, method: 'POST', headers: { ...postHeaders, Origin: 'http://other.invalid' }, body: '{}' })).status, 403,
+    'custom card mutations reject foreign origins')
+  assert.equal((await request('/api/custom-service-cards')).status, 401, 'custom card APIs require administrator authentication')
+  assert.equal((await request('/settings/service-cards', { auth: true })).status, 200)
+
+  const cardPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jLZ8AAAAASUVORK5CYII=', 'base64')
+  const plexForm = new FormData()
+  for (const [name, value] of Object.entries({
+    name: 'Plex', description: 'Local media server', url: 'http://plex.local', port: '32400',
+    icon: 'IconDeviceTv', accentColor: '#E5A00D', openInNewTab: 'true', availabilityIndicator: 'true',
+  })) plexForm.set(name, value)
+  plexForm.set('iconFile', new Blob([cardPng], { type: 'image/png' }), 'plex.png')
+  const plexResponse = await request('/api/custom-service-cards', { auth: true, method: 'POST', headers: { Origin: local, 'X-XSRF-TOKEN': csrf }, body: plexForm })
+  assert.equal(plexResponse.status, 201, await plexResponse.clone().text())
+  const plexCard = (await plexResponse.json()).card
+  assert.equal(plexCard.url, 'http://plex.local:32400/')
+  assert.equal(plexCard.port, 32400)
+  assert.equal(plexCard.icon, 'IconDeviceTv')
+  assert.equal(plexCard.openInNewTab, true)
+  assert.equal(plexCard.availabilityIndicator, true)
+  const iconResponse = await request(plexCard.customIconUrl, { auth: true })
+  assert.equal(iconResponse.status, 200)
+  assert.match(iconResponse.headers.get('content-type'), /image\/png/)
+  assert.equal(iconResponse.headers.get('x-content-type-options'), 'nosniff')
+  const invalidScheme = await request('/api/custom-service-cards', { auth: true, method: 'POST', headers: postHeaders, body: JSON.stringify({
+    name: 'Bad link', url: 'javascript:alert(1)', icon: 'IconWorld', accentColor: '#4D5530', openInNewTab: true, availabilityIndicator: false,
+  }) })
+  assert.equal(invalidScheme.status, 400)
+  const invalidIcon = new FormData()
+  for (const [name, value] of Object.entries({
+    name: 'Bad image', description: '', url: 'http://library.local', port: '', icon: 'IconWorld',
+    accentColor: '#4D5530', openInNewTab: 'true', availabilityIndicator: 'false',
+  })) invalidIcon.set(name, value)
+  invalidIcon.set('iconFile', new Blob(['<svg onload="alert(1)"></svg>'], { type: 'image/png' }), 'invalid.png')
+  assert.equal((await request('/api/custom-service-cards', { auth: true, method: 'POST', headers: { Origin: local, 'X-XSRF-TOKEN': csrf }, body: invalidIcon })).status, 400)
+
+  const secondCardResponse = await request('/api/custom-service-cards', { auth: true, method: 'POST', headers: postHeaders, body: JSON.stringify({
+    name: 'Library', description: '<script>alert(1)</script>', url: 'https://library.local', port: null,
+    icon: 'IconBooks', accentColor: '#336699', openInNewTab: false, availabilityIndicator: false,
+  }) })
+  assert.equal(secondCardResponse.status, 201, await secondCardResponse.clone().text())
+  const libraryCard = (await secondCardResponse.json()).card
+  customCardIds = [plexCard.id, libraryCard.id]
+  assert.equal(libraryCard.url, 'https://library.local/')
+  assert.equal(libraryCard.openInNewTab, false)
+  const cardsPage = await request('/home', { auth: true, headers: { Accept: 'text/html' } })
+  const cardsHtml = await cardsPage.text()
+  assert.match(cardsHtml, /Plex/)
+  assert.match(cardsHtml, /plex\.local:32400/)
+  assert.doesNotMatch(cardsHtml, /<script>alert\(1\)<\/script>/)
+  const serviceCards = await (await request('/api/custom-service-cards', { auth: true })).json()
+  assert.deepEqual(serviceCards.cards.map((card) => card.name), ['Plex', 'Library'])
+  const reorder = await request('/api/custom-service-cards/reorder', { auth: true, method: 'POST', headers: postHeaders, body: JSON.stringify({ ids: [libraryCard.id, plexCard.id] }) })
+  assert.equal(reorder.status, 200, await reorder.clone().text())
+  assert.deepEqual((await reorder.json()).cards.map((card) => card.id), [libraryCard.id, plexCard.id])
+  const editPlex = new FormData()
+  for (const [name, value] of Object.entries({
+    name: 'Plex', description: 'Local media server', url: 'http://plex.local', port: '32400',
+    icon: 'IconWorld', accentColor: '#E5A00D', openInNewTab: 'true', availabilityIndicator: 'true',
+  })) editPlex.set(name, value)
+  assert.equal((await request(`/api/custom-service-cards/${plexCard.id}`, { auth: true, method: 'PUT', headers: { Origin: local, 'X-XSRF-TOKEN': csrf }, body: editPlex })).status, 200)
+  assert.equal((await request(plexCard.customIconUrl, { auth: true })).status, 404, 'selecting a built-in icon removes the replaced custom PNG')
+
   const nativeStatus = await request('/api/ollama/runtime-status', { auth: true })
   assert.equal(nativeStatus.status, 200)
   assert.equal((await nativeStatus.json()).mode, 'native')
@@ -928,6 +995,11 @@ test('workers and HTTP shut down on signals, restart with persisted state, and l
     return health.ok && health.headers.get('X-Nomad-Instance') !== oldInstance
   }, web.output)
   assert.equal(await readFile(join(root, 'config', 'app-key'), 'utf8'), key)
+  const persistedCards = await (await request('/api/custom-service-cards', { auth: true })).json()
+  assert.deepEqual(persistedCards.cards.map((card) => card.name), ['Library', 'Plex'], 'dashboard cards survive process restart in SQLite')
+  const postHeaders = { Origin: local, 'X-XSRF-TOKEN': cookies.get('XSRF-TOKEN'), 'Content-Type': 'application/json' }
+  for (const id of customCardIds) await request(`/api/custom-service-cards/${id}`, { auth: true, method: 'DELETE', headers: postHeaders })
+  assert.deepEqual((await (await request('/api/custom-service-cards', { auth: true })).json()).cards, [])
   const db = new Database(dbPath, { readonly: true })
   assert.equal(db.prepare("SELECT installed FROM services WHERE service_name = 'nomad_kiwix_server'").get().installed, 1)
   db.close()
