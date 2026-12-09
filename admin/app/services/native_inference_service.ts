@@ -39,6 +39,7 @@ export class NativeInferenceService {
   private activeConfigKey: string | null = null
   private idleTimer: NodeJS.Timeout | null = null
   private lastError: string | null = null
+  private shutdownRequested = false
   private readonly leasePath = path.join(paths.temp, 'native-inference.pid')
   private leaseHeld = false
   private serial: Promise<void> = Promise.resolve()
@@ -196,6 +197,7 @@ export class NativeInferenceService {
   }
 
   private async start(modelName?: string, embedding = false) {
+    if (this.shutdownRequested) throw new NativeInferenceError('The native inference runtime is shutting down.', 503)
     if (this.startPromise) return this.startPromise
     this.startPromise = (async () => {
       const [config, model, executable] = await Promise.all([
@@ -204,6 +206,7 @@ export class NativeInferenceService {
       const configKey = JSON.stringify({ context: config.context, threads: config.threads, reserve: config.memoryReserveMb })
       if (this.child && this.child.exitCode === null && this.activeModel === model.name && this.activeEmbedding === embedding && this.activeConfigKey === configKey) return
       if (this.child) await this.stopProcess()
+      if (this.shutdownRequested) throw new NativeInferenceError('The native inference runtime is shutting down.', 503)
       await this.availableMemoryCheck(model.size, config)
       if (!this.leaseHeld) await this.acquireLease()
       const port = await this.port()
@@ -313,6 +316,7 @@ export class NativeInferenceService {
 
   async withModel<T>(model: string | undefined, embedding: boolean, work: (url: string, model: string) => Promise<T>): Promise<T> {
     return this.exclusive(async () => {
+      if (this.shutdownRequested) throw new NativeInferenceError('The native inference runtime is shutting down.', 503)
       if (this.idleTimer) clearTimeout(this.idleTimer)
       this.idleTimer = null
       const resolved = await this.resolveModel(model, embedding)
@@ -327,6 +331,7 @@ export class NativeInferenceService {
     return (async function* () {
       const release = await service.acquire()
       try {
+        if (service.shutdownRequested) throw new NativeInferenceError('The native inference runtime is shutting down.', 503)
         if (service.idleTimer) clearTimeout(service.idleTimer)
         service.idleTimer = null
         const resolved = await service.resolveModel(model, embedding)
@@ -380,5 +385,12 @@ export class NativeInferenceService {
 
   async startConfigured() { await this.start((await this.config()).model) }
   async restart() { await this.exclusive(async () => { await this.stopProcess(); await this.startConfigured() }) }
+  /** Stop active generation before the HTTP server drains its open response sockets. */
+  interruptForShutdown() {
+    this.shutdownRequested = true
+    if (this.idleTimer) clearTimeout(this.idleTimer)
+    this.idleTimer = null
+    this.child?.kill('SIGTERM')
+  }
   async shutdown() { await this.exclusive(() => this.stopProcess()) }
 }

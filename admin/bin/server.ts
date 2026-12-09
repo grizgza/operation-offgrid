@@ -49,13 +49,24 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
       process.env.HOST = host
       process.env.PORT = String(port)
     })
+    let stopPromise: Promise<void> | undefined
     const stop = () => {
+      if (stopPromise) return stopPromise
       if (!shutdownTimer) {
         shutdownTimer = setTimeout(() => {
           for (const socket of sockets) socket.destroy()
         }, 5000).unref()
       }
-      return app.terminate()
+      stopPromise = import('#services/native_inference_service')
+        .then(({ NativeInferenceService }) => {
+          NativeInferenceService.instance().interruptForShutdown()
+          return app.terminate()
+        })
+        .catch((error) => {
+          console.error('Failed to interrupt native inference during shutdown:', error)
+          return app.terminate()
+        })
+      return stopPromise
     }
     app.listen('SIGTERM', stop)
     app.listen('SIGINT', stop)

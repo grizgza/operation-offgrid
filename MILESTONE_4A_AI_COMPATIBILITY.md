@@ -171,7 +171,11 @@ Completed in 4B:
 4. Native Nomic embeddings return and validate 768-dimensional vectors. The existing React model settings show native runtime state and files without invoking the remote model catalog in native mode.
 5. Automated integration coverage exercises request/SSE contracts, cancellation and recovery, serialization, context overflow, missing models, explicit unsupported model operations, 768-dimensional embeddings, service controls, idle unload, crash recovery, restart and process cleanup. The production suite also covers existing maps, Kiwix and CyberChef.
 
-Not included in 4B: production GGUF download/import/update/delete UI, native vector persistence and RAG, document ingestion/job replacement, vision, tool calling or Android deployment. The active Android runtime profile remains unchanged. Android installation and physical acceptance require a later authorized deployment task; Milestone 4C has not started.
+Not included in 4B: production GGUF download/import/update/delete UI, native vector persistence and RAG, document ingestion/job replacement, vision, or tool calling. The Android integration was deployed and physically verified in the existing runtime profile; its configuration, database, credentials and downloaded application content were preserved. Milestone 4C has not started.
+
+### Physical Android disposition and feature parity update
+
+The physical gate passed on the Moto G Power (2026), Android 16, ARM64. The compatibility categories remain unchanged: React chat and SQLite conversation persistence are reused unchanged (**1**); `/api/ollama/chat`, SSE, cancellation and model settings are reused with minor modifications (**2**); local chat, embeddings, model metadata, health and process lifecycle use the native llama.cpp compatibility adapter (**3**). Docker Ollama and configured remote backends remain available on their existing paths. Docker-only vector storage/RAG, full GGUF catalog/download lifecycle, vision and tool calls remain deferred or capability-gated (**5**); no working frontend workflow or database schema was removed. Detailed Android results are in [ANDROID_VERIFICATION_REPORT.md](ANDROID_VERIFICATION_REPORT.md#milestone-4b-native-inference-physical-android-verification).
 
 ## Milestone 4B macOS verification
 

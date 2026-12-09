@@ -305,6 +305,9 @@ const server = http.createServer(async (req, res) => {
     if (payload.stream) {
       res.writeHead(200, {'content-type':'text/event-stream','cache-control':'no-cache'})
       res.write('data: {"choices":[{"delta":{"content":"native "},"finish_reason":null}]}\\n\\n')
+      if (payload.messages.some((message) => message.content === 'hold until shutdown')) {
+        await new Promise((resolve) => req.socket.once('close', resolve))
+      }
       await delay(120)
       if (!res.destroyed) res.write('data: {"choices":[{"delta":{"content":"reply"},"finish_reason":null}]}\\n\\n')
       await delay(120)
@@ -856,10 +859,22 @@ test('workers and HTTP shut down on signals, restart with persisted state, and l
   assert.equal(activeInference.status, 200, await activeInference.text())
   const inferencePid = JSON.parse(await readFile(join(root,'data','fake-llama-events.json'),'utf8')).pid
   assert.ok(inferencePid > 0)
+  const shutdownStreamResponse = await fetch(local + '/api/ollama/chat', {
+    method: 'POST',
+    headers: { ...inferenceHeaders, Cookie: Array.from(cookies, ([k, v]) => `${k}=${v}`).join('; ') },
+    body: JSON.stringify({ model: 'fixture-qwen.gguf', stream: true, messages: [{ role: 'user', content: 'hold until shutdown' }] }),
+  })
+  assert.equal(shutdownStreamResponse.status, 200)
+  const shutdownStreamReader = shutdownStreamResponse.body.getReader()
+  await awaitCondition(async () => {
+    const events = JSON.parse(await readFile(join(root, 'data', 'fake-llama-events.json'), 'utf8'))
+    return events.active > 0 && events.pid === inferencePid
+  }, () => 'The fixture llama-server did not receive the active streaming request.')
   const worker = launch(process.execPath, ['build/ace.js', 'queue:work', '--queue=downloads'])
   await awaitCondition(() => worker.output().includes('Workers ready'), worker.output)
   await stop(worker, 'SIGINT')
   await stop(web)
+  await shutdownStreamReader.cancel().catch(() => {})
   assert.throws(() => process.kill(inferencePid, 0), (error) => error.code === 'ESRCH', 'N.O.M.A.D. shutdown stops its managed llama-server child')
   web = launch(process.execPath, ['build/bin/server.js'])
   await awaitCondition(async () => {
