@@ -33,6 +33,7 @@ const env = await Env.create(new URL('../', import.meta.url), {
   NOMAD_SERVICE_BACKEND: Env.schema.enum.optional(['native', 'docker'] as const),
   NOMAD_SECURE_COOKIE: Env.schema.boolean.optional(),
   NOMAD_STORAGE_PATH: Env.schema.string.optional(),
+  NOMAD_SHARED_FILES_PATH: Env.schema.string.optional(),
 
   /*
   |----------------------------------------------------------

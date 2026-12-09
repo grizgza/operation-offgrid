@@ -91,9 +91,9 @@ export default function SettingsPage(props: { system: { services: ServiceSlim[] 
         icon={<IconDownload className="h-12 w-12 text-desert-green" />}
       >
         <p className="text-text-primary">
-          Are you sure you want to install {service.friendly_name || service.service_name}? This
-          will start the service and make it available in your Project N.O.M.A.D. instance. It may
-          take some time to complete.
+          {service.service_name === 'nomad_file_sharing'
+            ? 'Install the bundled, checksum-verified Copyparty file manager. It works offline, creates a separate shared folder, and starts only on the local device.'
+            : <>Are you sure you want to install {service.friendly_name || service.service_name}? This will start the service and make it available in your Project N.O.M.A.D. instance. It may take some time to complete.</>}
         </p>
       </StyledModal>,
       'install-service-modal'
@@ -102,7 +102,8 @@ export default function SettingsPage(props: { system: { services: ServiceSlim[] 
 
   async function installService(serviceName: string) {
     try {
-      if (!isOnline) {
+      const bundledOfflineApp = serviceName === 'nomad_file_sharing'
+      if (!isOnline && !bundledOfflineApp) {
         showError('You must have an internet connection to install services.')
         return
       }
@@ -115,6 +116,7 @@ export default function SettingsPage(props: { system: { services: ServiceSlim[] 
       if (!response.success) {
         throw new Error(response.message)
       }
+      if (bundledOfflineApp) window.location.reload()
     } catch (error) {
       console.error('Error installing service:', error)
       showError(`Failed to install service: ${error.message || 'Unknown error'}`)
@@ -231,6 +233,11 @@ export default function SettingsPage(props: { system: { services: ServiceSlim[] 
     )
 
     if (!record) return null
+    if (record.service_name === 'nomad_file_sharing') {
+      return record.installed ? <a href="/settings/file-sharing" className="underline">Manage File Sharing</a> : (
+        <StyledButton icon="IconDownload" variant="primary" onClick={() => handleInstallService(record)} disabled={isInstalling} loading={isInstalling}>Install offline</StyledButton>
+      )
+    }
     if (record.ui_location === '/settings/kiwix') return <a href="/settings/kiwix">Manage Kiwix</a>
     if (record.ui_location === '/settings/cyberchef' || record.ui_location === '/cyberchef') {
       return <a href="/settings/cyberchef" className="underline">Manage CyberChef</a>

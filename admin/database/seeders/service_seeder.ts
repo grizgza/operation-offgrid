@@ -161,6 +161,23 @@ export default class ServiceSeeder extends BaseSeeder {
       is_dependency_service: false,
       depends_on: null,
     },
+    {
+      service_name: SERVICE_NAMES.FILE_SHARING,
+      friendly_name: 'File Sharing',
+      powered_by: 'Copyparty',
+      display_order: 4,
+      description: 'Manage and share files from your configured local storage folder',
+      icon: 'IconFolderShare',
+      container_image: 'copyparty:v1.20.29',
+      source_repo: 'https://github.com/9001/copyparty',
+      container_command: null,
+      container_config: JSON.stringify({ HostConfig: { RestartPolicy: { Name: 'unless-stopped' } } }),
+      ui_location: '/settings/apps',
+      installed: false,
+      installation_status: 'idle',
+      is_dependency_service: false,
+      depends_on: null,
+    },
   ]
 
   async run() {

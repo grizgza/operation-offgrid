@@ -60,7 +60,10 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
       stopPromise = import('#services/native_inference_service')
         .then(({ NativeInferenceService }) => {
           NativeInferenceService.instance().interruptForShutdown()
-          return app.terminate()
+          return import('#services/native_copyparty_service').then(async ({ nativeCopyparty }) => {
+            await nativeCopyparty.shutdown()
+            return app.terminate()
+          })
         })
         .catch((error) => {
           console.error('Failed to interrupt native inference during shutdown:', error)
@@ -71,6 +74,9 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
     app.listen('SIGTERM', stop)
     app.listen('SIGINT', stop)
     app.ready(async () => {
+      const { nativeCopyparty } = await import('#services/native_copyparty_service')
+      app.terminating(() => nativeCopyparty.shutdown())
+      await nativeCopyparty.autoStart()
       const { startKiwixLan, stopKiwixLan } = await import('#services/kiwix_lan')
       startKiwixLan((error) => console.error('Kiwix LAN listener:', error.message))
       app.terminating(stopKiwixLan)

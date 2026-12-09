@@ -45,7 +45,8 @@ const bodyParserConfig = defineConfig({
     autoProcess: true,
     tmpFileName: () => join(paths.temp, randomUUID()),
     convertEmptyStringsToNull: true,
-    processManually: [],
+    // Copyparty's reverse-proxied resumable uploads must remain a raw stream.
+    processManually: ['/file-manager', '/file-manager/*'],
 
     /**
      * Maximum limit of data to parse including all files

@@ -1,6 +1,7 @@
 import { middleware } from '#start/kernel'
 import NativeKiwixController from '#controllers/native_kiwix_controller'
 import NativeCyberChefController from '#controllers/native_cyberchef_controller'
+import NativeFileSharingController from '#controllers/native_file_sharing_controller'
 import CustomServiceCardsController from '#controllers/custom_service_cards_controller'
 import db from '@adonisjs/lucid/services/db'
 import { QueueService } from '#services/queue_service'
@@ -46,6 +47,12 @@ router.get('/settings/cyberchef', [NativeCyberChefController, 'page'])
 router.post('/api/cyberchef', [NativeCyberChefController, 'change'])
 router.get('/cyberchef', [NativeCyberChefController, 'open'])
 router.get('/cyberchef/*', [NativeCyberChefController, 'asset'])
+router.get('/settings/file-sharing', [NativeFileSharingController, 'page'])
+router.get('/file-manager/open', [NativeFileSharingController, 'open'])
+router.get('/api/file-sharing', [NativeFileSharingController, 'info'])
+router.post('/api/file-sharing', [NativeFileSharingController, 'change'])
+router.any('/file-manager', [NativeFileSharingController, 'proxy'])
+router.any('/file-manager/*', [NativeFileSharingController, 'proxy'])
 router.get('/settings/access', [AdminController, 'access'])
 router.put('/api/settings/access', [AdminController, 'updateAccess'])
 router.post('/logout', [AdminController, 'logout'])

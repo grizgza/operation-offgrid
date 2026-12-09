@@ -1,6 +1,6 @@
 # Project status
 
-Updated December 9, 2026. Milestone 4D is complete through user acceptance testing. Milestones 4E (Performance and Resource Optimization), 4F (Document Intelligence and RAG), and 4G (Final Android AI Verification) are deferred. The physical Android force-kill crash recovery check remains outstanding for 4G; the 4C low-storage device condition was not induced, while deterministic insufficient-storage handling passed automated tests. Milestone 5A custom local service cards and Plex linking passed macOS automated verification and were deployed to the physical Moto G Power (2026); see [Milestone 5A verification](MILESTONE_5A_SERVICE_CARDS.md). Milestone 5B.1 Copyparty compatibility assessment passed on the physical Moto G Power (2026); it is recommended as the native file-sharing candidate, with Android Chrome upload UX and removable-SD access still open. Details: [Milestone 5B.1 assessment](MILESTONE_5B1_FILE_SHARING_ASSESSMENT.md). Milestone 5B.2 implementation has not started. Earlier device and AI checks remain recorded below and in the [Android verification report](ANDROID_VERIFICATION_REPORT.md).
+Updated December 9, 2026. Milestone 4D is complete through user acceptance testing. Milestones 4E (Performance and Resource Optimization), 4F (Document Intelligence and RAG), and 4G (Final Android AI Verification) are deferred. The physical Android force-kill crash recovery check remains outstanding for 4G; the 4C low-storage device condition was not induced, while deterministic insufficient-storage handling passed automated tests. Milestone 5A custom local service cards and Plex linking passed macOS automated verification and were deployed to the physical Moto G Power (2026); see [Milestone 5A verification](MILESTONE_5A_SERVICE_CARDS.md). Milestone 5B.1 Copyparty compatibility assessment passed on the physical Moto G Power (2026). Milestone 5B.2 native Copyparty integration is implemented and verified on macOS; Android deployment and physical storage/browser acceptance remain outstanding. See [Milestone 5B.2 integration](MILESTONE_5B2_FILE_SHARING.md) and [Milestone 5B.1 assessment](MILESTONE_5B1_FILE_SHARING_ASSESSMENT.md). Milestone 5C has not started. Earlier device and AI checks remain recorded below and in the [Android verification report](ANDROID_VERIFICATION_REPORT.md).
 
 ## Milestone 1 macOS baseline
 
@@ -48,9 +48,11 @@ ADB started with local listener permission and enumerated zero devices. No servi
 | 4G Final Android AI Verification | Deferred. | Physical force-kill/crash-recovery check remains open. |
 | 5A Custom Local Service Cards and Plex Integration | Complete; edit-save and dynamic Plex LAN address fixes in `6e48352` deployed to Android. macOS and physical browser verification passed. | Plex server playback is not verified because none was configured. |
 | 5B.1 Native File Sharing Compatibility Assessment | Complete; Copyparty v1.20.29 passed native Termux ARM64 execution, localhost serving, disposable file operations, 64 MiB HTTP upload/download, and symlink boundary checks. | Android Chrome large upload/resume workflow and removable SD-card access remain unverified. |
-| 5B.2 Native File Sharing Integration | Not started. | Await future approval. |
+| 5B.2 Native File Sharing Integration | Complete on macOS. | Physical Android deployment and verification: Android Chrome uploads/resume, shared-storage grant and removable-SD access, offline browsing, remote authenticated access, and restart/orphan checks. |
 
 [Modernization plan](MODERNIZATION_PLAN.md) · [Dependency audit](DEPENDENCY_AUDIT.md) · [Android compatibility and checks](ANDROID_COMPATIBILITY.md)
+
+Milestone 5B.2 implementation and macOS test results are documented in [MILESTONE_5B2_FILE_SHARING.md](MILESTONE_5B2_FILE_SHARING.md). The application is not yet deployed to Android; physical verification remains open and Milestone 5C has not started.
 
 
 ## Milestone 2 verification

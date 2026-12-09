@@ -17,7 +17,9 @@ const shieldConfig = defineConfig({
    */
   csrf: {
     enabled: true,
-    exceptRoutes: ['/__transmit/subscribe', '/__transmit/unsubscribe'],
+    // Copyparty's UI performs same-origin writes without an N.O.M.A.D. CSRF token.
+    // Its gateway controller enforces a strict same-origin Origin check for every write.
+    exceptRoutes: (ctx) => ctx.route?.pattern === '/__transmit/subscribe' || ctx.route?.pattern === '/__transmit/unsubscribe' || ctx.route?.pattern === '/file-manager' || ctx.route?.pattern === '/file-manager/*',
     enableXsrfCookie: true,
     methods: ['POST', 'PUT', 'PATCH', 'DELETE'],
   },

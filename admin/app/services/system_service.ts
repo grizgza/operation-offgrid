@@ -24,6 +24,7 @@ import KVStore from '#models/kv_store'
 import { KV_STORE_SCHEMA, KVStoreKey } from '../../types/kv_store.js'
 import { isNewerVersion } from '../utils/version.js'
 import { invalidateAssistantNameCache } from '../../config/inertia.js'
+import { nativeCopyparty } from '#services/native_copyparty_service'
 
 @inject()
 export class SystemService {
@@ -236,6 +237,19 @@ export class SystemService {
     }
 
     const services = await query
+    if (isDocker) {
+      const index = services.findIndex((service) => service.service_name === SERVICE_NAMES.FILE_SHARING)
+      if (index >= 0) services.splice(index, 1)
+    }
+    if (!isDocker && !services.some((service) => service.service_name === SERVICE_NAMES.FILE_SHARING)) {
+      services.push({
+        id: -1, service_name: SERVICE_NAMES.FILE_SHARING, installed: false, installation_status: 'idle',
+        ui_location: '/settings/apps', friendly_name: 'File Sharing',
+        description: 'Manage and share files from your configured local storage folder',
+        icon: 'IconFolderShare', powered_by: 'Copyparty', display_order: 4,
+        container_image: 'copyparty:v1.20.29', available_update_version: null,
+      } as (typeof services)[number])
+    }
     if (!services || services.length === 0) {
       return []
     }
@@ -246,8 +260,10 @@ export class SystemService {
       const status = statuses.find((s) => s.service_name === service.service_name)
       const isNativeCyberChef = !isDocker && service.service_name === SERVICE_NAMES.CYBERCHEF
       const isNativeInference = !isDocker && service.service_name === SERVICE_NAMES.OLLAMA
+      const isNativeFileSharing = !isDocker && service.service_name === SERVICE_NAMES.FILE_SHARING
       const cyberChefVersion = isNativeCyberChef ? nativeCyberChef.installation()?.version : undefined
-      const nativeInstalled = Boolean(cyberChefVersion) || status?.status === 'running' || status?.status === 'stopped' || status?.status === 'healthy' || status?.status === 'remote'
+      const fileSharingStatus = isNativeFileSharing ? await nativeCopyparty.status() : undefined
+      const nativeInstalled = Boolean(cyberChefVersion) || Boolean(fileSharingStatus?.installed) || status?.status === 'running' || status?.status === 'stopped' || status?.status === 'healthy' || status?.status === 'remote'
       if (!isDocker && installedOnly && !nativeInstalled) continue
       toReturn.push({
         id: service.id,
@@ -258,14 +274,16 @@ export class SystemService {
         installed: isDocker ? service.installed : nativeInstalled,
         installation_status: isDocker ? service.installation_status : 'idle',
         status: isNativeCyberChef ? (cyberChefVersion ? 'ready' : 'not-installed')
+          : isNativeFileSharing ? fileSharingStatus!.status
           : status?.status ?? (isDocker ? 'unknown' : 'unsupported'),
         ui_location: isNativeCyberChef ? (cyberChefVersion ? '/cyberchef' : '/settings/cyberchef')
           : isNativeInference ? '/settings/models'
+          : isNativeFileSharing ? (fileSharingStatus!.installed ? '/file-manager/' : '/settings/apps')
           : !isDocker && status ? '/settings/kiwix' : service.ui_location || '',
         powered_by: service.powered_by,
         display_order: service.display_order,
         container_image: service.container_image,
-        native_version: cyberChefVersion,
+        native_version: cyberChefVersion ?? fileSharingStatus?.version ?? undefined,
         available_update_version: isNativeCyberChef
           ? (cyberChefVersion && isNewerVersion(cyberChefRelease.version, cyberChefVersion) ? cyberChefRelease.version : null)
           : service.available_update_version,

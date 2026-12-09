@@ -33,6 +33,7 @@ export function resolveRuntimePaths(settings: {
     uploads: join(data, 'kb_uploads'),
     models: join(data, 'models'),
     customServiceIcons: join(data, 'custom-service-icons'),
+    sharedFiles: resolve(process.env.NOMAD_SHARED_FILES_PATH || join(home, 'nomad-shared')),
     updateShared: resolve(process.env.NOMAD_UPDATE_SHARED_PATH || join(root, 'update-shared')),
     containerHostStorage: process.env.NOMAD_CONTAINER_STORAGE_PATH || data,
   }

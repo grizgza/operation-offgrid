@@ -4,6 +4,7 @@ import { isDocker } from '#config/runtime'
 import type { DockerService } from '#services/docker_service'
 import { NativeInferenceService } from '#services/native_inference_service'
 import KVStore from '#models/kv_store'
+import { nativeCopyparty } from '#services/native_copyparty_service'
 
 export const nativeServiceMessage = 'This service has no native Termux integration in this release.'
 type Result = { success: boolean; message: string }
@@ -37,6 +38,17 @@ async function nativeAction(name: string, action: 'install' | 'start' | 'stop' |
       return { success: true, message: `Native llama.cpp ${action} complete` }
     } catch (error) { return { success: false, message: error instanceof Error ? error.message : 'Native inference action failed' } }
   }
+  if (name === SERVICE_NAMES.FILE_SHARING && isDocker) return { success: false, message: 'Copyparty is available only in the native Termux backend.' }
+  if (name === SERVICE_NAMES.FILE_SHARING) {
+    try {
+      if (action === 'install') await nativeCopyparty.install()
+      else if (action === 'update') await nativeCopyparty.update()
+      else if (action === 'stop') await nativeCopyparty.stop()
+      else if (action === 'restart') await nativeCopyparty.restart()
+      else await nativeCopyparty.start()
+      return { success: true, message: `Copyparty ${action} complete` }
+    } catch (error) { return { success: false, message: error instanceof Error ? error.message : 'Copyparty action failed' } }
+  }
   if (name !== SERVICE_NAMES.KIWIX || !supportsNativeKiwix) {
     return { success: false, message: nativeServiceMessage }
   }
@@ -59,9 +71,11 @@ const native: ServiceManager = {
       const status = await NativeInferenceService.instance().status()
       if (status.available) result.push({ service_name: SERVICE_NAMES.OLLAMA, status: status.running ? (await NativeInferenceService.instance().health()) : 'stopped' })
     }
+    const fileSharing = await nativeCopyparty.status()
+    result.push({ service_name: SERVICE_NAMES.FILE_SHARING, status: fileSharing.installed ? fileSharing.status === 'running' ? 'running' : fileSharing.status === 'failed' ? 'failed' : 'stopped' : 'not-installed' })
     return result
   },
-  health: async (name) => name === SERVICE_NAMES.KIWIX ? kiwixStatus() : name === SERVICE_NAMES.OLLAMA ? ((await remoteInferenceConfigured()) ? 'remote' : NativeInferenceService.instance().health()) : 'unsupported',
+  health: async (name) => name === SERVICE_NAMES.KIWIX ? kiwixStatus() : name === SERVICE_NAMES.OLLAMA ? ((await remoteInferenceConfigured()) ? 'remote' : NativeInferenceService.instance().health()) : name === SERVICE_NAMES.FILE_SHARING ? (await nativeCopyparty.status()).status : 'unsupported',
   version: (name) => nativeDetail(name, 'version'),
   update: (name) => nativeAction(name, 'update'),
   logs: (name) => nativeDetail(name, 'logs'),
@@ -69,6 +83,9 @@ const native: ServiceManager = {
 }
 
 function nativeDetail(name: string, action: 'version' | 'logs' | 'resources') {
+  if (name === SERVICE_NAMES.FILE_SHARING) {
+    return nativeCopyparty.status().then((status) => action === 'version' ? status.version : action === 'logs' ? status.error : JSON.stringify({ port: status.port, storagePath: status.storagePath, enabled: status.enabled, running: status.status === 'running' }))
+  }
   if (name === SERVICE_NAMES.OLLAMA) {
     const service = NativeInferenceService.instance()
     if (action === 'version') return service.version().catch(() => null)
@@ -82,22 +99,25 @@ export function resolveServiceManager(docker: DockerService): ServiceManager {
   if (!isDocker) return native
 
   return {
-    install: (name) => docker.createContainerPreflight(name),
-    control: (name, action) => docker.affectContainer(name, action),
-    status: () => docker.getServicesStatus(),
+    install: (name) => name === SERVICE_NAMES.FILE_SHARING ? Promise.resolve({ success: false, message: 'Copyparty is available only in the native Termux backend.' }) : docker.createContainerPreflight(name),
+    control: (name, action) => name === SERVICE_NAMES.FILE_SHARING ? Promise.resolve({ success: false, message: 'Copyparty is available only in the native Termux backend.' }) : docker.affectContainer(name, action),
+    status: async () => (await docker.getServicesStatus()).filter((service) => service.service_name !== SERVICE_NAMES.FILE_SHARING),
     async health(name) {
+      if (name === SERVICE_NAMES.FILE_SHARING) return 'unsupported'
       const { State } = await docker.docker.getContainer(name).inspect()
       return State.Health?.Status ?? State.Status
     },
     async version(name) {
+      if (name === SERVICE_NAMES.FILE_SHARING) return null
       const { Config } = await docker.docker.getContainer(name).inspect()
       return Config.Image
     },
-    update: (name, version) => docker.updateContainer(name, version),
+    update: (name, version) => name === SERVICE_NAMES.FILE_SHARING ? Promise.resolve({ success: false, message: 'Copyparty is available only in the native Termux backend.' }) : docker.updateContainer(name, version),
     async logs(name) {
+      if (name === SERVICE_NAMES.FILE_SHARING) return null
       const output = await docker.docker.getContainer(name).logs({ stdout: true, stderr: true, tail: 200 })
       return output.toString()
     },
-    resources: (name) => docker.docker.getContainer(name).stats({ stream: false }),
+    resources: (name) => name === SERVICE_NAMES.FILE_SHARING ? Promise.resolve(null) : docker.docker.getContainer(name).stats({ stream: false }),
   }
 }

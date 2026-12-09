@@ -14,6 +14,8 @@ import Database from 'better-sqlite3'
 import JSZip from 'jszip'
 
 const root = await mkdtemp(join(tmpdir(), 'nomad-production-'))
+const sharedPath = `${root}-shared`
+const fileSharingBytes = Buffer.alloc(4 * 1024 * 1024, 0x4e)
 const dbPath = join(root, 'data', 'nomad.db')
 const fakeRuntimeBin = join(root, 'fake-runtime-bin')
 const password = 'test administrator password'
@@ -35,6 +37,7 @@ const env = {
   PATH: `${fakeRuntimeBin}:${process.env.PATH || ''}`,
   REDIS_PORT: String(redisPort), REDIS_HOST: '127.0.0.1',
   NOMAD_HOME: root, NOMAD_STORAGE_PATH: join(root, 'data'), NOMAD_CONFIG_PATH: join(root, 'config'),
+  NOMAD_SHARED_FILES_PATH: sharedPath,
   NOMAD_LOG_PATH: join(root, 'logs'), DB_FILENAME: dbPath,
   NOMAD_ALLOW_LAN: 'false', NOMAD_SERVICE_BACKEND: 'native', NOMAD_SECURE_COOKIE: 'false',
 }
@@ -65,7 +68,7 @@ function launch(exe, args, overrides = {}) {
 
 async function stop(process, signal = 'SIGTERM') {
   process.child.kill(signal)
-  const result = await Promise.race([process.exit, delay(7000, null, { ref: false })])
+  const result = await Promise.race([process.exit, delay(15000, null, { ref: false })])
   assert.ok(result, `process did not exit: ${process.output()}`)
   assert.equal(result.code, 0, result.output)
 }
@@ -90,7 +93,12 @@ const cookies = new Map()
 async function request(path, options = {}) {
   const headers = new Headers(options.headers)
   if (options.auth) headers.set('Cookie', Array.from(cookies, ([k, v]) => `${k}=${v}`).join('; '))
-  const response = await fetch(local + path, { ...options, headers, redirect: 'manual', signal: AbortSignal.timeout(4000) })
+  let response
+  try { response = await fetch(local + path, { ...options, headers, redirect: 'manual', signal: AbortSignal.timeout(4000) }) }
+  catch (error) {
+    const appLog = await readFile(join(root, 'logs', 'admin.log'), 'utf8').catch(() => '')
+    throw new Error(`Request ${options.method || 'GET'} ${path} failed: ${error instanceof Error ? error.message : error}\n${web?.output() || ''}\n${appLog.slice(-4000)}`, { cause: error })
+  }
   if (options.remember) {
     for (const cookie of response.headers.getSetCookie()) {
       const pair = cookie.split(';')[0]
@@ -219,6 +227,7 @@ after(async () => {
     if (child.exitCode === null && !child.signalCode) child.kill('SIGKILL')
   }
   await rm(root, { recursive: true, force: true })
+  await rm(sharedPath, { recursive: true, force: true })
 })
 
 before(async () => {
@@ -316,7 +325,7 @@ test('migrations and seeding exit successfully with Redis offline and preserve t
   try {
     assert.equal(db.pragma('integrity_check', { simple: true }), 'ok')
     assert.ok(db.prepare('SELECT count(*) AS count FROM adonis_schema').get().count >= 26)
-    assert.equal(db.prepare('SELECT count(*) AS count FROM services').get().count, 6)
+    assert.equal(db.prepare('SELECT count(*) AS count FROM services').get().count, 7)
     db.prepare('UPDATE services SET installed = 1 WHERE service_name = ?').run('nomad_kiwix_server')
   } finally {
     db.close()
@@ -478,6 +487,55 @@ server.listen(port, host)
   const csrf = cookies.get('XSRF-TOKEN')
   assert.ok(csrf)
   const postHeaders = { Origin: local, 'X-XSRF-TOKEN': csrf, 'Content-Type': 'application/json' }
+  const fileSharingInstall = await request('/api/system/services/install', {
+    auth: true, method: 'POST', headers: postHeaders,
+    body: JSON.stringify({ service_name: 'nomad_file_sharing' }),
+  })
+  assert.equal(fileSharingInstall.status, 200, await fileSharingInstall.text())
+  const fileSharingInfo = await (await request('/api/file-sharing', { auth: true })).json()
+  assert.equal(fileSharingInfo.version, '1.20.29')
+  assert.equal(fileSharingInfo.status, 'running')
+  assert.equal(fileSharingInfo.port, 39241)
+  const fileSharingPage = await request('/settings/file-sharing', { auth: true })
+  assert.equal(fileSharingPage.status, 200)
+  assert.match(await fileSharingPage.text(), /1\.20\.29/)
+  assert.match(await (await request('/home', { auth: true })).text(), /File Sharing/)
+  const unauthenticatedFileUi = await request('/file-manager/')
+  assert.equal(unauthenticatedFileUi.status, 302, 'File Sharing requires Command Center authentication')
+  assert.equal(unauthenticatedFileUi.headers.get('location'), '/login')
+  assert.equal((await request('/api/file-sharing')).status, 401, 'File Sharing status API requires administrator authentication')
+  const fileUi = await request('/file-manager/', { auth: true })
+  assert.equal(fileUi.status, 200)
+  const copypartyHtml = await fileUi.text()
+  assert.match(copypartyHtml, /File Name/)
+  assert.match(copypartyHtml, /\/file-manager\/\.cpr\/w\/browser\.js/)
+  assert.doesNotMatch(copypartyHtml, /(?:fonts\.googleapis\.com|cdnjs\.cloudflare\.com)/i)
+  const folderForm = new FormData()
+  folderForm.set('act', 'mkdir')
+  folderForm.set('name', 'gateway-created')
+  const folderCreate = await request('/file-manager/Downloads/', {
+    auth: true, method: 'POST', headers: { Origin: local }, body: folderForm,
+  })
+  assert.ok([200, 201].includes(folderCreate.status), await folderCreate.text())
+  assert.equal((await stat(join(sharedPath, 'Downloads', 'gateway-created'))).isDirectory(), true,
+    'Copyparty multipart folder operations stream through the gateway')
+  const fileUpload = await request('/file-manager/Downloads/gateway-large.bin', {
+    auth: true, method: 'PUT', headers: { Origin: local }, body: fileSharingBytes,
+  })
+  assert.ok([200, 201].includes(fileUpload.status), await fileUpload.text())
+  const fileDownload = await request('/file-manager/Downloads/gateway-large.bin', { auth: true })
+  assert.equal(fileDownload.status, 200)
+  assert.deepEqual(Buffer.from(await fileDownload.arrayBuffer()), fileSharingBytes)
+  const fileRange = await request('/file-manager/Downloads/gateway-large.bin', { auth: true, headers: { Range: 'bytes=0-15' } })
+  assert.equal(fileRange.status, 206)
+  assert.equal((await fileRange.arrayBuffer()).byteLength, 16)
+  assert.equal((await request('/file-manager/Downloads/no-origin.bin', { auth: true, method: 'PUT', body: 'blocked' })).status, 403,
+    'gateway writes require an explicit same-origin Origin header')
+  assert.equal((await request('/file-manager/Downloads/csrf-check.txt', { auth: true, method: 'PUT', headers: { Origin: 'http://other.invalid' }, body: 'blocked' })).status, 403,
+    'gateway writes reject foreign origins')
+  assert.equal((await request('/api/file-sharing', { auth: true, method: 'POST', headers: { Origin: local, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'stop' }) })).status, 403,
+    'File Sharing management controls retain N.O.M.A.D. CSRF protection')
+  assert.deepEqual((await readdir(join(sharedPath, 'Downloads'))).sort(), ['gateway-created', 'gateway-large.bin'])
   assert.equal((await request('/api/custom-service-cards', { auth: true, method: 'POST', headers: { Origin: local, 'Content-Type': 'application/json' }, body: '{}' })).status, 403,
     'custom card mutations require CSRF')
   assert.equal((await request('/api/custom-service-cards', { auth: true, method: 'POST', headers: { ...postHeaders, Origin: 'http://other.invalid' }, body: '{}' })).status, 403,
@@ -1115,10 +1173,24 @@ test('workers and HTTP shut down on signals, restart with persisted state, and l
     const health = await request('/api/health')
     return health.ok && health.headers.get('X-Nomad-Instance') !== oldInstance
   }, web.output)
+  let fileSharingRestartStatus
+  await awaitCondition(async () => {
+    const result = await request('/api/file-sharing', { auth: true })
+    fileSharingRestartStatus = { http: result.status, ...(result.headers.get('content-type')?.includes('json') ? await result.json() : { body: await result.text() }) }
+    return fileSharingRestartStatus.status === 'running'
+  }, async () => `${web.output()}\nFile Sharing after restart: ${JSON.stringify(fileSharingRestartStatus)}\nConfig: ${await readFile(join(root, 'config', 'file-sharing.json'), 'utf8').catch(() => 'missing')}`)
   assert.equal(await readFile(join(root, 'config', 'app-key'), 'utf8'), key)
+  const fileSharingAfterRestart = await (await request('/api/file-sharing', { auth: true })).json()
+  assert.equal(fileSharingAfterRestart.status, 'running', 'enabled Copyparty starts automatically after N.O.M.A.D. restarts')
+  assert.deepEqual(await readFile(join(sharedPath, 'Downloads', 'gateway-large.bin')), fileSharingBytes)
   const persistedCards = await (await request('/api/custom-service-cards', { auth: true })).json()
   assert.deepEqual(persistedCards.cards.map((card) => card.name), ['Library', 'Plex'], 'dashboard cards survive process restart in SQLite')
   const postHeaders = { Origin: local, 'X-XSRF-TOKEN': cookies.get('XSRF-TOKEN'), 'Content-Type': 'application/json' }
+  const stoppedFileSharing = await request('/api/file-sharing', {
+    auth: true, method: 'POST', headers: postHeaders, body: JSON.stringify({ action: 'stop' }),
+  })
+  assert.equal(stoppedFileSharing.status, 200)
+  assert.equal((await stoppedFileSharing.json()).enabled, false, 'the service can be disabled before unrelated application restart tests')
   for (const id of customCardIds) await request(`/api/custom-service-cards/${id}`, { auth: true, method: 'DELETE', headers: postHeaders })
   assert.deepEqual((await (await request('/api/custom-service-cards', { auth: true })).json()).cards, [])
   const db = new Database(dbPath, { readonly: true })
