@@ -70,8 +70,9 @@ export const NATIVE_MODEL_CATALOG: CatalogModel[] = [
     revision: '7dabda4d13d513e3e842b20f0d435c732f172cbe', license: 'Qwen Research License',
     licenseUrl: 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/blob/7dabda4d13d513e3e842b20f0d435c732f172cbe/LICENSE',
     sourceUrl: 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/7dabda4d13d513e3e842b20f0d435c732f172cbe/qwen2.5-3b-instruct-q4_k_m.gguf',
-    sizeBytes: 2_075_000_000, sizeLabel: 'about 1.93 GiB', estimatedMemoryBytes: 3_700_000_000,
-    hardware: 'Higher-memory option; the physical benchmark measured about 1.54 GiB peak RSS before app overhead.', sha256: null,
+    sizeBytes: 2_104_932_768, sizeLabel: '2,104,932,768 bytes', estimatedMemoryBytes: 3_700_000_000,
+    hardware: 'Higher-memory option; the physical benchmark measured about 2.72 GiB peak RSS before app overhead.',
+    sha256: '626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d',
   },
   {
     id: 'nomic-embed-text-v1.5-q4km', name: 'Nomic Embed Text v1.5 · Q4_K_M',
