@@ -74,7 +74,7 @@ export default function FileSharingSettings({ fileSharing, folders }: { fileShar
 
         {error && <p role="alert" className="text-red-600">{error}</p>}
         {info.installed && !info.enabled && <p className="rounded border border-amber-500 p-3">Stopping File Sharing also disables startup. Start it here to enable it again.</p>}
-        {info.enabled && <p className="rounded border border-amber-500 p-3">Remote File Sharing requires Command Center authentication because it grants read/write access to this shared folder. If authentication is disabled, remote file access is refused even when LAN access is enabled.</p>}
+        {info.enabled && <p className="rounded border border-amber-500 p-3">Remote File Sharing follows Command Center access settings. With authentication enabled, users must sign in. If you explicitly enable passwordless LAN access, anyone who can reach this server can read, upload, move, and delete files in this shared folder. Use passwordless access only on a trusted network; enable authentication or turn off LAN access to restrict it.</p>}
         <details className="text-sm text-text-muted"><summary className="cursor-pointer">Copyparty licensing</summary><p className="mt-2">Copyparty v1.20.29 is distributed under the MIT License. Copyright (c) 2019 ed &lt;oss@ocv.me&gt;. The license text is included with the bundled distribution at resources/native/copyparty/LICENSE.</p></details>
       </main>
     </SettingsLayout>

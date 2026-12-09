@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
-import { NativeCopypartyService, COPYPARTY_SHA256 } from '#services/native_copyparty_service'
+import { allowsRemoteFileSharing, NativeCopypartyService, COPYPARTY_SHA256 } from '#services/native_copyparty_service'
 import { applicationRoot } from '#config/runtime'
 
 async function port() {
@@ -13,6 +13,14 @@ async function port() {
   await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
   return value
 }
+
+test('remote file sharing follows authentication or explicitly confirmed passwordless LAN policy', ({ assert }) => {
+  assert.isTrue(allowsRemoteFileSharing({ authEnabled: true, lanEnabled: false, unauthenticatedLanConfirmed: false }))
+  assert.isTrue(allowsRemoteFileSharing({ authEnabled: false, lanEnabled: true, unauthenticatedLanConfirmed: true }))
+  assert.isFalse(allowsRemoteFileSharing({ authEnabled: false, lanEnabled: true, unauthenticatedLanConfirmed: false }))
+  assert.isFalse(allowsRemoteFileSharing({ authEnabled: false, lanEnabled: false, unauthenticatedLanConfirmed: true }))
+  assert.isFalse(allowsRemoteFileSharing({ authEnabled: false, lanEnabled: null, unauthenticatedLanConfirmed: false }))
+})
 
 test('Copyparty verifies its pinned artifact and manages an isolated local service lifecycle', async ({ assert }) => {
   const root = await mkdtemp(join(tmpdir(), 'nomad-copyparty-service-'))
@@ -42,7 +50,6 @@ test('Copyparty verifies its pinned artifact and manages an isolated local servi
     const duplicate = new NativeCopypartyService(root, shared, join(applicationRoot, 'resources', 'native', 'copyparty', 'copyparty-sfx-v1.20.29.py'), status.port)
     await assert.rejects(() => duplicate.start(), /already in use/)
     await service.assertProxyAllowed('127.0.0.1', 'http://nomad.test', 'nomad.test', 'PUT')
-    await assert.rejects(() => service.assertProxyAllowed('192.168.1.9', 'http://nomad.test', 'nomad.test', 'PUT'), /requires Command Center authentication/)
     assert.equal((await readFile(join(service.installationRoot, 'copyparty-sfx.py'))).length > 1_000_000, true)
     for (const name of ['Documents', 'Music', 'Videos', 'Photos', 'ROMs', 'Software', 'Downloads']) {
       assert.equal((await stat(join(shared, name))).isDirectory(), true)

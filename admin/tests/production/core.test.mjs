@@ -436,7 +436,11 @@ server.listen(port, host)
   const initialHome = await request('/home')
   assert.equal(initialHome.status, 200, await readFile(join(root, 'logs', 'admin.log'), 'utf8').catch(() => web.output()))
   assert.equal((await request('/api/system/services')).status, 200)
-  assert.equal((await request('/api/kiwix')).status, 503)
+  const kiwixInfo = await request('/api/kiwix')
+  assert.ok([200, 503].includes(kiwixInfo.status), 'Kiwix may be available through a native package on Termux')
+  if (kiwixInfo.status === 200) {
+    assert.ok(['running', 'stopped'].includes((await kiwixInfo.json()).status))
+  }
   assert.equal((await request('/api/system/services/install', {
     method: 'POST', headers: { Origin: 'http://other.invalid' },
   })).status, 403)

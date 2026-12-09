@@ -29,6 +29,16 @@ export type FileSharingStatus = {
   error: string | null
 }
 
+export type FileSharingAccessPolicy = {
+  authEnabled: boolean
+  lanEnabled: boolean | null
+  unauthenticatedLanConfirmed: boolean
+}
+
+export function allowsRemoteFileSharing(access: FileSharingAccessPolicy) {
+  return access.authEnabled || access.lanEnabled === true && access.unauthenticatedLanConfirmed
+}
+
 function inside(parent: string, candidate: string) {
   const rel = relative(parent, candidate)
   return rel === '' || (!rel.startsWith(`..${sep}`) && rel !== '..' && !isAbsolute(rel))
@@ -364,7 +374,9 @@ export class NativeCopypartyService {
     if (!local) {
       const { readAccessSettings } = await import('#services/local_credentials')
       const accessSettings = await readAccessSettings()
-      if (!accessSettings.authEnabled) throw new Error('Remote file sharing requires Command Center authentication. Enable authentication under Settings → System before accessing files over LAN.')
+      if (!allowsRemoteFileSharing(accessSettings)) {
+        throw new Error('Remote file sharing requires authentication or explicitly confirmed passwordless LAN access. Review Settings → System → Access.')
+      }
     }
   }
 }

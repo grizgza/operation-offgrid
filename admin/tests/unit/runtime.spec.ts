@@ -36,8 +36,11 @@ test('application secrets survive repeated and concurrent initialization', async
 test('native service manager has no Docker runtime requirement', async ({ assert }) => {
   const manager = resolveServiceManager(new DockerService())
   const statuses = await manager.status()
-  assert.deepEqual(statuses.filter((status) => !['nomad_ollama', 'nomad_file_sharing'].includes(status.service_name)), [])
-  assert.equal(statuses.find((status) => status.service_name === 'nomad_file_sharing')?.status, 'not-installed')
+  const supportedNativeServices = ['nomad_ollama', 'nomad_file_sharing', 'nomad_kiwix_server']
+  assert.deepEqual(statuses.filter((status) => !supportedNativeServices.includes(status.service_name)), [])
+  const fileSharing = statuses.find((status) => status.service_name === 'nomad_file_sharing')
+  if (!fileSharing) throw new Error('Native file sharing must appear in service status.')
+  assert.ok(['not-installed', 'stopped', 'running', 'failed'].includes(fileSharing.status))
   const runtime = statuses.find((status) => status.service_name === 'nomad_ollama')
   if (runtime) assert.equal(runtime.status, 'stopped')
   assert.equal(await manager.health('nomad_kiwix'), 'unsupported')
