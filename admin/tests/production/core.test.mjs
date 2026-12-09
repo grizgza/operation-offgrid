@@ -2,6 +2,7 @@ import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { createHash, scryptSync } from 'node:crypto'
 import { request as httpRequest } from 'node:http'
@@ -77,7 +78,7 @@ async function awaitCondition(predicate, diagnostics) {
     } catch {}
     await delay(100)
   }
-  assert.fail(diagnostics())
+  assert.fail(await diagnostics())
 }
 
 let redis
@@ -121,6 +122,84 @@ async function saveAccess(settings, includeCsrf = true) {
   return request('/api/settings/access', {
     auth: true, remember: true, method: 'PUT', headers, body: JSON.stringify(settings),
   })
+}
+
+async function verifyServiceCardBrowserEdit(cards) {
+  const chrome = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  if (!existsSync(chrome)) return false
+  const profile = await mkdtemp(join(tmpdir(), 'nomad-chrome-cards-'))
+  const browser = launch(chrome, [
+    '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
+    '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank',
+  ])
+  let socket
+  try {
+    const activePort = await awaitCondition(async () => {
+      try { return (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0] } catch { return null }
+    }, browser.output)
+    const targets = await (await fetch(`http://127.0.0.1:${activePort}/json/list`)).json()
+    const target = targets.find((item) => item.type === 'page')
+    assert.ok(target?.webSocketDebuggerUrl, 'Chrome exposes a page debugging socket')
+    socket = new WebSocket(target.webSocketDebuggerUrl)
+    await new Promise((resolve, reject) => { socket.addEventListener('open', resolve, { once: true }); socket.addEventListener('error', reject, { once: true }) })
+    let nextId = 0
+    const pending = new Map()
+    socket.addEventListener('message', (event) => {
+      const message = JSON.parse(event.data)
+      if (!message.id) return
+      const waiter = pending.get(message.id)
+      if (waiter) {
+        pending.delete(message.id)
+        message.error ? waiter.reject(new Error(message.error.message)) : waiter.resolve(message.result)
+      }
+    })
+    const command = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = ++nextId
+      pending.set(id, { resolve, reject })
+      socket.send(JSON.stringify({ id, method, params }))
+    })
+    const evaluate = async (expression) => {
+      const result = await command('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Browser script failed')
+      return result.result?.value
+    }
+    await command('Page.enable')
+    await command('Runtime.enable')
+    await command('Network.enable')
+    await command('Network.setCookies', { cookies: Array.from(cookies, ([name, value]) => ({ name, value, url: local, path: '/' })) })
+    await command('Page.navigate', { url: `${local}/settings/service-cards` })
+    await awaitCondition(async () => await evaluate("document.body.innerText.includes('Custom Service Cards')"), async () => `The service card editor did not load in Chrome (${await evaluate('location.href')}): ${(await evaluate('document.body.innerText')).slice(0, 400)}`)
+    for (const change of cards) {
+      await evaluate(`(() => { const article = [...document.querySelectorAll('article')].find((item) => item.querySelector('h3')?.textContent === ${JSON.stringify(change.before.name)}); const button = [...(article?.querySelectorAll('button') ?? [])].find((item) => item.textContent.trim() === 'Edit'); if (!button) throw new Error('Edit button not found for ${change.before.name}'); button.click(); return true })()`)
+      await awaitCondition(async () => await evaluate('Boolean(document.querySelector("form"))'), () => `The ${change.before.name} editor did not open.`)
+      await evaluate(`(() => {
+        const form = document.querySelector('form');
+        const fields = [...form.querySelectorAll('input')];
+        const setValue = (element, value, prototype) => { const setter = Object.getOwnPropertyDescriptor(prototype, 'value').set; setter.call(element, value); element.dispatchEvent(new Event('input', { bubbles: true })); element.dispatchEvent(new Event('change', { bubbles: true })); };
+        setValue(fields.find((el) => el.type === 'text'), ${JSON.stringify(change.after.name)}, HTMLInputElement.prototype);
+        setValue(fields.find((el) => el.type === 'url'), ${JSON.stringify(change.after.url)}, HTMLInputElement.prototype);
+        setValue(fields.find((el) => el.type === 'color'), ${JSON.stringify(change.after.accentColor)}, HTMLInputElement.prototype);
+        setValue(form.querySelector('textarea'), ${JSON.stringify(change.after.description)}, HTMLTextAreaElement.prototype);
+        setValue(form.querySelector('select'), ${JSON.stringify(change.after.icon)}, HTMLSelectElement.prototype);
+        const checks = [...form.querySelectorAll('input[type=checkbox]')];
+        if (checks[0].checked !== ${JSON.stringify(change.after.openInNewTab)}) checks[0].click();
+        if (checks[1].checked !== ${JSON.stringify(change.after.availabilityIndicator)}) checks[1].click();
+        const save = [...form.querySelectorAll('button[type=submit]')].find((el) => el.textContent.includes('Save'));
+        if (!save) throw new Error('Save button not found');
+        save.click();
+        return true;
+      })()`)
+      await awaitCondition(async () => await evaluate(`!document.querySelector('form') && document.querySelector('[role=status]')?.textContent === ${JSON.stringify(`${change.after.name} card saved.`)}`), () => `Clicking Save did not update ${change.before.name} in the card list.`)
+      await evaluate(`(() => { const card = [...document.querySelectorAll('article')].find((item) => item.querySelector('h3')?.textContent === ${JSON.stringify(change.after.name)}); if (!card || !card.innerText.includes(${JSON.stringify(change.after.url)})) throw new Error('Updated card not visible immediately'); location.reload(); return true })()`)
+      await awaitCondition(async () => await evaluate(`[...document.querySelectorAll('article')].some((item) => item.querySelector('h3')?.textContent === ${JSON.stringify(change.after.name)} && item.innerText.includes(${JSON.stringify(change.after.url)}))`), () => `The ${change.after.name} edit did not persist after reloading Chrome.`)
+    }
+    return true
+  } finally {
+    socket?.close()
+    browser.child.kill('SIGTERM')
+    await browser.exit.catch(() => {})
+    await rm(profile, { recursive: true, force: true })
+  }
 }
 
 async function logIn(value = password) {
@@ -404,7 +483,13 @@ server.listen(port, host)
   assert.equal((await request('/api/custom-service-cards', { auth: true, method: 'POST', headers: { ...postHeaders, Origin: 'http://other.invalid' }, body: '{}' })).status, 403,
     'custom card mutations reject foreign origins')
   assert.equal((await request('/api/custom-service-cards')).status, 401, 'custom card APIs require administrator authentication')
-  assert.equal((await request('/settings/service-cards', { auth: true })).status, 200)
+  const serviceCardSettingsPage = await request('/settings/service-cards', { auth: true, headers: { Accept: 'text/html' } })
+  assert.equal(serviceCardSettingsPage.status, 200)
+  const pageData = (await serviceCardSettingsPage.text()).match(/data-page="([^"]+)"/)?.[1]
+  assert.ok(pageData, 'service card editor exposes its server-provided page properties')
+  const decodedPageData = JSON.parse(pageData.replace(/&quot;/g, '"').replace(/&amp;/g, '&'))
+  assert.ok(Object.hasOwn(decodedPageData.props, 'detectedLanIp'), 'Plex template receives LAN address detection from the backend')
+  assert.ok(decodedPageData.props.detectedLanIp === null || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(decodedPageData.props.detectedLanIp), 'detected address is a private LAN IPv4 address or null')
 
   const cardPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jLZ8AAAAASUVORK5CYII=', 'base64')
   const plexForm = new FormData()
@@ -458,11 +543,47 @@ server.listen(port, host)
   assert.deepEqual((await reorder.json()).cards.map((card) => card.id), [libraryCard.id, plexCard.id])
   const editPlex = new FormData()
   for (const [name, value] of Object.entries({
-    name: 'Plex', description: 'Local media server', url: 'http://plex.local', port: '32400',
-    icon: 'IconWorld', accentColor: '#E5A00D', openInNewTab: 'true', availabilityIndicator: 'true',
+    name: 'Plex', description: 'Edited media server', url: 'http://plex.local/web', port: '32400',
+    icon: 'IconWorld', accentColor: '#E5A00D', openInNewTab: '1', availabilityIndicator: '0',
   })) editPlex.set(name, value)
-  assert.equal((await request(`/api/custom-service-cards/${plexCard.id}`, { auth: true, method: 'PUT', headers: { Origin: local, 'X-XSRF-TOKEN': csrf }, body: editPlex })).status, 200)
+  const editedPlexResponse = await request(`/api/custom-service-cards/${plexCard.id}`, { auth: true, method: 'PUT', headers: { Origin: local, 'X-XSRF-TOKEN': csrf }, body: editPlex })
+  assert.equal(editedPlexResponse.status, 200, await editedPlexResponse.clone().text())
+  const editedPlex = (await editedPlexResponse.json()).card
+  assert.deepEqual({ name: editedPlex.name, description: editedPlex.description, url: editedPlex.url, port: editedPlex.port, icon: editedPlex.icon, accentColor: editedPlex.accentColor, openInNewTab: editedPlex.openInNewTab, availabilityIndicator: editedPlex.availabilityIndicator }, {
+    name: 'Plex', description: 'Edited media server', url: 'http://plex.local:32400/web', port: 32400, icon: 'IconWorld', accentColor: '#E5A00D', openInNewTab: true, availabilityIndicator: false,
+  }, 'Plex edits accept numeric checkbox values and return normalized booleans')
   assert.equal((await request(plexCard.customIconUrl, { auth: true })).status, 404, 'selecting a built-in icon removes the replaced custom PNG')
+  const editLibrary = new FormData()
+  for (const [name, value] of Object.entries({
+    name: 'Library edited', description: 'Updated custom service', url: 'https://library.local/books', port: '',
+    icon: 'IconBooks', accentColor: '#445566', openInNewTab: '0', availabilityIndicator: '1',
+  })) editLibrary.set(name, value)
+  const editedLibraryResponse = await request(`/api/custom-service-cards/${libraryCard.id}`, { auth: true, method: 'PUT', headers: { Origin: local, 'X-XSRF-TOKEN': csrf }, body: editLibrary })
+  assert.equal(editedLibraryResponse.status, 200, await editedLibraryResponse.clone().text())
+  const editedLibrary = (await editedLibraryResponse.json()).card
+  assert.deepEqual({ name: editedLibrary.name, description: editedLibrary.description, url: editedLibrary.url, icon: editedLibrary.icon, accentColor: editedLibrary.accentColor, openInNewTab: editedLibrary.openInNewTab, availabilityIndicator: editedLibrary.availabilityIndicator }, {
+    name: 'Library edited', description: 'Updated custom service', url: 'https://library.local/books', icon: 'IconBooks', accentColor: '#445566', openInNewTab: false, availabilityIndicator: true,
+  }, 'generic edits update editable fields and normalize numeric checkbox values')
+  const restoreCardFixtures = async () => {
+    for (const [id, values] of [
+    [plexCard.id, { name: 'Plex', description: 'Local media server', url: 'http://plex.local:32400/', port: '32400', icon: 'IconWorld', accentColor: '#E5A00D', openInNewTab: 'true', availabilityIndicator: 'true' }],
+      [libraryCard.id, { name: 'Library', description: 'Local library', url: 'https://library.local/', port: '', icon: 'IconBooks', accentColor: '#336699', openInNewTab: 'false', availabilityIndicator: 'false' }],
+    ]) {
+      const restore = new FormData()
+      for (const [name, value] of Object.entries(values)) restore.set(name, value)
+      assert.equal((await request(`/api/custom-service-cards/${id}`, { auth: true, method: 'PUT', headers: { Origin: local, 'X-XSRF-TOKEN': csrf }, body: restore })).status, 200, 'restore the isolated browser workflow fixture')
+    }
+  }
+  try {
+    await restoreCardFixtures()
+    const browserEditVerified = await verifyServiceCardBrowserEdit([
+      { before: { name: 'Plex' }, after: { name: 'Plex browser edit', description: 'Saved from Chrome', url: 'http://plex.local:32400/browser-edit', icon: 'IconDeviceTv', accentColor: '#AABBCC', openInNewTab: false, availabilityIndicator: true } },
+      { before: { name: 'Library' }, after: { name: 'Library browser edit', description: 'Saved from Chrome too', url: 'https://library.local/browser-edit', icon: 'IconBooks', accentColor: '#556677', openInNewTab: true, availabilityIndicator: false } },
+    ])
+    if (process.platform === 'darwin' && existsSync(process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')) assert.equal(browserEditVerified, true, 'the regression test exercised the real Chrome edit form and Save buttons')
+  } finally {
+    await restoreCardFixtures()
+  }
 
   const nativeStatus = await request('/api/ollama/runtime-status', { auth: true })
   assert.equal(nativeStatus.status, 200)

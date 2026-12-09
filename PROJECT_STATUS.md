@@ -46,7 +46,7 @@ ADB started with local listener permission and enumerated zero devices. No servi
 | 4E Performance and Resource Optimization | Deferred. | Preserve as future work. |
 | 4F Document Intelligence and RAG | Deferred. | Preserve as future work; production RAG remains unimplemented. |
 | 4G Final Android AI Verification | Deferred. | Physical force-kill/crash-recovery check remains open. |
-| 5A Custom Local Service Cards and Plex Integration | Complete; macOS tests passed and commit `7f9e0f4` deployed to Android. | Plex server playback is not verified because none was configured. |
+| 5A Custom Local Service Cards and Plex Integration | Complete; edit-save and dynamic Plex LAN address fixes in `6e48352` deployed to Android. macOS and physical browser verification passed. | Plex server playback is not verified because none was configured. |
 | 5B | Not started. | Await future approval. |
 
 [Modernization plan](MODERNIZATION_PLAN.md) · [Dependency audit](DEPENDENCY_AUDIT.md) · [Android compatibility and checks](ANDROID_COMPATIBILITY.md)

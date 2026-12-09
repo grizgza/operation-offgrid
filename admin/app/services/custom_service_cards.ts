@@ -193,8 +193,8 @@ export class CustomServiceCardsService {
       id: card.id, name: card.name, description: card.description, url: card.url,
       port: card.port, icon: card.icon, accentColor: card.accent_color,
       customIconUrl: card.custom_icon_filename ? `/api/custom-service-cards/${card.id}/icon` : null,
-      openInNewTab: card.open_in_new_tab,
-      availabilityIndicator: card.availability_indicator,
+      openInNewTab: Boolean(card.open_in_new_tab),
+      availabilityIndicator: Boolean(card.availability_indicator),
       displayOrder: card.display_order,
     }
   }

@@ -18,7 +18,7 @@ type ServiceCard = {
   displayOrder: number
 }
 
-type Draft = Omit<ServiceCard, 'id' | 'customIconUrl' | 'displayOrder'> & { id?: number; customIconUrl?: string | null; displayOrder?: number; iconFile?: File | null }
+type Draft = Omit<ServiceCard, 'id' | 'customIconUrl' | 'displayOrder'> & { id?: number; customIconUrl?: string | null; displayOrder?: number; iconFile?: File | null; plexTemplate?: boolean }
 
 const ICON_OPTIONS = ['IconWorld', 'IconServer', 'IconBooks', 'IconDeviceTv', 'IconHome', 'IconMap', 'IconDatabase', 'IconCode', 'IconSchool', 'IconChefHat', 'IconSettings', 'IconWand']
 const emptyDraft = (): Draft => ({
@@ -27,10 +27,16 @@ const emptyDraft = (): Draft => ({
 })
 
 function errorMessage(error: unknown) {
-  return axios.isAxiosError(error) ? error.response?.data?.error || 'Could not save service cards.' : 'Could not save service cards.'
+  if (axios.isAxiosError(error)) {
+    const detail = error.response?.data?.error
+    if (typeof detail === 'string' && detail.trim()) return detail
+    if (error.response) return `Could not save service cards (server returned ${error.response.status}). Check the values and try again.`
+    return 'Could not reach N.O.M.A.D. Check the connection and try again.'
+  }
+  return 'Could not save service cards. Check the values and try again.'
 }
 
-export default function ServiceCardsPage({ cards: initialCards }: { cards: ServiceCard[] }) {
+export default function ServiceCardsPage({ cards: initialCards, detectedLanIp }: { cards: ServiceCard[]; detectedLanIp: string | null }) {
   const [cards, setCards] = useState(initialCards)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [saving, setSaving] = useState(false)
@@ -42,16 +48,17 @@ export default function ServiceCardsPage({ cards: initialCards }: { cards: Servi
     setError('')
     setNotice('')
     const plex = template ? cards.find((card) => card.name.toLowerCase() === 'plex') : undefined
-    setDraft(plex ? { ...plex, iconFile: null } : template ? {
+    setDraft(plex ? { ...plex, iconFile: null, plexTemplate: true } : template ? {
       ...emptyDraft(), name: 'Plex', description: 'Open your local Plex Media Server', port: 32400,
-      icon: 'IconDeviceTv', accentColor: '#E5A00D', availabilityIndicator: true,
+      url: detectedLanIp ? `http://${detectedLanIp}:32400/web` : '',
+      icon: 'IconDeviceTv', accentColor: '#E5A00D', availabilityIndicator: true, plexTemplate: true,
     } : emptyDraft())
   }
 
   function edit(card: ServiceCard) {
     setError('')
     setNotice('')
-    setDraft({ ...card, iconFile: null })
+    setDraft({ ...card, iconFile: null, plexTemplate: card.name.toLowerCase() === 'plex' })
   }
 
   async function save(event: FormEvent) {
@@ -149,7 +156,7 @@ export default function ServiceCardsPage({ cards: initialCards }: { cards: Servi
             </label>
           </div>
           <label className="block text-sm">Address
-            <input required type="url" maxLength={2048} value={draft.url} onChange={(event) => update('url', event.target.value)} className="mt-1 w-full rounded border border-border-subtle bg-surface-secondary p-2" placeholder="http://192.168.1.20" />
+            <input required type="url" maxLength={2048} value={draft.url} onChange={(event) => update('url', event.target.value)} className="mt-1 w-full rounded border border-border-subtle bg-surface-secondary p-2" placeholder={draft.plexTemplate ? 'http://the_devices_lan_ip:32400/web' : 'http://192.168.1.20'} />
             <span className="mt-1 block text-xs text-text-secondary">Use an HTTP or HTTPS address, such as a local IP or hostname. Do not include a username, password, or fragment.</span>
           </label>
           <label className="block text-sm">Description

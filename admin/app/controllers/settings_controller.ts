@@ -12,6 +12,8 @@ import { readAccessSettings } from '#services/local_credentials'
 import { isDocker, paths } from '#config/runtime'
 import { NativeInferenceService } from '#services/native_inference_service'
 import { customServiceCards } from '#services/custom_service_cards'
+import { detectedLanIpv4 } from '#services/lan_interface'
+import type CustomServiceCard from '#models/custom_service_card'
 
 @inject()
 export default class SettingsController {
@@ -56,9 +58,10 @@ export default class SettingsController {
   }
 
   async customServiceCards({ inertia }: HttpContext) {
-    const cards = await customServiceCards.list()
+    const [cards, detectedLanIp] = await Promise.all([customServiceCards.list(), detectedLanIpv4()])
     return inertia.render('settings/service-cards', {
-      cards: cards.map((card) => customServiceCards.publicCard(card)),
+      cards: cards.map((card: CustomServiceCard) => customServiceCards.publicCard(card)),
+      detectedLanIp,
     })
   }
 

@@ -3,8 +3,8 @@ import { rm } from 'node:fs/promises'
 import { CustomCardValidationError, customServiceCards, parseCustomCardInput } from '#services/custom_service_cards'
 
 function formBoolean(value: unknown, fallback: boolean) {
-  if (value === true || value === 'true') return true
-  if (value === false || value === 'false') return false
+  if (value === true || value === 'true' || value === 1 || value === '1') return true
+  if (value === false || value === 'false' || value === 0 || value === '0') return false
   if (value === undefined || value === null || value === '') return fallback
   throw new CustomCardValidationError('Opening behavior and availability settings must be true or false.')
 }
