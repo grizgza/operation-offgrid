@@ -2,13 +2,13 @@
 
 **Assessment date:** December 9, 2026  
 **Branch / baseline:** `modernize-termux`, `f6cc4a9`  
-**Status:** Assessment complete. Milestone 5C.2 is not started; EmulatorJS is not installed as a permanent N.O.M.A.D. feature.
+**Status:** Compatibility assessment complete; the required offline playback diagnosis remains unresolved. Milestone 5C.2 is not started; EmulatorJS is not installed as a permanent N.O.M.A.D. feature.
 
 ## Recommendation
 
-Proceed to a separately approved 5C.2 implementation using the official, pinned EmulatorJS v4.2.3 static release, served through N.O.M.A.D.'s existing local file-sharing gateway. Do not run EmulatorJS's optional standalone server and do not add an application server process. Keep its static runtime separate from users' shared ROM library. The trial ran a legally redistributable homebrew NES game in Mac Chrome and Android Chrome over the local network.
+Hold 5C.2 until the offline playback gate passes. If approved after resolution, use the official, pinned EmulatorJS v4.2.3 static release through N.O.M.A.D.'s existing local file-sharing gateway. Do not run EmulatorJS's optional standalone server or add an application server process. Keep its static runtime separate from users' shared ROM library. The trial ran a legally redistributable homebrew NES game in Mac Chrome and Android Chrome over the local network.
 
-There is one release-blocking item for an offline-first implementation: on the Moto, the same game did not render in Android Chrome with both Wi-Fi and mobile data disabled when opened through the device's `127.0.0.1`/`localhost` N.O.M.A.D. URL. It rendered again after connectivity was restored. The health route and `data/loader.js` returned HTTP 200 through USB forwarding after restoration. This assessment cannot distinguish browser-origin/service-worker/cache behavior from an EmulatorJS runtime requirement. Diagnose this with browser console/network evidence and repeat an egress-blocked test before claiming standalone offline operation. No upstream modifications are recommended absent that diagnosis.
+There is one release-blocking item for an offline-first implementation: on the Moto, the same game did not render in Android Chrome with both Wi-Fi and mobile data disabled when opened at `http://127.0.0.1:8080/...`. The title screen rendered again after connectivity was restored. During a repeat radio-off test, USB-forwarded requests to the local health route, page, loader, main JavaScript/CSS, NES core data and ROM all succeeded. The core data (1,054,015 bytes) and ROM (40,976 bytes) returned HTTP 200 with `application/octet-stream`, ruling out an HTML fallback response. The URL was loopback, not the former Wi-Fi address. Static inspection found no service-worker reference in the test page. These checks rule out a missing local page/core/ROM and an incorrect host address, but do not establish why Android Chrome leaves the game canvas blank. Android page JavaScript console and failed-request details were not available through the connected browser tooling; filtered Android logcat did not expose them. Do not claim offline playback or proceed through the 5C.2 gate until those browser diagnostics identify the failure and the radio-off playback succeeds.
 
 ## Upstream package and integrity
 
@@ -71,12 +71,16 @@ Sizes describe the four shipped browser variants for each core, not a single loa
 | Android Chrome over LAN | Pass for page/core startup. Homebrew NES title screen and touch-control overlay displayed after about 12 seconds. Touch input itself was not exercised. |
 | Test content | VOID LANCER v1.0.0, an original MIT-licensed NES homebrew release; official SHA-256 `5eb801aca68131a3d17fa82d8901d46f6098b878d1e00cd1c47d00c001c2405a` verified. It is assessment content, not a commercial ROM. |
 | Static asset localization | Pass for the loaded path: page, loader, core and game were served from the local N.O.M.A.D./Copyparty host; loader returned HTTP 200 over USB forwarding. No CDN was needed for this successful online-LAN run. |
-| Android with Wi-Fi and mobile data disabled | Fail/inconclusive. The local page opened but game area remained blank on both `127.0.0.1` and `localhost`; the game rendered again once radios were restored. A later forwarded health and loader request returned HTTP 200 with connectivity restored. Capture console/network details and repeat with external egress blocked before certifying offline behavior. |
+| Android localhost with Wi-Fi and mobile data disabled | Fail; repeated. The exact `127.0.0.1` page displayed EmulatorJS controls but the game area remained blank. It rendered again after radios were restored. The test therefore rules out using the former Wi-Fi IP as the page URL. |
+| Android localhost asset delivery while radios were off | Pass for direct probes, not for browser execution. Health, index, loader, `emulator.min.js`, CSS, `fceumm-wasm.data`, and the NES ROM returned HTTP 200 via ADB forwarding. Core and ROM response sizes and MIME types matched real binary files. This does not prove that Android Chrome requested or successfully executed every runtime resource. |
+| Android page console and network failure details | Blocked/unavailable. The connected browser console bridge returned its own “Could not establish connection. Receiving end does not exist” extension error; this is not an EmulatorJS page error. Filtered Android logcat showed no page JavaScript errors. No browser-level cause can be concluded from those sources. |
+| Static page/runtime review | The shipped test page uses relative `data/` paths and contains no service-worker registration or CDN script tag. The runtime does make an unawaited request to `https://cdn.emulatorjs.org/stable/data/version.json` on `localhost`/`127.0.0.1`; the local core has a CDN fallback only when its local core-data request fails. The version check can reject offline, but its rejection has not been shown to cause the blank canvas. Treat both as investigation leads, not the diagnosed root cause. |
 | LAN with WAN unavailable | Not tested. The Wi-Fi access point still had internet. |
+| Fresh-context cold-cache offline and external-request blocking | Not tested. |
 | Save states/SRAM, touch response, physical gamepad, audio, landscape, additional systems | Not tested. |
 | External request interception / exhaustive network audit | Not performed. Static review of the active test page showed same-origin runtime paths; upstream source contains optional/configuration and diagnostic links to external hosts. Runtime egress blocking is required for 5C.2 sign-off. |
 
-The offline result is the principal technical gap. Do not mark offline play as passed based only on assets appearing local: Android Chrome's observed failure must be resolved or reproducibly explained.
+The offline result is the principal technical gap. The cause remains undiagnosed; do not label the failed CDN version check as causal without a browser trace. Do not mark offline play as passed based only on local HTTP asset probes: Android Chrome's observed failure must be resolved and radio-off playback must pass. The LAN-without-WAN and cold-cache/external-blocking cases remain outstanding.
 
 ## Resource measurements
 
@@ -107,7 +111,7 @@ No new persistent process was started. Memory and CPU values are point samples, 
 
 Suggested focused sequence (planning only; 5C.2 is not started):
 
-1. Resolve and reproduce Android's radio-off blank-screen result, then block WAN egress and prove every game asset is local.
+1. Capture Android Chrome page console and network failures while reproducing the radio-off blank screen; resolve the actual cause, then verify Android localhost, LAN without WAN, and a fresh cold-cache browser with external requests blocked.
 2. Add a pinned static runtime install/update/remove flow behind Settings → Apps, with archive path validation, hash verification, staged atomic activation and rollback.
 3. Add a dashboard card and ROM library screen using existing card/layout patterns and the shared `ROMs/` root. Support local folder selection/import, metadata-only indexing, filtering and explicit refresh; do not move content.
 4. Add a safe game launch route that selects a supported core, passes local paths, and keeps EmulatorJS isolated from Command Center credentials.
@@ -127,4 +131,4 @@ Estimated effort: **medium** for pinned runtime management and a basic local ROM
 - [Documentation: supported systems](https://emulatorjs.org/docs/systems/)
 - [VOID LANCER v1.0.0, MIT-licensed homebrew test release](https://github.com/Riyoway/void-lancer-nes/releases/tag/v1.0.0)
 
-No production application source, Android runtime profile, credentials, database, or installed content was changed for this assessment. The temporary Android test directory was left in place because its removal would permanently delete test files; its path is `Software/EmulatorJS-5C1-TEMP/` in Copyparty. It can be removed after the user confirms.
+No production application source, Android runtime profile, credentials, database, or installed content was changed for this diagnostic follow-up. Wi-Fi and mobile data were restored to their original enabled state. The temporary Android test directory remains at `Software/EmulatorJS-5C1-TEMP/` so the blocked offline investigation can resume against the same local runtime and ROM. It contains the task's pinned release and MIT homebrew test ROM; remove it after the offline gate is completed and the test directory is re-inspected. The temporary ADB forward is removed during closeout.
