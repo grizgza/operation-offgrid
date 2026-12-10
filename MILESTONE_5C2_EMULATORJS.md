@@ -1,6 +1,6 @@
 # Milestone 5C.2 — Native EmulatorJS Installation and Offline Browser Player
 
-**Status:** macOS implementation and automated verification complete; pending review. Not deployed to Android. Milestone 5C.3 has not started.
+**Status:** Implemented and physically verified on the Moto G Power (2026); user review pending. Milestone 5C.3 has not started.
 
 ## Implementation
 
@@ -15,11 +15,17 @@
 
 A fresh-cache headless Chrome pass with external HTTPS blocked identified the integration's initial offline core-loader failure. The upstream decompressor creates a worker from a local Blob, evaluates part of its bundled JavaScript, and applies inline styles. A CSP that only allowed same-origin scripts and WebAssembly evaluation blocked the core worker. The player-specific CSP now permits the required `blob:` scripts, evaluation and inline styles. It still sets `default-src 'none'` and limits connections, images and media to same-origin, blob or data URLs; the player made no external requests during the local core load. The controls are collapsed before the EmulatorJS start control appears, avoiding overlap.
 
-The cold-cache browser harness loaded the local Genesis core and displayed a running canvas (709 × 355) using the disposable homebrew ROM while external HTTPS requests were blocked. The harness invoked the game-start control programmatically; Chrome correctly kept Web Audio suspended because that did not count as a real user gesture. Therefore the code exposes the required in-player **Start Game** gesture, but physical audio activation must be accepted during Android testing. The disposable test's Genesis canvas was black; this is not claimed as a verified gameplay result. The preceding approved 5C.1 assessment recorded successful Mac Chrome gameplay for Genesis and GBA using the temporary compatibility setup, and Android offline NES gameplay with a fresh URL/cache.
+The implementation-stage cold-cache browser harness loaded the local Genesis core while external HTTPS was blocked. Its scripted start did not count as a real gesture, so Web Audio stayed suspended. On Android, the player fix below was deployed and the in-player **Start Game** control was tapped. EmulatorJS reported an unmuted player at 0.5 volume; the ROM's own title screen also reports sound on. A connected Bluetooth headset was the device's current audio route, so audible output was not independently confirmed by listening.
+
+### Physical player layout fix
+
+The integrated player's initial black/blank screen was caused by its layout, not missing network access, ROM data, WASM, or a bad SNES core. The game container used `overflow:hidden`, placing EmulatorJS's Start Game control partly beyond the clipped area; the message overlay also intercepted clicks. The `135f114` fix lets the player overflow and pins the status message above the page with `pointer-events:none`. After loading, the real Start Game control is visible and receives the user's gesture. This resolved the integrated SNES black screen and let the tested Genesis game proceed when its virtual **Start** button was pressed.
 
 ## SNES finding
 
-The prior `GothicVania-1.0.0.sfc` test remained black. EmulatorJS v4.2.3's official `data/cores/cores.json` and source map expose only `snes9x` for SNES. No alternate officially supported SNES core is included in the pinned release. Do not claim SNES support as verified; the black screen remains open for a different redistributable ROM/core diagnostic in a later acceptance pass.
+The prior SNES black screen was the same clipped Start Game control. With the player layout fixed, the redistributable `GothicVania-1.0.0.sfc` title and in-game scene rendered on the official `snes9x` core in Android Chrome, including offline. EmulatorJS v4.2.3 exposes only `snes9x` for SNES; no alternate core or version change was needed.
+
+Genesis was also exercised with the legal `Tank-Battle-build-26.bin` fixture. Android Chrome rendered its title/menu and advanced into the game after the virtual **Start** and **A** controls were tapped. The black frame observed during an earlier start attempt was caused by tapping the ROM's menu area instead of the emulator's virtual **Start** control. Mac Chrome over LAN loaded the shared ROM and rendered the Genesis title/menu; interactive gameplay was not separately accepted on Mac.
 
 ## Security and compatibility
 
@@ -41,12 +47,21 @@ The prior `GothicVania-1.0.0.sfc` test remained black. EmulatorJS v4.2.3's offic
 | Typecheck and production build | Pass. Vite reports the existing large maps chunk warning. |
 | Unit suite | Pass: 17/17. |
 | Production integration suite | Pass: 14/14. |
-| Physical Android deployment/audio gesture | Not performed in 5C.2; explicitly deferred until after macOS review. |
-| SNES gameplay | Unresolved; prior test screen stayed black, no second official SNES core exists in v4.2.3. |
+| Physical Android install and persistence | Pass. Official 4.2.3 archive installed through Settings → Apps; SHA-256 `07d451bc06fa3ad04ab30d9b94eb63ac34ad0babee52d60357b002bde8f3850b` verified by installer. Version/hash remained present after the normal application lifecycle restart during deployment. Retro Gaming appeared with the Copyparty `~/nomad-shared/ROMs` library. |
+| Android offline gameplay | Pass on localhost with Wi-Fi and mobile data radios disabled: NES (VOID LANCER; title and active scene), SNES (GothicVania; title and in-game scene), Genesis (Tank Battle; title and arena), GBA (Pocket Conquerors; title), and GB (Pocket Conquerors DMG; title/menu). The separate GBC build displayed its title screen. EmulatorJS reported `navigator.onLine=false`; the inspected page recorded no external or failed resources. All core packs and WASM loaded from the local installation. |
+| Android controls and audio gesture | Pass for controls: the genuine Start Game tap started each loaded core, and touch controls advanced NES, SNES, Genesis and GB screens. EJS displayed the Genesis test's `Sound [ON]` indicator; the player remained unmuted at volume 0.5 after Start Game. Audible output was not independently listened to because Android routed audio to the already-paired Bluetooth headset. |
+| Mac Chrome over LAN | Pass for the local ROM listing, selection, core loading and Genesis title/menu rendering via `192.168.50.54:8080`. External runtime requests were absent from the inspected Android page; the player CSP restricts network connections to same-origin/blob/data. Mac interactive gameplay and an independently configured browser-level egress block were not separately verified. |
+| Health, ROM boundary and process checks | Pass. LAN `/api/health` returned 200; USB-forwarded ROM API returned 200 for the listing/known ROM and 404 for encoded and unencoded traversal attempts. ROM responses advertise byte ranges. One web server, Redis, Copyparty and worker were present; no EmulatorJS server/process was added. |
+| SQLite and runtime preservation | Pass. Read-only `PRAGMA integrity_check` on the existing `nomad-m2b/data/nomad.db` returned `ok`; 13 application tables were present. Existing `NOMAD_HOME`, env path, credentials, shared storage and installed content were not reset. |
+| Android checks outside this scope | Existing broad Kiwix, maps, CyberChef, Copyparty and AI regression checks and the separate browser-restart regression were intentionally skipped per request; defer to final service verification in Milestone 5J. |
+| Production build and typecheck on Android | Pass during lightweight deployment using the existing dependency tree. The targeted EmulatorJS unit test passed 2/2; the full Android regression suites were not run. |
+| SNES and Genesis black screens | Resolved for the tested ROMs by `135f114` player layout/input fix; no unofficial core or EmulatorJS version change. |
 
 ## Deferred acceptance
 
-- Deploy to Android only after review. Verify physical browser gesture/audio, ROM selection and gameplay with Wi-Fi/mobile radios off; verify ordinary LAN HTTP and true WAN-isolated LAN for 5C.5 without disrupting the primary router.
+- True WAN-isolated LAN gameplay remains a mandatory 5C.5 acceptance gate. The Mac LAN test used the ordinary Wi-Fi LAN and did not disconnect/block WAN service at the router.
+- Audible output should be accepted by listening on a known output device; this deployment verified the genuine gesture, unmuted state, volume setting, and ROM sound indicator only.
+- Broader service regression checks (Kiwix, maps, CyberChef, Copyparty, native AI) and separate browser-restart regression are deferred to final service verification in Milestone 5J as requested.
 - Do not start Milestone 5C.3 until this report is reviewed. Polished library/artwork, expanded saves, controller enhancements and broader console coverage remain deferred.
 
 ## References
