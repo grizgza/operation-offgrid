@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 import Database from 'better-sqlite3'
 import { paths } from '#config/runtime'
 import { nativeCopyparty } from '#services/native_copyparty_service'
+import { storageLocations } from '#services/storage_locations'
 import { doResumableDownload } from '../utils/downloads.js'
 
 const execFile = promisify(execFileCallback)
@@ -32,7 +33,7 @@ export const emulatorJSCores = {
 } as const
 
 type Installation = { version: string; directory: string; archiveSha256: string }
-type Rom = { path: string; name: string; size: number; core: string; extension: string }
+type Rom = { path: string; name: string; size: number; core: string; extension: string; locationId: string; locationLabel: string }
 
 export class EmulatorJSError extends Error {}
 
@@ -86,13 +87,14 @@ export class NativeEmulatorJS {
   async info() {
     const install = this.installation()
     const fileSharing = await nativeCopyparty.status()
+    const romDirectories = await storageLocations.directories('roms')
     return {
       version: install?.version ?? null,
       availableVersion: this.release.version,
       sha256: this.release.sha256,
       releaseUrl: this.release.url,
       openUrl: install ? '/retro-gaming' : null,
-      storagePath: join(fileSharing.storagePath, 'ROMs'),
+      storagePath: romDirectories.map((directory) => directory.path).join(', '),
       fileSharingInstalled: fileSharing.installed,
       fileSharingStatus: fileSharing.status,
       operation: this.operation,
@@ -258,42 +260,38 @@ export class NativeEmulatorJS {
     } catch (error) { if (['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) return null; throw error }
   }
 
-  private async romRoot() {
-    const fileSharing = await nativeCopyparty.status()
-    const shared = await nativeCopyparty.validateStoragePath(fileSharing.storagePath).catch(() => null)
-    if (!shared) return null
-    const root = join(shared, 'ROMs')
-    const canonical = await realpath(root).catch(() => null)
-    return canonical && inside(shared, canonical) ? canonical : null
-  }
-
   async roms(): Promise<Rom[]> {
-    const root = await this.romRoot()
-    if (!root) return []
+    const roots = await storageLocations.directories('roms')
     const result: Rom[] = []
-    const walk = async (folder: string, rel: string): Promise<void> => {
+    const walk = async (folder: string, rel: string, source: typeof roots[number]): Promise<void> => {
       for (const entry of await readdir(folder, { withFileTypes: true })) {
         if (result.length >= 500) return
         const path = join(folder, entry.name)
         const metadata = await lstat(path)
         if (metadata.isSymbolicLink()) continue
         if (metadata.isDirectory()) {
-          await walk(path, rel ? `${rel}/${entry.name}` : entry.name)
+          await walk(path, rel ? `${rel}/${entry.name}` : entry.name, source)
         } else if (metadata.isFile()) {
           const core = coreForExtension(extname(entry.name))
-          if (core && metadata.size > 0) result.push({ path: rel ? `${rel}/${entry.name}` : entry.name, name: entry.name, size: metadata.size, core, extension: extname(entry.name).slice(1).toUpperCase() })
+          if (core && metadata.size > 0) result.push({ path: rel ? `${rel}/${entry.name}` : entry.name, name: entry.name, size: metadata.size, core, extension: extname(entry.name).slice(1).toUpperCase(), locationId: source.locationId, locationLabel: source.label })
         }
       }
     }
-    await walk(root, '')
-    return result.sort((a, b) => a.path.localeCompare(b.path))
+    for (const source of roots) {
+      const root = await realpath(source.path).catch(() => null)
+      if (!root) continue
+      await walk(root, '', source).catch(() => undefined)
+    }
+    return result.sort((a, b) => a.path.localeCompare(b.path) || a.locationId.localeCompare(b.locationId))
   }
 
-  async romFile(relativePath: string) {
+  async romFile(relativePath: string, locationId = 'internal-shared') {
     if (!relativePath || relativePath.includes('\0') || relativePath.includes('\\') || isAbsolute(relativePath)) return null
     const parts = relativePath.split('/')
     if (parts.some((part) => !segmentPattern.test(part) || part === '.' || part === '..')) return null
-    const root = await this.romRoot()
+    const source = (await storageLocations.directories('roms')).find((directory) => directory.locationId === locationId)
+    if (!source) return null
+    const root = await realpath(source.path).catch(() => null)
     if (!root) return null
     const file = join(root, ...parts)
     try {

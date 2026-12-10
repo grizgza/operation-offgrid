@@ -104,8 +104,9 @@ export default class NativeEmulatorJSController {
   async rom({ request, response }: HttpContext) {
     if (isDocker) return response.notFound()
     const path = request.qs().path
+    const locationId = request.qs().locationId
     if (typeof path !== 'string') return response.notFound()
-    const rom = await nativeEmulatorJS.romFile(path)
+    const rom = await nativeEmulatorJS.romFile(path, typeof locationId === 'string' ? locationId : undefined)
     if (!rom) return response.notFound()
     const range = request.header('range')
     let start = 0
@@ -137,10 +138,11 @@ export default class NativeEmulatorJSController {
     if (isDocker || !nativeEmulatorJS.installation()) return response.notFound()
     const path = request.qs().rom
     const requestedCore = request.qs().core
+    const locationId = request.qs().locationId
     if (typeof path !== 'string' || typeof requestedCore !== 'string' || !Object.hasOwn(emulatorJSCores, requestedCore)) return response.badRequest({ error: 'Choose a valid game and emulator core.' })
-    const rom = await nativeEmulatorJS.romFile(path)
+    const rom = await nativeEmulatorJS.romFile(path, typeof locationId === 'string' ? locationId : undefined)
     if (!rom) return response.notFound({ error: 'That ROM is unavailable in the shared ROM folder.' })
-    const boot = new URLSearchParams({ rom: path, core: requestedCore, launch: randomUUID() })
+    const boot = new URLSearchParams({ rom: path, core: requestedCore, locationId: typeof locationId === 'string' ? locationId : 'internal-shared', launch: randomUUID() })
     response.header('Cache-Control', 'private, no-store, max-age=0')
     response.header('Referrer-Policy', 'no-referrer')
     return response.redirect(`/retro-gaming?${boot.toString()}`)

@@ -14,6 +14,8 @@ import { NativeInferenceService } from '#services/native_inference_service'
 import { customServiceCards } from '#services/custom_service_cards'
 import { detectedLanIpv4 } from '#services/lan_interface'
 import type CustomServiceCard from '#models/custom_service_card'
+import { storageLocations } from '#services/storage_locations'
+import { nativeCopyparty } from '#services/native_copyparty_service'
 
 @inject()
 export default class SettingsController {
@@ -47,6 +49,21 @@ export default class SettingsController {
         services,
       },
     })
+  }
+
+  async storage({ inertia }: HttpContext) {
+    return inertia.render('settings/storage', await storageLocations.snapshot())
+  }
+
+  async updateStorage({ request, response }: HttpContext) {
+    try {
+      const state = await storageLocations.setAssignments(request.input('assignments'))
+      const status = await nativeCopyparty.status()
+      if (status.enabled && status.installed) await nativeCopyparty.restart()
+      return { ...state, fileSharingRestarted: status.enabled && status.installed }
+    } catch (cause) {
+      return response.badRequest({ error: cause instanceof Error ? cause.message : 'Storage configuration could not be saved.' })
+    }
   }
 
   async legal({ inertia }: HttpContext) {

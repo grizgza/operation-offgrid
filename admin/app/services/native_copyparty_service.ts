@@ -7,6 +7,7 @@ import { createServer } from 'node:net'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { applicationRoot, isDocker, paths } from '#config/runtime'
+import { storageLocations, STORAGE_CATEGORIES } from '#services/storage_locations'
 
 export const COPYPARTY_VERSION = '1.20.29'
 export const COPYPARTY_SHA256 = '2adc153759cd50f83e0a5ffb4d027122271aa2a52bc0e930a339821fd1cd17d2'
@@ -271,6 +272,24 @@ export class NativeCopypartyService {
     await lockHandle.writeFile(String(process.pid)); await lockHandle.close()
 
     const args = [this.executable, '-i', '127.0.0.1', '-p', String(this.port), '--rp-loc=/file-manager', '--xvol', '-v', `${storagePath}::rwmd`]
+    const internalRoot = await realpath(storagePath)
+    if (this.root === paths.root) {
+      const storage = await storageLocations.snapshot()
+      for (const category of STORAGE_CATEGORIES) {
+        for (const directory of storage.directories.filter((item) => item.category === category && item.state === 'available')) {
+          if (inside(internalRoot, resolve(directory.path))) continue
+          const location = storage.locations.find((item) => item.id === directory.locationId && item.state === 'available')
+          if (!location) continue
+          try {
+            const [root, canonical] = await Promise.all([realpath(location.path), realpath(directory.path)])
+            if (!inside(root, canonical)) continue
+            args.push('-v', `${canonical}:/External/${category}:${directory.readOnly ? 'r' : 'rwmd'}`)
+          } catch {
+            // An ejected volume is omitted; writes never fall back to internal storage.
+          }
+        }
+      }
+    }
     const child = this.spawnProcess(this.python, args, {
       cwd: this.stateRoot,
       env: { ...process.env, PRTY_XD: join(this.stateRoot, 'tmp') },

@@ -30,7 +30,7 @@
   }
 
   function selectedRom() {
-    return roms.find((rom) => rom.path === romSelect.value)
+    return roms.find((rom) => `${rom.locationId}:${rom.path}` === romSelect.value)
   }
 
   function updateSelection() {
@@ -51,8 +51,8 @@
       window.EJS_INSTALLATION = data.installation || null
       const options = roms.map((rom) => {
         const option = document.createElement('option')
-        option.value = rom.path
-        option.textContent = `${rom.path} (${rom.extension}, ${(rom.size / (1024 * 1024)).toFixed(1)} MiB)`
+        option.value = `${rom.locationId}:${rom.path}`
+        option.textContent = `${rom.path} — ${rom.locationLabel} (${rom.extension}, ${(rom.size / (1024 * 1024)).toFixed(1)} MiB)`
         return option
       })
       romSelect.replaceChildren(...options)
@@ -66,8 +66,8 @@
         return
       }
       const initial = new URLSearchParams(location.search)
-      const selected = roms.find((rom) => rom.path === initial.get('rom'))
-      if (selected) romSelect.value = selected.path
+      const selected = roms.find((rom) => rom.path === initial.get('rom') && rom.locationId === (initial.get('locationId') || 'internal-shared'))
+      if (selected) romSelect.value = `${selected.locationId}:${selected.path}`
       updateSelection()
       const selectedCore = initial.get('core')
       if (selectedCore && Object.hasOwn(systems, selectedCore)) coreSelect.value = selectedCore
@@ -97,7 +97,7 @@
 
     window.EJS_player = '#game'
     window.EJS_core = core
-    window.EJS_gameUrl = `/api/emulatorjs/rom?path=${path}`
+    window.EJS_gameUrl = `/api/emulatorjs/rom?path=${path}&locationId=${encodeURIComponent(rom.locationId)}`
     window.EJS_gameName = rom.name
     window.EJS_pathtodata = `/emulatorjs/${install}/data/`
     window.EJS_startOnLoaded = false

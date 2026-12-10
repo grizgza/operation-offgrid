@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import SettingsLayout from '~/layouts/SettingsLayout'
 import StyledButton from '~/components/StyledButton'
 
-type Rom = { path: string; name: string; size: number; core: string; extension: string }
+type Rom = { path: string; name: string; size: number; core: string; extension: string; locationId: string; locationLabel: string }
 type EmulatorJSInfo = {
   version: string | null
   availableVersion: string
@@ -106,9 +106,9 @@ export default function EmulatorJSSettings({ emulatorJS, roms: initialRoms }: { 
           {!roms.length && <p>No supported ROMs found. Add user-supplied ROM files to the shared ROMs folder.</p>}
           {roms.length > 0 && <ul className="space-y-2">
             {roms.map((rom) => {
-              const query = new URLSearchParams({ rom: rom.path, core: rom.core })
-              return <li key={rom.path} className="flex flex-wrap items-center justify-between gap-2 rounded border border-gray-500/30 p-3">
-                <span><strong>{rom.path}</strong><br /><small>{rom.extension} · {rom.core} · {(rom.size / (1024 * 1024)).toFixed(1)} MiB</small></span>
+              const query = new URLSearchParams({ rom: rom.path, core: rom.core, locationId: rom.locationId })
+              return <li key={`${rom.locationId}:${rom.path}`} className="flex flex-wrap items-center justify-between gap-2 rounded border border-gray-500/30 p-3">
+                <span><strong>{rom.path}</strong><br /><small>{rom.locationLabel} · {rom.extension} · {rom.core} · {(rom.size / (1024 * 1024)).toFixed(1)} MiB</small></span>
                 {info.version && <a href={`/retro-gaming/launch?${query.toString()}`} target="_blank" rel="noopener noreferrer" className="underline">Launch</a>}
               </li>
             })}
