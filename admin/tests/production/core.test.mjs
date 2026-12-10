@@ -21,21 +21,24 @@ const fakeRuntimeBin = join(root, 'fake-runtime-bin')
 const password = 'test administrator password'
 const owned = new Set()
 
-async function freePort() {
+async function freePort(exclude = []) {
   const server = createServer()
   await new Promise((resolve, reject) => server.listen(0, '127.0.0.1', resolve).once('error', reject))
   const { port } = server.address()
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
+  if (exclude.includes(port)) return freePort(exclude)
   return port
 }
 
 const webPort = await freePort()
-const redisPort = await freePort()
+const redisPort = await freePort([webPort])
+const copypartyPort = await freePort([webPort, redisPort])
 const local = `http://127.0.0.1:${webPort}`
 const env = {
   ...process.env, NODE_ENV: 'production', HOST: '', PORT: String(webPort),
   PATH: `${fakeRuntimeBin}:${process.env.PATH || ''}`,
   REDIS_PORT: String(redisPort), REDIS_HOST: '127.0.0.1',
+  NOMAD_COPYPARTY_PORT: String(copypartyPort),
   NOMAD_HOME: root, NOMAD_STORAGE_PATH: join(root, 'data'), NOMAD_CONFIG_PATH: join(root, 'config'),
   NOMAD_SHARED_FILES_PATH: sharedPath,
   NOMAD_LOG_PATH: join(root, 'logs'), DB_FILENAME: dbPath,
@@ -499,7 +502,7 @@ server.listen(port, host)
   const fileSharingInfo = await (await request('/api/file-sharing', { auth: true })).json()
   assert.equal(fileSharingInfo.version, '1.20.29')
   assert.equal(fileSharingInfo.status, 'running')
-  assert.equal(fileSharingInfo.port, 39241)
+  assert.equal(fileSharingInfo.port, copypartyPort)
   const fileSharingPage = await request('/settings/file-sharing', { auth: true })
   assert.equal(fileSharingPage.status, 200)
   assert.match(await fileSharingPage.text(), /1\.20\.29/)
@@ -1323,7 +1326,13 @@ test('access settings persist password rotation, confirmed LAN access and passwo
     .find((address) => address?.family === 'IPv4' && !address.internal)?.address
   const lanApi = lanAddress && `http://${lanAddress}:${webPort}/api/system/services`
   const lanCyberChef = lanAddress && `http://${lanAddress}:${webPort}/settings/cyberchef`
-  if (lanApi) assert.equal((await fetch(lanApi, { signal: AbortSignal.timeout(3000) })).status, 401)
+  if (lanApi) {
+    assert.equal((await fetch(lanApi, { signal: AbortSignal.timeout(3000) })).status, 401)
+    const authenticatedCookie = Array.from(cookies, ([name, value]) => `${name}=${value}`).join('; ')
+    assert.equal((await fetch(lanApi, {
+      headers: { Cookie: authenticatedCookie }, signal: AbortSignal.timeout(3000),
+    })).status, 200, 'valid administrator session can access the API through the LAN listener')
+  }
   if (lanCyberChef) {
     const page = await fetch(lanCyberChef, { redirect: 'manual', signal: AbortSignal.timeout(3000) })
     assert.equal(page.status, 302)

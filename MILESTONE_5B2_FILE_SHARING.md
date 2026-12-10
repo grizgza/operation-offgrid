@@ -1,6 +1,6 @@
 # Milestone 5B.2 — Native Copyparty File Sharing Integration
 
-**Status:** Implemented and macOS-verified; deployed to Android with partial physical verification. The up2k handshake regression is fixed and protocol-verified on the phone; browser-picker acceptance and other physical checks remain open.
+**Status:** Complete on macOS and physical Android. The user accepted browser upload/download/delete behavior; the up2k regression and isolated Android production suite passed. Removable-SD access and advanced media playback/transcoding are deferred.
 **Base:** `modernize-termux` at `ad0b09e`; implementation `23080bd`; LAN-policy correction `23000c1`; upload fix `6406b37`
 **Selected service:** Copyparty v1.20.29 portable Python SFX
 
@@ -50,7 +50,7 @@ The selected artifact is the official release SFX, which uses the existing Pytho
 
 Copyparty is MIT licensed. The license and copyright notice are included at `admin/resources/native/copyparty/LICENSE` and retained with the SFX. No optional media dependencies were enabled, so their licensing and supply chain are not included.
 
-## Physical Android verification (December 9, 2026; partial)
+## Initial physical Android verification (December 9, 2026; before final closeout)
 
 Commit `23080bd` and the access-policy correction `23000c1` were deployed to the Moto G Power (2026) through the established lightweight Termux workflow. Dependency manifests and lockfiles matched, so the existing Termux dependencies and Python runtime were reused without package upgrades. The existing runtime profile, `NOMAD_HOME`, `NOMAD_ENV_FILE`, database, credentials, maps, Kiwix archives and base assets were preserved. Copyparty v1.20.29 remains installed, enabled and operational at the configured shared root; no FFmpeg or transcoding dependency was installed. Device Wi-Fi and mobile data were restored after offline checks, and the authorized final policy remains LAN enabled with authentication disabled.
 
@@ -58,23 +58,23 @@ Commit `23080bd` and the access-policy correction `23000c1` were deployed to the
 | --- | --- |
 | Deployment and health | Android production build and typecheck passed; `npm test` passed 16/16. Health returned HTTP 200. Copyparty status reported installed, v1.20.29, running and enabled at startup, storage `$HOME/nomad-shared`, gateway `/file-manager/`. |
 | Android integration UI | Mac Chrome over the phone's LAN showed the File Sharing dashboard card, Settings → Apps entry, and File Sharing management page with version, running/enabled status, storage root and passwordless-LAN warning. |
-| Gateway and LAN policy | Mac Chrome reached the browser file manager over the N.O.M.A.D. LAN gateway under the explicitly authorized passwordless-LAN setting. Direct access to Copyparty's port 39241 from the Mac was refused; only the gateway was reachable. Authenticated-LAN behavior and remote refusal after disabling LAN were not exercised on the device. |
-| Browser file management | In Mac Chrome, created a disposable folder under Photos, renamed it, then moved it to Downloads; Copyparty returned success for rename and move. The final irreversible delete confirmation was canceled, and the exact disposable folder was removed through the Termux cleanup workflow. Browser-based delete itself was not verified. |
+| Gateway and LAN policy | Mac Chrome reached the browser file manager through the Command Center LAN gateway. Direct access to Copyparty's port 39241 from the Mac was refused. Final closeout below adds authenticated fixture-LAN coverage and a live LAN-disable/refusal/restore check. |
+| Browser file management | The initial automated session created, renamed and moved a disposable folder. The user later completed browser acceptance for small and large uploads, visible progress, download/usability and deletion; see final closeout. |
 | Large streamed download | A 32 MiB synthetic file was fetched from the phone through the LAN gateway with HTTP 200. The downloaded SHA-256 matched the phone source (`dee6c1cd7addbbec153132313a33e4efe32df2ca112222a0555ea038dbfd0aef`). A 1 MiB range request returned HTTP 206 and the expected length. With Wi-Fi and mobile data disabled, the same full transfer through the USB-forwarded gateway returned HTTP 200 and the same hash. This verifies gateway streaming by CLI, not browser download controls. |
-| Upload and resumability | Browser file selection and visual progress/cancel controls remain unverified because Chrome automation could not open the native file picker. After `6406b37`, actual Copyparty up2k handshake/chunk/final-handshake transactions and interrupted-upload resume were verified on the phone through the LAN gateway; see the incident record below. |
+| Upload and resumability | The user accepted small and large browser uploads, progress, file download/usability and deletion. The actual up2k protocol and interrupted/resumed transfer also passed through the phone's gateway, including while Wi-Fi and mobile data were disabled; see the incident record below. |
 | Transfer memory sample | During repeated 32 MiB streamed downloads, short ADB samples showed Node RSS from about 150,856 to 182,744 KiB (baseline about 154,848 KiB), Copyparty RSS about 61,200 KiB, and `MemAvailable` low sample about 2,750,580 KiB. This is a brief concurrent sample, not an isolated peak or a browser-upload measurement. |
-| Offline behavior | With Wi-Fi and mobile data disabled, the 32 MiB gateway download completed through USB forwarding and matched the expected SHA-256. Radios were restored immediately afterward. Offline Android Chrome browsing itself was not verified. |
-| Storage and isolation | The configured private Termux shared root was reported correctly. Physical removable-SD selection, Android shared-storage grant behavior, symlink escape attempts, and negative access to internal databases/credentials were not repeated on this deployment; the prior compatibility assessment and macOS regression suite cover disposable symlink isolation. |
-| SQLite and processes | A read-only `PRAGMA integrity_check` returned `ok`. Process inspection showed one Copyparty Python process, one Command Center Node process, and the expected existing managed services; no duplicate Copyparty listener was observed. A full orphan audit across every managed process was not completed. |
-| Physical production suite | `npm run test:production` ran 13 tests: 7 passed and 6 failed on this live Termux profile. Failures were unsupported-host Save & Restart expected 503 but received 200; CyberChef auth expected 302 but received 200; map auth expected 302 but received 206; map style fixture expected 200 but received 404; an intentionally fake llama model caused the real runtime fixture to return 503; and a Redis port collision on 39931 followed an earlier failed assertion. These environment/fixture mismatches are not counted as passing. The complete macOS suite passed: build, typecheck, 16/16 unit tests and 13/13 production tests. |
+| Offline behavior | The initial 32 MiB download and final actual up2k upload/download/resume transactions completed through USB-forwarded localhost while Wi-Fi and mobile data were disabled. Both radios were restored afterward. |
+| Storage and isolation | The live shared root remained `$HOME/nomad-shared`; the running Copyparty arguments specify only that volume and `--xvol`. The final physical symlink test returned HTTP 401 without exposing its outside sentinel and removed its test files. Removable-SD selection was deferred. No internal N.O.M.A.D. files were exposed. |
+| SQLite and processes | The final read-only `PRAGMA integrity_check` returned `ok` (14 tables). Process inspection found one Copyparty, one Command Center server, Redis and worker, with no duplicate or orphan inference/restart process. Runtime profile and installed user content remained present. |
+| Physical production suite | The initial 7/13 run inherited the live Termux profile and collided with its installed Copyparty listener. After isolating environment variables and temporary data, the complete Android suite passed 13/13. The fixture now chooses distinct dynamic web, Redis and Copyparty ports and checks a valid session over the test LAN listener; no assertions were removed. Mac build/typecheck, 16 unit tests and 13 production tests passed. |
 
-The following requested physical checks remain open: browser-selected upload UI, visual progress and UI cancellation; browser-initiated restart persistence; physical Copyparty stop/start/restart controls; media playback; removable SD-card selection; authenticated LAN access and LAN-disabled remote refusal; physical traversal/internal-file negative tests; fresh live Kiwix, both map schemas, CyberChef and AI behavior; and full orphan-process verification. Resumable up2k behavior was exercised at the protocol level on the device. No claim is made that the entire Android production suite or all device checks passed.
+The earlier partial-verification table above is retained as a deployment-time snapshot. Final status and evidence are in the closeout section below. Removable-SD access and advanced media playback/transcoding are deferred and were not required for this milestone.
 
 ### Chrome upload limitation
 
-The browser file chooser could not be reached through the available Chrome automation. No browser-extension permission was changed. Manual acceptance is still needed: select a small disposable file in the Copyparty upload picker through the N.O.M.A.D. gateway and confirm that it completes without the repeated handshake error. The actual up2k protocol and resumability were independently verified as recorded below.
+The browser file chooser was unavailable to automation. The user completed and accepted the small/large browser upload, progress, download/usability and deletion checks manually. No browser-extension permissions were changed.
 
-Android `npm run test:production` output was captured at `/private/tmp/nomad-5b2-android-tests.log` during the verification session. The detailed physical result above supersedes the earlier “not deployed” status; this milestone remains partially verified rather than complete for physical acceptance.
+The final Android `npm run test:production` log was captured at `/private/tmp/nomad-5b2-android-isolated-tests.log`.
 
 
 ## Copyparty up2k upload handshake regression (December 9, 2026)
@@ -103,4 +103,26 @@ Commit `6406b37` configures the Adonis raw-body parser with `types: []`. N.O.M.A
 | Android postflight | Foreground Termux reported managed Redis/web/worker healthy, `/api/health` HTTP 200, and Copyparty loopback HTTP 200 at `127.0.0.1:39241`. Process arguments explicitly bind Copyparty to `127.0.0.1`; task-created upload/staging files and ADB forwards were removed. Runtime profile, database, credentials and other shared files were preserved. |
 | Offline/browser limits | Physical protocol transactions used the phone's LAN gateway with no external runtime asset or service dependency. Wi-Fi/mobile data were not toggled because existing device settings were to be preserved; radio-off upload is not claimed. Chrome's native file chooser was unavailable, so user-selected browser upload, visual progress and UI cancellation still need manual acceptance. |
 
-The root cause, fix and verification boundary are summarized in the [Android verification report](ANDROID_VERIFICATION_REPORT.md#copyparty-up2k-upload-handshake-fix-december-9-2026). The integration remains partial overall; Milestone 5C has not started.
+The root cause, fix and verification boundary are summarized in the [Android verification report](ANDROID_VERIFICATION_REPORT.md#copyparty-up2k-upload-handshake-fix-december-9-2026). The initial results above are superseded by the final closeout below. Milestone 5C has not started.
+
+## Final physical closeout (December 9, 2026)
+
+### User browser acceptance
+
+The user completed the outstanding acceptance in Mac Chrome over LAN: small upload, large upload, progress display, download and file usability, and deletion all passed. These already accepted cases were not repeated. The separate actual up2k protocol test covered interruption and resume.
+
+### Lifecycle, policy and offline behavior
+
+Mac Chrome showed Copyparty 1.20.29 running and enabled at startup. Stop, Start and Restart controls each completed and restored the expected service state. A browser-initiated N.O.M.A.D. restart reconnected automatically; Copyparty remained installed, enabled and pointed at `/data/data/com.termux/files/home/nomad-shared` afterward.
+
+Save & Restart with LAN disabled displayed the browser-disconnect warning and `http://127.0.0.1:8080` recovery address. After restart, the Mac connection to `192.168.50.54:8080` was refused. We used the existing USB ADB forward to restore LAN and explicitly confirm passwordless access, leaving the final app policy as LAN enabled/authentication disabled. Mac Chrome then connected to the restored service, and the Access page reported the actual listener as `0.0.0.0:8080`. Wi-Fi and mobile data were restored.
+
+With both radios disabled, small and 5,243,023-byte large Copyparty up2k uploads/downloads succeeded through the USB-forwarded N.O.M.A.D. gateway. The large upload was interrupted and resumed; the resume handshake requested only missing chunks. All handshakes/chunks/finalization returned HTTP 200, and downloaded bytes matched the expected SHA-256 values recorded in the upload incident above. Wi-Fi and mobile data were re-enabled immediately afterward.
+
+The isolated Android production suite now allocates distinct dynamic web, Redis and Copyparty ports, clears Termux runtime variables, uses a fresh temporary directory and runs serially. All 13 production tests passed with the full existing coverage, including a valid disposable session over the test listener's LAN interface. The earlier six failures were caused by running the test against live Termux paths/runtime and colliding with the already installed Copyparty port; no coverage assertions were weakened. The macOS production suite also passed 13/13; unit tests passed 16/16; build and typecheck passed.
+
+### Regression, integrity and preservation
+
+Fresh Mac Chrome checks confirmed Kiwix running with the existing Wikipedia mini ZIM; `current-florence.pmtiles` classified as Protomaps v4 rendered Florence roads, buildings, water, parks and labels; `firenze copy.pmtiles` classified as legacy rendered; local CyberChef 11.7.0 loaded; and the existing native chat interface returned `OK` using the installed Qwen2.5 0.5B model. Model settings remained Qwen2.5-1.5B default, Nomic embedding model, context 512 and two threads. SQLite `PRAGMA integrity_check` returned `ok` across 14 tables. Profile, database, credentials, Kiwix and map/model content remained in place. One Copyparty process was bound to `127.0.0.1:39241` with `--xvol` and only the configured shared directory; the expected one web, Redis and worker process remained, with no orphan inference or restart helper.
+
+The final physical symlink check returned HTTP 401 without exposing its outside sentinel; the script removed both the test symlink and sentinel. The live service starts with `--xvol` and its single explicit shared volume. No internal N.O.M.A.D. files were used as test targets or exposed. The installed runtime settings were left unchanged. Removable-SD access and advanced media playback/transcoding are deferred; no FFmpeg/ffprobe was installed. Milestone 5B.2 is complete, and Milestone 5C has not started.
