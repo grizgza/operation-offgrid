@@ -105,6 +105,53 @@
       if (updated) showDetails(updated)
     }))
     panel.append(close, title, info, actions)
+    const manual = document.createElement('section')
+    manual.className = 'manual-artwork'
+    const choose = button('Choose artwork manually', async () => {
+      choose.disabled = true
+      manualStatus.textContent = 'Looking up this console’s box art…'
+      try {
+        const response = await fetch(`/api/emulatorjs/artwork/candidates/${encodeURIComponent(game.id)}`, { credentials: 'same-origin', cache: 'no-store' })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+        options.replaceChildren(...data.candidates.map((candidate) => {
+          const option = new Option(`${candidate.file} · ${candidate.region}${candidate.revision}${candidate.regionMismatch ? ' · different region' : ''} · ${candidate.strategy}`, candidate.file)
+          return option
+        }))
+        options.hidden = data.candidates.length === 0
+        apply.hidden = data.candidates.length === 0
+        manualStatus.textContent = data.candidates.length
+          ? `${data.candidates.length} same-console candidates. Check the filename and region before selecting a cover.`
+          : 'No plausible same-console artwork candidates were found for this title.'
+        if (data.automatic?.reason === 'ambiguous') manualStatus.textContent = `${manualStatus.textContent} Automatic matching left this title unmatched because multiple covers were plausible.`
+      } catch (error) { manualStatus.textContent = `Could not load artwork choices: ${error.message}` }
+      finally { choose.disabled = false }
+    })
+    const options = document.createElement('select')
+    options.setAttribute('aria-label', `Artwork candidate for ${game.title}`)
+    options.hidden = true
+    const apply = button('Download selected cover', async () => {
+      if (!options.value) return
+      const replace = Boolean(game.artworkPath)
+      if (replace && !window.confirm(`Replace the current cover for ${game.title}?`)) return
+      apply.disabled = true
+      try {
+        await post(`/api/emulatorjs/artwork/select/${encodeURIComponent(game.id)}`, { filename: options.value, replace })
+        const params = new URLSearchParams({ search: game.title, limit: '100' })
+        const response = await fetch(`/api/emulatorjs/library?${params}`, { credentials: 'same-origin', cache: 'no-store' })
+        const data = await response.json()
+        const updated = data.games?.find((item) => item.id === game.id)
+        if (updated) showDetails(updated)
+        await load(false)
+      } catch (error) { manualStatus.textContent = `Could not install the selected cover: ${error.message}` }
+      finally { apply.disabled = false }
+    })
+    apply.hidden = true
+    const manualStatus = document.createElement('p')
+    manualStatus.setAttribute('role', 'status')
+    manualStatus.textContent = 'Choose a same-console cover when automatic matching is ambiguous or no exact title is available.'
+    manual.append(choose, options, apply, manualStatus)
+    panel.append(manual)
     if (game.artworkSourceUrl) {
       const credit = document.createElement('a'); credit.href = game.artworkSourceUrl; credit.target = '_blank'; credit.rel = 'noopener noreferrer'; credit.textContent = 'Artwork source and attribution (Libretro Thumbnails)'
       panel.append(credit)
@@ -213,7 +260,9 @@
   }
 
   function artworkSummary(job) {
-    return `Artwork: ${job.processed}/${job.total} checked · ${job.matched} downloaded · ${job.unmatched} unmatched · ${job.skipped} skipped · ${job.failed} failed${job.currentTitle ? ` · ${job.currentTitle}` : ''}`
+    const strategyCounts = Object.entries(job.matchesByStrategy || {}).map(([name, count]) => `${name}: ${count}`).join(', ')
+    const ambiguous = job.unmatchedReasons?.ambiguous || 0
+    return `Artwork: ${job.processed}/${job.total} checked · ${job.matched} downloaded${strategyCounts ? ` (${strategyCounts})` : ''} · ${job.unmatched} unmatched${ambiguous ? ` (${ambiguous} ambiguous; choose artwork manually on a game’s Details panel)` : ''} · ${job.skipped} skipped · ${job.failed} failed${job.currentTitle ? ` · ${job.currentTitle}` : ''}`
   }
 
   async function runArtwork(scope, consoleName = '', gameId = '', replace = false, action = 'download') {

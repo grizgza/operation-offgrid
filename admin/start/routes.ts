@@ -59,6 +59,8 @@ router.post('/api/emulatorjs/library/rescan', [NativeEmulatorJSController, 'resc
 router.post('/api/emulatorjs/library/settings', [NativeEmulatorJSController, 'librarySettings'])
 router.post('/api/emulatorjs/library/:id', [NativeEmulatorJSController, 'libraryAction'])
 router.get('/api/emulatorjs/artwork/job', [NativeEmulatorJSController, 'artworkJob'])
+router.get('/api/emulatorjs/artwork/candidates/:id', [NativeEmulatorJSController, 'artworkCandidates'])
+router.post('/api/emulatorjs/artwork/select/:id', [NativeEmulatorJSController, 'artworkSelect'])
 router.post('/api/emulatorjs/artwork', [NativeEmulatorJSController, 'artworkDownload'])
 router.get('/api/emulatorjs/library/:id/artwork', [NativeEmulatorJSController, 'artwork'])
 router.get('/api/emulatorjs/rom', [NativeEmulatorJSController, 'rom'])

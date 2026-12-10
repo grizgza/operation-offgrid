@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, readdir, realpath, rm, symlink, writeFile } f
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import { join } from 'node:path'
-import { matchLibretroArtwork, NativeEmulatorJS } from '#services/native_emulatorjs'
+import { analyzeLibretroArtwork, detectLibretroRomRegions, matchLibretroArtwork, NativeEmulatorJS } from '#services/native_emulatorjs'
 import { StorageLocationsService } from '#services/storage_locations'
 
 function fakeStorage(roots: Array<{ id: string; label: string; path: string; state?: string }>) {
@@ -27,11 +27,65 @@ async function fixture(artworkProvider?: { index: (console: string, signal: Abor
 }
 
 test('Libretro artwork matching handles No-Intro region, revision, articles and punctuation without ambiguous guesses', async ({ assert }) => {
+  assert.deepEqual(analyzeLibretroArtwork('Sonic The Hedgehog (USA).bin', ['Sonic The Hedgehog (USA).png']), { file: 'Sonic The Hedgehog (USA).png', strategy: 'exact', confidence: 1, reason: null, candidates: [] })
   assert.equal(matchLibretroArtwork('Sonic The Hedgehog (U).bin', ['Sonic The Hedgehog (Europe).png', 'Sonic The Hedgehog (USA).png']), 'Sonic The Hedgehog (USA).png')
+  assert.equal(analyzeLibretroArtwork('SONIC THE HEDGEHOG (USA).BIN', ['Sonic The Hedgehog (USA).png']).strategy, 'case-insensitive')
   assert.equal(matchLibretroArtwork('The Legend of Zelda.sfc', ['Legend of Zelda, The (USA).png']), 'Legend of Zelda, The (USA).png')
   assert.equal(matchLibretroArtwork('Turtles-in-Time (USA) (Rev 1).smc', ['Turtles in Time (Europe).png', 'Turtles in Time (USA) (Rev 1).png']), 'Turtles in Time (USA) (Rev 1).png')
-  assert.isNull(matchLibretroArtwork('Sonic.bin', ['Sonic (USA).png', 'Sonic (Europe).png']), 'no region on the ROM means two regional covers are ambiguous')
+  assert.equal(analyzeLibretroArtwork('The Addams Family.smc', ['Addams Family, The (USA).png']).strategy, 'article')
+  assert.equal(analyzeLibretroArtwork("Rock'n Roll Racing.smc", ['Rock n Roll Racing (USA).png']).strategy, 'punctuation')
+  assert.equal(analyzeLibretroArtwork('Beyond Oasis.bin', ['Story of Thor, The (USA).png']).strategy, 'regional-alias')
+  assert.equal(analyzeLibretroArtwork("Disney's The Lion King.smc", ['Lion King, The (USA).png'], ['usa']).file, 'Lion King, The (USA).png')
+  assert.equal(analyzeLibretroArtwork('Yuu Yuu Hakusho - Makyou Touitsusen.bin', ['Yu Yu Hakusho - Makyou Toitsusen (Japan).png'], ['japan']).file, 'Yu Yu Hakusho - Makyou Toitsusen (Japan).png')
+  assert.equal(analyzeLibretroArtwork('The Adventures of Batman & Robin.bin', ['Adventures of Batman _ Robin, The (USA).png'], ['usa']).file, 'Adventures of Batman _ Robin, The (USA).png')
+  assert.equal(analyzeLibretroArtwork('Pete Sampras Tennis.bin', ['Pete Sampras Tennis (USA, Europe) (Rev 2) (MDSTEE13).png']).strategy, 'normalized-title')
+  assert.equal(analyzeLibretroArtwork('Lost Vikings II, The.smc', ['Lost Vikings, The (USA).png', 'Lost Vikings 2 (USA).png'], ['usa']).file, 'Lost Vikings 2 (USA).png', 'the sequel alias never selects the first game')
+  assert.equal(analyzeLibretroArtwork('Castlevania Bloodline.bin', ['Castlevania - Bloodlines (USA).png']).strategy, 'fuzzy')
+  assert.equal(analyzeLibretroArtwork('Alien-3.smc', ['Alien 3 (USA, Europe).png']).strategy, 'punctuation', 'compound regional tags are removed from the title key')
+  assert.equal(analyzeLibretroArtwork('Chrono Trigger.sfc', ['Chrono Trigger (Europe).png', 'Chrono Trigger (USA).png'], ['usa']).file, 'Chrono Trigger (USA).png')
+  assert.equal(analyzeLibretroArtwork('QuackShot Starring Donald Duck.bin', ['QuackShot Starring Donald Duck (World).png', 'Quack Shot Starring Donald Duck (USA).png'], ['usa']).file, 'Quack Shot Starring Donald Duck (USA).png')
+  const ambiguity = analyzeLibretroArtwork('Sonic.bin', ['Sonic (USA).png', 'Sonic (Europe).png'])
+  assert.equal(ambiguity.reason, 'ambiguous', 'a missing ROM region must not silently choose between regional box covers')
+  assert.equal(ambiguity.candidates.length, 2)
+  assert.equal(analyzeLibretroArtwork('Sonic (Europe).bin', ['Sonic (USA).png']).reason, 'region-mismatch')
   assert.isNull(matchLibretroArtwork('Sonic 2.bin', ['Sonic (USA).png']))
+})
+
+test('console header region detection reads a few bytes and resolves otherwise ambiguous regional covers', async ({ assert }) => {
+  const root = await mkdtemp(join(tmpdir(), 'nomad-rom-header-'))
+  try {
+    const genesis = Buffer.alloc(0x400)
+    genesis.write('U', 0x1f0, 'ascii')
+    const genesisPath = join(root, 'Sonic.bin')
+    await writeFile(genesisPath, genesis)
+    assert.deepEqual(await detectLibretroRomRegions(genesisPath, 'segaMD'), ['usa'])
+
+    const snes = Buffer.alloc(0x10000)
+    const header = 0x7fc0
+    snes[header + 0x15] = 0x20
+    snes[header + 0x19] = 0x01
+    snes.writeUInt16LE(0xcdab, header + 0x1c)
+    snes.writeUInt16LE(0x3254, header + 0x1e)
+    const snesPath = join(root, 'Chrono Trigger.sfc')
+    await writeFile(snesPath, snes)
+    assert.deepEqual(await detectLibretroRomRegions(snesPath, 'snes'), ['usa'])
+
+    const provider = {
+      index: async () => ({ commit: 'e'.repeat(40), files: ['Sonic (Europe).png', 'Sonic (USA).png'] }),
+      download: async (_console: string, _commit: string, _name: string, destination: string) => { await writeFile(destination, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/d5sAAAAASUVORK5CYII=', 'base64'), { flag: 'wx' }) },
+    }
+    const f = await fixture(provider)
+    try {
+      await mkdir(join(f.sd, 'Genesis'), { recursive: true })
+      await writeFile(join(f.sd, 'Genesis', 'Sonic.bin'), genesis)
+      const game = (await f.app.library()).games[0]
+      await f.app.startArtworkDownload({ scope: 'game', gameId: game.id })
+      for (let retry = 0; retry < 40 && f.app.artworkDownloadStatus()?.state === 'running'; retry++) await delay(5)
+      assert.equal(f.app.artworkDownloadStatus()?.matched, 1)
+      assert.equal(f.app.artworkDownloadStatus()?.matchesByStrategy?.['title-region'], 1)
+      assert.equal((await f.app.artworkCandidates(game.id)).automatic.file, 'Sonic (USA).png')
+    } finally { await rm(f.root, { recursive: true, force: true }) }
+  } finally { await rm(root, { recursive: true, force: true }) }
 })
 
 test('missing artwork downloads to the ROM volume, records attribution and skips existing art by default', async ({ assert }) => {
@@ -112,6 +166,34 @@ test('artwork download cancellation stops the current stream and removes its tem
     assert.equal(f.app.artworkDownloadStatus()?.state, 'cancelled')
     assert.equal((await readdir(join(f.sd, 'SNES'))).some((name) => name.includes('.nomad-artwork-')), false)
     assert.isNull(await f.app.artworkFile(game.id))
+  } finally { await rm(f.root, { recursive: true, force: true }) }
+})
+
+test('ambiguous covers are left unmatched and can be manually selected from the same-console catalog', async ({ assert }) => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/d5sAAAAASUVORK5CYII=', 'base64')
+  const provider = {
+    index: async () => ({ commit: 'd'.repeat(40), files: ['Sonic (USA).png', 'Sonic (Europe).png', 'Sonic 2 (USA).png'] }),
+    download: async (_console: string, _commit: string, _name: string, destination: string) => { await writeFile(destination, png, { flag: 'wx' }) },
+  }
+  const f = await fixture(provider)
+  try {
+    await mkdir(join(f.sd, 'Genesis'), { recursive: true })
+    await writeFile(join(f.sd, 'Genesis', 'Sonic.bin'), 'rom')
+    await writeFile(join(f.sd, 'Genesis', 'Sonic 2.bin'), 'rom')
+    const games = (await f.app.library()).games
+    const sonic = games.find((game) => game.name === 'Sonic.bin')!
+    await f.app.startArtworkDownload({ scope: 'game', gameId: sonic.id })
+    for (let retry = 0; retry < 40 && f.app.artworkDownloadStatus()?.state === 'running'; retry++) await delay(5)
+    assert.equal(f.app.artworkDownloadStatus()?.unmatchedReasons.ambiguous, 1)
+    assert.deepEqual(f.app.artworkDownloadStatus()?.unmatchedGames[0].candidates, ['Sonic (USA).png', 'Sonic (Europe).png'])
+    const options = await f.app.artworkCandidates(sonic.id)
+    assert.equal(options.candidates.length, 2, 'the similarly numbered sequel is excluded from manual choices')
+    assert.equal(options.automatic.reason, 'ambiguous')
+    await f.app.selectArtwork(sonic.id, 'Sonic (Europe).png')
+    assert.equal((await f.app.library({ search: 'Sonic' })).games.find((game) => game.id === sonic.id)?.artworkPath, 'Genesis/Sonic.png')
+    await assert.rejects(() => f.app.selectArtwork(sonic.id, '../Sonic 2 (USA).png'))
+    assert.equal((await readdir(join(f.sd, 'Genesis'))).includes('Sonic.png'), true)
+    assert.equal((await readdir(f.internal)).length, 0)
   } finally { await rm(f.root, { recursive: true, force: true }) }
 })
 

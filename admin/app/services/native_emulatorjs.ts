@@ -47,12 +47,14 @@ export const libretroThumbnailRepositories: Record<string, string> = {
 const artworkLimit = 12 * MiB
 const artworkConcurrency = 3
 const artworkIndexCache = new Map<string, { commit: string; files: string[]; expiresAt: number }>()
+const artworkEntryCache = new WeakMap<string[], Array<{ name: string; stem: string; identity: ArtworkIdentity }>>()
 
 type ArtworkJob = {
   id: string; state: 'running' | 'cancelling' | 'complete' | 'cancelled' | 'failed'
   scope: 'all' | 'console' | 'game' | 'retry'; console: string | null; replace: boolean
   total: number; processed: number; matched: number; unmatched: number; skipped: number; failed: number
-  currentTitle: string | null; failedGameIds: string[]; error: string | null
+  currentTitle: string | null; failedGameIds: string[]; unmatchedGames: Array<{ id: string; title: string; console: string; reason: string; candidates: string[] }>
+  matchesByStrategy: Record<string, number>; unmatchedReasons: Record<string, number>; error: string | null
 }
 
 export type ArtworkDownloadRequest = { scope: 'all' | 'console' | 'game' | 'retry'; console?: string; gameId?: string; replace?: boolean }
@@ -86,39 +88,227 @@ function coreForExtension(extension: string): string | null {
   return ext === 'bin' ? 'segaMD' : null
 }
 
-type ArtworkIdentity = { base: string; tags: string[]; region: string | null }
-const artworkRegions: Record<string, string> = { u: 'usa', usa: 'usa', us: 'usa', e: 'europe', eur: 'europe', europe: 'europe', j: 'japan', jp: 'japan', japan: 'japan', w: 'world', world: 'world', pal: 'europe', ntsc: 'usa' }
+export type ArtworkMatchStrategy = 'exact' | 'case-insensitive' | 'title-region' | 'normalized-title' | 'article' | 'punctuation' | 'regional-alias' | 'fuzzy'
+type ArtworkIdentity = { raw: string; title: string; article: string; punctuation: string; regions: string[]; revision: string | null }
+export type ArtworkMatchResult = { file: string | null; strategy: ArtworkMatchStrategy | null; confidence: number; reason: 'no-candidate' | 'ambiguous' | 'region-mismatch' | null; candidates: string[] }
+const artworkRegions: Record<string, string> = { u: 'usa', usa: 'usa', us: 'usa', e: 'europe', eur: 'europe', europe: 'europe', j: 'japan', jp: 'japan', japan: 'japan', w: 'world', world: 'world', pal: 'europe', ntsc: 'usa', aus: 'australia', australia: 'australia', f: 'france', france: 'france', g: 'germany', germany: 'germany', i: 'italy', italy: 'italy', s: 'spain', spain: 'spain', k: 'korea', korea: 'korea', asia: 'asia', sweden: 'sweden', finland: 'finland', denmark: 'denmark', netherlands: 'netherlands', china: 'china', indonesia: 'indonesia', canada: 'canada', brazil: 'brazil' }
+const releaseTag = /^(?:rev(?:ision)?\.?\s*[a-z0-9.]*|v(?:er(?:sion)?)?\s*\d+(?:\.\d+)*|19\d{2}|20\d{2}|en(?:[-, +]?(?:ja|fr|de|es|it|ko|zh|nl|sv|no|da|fi|pt))*(?:[-, +]?\+?eng)?|t\+eng|\+?eng|world|usa|us|u|europe|eur|e|japan|jp|j|pal|ntsc|australia|aus|france|f|germany|g|italy|i|spain|s|korea|k|asia|sweden|finland|denmark|netherlands|china|indonesia|canada|brazil|dumped|!|b|o|a|t|p|f)\s*$/i
+function isReleaseTagGroup(group: string) {
+  const tag = group.trim()
+  if (releaseTag.test(tag) || /^(?:19|20)\d{2}-\d{2}-\d{2}$/i.test(tag)) return true
+  if (/^[A-Z]{2,5}[A-Z0-9]{4,}$/i.test(tag)) return true // No-Intro / cartridge catalog identifiers such as MDSTEE13
+  const parts = tag.split(/[,&/+\s]+/).filter(Boolean)
+  return parts.length > 1 && parts.every((part) => releaseTag.test(part))
+}
+const riskyVariant = /(?:hack|prototype|proto|beta|demo|translation|translated|unlicensed|pirate|bootleg|overdump|under|alternate|alt\s*\d|sample)/i
+const regionalTitleAliases: string[][] = [
+  ["Disney's Aladdin", 'Aladdin'],
+  ["Disney's Goof Troop", 'Goof Troop'],
+  ["Disney's The Lion King", 'Lion King, The', 'The Lion King'],
+  ["Disney's The Jungle Book", 'Jungle Book, The', 'The Jungle Book'],
+  ['Battletoads & Double Dragon - The Ultimate Team', 'Battletoads-Double Dragon'],
+  ['Great Circus Mystery - Starring Mickey and Minnie, The', 'Great Circus Mystery Starring Mickey _ Minnie, The'],
+  ['Joe & Mac - Caveman Ninjas', 'Joe _ Mac', 'Joe _ Mac - Caveman Ninja'],
+  ['Legend of Zelda - A Link to the Past, The', 'Legend of Zelda, The - A Link to the Past'],
+  ['Lost Vikings II, The', 'Lost Vikings 2', 'Lost Vikings II, The - Norse by Norsewest'],
+  ['Mighty Morphin Power Rangers - Fighting Edition', 'Mighty Morphin Power Rangers - The Fighting Edition'],
+  ['Operation Logic Bomb', 'Operation Logic Bomb - The Ultimate Search _ Destroy'],
+  ['Street Fighter II - The World Warrior', 'Street Fighter II'],
+  ['Street Fighter II Turbo - Hyper Fighting', 'Street Fighter II Turbo'],
+  ['Syndicate, The', 'Syndicate'],
+  ['Uncharted Waters - New Horizons', 'New Horizons'],
+  ['Bonanza Brothers', 'Bonanza Bros.'],
+  ['Chakan - The Forever Man', 'Chakan'],
+  ['Jungle Strike - The Sequel to Desert Strike', 'Jungle Strike'],
+  ['Sonic The Hedgehog Spinball', 'Sonic Spinball'],
+  ['Spider-Man and Venom - Maximum Carnage', 'Spider-Man . Venom - Maximum Carnage', 'Spider-Man - Venom - Maximum Carnage'],
+  ['The Adventures of Batman & Robin', 'Adventures of Batman _ Robin, The'],
+  ['Urban Strike - The Sequel to Jungle Strike', 'Urban Strike'],
+  ['Yuu Yuu Hakusho - Makyou Touitsusen', 'Yu Yu Hakusho - Makyou Toitsusen'],
+  ['Beyond Oasis', 'Story of Thor, The'],
+  ['Lightening Force - Quest for the Darkstar', 'Thunder Force IV'],
+  ['Illusion of Gaia', 'Illusion of Time'],
+  ['Final Fantasy III', 'Final Fantasy VI'],
+  ['The 7th Saga', 'Elnard'],
+  ['Tetris Attack', 'Panel de Pon'],
+  ['Soul Blazer', 'Soul Blader'],
+  ['Phantasy Star IV', 'Phantasy Star IV: The End of the Millennium'],
+  ['Sagaia', 'Darius II'],
+]
 
-function artworkIdentity(filename: string): ArtworkIdentity {
-  const withoutExtension = basename(filename).replace(/\.(?:png|jpe?g|webp|smc|sfc|swc|fig|bs|st|bin|gen|md|smd|gba|gbc|gb|nes)$/i, '')
-  const tags = [...withoutExtension.matchAll(/[([]([^\])]+)[\])]/g)].map((match) => match[1].trim().toLowerCase())
-  let base = withoutExtension.replace(/[([][^\])]+[\])]/g, ' ').replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim()
-  base = base.replace(/^(the|a|an)\s+(.+)$/i, (_match, article: string, title: string) => `${title}, ${article}`)
-  const normalize = (value: string) => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ')
-  const region = tags.flatMap((tag) => tag.split(/[,&/\s]+/)).map((tag) => artworkRegions[tag]).find(Boolean) ?? null
-  return { base: normalize(base), tags: tags.map(normalize).filter(Boolean), region }
+function normalizeArtworkTitle(value: string) {
+  return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/&/g, ' and ').replace(/[._]+/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ')
 }
 
-/** Resolve exact No-Intro name/region first; refuse ambiguous regional or punctuation-only matches. */
-export function matchLibretroArtwork(romFilename: string, thumbnailNames: string[]): string | null {
-  const rom = artworkIdentity(romFilename)
-  if (!rom.base) return null
-  const candidates = thumbnailNames.filter((name) => artworkIdentity(name).base === rom.base)
+function articleKey(value: string) {
+  const normalized = value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+  const leading = normalized.match(/^(the|a|an) (.+)$/)
+  if (leading) return `${leading[2]}, ${leading[1]}`
+  const trailing = normalized.match(/^(.+?)[,\s]+(the|a|an)$/)
+  return trailing ? `${trailing[1]}, ${trailing[2]}` : normalized
+}
+
+function artworkIdentity(filename: string): ArtworkIdentity {
+  const stem = basename(filename).replace(/\.[^.]+$/, '')
+  const groups = [...stem.matchAll(/[([]([^\])]+)[\])]/g)].map((match) => match[1].trim())
+  const regions = [...new Set(groups.flatMap((group) => group.split(/[,&/\s]+/)).map((tag) => artworkRegions[tag.toLowerCase()]).filter((region): region is string => Boolean(region)))]
+  const revision = groups.map((group) => group.match(/^(?:rev(?:ision)?\.?\s*|v(?:er(?:sion)?)?\s*)([a-z0-9.]+)$/i)?.[1]?.toLowerCase() ?? null).find(Boolean) ?? null
+  const title = stem.replace(/[([]([^\])]+)[\])]/g, (_whole, inner: string) => riskyVariant.test(inner) ? ` ${inner} ` : isReleaseTagGroup(inner) ? ' ' : ` ${inner} `)
+    .replace(/\s+/g, ' ').trim()
+  const punctuation = title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '')
+  const normalizedTitle = title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+  return { raw: title, title: normalizedTitle, article: articleKey(title), punctuation, regions, revision }
+}
+
+function regionalAliasKey(title: string) {
+  const key = normalizeArtworkTitle(articleKey(title))
+  for (const group of regionalTitleAliases) if (group.some((alias) => normalizeArtworkTitle(articleKey(alias)) === key)) return normalizeArtworkTitle(articleKey(group[0]))
+  return key
+}
+
+function normalizedEditSimilarity(left: string, right: string) {
+  if (left === right) return 1
+  if (!left || !right) return 0
+  let previous = Array.from({ length: right.length + 1 }, (_unused, index) => index)
+  for (let i = 1; i <= left.length; i++) {
+    const current = [i]
+    for (let j = 1; j <= right.length; j++) current[j] = Math.min(current[j - 1] + 1, previous[j] + 1, previous[j - 1] + (left[i - 1] === right[j - 1] ? 0 : 1))
+    previous = current
+  }
+  return 1 - previous[right.length] / Math.max(left.length, right.length)
+}
+
+function selectArtworkCandidate(rom: ArtworkIdentity, candidates: Array<{ name: string; identity: ArtworkIdentity }>, strategy: ArtworkMatchStrategy): ArtworkMatchResult | null {
   if (!candidates.length) return null
-  const exact = candidates.filter((name) => basename(name).replace(/\.png$/i, '').toLocaleLowerCase() === basename(romFilename).replace(/\.[^.]+$/, '').toLocaleLowerCase())
-  if (exact.length === 1) return exact[0]
-  const ranked = candidates.map((name) => {
-    const candidate = artworkIdentity(name)
-    let score = 0
-    if (rom.region && candidate.region === rom.region) score += 100
-    else if (rom.region && candidate.region && candidate.region !== rom.region) score -= 25
-    for (const tag of rom.tags) if (candidate.tags.includes(tag)) score += 20
-    const revision = (tags: string[]) => tags.find((tag) => /^(?:rev|revision)\s*[a-z0-9.]*$/.test(tag)) ?? null
-    if (revision(rom.tags) && revision(rom.tags) === revision(candidate.tags)) score += 10
-    return { name, score }
-  }).sort((a, b) => b.score - a.score)
-  if (ranked.length > 1 && ranked[0].score === ranked[1].score) return null
-  return ranked[0].name
+  let eligible = candidates
+  if (rom.regions.length) {
+    const same = eligible.filter((candidate) => candidate.identity.regions.some((region) => rom.regions.includes(region)))
+    if (same.length) eligible = same
+    else if (eligible.some((candidate) => candidate.identity.regions.length)) {
+      return { file: null, strategy: null, confidence: 0, reason: 'region-mismatch', candidates: eligible.map((candidate) => candidate.name).slice(0, 12) }
+    }
+  }
+  if (rom.revision) {
+    const sameRevision = eligible.filter((candidate) => candidate.identity.revision === rom.revision)
+    if (sameRevision.length) eligible = sameRevision
+  }
+  if (eligible.length === 1) return { file: eligible[0].name, strategy, confidence: 1, reason: null, candidates: [] }
+  return { file: null, strategy: null, confidence: 0, reason: 'ambiguous', candidates: eligible.map((candidate) => candidate.name).slice(0, 12) }
+}
+
+/** Match strictly in stages, returning ambiguity instead of guessing a region, sequel, or similar title. */
+export function analyzeLibretroArtwork(romFilename: string, thumbnailNames: string[], inferredRegions: string[] = []): ArtworkMatchResult {
+  const rom = artworkIdentity(romFilename)
+  if (!rom.regions.length) rom.regions = inferredRegions
+  if (!rom.title) return { file: null, strategy: null, confidence: 0, reason: 'no-candidate', candidates: [] }
+  let indexed = artworkEntryCache.get(thumbnailNames)
+  if (!indexed) {
+    indexed = thumbnailNames.map((name) => ({ name, identity: artworkIdentity(name), stem: basename(name).replace(/\.png$/i, '') }))
+    artworkEntryCache.set(thumbnailNames, indexed)
+  }
+  const romStem = basename(romFilename).replace(/\.[^.]+$/, '')
+  const stages: Array<{ strategy: ArtworkMatchStrategy; matches: typeof indexed }> = [
+    { strategy: 'exact', matches: indexed.filter((item) => item.stem === romStem) },
+    { strategy: 'case-insensitive', matches: indexed.filter((item) => item.stem.toLowerCase() === romStem.toLowerCase()) },
+    { strategy: 'title-region', matches: indexed.filter((item) => rom.regions.length && item.identity.regions.includes(rom.regions[0]) && item.identity.title === rom.title) },
+    { strategy: 'normalized-title', matches: indexed.filter((item) => item.identity.title === rom.title) },
+    { strategy: 'article', matches: indexed.filter((item) => item.identity.article === rom.article) },
+    { strategy: 'punctuation', matches: indexed.filter((item) => item.identity.punctuation === rom.punctuation) },
+    { strategy: 'regional-alias', matches: indexed.filter((item) => regionalAliasKey(item.identity.title) === regionalAliasKey(rom.title) && item.identity.title !== rom.title) },
+  ]
+  let regionMismatch: ArtworkMatchResult | null = null
+  for (const stage of stages) {
+    if (!stage.matches.length) continue
+    const result = selectArtworkCandidate(rom, stage.matches, stage.strategy)
+    if (result?.reason === 'region-mismatch') { regionMismatch ??= result; continue }
+    if (result) return result
+  }
+  const romNumbers = rom.title.match(/\d+/g)?.join(',') ?? ''
+  const fuzzy = indexed.map((item) => ({ ...item, score: (item.identity.title.match(/\d+/g)?.join(',') ?? '') === romNumbers ? normalizedEditSimilarity(normalizeArtworkTitle(rom.article), normalizeArtworkTitle(item.identity.article)) : 0 }))
+    .filter((item) => item.score >= 0.93).sort((a, b) => b.score - a.score)
+  if (fuzzy.length && (fuzzy.length === 1 || fuzzy[0].score - fuzzy[1].score >= 0.12)) {
+    const result = selectArtworkCandidate(rom, fuzzy.filter((item) => item.score === fuzzy[0].score), 'fuzzy')
+    if (result?.reason === 'region-mismatch') regionMismatch ??= result
+    else if (result) return { ...result, confidence: result.file ? fuzzy[0].score : 0 }
+  }
+  if (fuzzy.length > 1) return { file: null, strategy: null, confidence: 0, reason: 'ambiguous', candidates: fuzzy.slice(0, 12).map((item) => item.name) }
+  return regionMismatch ?? { file: null, strategy: null, confidence: 0, reason: 'no-candidate', candidates: [] }
+}
+
+export function matchLibretroArtwork(romFilename: string, thumbnailNames: string[]): string | null {
+  return analyzeLibretroArtwork(romFilename, thumbnailNames).file
+}
+
+/** Read only region/header bytes; never hash or buffer the complete ROM. */
+export async function detectLibretroRomRegions(path: string, console: string): Promise<string[]> {
+  if (console !== 'snes' && console !== 'segaMD') return []
+  let file
+  try { file = await open(path, 'r') } catch { return [] }
+  try {
+    const size = (await file.stat()).size
+    if (console === 'segaMD') {
+      if (size < 0x200) return []
+      const header = Buffer.alloc(16)
+      await file.read(header, 0, header.length, 0x1f0)
+      const code = header.toString('ascii').replace(/[\0\s]+/g, '').toUpperCase()
+      if (!/^[JUE]{1,3}$/.test(code) || new Set(code).size !== code.length) return []
+      return [...new Set([...code].map((letter) => letter === 'J' ? 'japan' : letter === 'U' ? 'usa' : 'europe'))]
+    }
+
+    const offsets = [0x7fc0, 0xffc0, 0x40ffc0].flatMap((offset) => [offset, offset + 0x200]).filter((offset) => offset + 0x20 <= size)
+    const valid: Array<{ region: number; checksum: boolean }> = []
+    for (const offset of offsets) {
+      const header = Buffer.alloc(0x20)
+      await file.read(header, 0, header.length, offset)
+      const mapMode = header[0x15]
+      const region = header[0x19]
+      if (mapMode < 0x20 || mapMode > 0x3f || region > 0x10) continue
+      const complement = header.readUInt16LE(0x1c)
+      const checksum = header.readUInt16LE(0x1e)
+      valid.push({ region, checksum: (complement + checksum) === 0xffff && complement !== 0 && checksum !== 0 })
+    }
+    if (!valid.length) return []
+    const checked = valid.filter((item) => item.checksum)
+    const candidates = checked.length ? checked : valid
+    const regions = [...new Set(candidates.map((item) => item.region))]
+    if (regions.length !== 1) return []
+    const countries: Record<number, string[]> = {
+      0x00: ['japan'], 0x01: ['usa'], 0x02: ['europe', 'australia'], 0x03: ['sweden', 'europe'],
+      0x04: ['finland', 'europe'], 0x05: ['denmark', 'europe'], 0x06: ['france', 'europe'],
+      0x07: ['netherlands', 'europe'], 0x08: ['spain', 'europe'], 0x09: ['germany', 'europe'],
+      0x0a: ['italy', 'europe'], 0x0b: ['china', 'asia'], 0x0c: ['indonesia', 'asia'],
+      0x0d: ['korea', 'asia'], 0x0e: ['canada', 'usa'], 0x0f: ['brazil'], 0x10: ['australia', 'europe'],
+    }
+    return countries[regions[0]] ?? []
+  } catch { return [] } finally { await file.close() }
+}
+
+function manualArtworkCandidates(romFilename: string, thumbnailNames: string[], inferredRegions: string[] = []) {
+  const rom = artworkIdentity(romFilename)
+  if (!rom.regions.length) rom.regions = inferredRegions
+  let indexed = artworkEntryCache.get(thumbnailNames)
+  if (!indexed) {
+    indexed = thumbnailNames.map((name) => ({ name, identity: artworkIdentity(name), stem: basename(name).replace(/\.png$/i, '') }))
+    artworkEntryCache.set(thumbnailNames, indexed)
+  }
+  const romNumbers = rom.title.match(/\d+/g)?.join(',') ?? ''
+  return indexed.map((item) => {
+    const strategy = item.stem === basename(romFilename).replace(/\.[^.]+$/, '') ? 'exact'
+      : item.stem.toLowerCase() === basename(romFilename).replace(/\.[^.]+$/, '').toLowerCase() ? 'case-insensitive'
+        : rom.regions.length && item.identity.regions.includes(rom.regions[0]) && item.identity.title === rom.title ? 'title-region'
+          : item.identity.title === rom.title ? 'normalized-title'
+            : item.identity.article === rom.article ? 'article'
+              : item.identity.punctuation === rom.punctuation ? 'punctuation'
+                : regionalAliasKey(item.identity.title) === regionalAliasKey(rom.title) && item.identity.title !== rom.title ? 'regional-alias'
+                  : (item.identity.title.match(/\d+/g)?.join(',') ?? '') === romNumbers && normalizedEditSimilarity(normalizeArtworkTitle(rom.article), normalizeArtworkTitle(item.identity.article)) >= 0.8 ? 'fuzzy' : null
+    const regionMismatch = rom.regions.length && item.identity.regions.length && !rom.regions.some((value) => item.identity.regions.includes(value))
+    const region = item.identity.regions.length ? item.identity.regions.map((value) => value.toUpperCase()).join('/') : 'region unspecified'
+    const revision = item.identity.revision ? ` · Rev ${item.identity.revision}` : ''
+    return strategy ? { file: item.name, strategy, region, revision, regionMismatch: Boolean(regionMismatch) } : null
+  }).filter((item): item is NonNullable<typeof item> => Boolean(item))
+    .sort((left, right) => Number(left.regionMismatch) - Number(right.regionMismatch) || left.strategy.localeCompare(right.strategy) || left.file.localeCompare(right.file))
+    .slice(0, 20)
 }
 
 type ArtworkIndex = { commit: string; files: string[] }
@@ -609,7 +799,7 @@ export class NativeEmulatorJS {
     const job: ArtworkJob = {
       id: randomUUID(), state: 'running', scope: input.scope, console: input.console ?? null, replace: input.replace === true,
       total: rows.length, processed: 0, matched: 0, unmatched: 0, skipped: 0, failed: 0,
-      currentTitle: null, failedGameIds: [], error: null,
+      currentTitle: null, failedGameIds: [], unmatchedGames: [], matchesByStrategy: {}, unmatchedReasons: {}, error: null,
     }
     this.artworkJob = job
     const abort = new AbortController()
@@ -649,8 +839,15 @@ export class NativeEmulatorJS {
       let indexTask = indexes.get(row.console)
       if (!indexTask) { indexTask = this.artworkProvider.index(row.console, signal); indexes.set(row.console, indexTask) }
       const index = await indexTask
-      const match = matchLibretroArtwork(row.filename, index.files)
-      if (!match) return 'unmatched'
+        const romRegions = await detectLibretroRomRegions(romPath, row.console)
+        const resolution = analyzeLibretroArtwork(row.filename, index.files, romRegions)
+      const match = resolution.file
+      if (!match) {
+        const reason = resolution.reason ?? 'no-candidate'
+        job.unmatchedReasons[reason] = (job.unmatchedReasons[reason] ?? 0) + 1
+        job.unmatchedGames.push({ id: row.id, title: row.title, console: row.console, reason, candidates: resolution.candidates })
+        return 'unmatched'
+      }
       const stem = basename(row.relative_path, extname(row.relative_path))
       const target = join(folder, `${stem}.png`)
       const existing = await lstat(target).catch(() => null)
@@ -665,6 +862,7 @@ export class NativeEmulatorJS {
         const repo = libretroThumbnailRepositories[row.console]
         const sourceUrl = `https://github.com/libretro-thumbnails/${repo}/blob/${index.commit}/Named_Boxarts/${encodeURIComponent(match)}`
         this.libraryDb.prepare('UPDATE emulatorjs_library_games SET artwork_path=?,artwork_source_url=?,updated_at=? WHERE id=? AND available=1').run(artworkPath, sourceUrl, Date.now(), row.id)
+        if (resolution.strategy) job.matchesByStrategy[resolution.strategy] = (job.matchesByStrategy[resolution.strategy] ?? 0) + 1
         return 'matched'
       } catch (error) { await rm(temporary, { force: true }); throw error }
     }
@@ -688,6 +886,50 @@ export class NativeEmulatorJS {
     await Promise.all(Array.from({ length: Math.min(artworkConcurrency, rows.length) }, worker))
     job.currentTitle = null
     job.state = signal.aborted ? 'cancelled' : job.failed && job.matched === 0 ? 'failed' : 'complete'
+  }
+
+  async artworkCandidates(id: string) {
+    if (!/^[a-f0-9]{64}$/.test(id)) throw new EmulatorJSError('Choose a valid game from the library.')
+    const row = this.libraryDb.prepare('SELECT id,filename,title,console,location_id,relative_path,available FROM emulatorjs_library_games WHERE id=?').get(id) as Pick<LibraryRow, 'id' | 'filename' | 'title' | 'console' | 'location_id' | 'relative_path' | 'available'> | undefined
+    if (!row || !row.available) throw new EmulatorJSError('This game is not available in its configured storage location.')
+    const index = await this.artworkProvider.index(row.console, new AbortController().signal)
+    const rom = await this.romFile(row.relative_path, row.location_id)
+    const regions = rom ? await detectLibretroRomRegions(rom.file, row.console) : []
+    return { id: row.id, title: row.title, console: row.console, automatic: analyzeLibretroArtwork(row.filename, index.files, regions), candidates: manualArtworkCandidates(row.filename, index.files, regions) }
+  }
+
+  async selectArtwork(id: string, filename: string, replace = false) {
+    const options = await this.artworkCandidates(id)
+    const candidate = options.candidates.find((item) => item.file === filename)
+    if (!candidate || basename(filename) !== filename) throw new EmulatorJSError('Choose a candidate from this game’s own-console artwork index.')
+    const row = this.libraryDb.prepare('SELECT relative_path,location_id,console FROM emulatorjs_library_games WHERE id=? AND available=1').get(id) as { relative_path: string; location_id: string; console: string } | undefined
+    if (!row) throw new EmulatorJSError('This game is no longer available in its configured storage location.')
+    const locations = await this.libraryRomDirectories()
+    const source = locations.find((directory) => directory.locationId === row.location_id)
+    if (!source || source.state !== 'available') throw new EmulatorJSError('This game’s storage is unavailable. The artwork was not saved elsewhere.')
+    const root = await realpath(source.path).catch(() => null)
+    if (!root) throw new EmulatorJSError('This game’s storage is unavailable. The artwork was not saved elsewhere.')
+    const parts = row.relative_path.split('/')
+    if (parts.some((part) => !romSegmentPattern.test(part) || part === '.' || part === '..')) throw new EmulatorJSError('The game path is invalid.')
+    const romPath = join(root, ...parts)
+    const folder = await realpath(dirname(romPath)).catch(() => null)
+    if (!folder || !inside(root, folder)) throw new EmulatorJSError('The ROM directory escapes its configured storage.')
+    await access(folder, constants.W_OK).catch(() => { throw new EmulatorJSError(`${source.label} is read-only or Termux cannot write beside this ROM. Artwork was not saved internally.`) })
+    const target = join(folder, `${basename(row.relative_path, extname(row.relative_path))}.png`)
+    const existing = await lstat(target).catch(() => null)
+    if (existing && (!existing.isFile() || existing.isSymbolicLink())) throw new EmulatorJSError('The artwork destination is not a regular file.')
+    if (existing && !replace) throw new EmulatorJSError('Artwork already exists for this game. Confirm replacement before choosing another cover.')
+    const index = await this.artworkProvider.index(row.console, new AbortController().signal)
+    const temporary = join(folder, `.nomad-artwork-${randomUUID()}.tmp`)
+    try {
+      await this.artworkProvider.download(row.console, index.commit, filename, temporary, new AbortController().signal)
+      await rename(temporary, target)
+      const artworkPath = relative(root, target).split(sep).join('/')
+      const repo = libretroThumbnailRepositories[row.console]
+      const sourceUrl = `https://github.com/libretro-thumbnails/${repo}/blob/${index.commit}/Named_Boxarts/${encodeURIComponent(filename)}`
+      this.libraryDb.prepare('UPDATE emulatorjs_library_games SET artwork_path=?,artwork_source_url=?,updated_at=? WHERE id=? AND available=1').run(artworkPath, sourceUrl, Date.now(), id)
+      return { artworkPath, sourceUrl, filename }
+    } catch (error) { await rm(temporary, { force: true }); throw error }
   }
 
   async romFile(relativePath: string, locationId = 'internal-shared') {

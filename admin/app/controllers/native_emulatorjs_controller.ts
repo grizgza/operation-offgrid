@@ -178,6 +178,28 @@ export default class NativeEmulatorJSController {
     return response.ok({ job: nativeEmulatorJS.artworkDownloadStatus() })
   }
 
+  async artworkCandidates({ params, response }: HttpContext) {
+    if (isDocker) return response.status(503).send({ error: 'Native EmulatorJS is unavailable in Docker mode.' })
+    try { return response.ok(await nativeEmulatorJS.artworkCandidates(String(params.id ?? ''))) }
+    catch (error) {
+      if (error instanceof EmulatorJSError) return response.status(400).send({ error: error.message })
+      logger.warn({ err: error }, 'Retro gaming artwork candidates could not be loaded')
+      return response.status(503).send({ error: 'Artwork candidates could not be loaded. Check internet access and storage availability.' })
+    }
+  }
+
+  async artworkSelect({ params, request, response }: HttpContext) {
+    if (isDocker) return response.status(503).send({ error: 'Native EmulatorJS is unavailable in Docker mode.' })
+    const filename = request.input('filename')
+    if (typeof filename !== 'string') return response.badRequest({ error: 'Choose an artwork candidate.' })
+    try { return response.ok(await nativeEmulatorJS.selectArtwork(String(params.id ?? ''), filename, request.input('replace') === true)) }
+    catch (error) {
+      if (error instanceof EmulatorJSError) return response.status(400).send({ error: error.message })
+      logger.warn({ err: error }, 'Retro gaming artwork selection failed')
+      return response.status(503).send({ error: 'The selected artwork could not be downloaded. Check internet and storage availability.' })
+    }
+  }
+
   async artworkDownload({ request, response }: HttpContext) {
     if (isDocker) return response.status(503).send({ error: 'Native EmulatorJS is unavailable in Docker mode.' })
     const action = request.input('action')

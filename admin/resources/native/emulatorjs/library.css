@@ -57,7 +57,11 @@ button:disabled{opacity:.55;cursor:wait}
 #library-diagnostics{padding:.75rem 1rem;border-left:.25rem solid #d8ae48;background:#24241d;color:#f0dfaa;overflow-wrap:anywhere}
 #library-diagnostics[hidden]{display:none}
 .details{position:relative;margin:24px 0;padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.manual-artwork{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;align-items:center;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.manual-artwork select{min-width:0;width:100%}
+.manual-artwork p{grid-column:1/-1;margin:0;color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
+.manual-artwork [hidden]{display:none}
 .details-close{position:absolute;right:12px;top:12px}
 footer{display:flex;gap:14px;flex-wrap:wrap;padding:28px 0}
 #library-status[data-error=true]{color:#ff9f89}
-@media(max-width:620px){.library-header{align-items:flex-start;flex-wrap:wrap}.library-header button{width:100%}.games{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.game-card-body{padding:9px}.game-card h3{font-size:.92rem}.game-actions button{font-size:.76rem;padding:6px}.library-toolbar select{flex:1}.list-view .game-card-body{display:block}.list-view .game-card p{margin:4px 0 8px}.cover-fallback{min-height:150px;padding:12px;gap:8px}.cover-fallback strong{font-size:.98rem}.artwork-tools>*{max-width:100%}.artwork-tools button{flex:1 1 150px}.artwork-tools select{flex:1 1 170px}}
+@media(max-width:620px){.library-header{align-items:flex-start;flex-wrap:wrap}.library-header button{width:100%}.games{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.game-card-body{padding:9px}.game-card h3{font-size:.92rem}.game-actions button{font-size:.76rem;padding:6px}.library-toolbar select{flex:1}.list-view .game-card-body{display:block}.list-view .game-card p{margin:4px 0 8px}.cover-fallback{min-height:150px;padding:12px;gap:8px}.cover-fallback strong{font-size:.98rem}.artwork-tools>*{max-width:100%}.artwork-tools button{flex:1 1 150px}.artwork-tools select{flex:1 1 170px}.manual-artwork{grid-template-columns:1fr}.manual-artwork p{grid-column:1}}
