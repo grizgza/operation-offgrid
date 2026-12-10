@@ -91,6 +91,7 @@
     romSelect.disabled = true
     coreSelect.disabled = true
     launcher.hidden = true
+    document.body.classList.add('emulator-active')
     status(`Loading ${rom.name} with ${systems[core]} from local storage. When ready, tap the in-player Start Game control to activate audio.`)
     game.replaceChildren()
 

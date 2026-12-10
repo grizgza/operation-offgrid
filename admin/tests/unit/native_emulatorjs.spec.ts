@@ -51,3 +51,11 @@ test('EmulatorJS verifies, stages and atomically activates the pinned distributi
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('the local player leaves EmulatorJS Start Game visible and clickable', async ({ assert }) => {
+  const css = await readFile(new URL('../../resources/native/emulatorjs/player.css', import.meta.url), 'utf8')
+  const player = await readFile(new URL('../../resources/native/emulatorjs/player.js', import.meta.url), 'utf8')
+  assert.match(css, /#game\s*\{[^}]*overflow:\s*visible/s)
+  assert.match(css, /body\.emulator-active\s+#message\s*\{[^}]*pointer-events:\s*none/s)
+  assert.match(player, /document\.body\.classList\.add\('emulator-active'\)/)
+})
