@@ -1,6 +1,6 @@
 # Milestone 5C.2 — Native EmulatorJS Installation and Offline Browser Player
 
-**Status:** Implemented and physically verified on the Moto G Power (2026); user review pending. Milestone 5C.3 has not started.
+**Status:** Approved and complete on the Moto G Power (2026). The library enhancement is separately documented in [Milestone 5C.3](MILESTONE_5C3_RETRO_LIBRARY.md).
 
 ## Implementation
 
@@ -62,7 +62,7 @@ Genesis was also exercised with the legal `Tank-Battle-build-26.bin` fixture. An
 - True WAN-isolated LAN gameplay remains a mandatory 5C.5 acceptance gate. The Mac LAN test used the ordinary Wi-Fi LAN and did not disconnect/block WAN service at the router.
 - Audible output should be accepted by listening on a known output device; this deployment verified the genuine gesture, unmuted state, volume setting, and ROM sound indicator only.
 - Broader service regression checks (Kiwix, maps, CyberChef, Copyparty, native AI) and separate browser-restart regression are deferred to final service verification in Milestone 5J as requested.
-- Do not start Milestone 5C.3 until this report is reviewed. Polished library/artwork, expanded saves, controller enhancements and broader console coverage remain deferred.
+- The library/artwork/search work is tracked in Milestone 5C.3. Expanded save management, controller enhancements and broader console coverage remain future work.
 
 ## References
 

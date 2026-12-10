@@ -22,13 +22,40 @@ const policy = [
   "form-action 'none'",
   "frame-ancestors 'self'",
 ].join('; ')
+const libraryPolicy = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "font-src 'self'",
+  "media-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join('; ')
 
-const page = `<!doctype html>
+const playerPage = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Retro Gaming — N.O.M.A.D.</title><link rel="stylesheet" href="/emulatorjs/player.css"></head>
-<body><main><header><a href="/home">← Command Center</a><h1>Retro Gaming</h1><p>Choose a game from your shared ROM storage. ROMs and BIOS files must be provided separately where required.</p></header><section id="launcher"><label for="rom">Game</label><select id="rom"><option value="">Loading shared ROMs…</option></select><label for="core">Emulator core</label><select id="core"></select><button id="start" type="button" disabled>Load Game</button></section><p id="message" role="status">Loading local player…</p><div id="game" aria-label="Game screen"></div><p id="license">EmulatorJS is licensed under GPL-3.0. Core licenses vary; ROMs and BIOS are supplied by the user.</p></main><script src="/emulatorjs/player.js" defer></script></body></html>`
+<body><main><header><a href="/retro-gaming">← Return to Library</a><h1>Retro Gaming</h1><p>ROMs and BIOS files must be supplied separately where required.</p></header><section id="launcher"><label for="rom">Game</label><select id="rom"><option value="">Loading shared ROMs…</option></select><label for="core">Emulator core</label><select id="core"></select><button id="start" type="button" disabled>Load Game</button></section><p id="message" role="status">Loading local player…</p><div id="game" aria-label="Game screen"></div><p id="license">EmulatorJS is licensed under GPL-3.0. Core licenses vary; ROMs and BIOS are supplied by the user.</p></main><script src="/emulatorjs/player.js" defer></script></body></html>`
+
+const libraryPage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Retro Gaming Library — N.O.M.A.D.</title><link rel="stylesheet" href="/emulatorjs/library.css"></head><body><main class="library"><header class="library-header"><a href="/home">← Command Center</a><div><h1>Retro Gaming</h1><p>Your offline game library across configured storage locations.</p></div><button id="rescan" type="button">Rescan Library</button></header><section class="library-toolbar"><input id="search" type="search" placeholder="Search games" aria-label="Search games"><select id="location" aria-label="Storage location"><option value="">All storage</option></select><select id="sort" aria-label="Sort games"><option value="title">Alphabetical</option><option value="recent">Recently played</option></select><div class="view-toggle"><button id="grid-view" type="button" aria-pressed="true">Grid</button><button id="list-view" type="button" aria-pressed="false">List</button></div></section><nav id="categories" class="categories" aria-label="Library categories"></nav><p id="library-status" role="status">Loading library…</p><section id="games" class="games" aria-live="polite"></section><button id="load-more" class="load-more" type="button" hidden>Load more</button><section id="details" class="details" hidden></section><footer><a href="/file-manager/ROMs/" target="_blank" rel="noopener noreferrer">Manage ROMs in File Sharing</a><span>Games and artwork are read directly from configured storage. No files are copied.</span></footer></main><script src="/emulatorjs/library.js" defer></script></body></html>`
 
 export default class NativeEmulatorJSController {
   async page({ response }: HttpContext) {
+    if (isDocker) return response.notFound()
+    if (!nativeEmulatorJS.installation()) return response.redirect('/settings/emulatorjs')
+    response.header('Content-Type', 'text/html; charset=utf-8')
+    response.header('Cache-Control', 'private, no-store, max-age=0')
+    response.header('Content-Security-Policy', libraryPolicy)
+    response.header('Cross-Origin-Resource-Policy', 'same-origin')
+    response.header('Referrer-Policy', 'no-referrer')
+    response.header('X-Content-Type-Options', 'nosniff')
+    return response.send(libraryPage)
+  }
+
+  async playerPage({ response }: HttpContext) {
     if (isDocker) return response.notFound()
     if (!nativeEmulatorJS.installation()) return response.redirect('/settings/emulatorjs')
     response.header('Content-Type', 'text/html; charset=utf-8')
@@ -37,7 +64,7 @@ export default class NativeEmulatorJSController {
     response.header('Cross-Origin-Resource-Policy', 'same-origin')
     response.header('Referrer-Policy', 'no-referrer')
     response.header('X-Content-Type-Options', 'nosniff')
-    return response.send(page)
+    return response.send(playerPage)
   }
 
   async settings({ inertia, response }: HttpContext) {
@@ -88,17 +115,74 @@ export default class NativeEmulatorJSController {
   async playerAsset({ params, response }: HttpContext) {
     if (isDocker) return response.notFound()
     const name = params.name
-    if (!['player.js', 'player.css'].includes(name)) return response.notFound()
+    if (!['player.js', 'player.css', 'library.js', 'library.css'].includes(name)) return response.notFound()
     response.header('Cache-Control', 'private, no-cache, must-revalidate')
-    response.header('Content-Security-Policy', policy)
+    response.header('Content-Security-Policy', name.startsWith('library.') ? libraryPolicy : policy)
     response.header('Cross-Origin-Resource-Policy', 'same-origin')
     response.header('X-Content-Type-Options', 'nosniff')
     return response.download(join(applicationRoot, 'resources/native/emulatorjs', name), false)
   }
 
-  async roms({ response }: HttpContext) {
+  async roms({ request, response }: HttpContext) {
     if (isDocker) return response.status(503).send({ error: 'Native EmulatorJS is unavailable in Docker mode.' })
-    return { roms: await nativeEmulatorJS.roms(), installation: nativeEmulatorJS.installation()?.directory ?? null }
+    const roms = await nativeEmulatorJS.roms()
+    const path = request.qs().path
+    const locationId = request.qs().locationId
+    const core = request.qs().core
+    if (typeof path === 'string' && typeof locationId === 'string' && typeof core === 'string' && Object.hasOwn(emulatorJSCores, core) && !roms.some((rom) => rom.path === path && rom.locationId === locationId)) {
+      const direct = await nativeEmulatorJS.romFile(path, locationId)
+      if (direct) roms.unshift({ id: '', path, name: direct.name, title: direct.name, size: direct.size, core, console: core, extension: direct.name.split('.').pop()?.toUpperCase() ?? '', locationId, locationLabel: locationId, artworkPath: null, favorite: false, lastPlayedAt: null, available: true })
+    }
+    return { roms, installation: nativeEmulatorJS.installation()?.directory ?? null }
+  }
+
+  async library({ request, response }: HttpContext) {
+    if (isDocker) return response.status(503).send({ error: 'Native EmulatorJS is unavailable in Docker mode.' })
+    const q = request.qs()
+    return nativeEmulatorJS.library({ search: typeof q.search === 'string' ? q.search : undefined, console: typeof q.console === 'string' ? q.console : undefined, locationId: typeof q.locationId === 'string' ? q.locationId : undefined, view: q.view === 'favorites' || q.view === 'recent' ? q.view : 'all', sort: q.sort === 'recent' ? 'recent' : 'title', offset: Number(q.offset) || 0, limit: Number(q.limit) || 48 })
+  }
+
+  async libraryAction({ request, response, params }: HttpContext) {
+    if (isDocker) return response.status(503).send({ error: 'Native EmulatorJS is unavailable in Docker mode.' })
+    const action = request.input('action')
+    const id = String(params.id ?? '')
+    if (action === 'favorite') {
+      const favorite = request.input('favorite')
+      if (typeof favorite !== 'boolean') return response.badRequest({ error: 'Choose whether this game is a favorite.' })
+      return response.ok({ updated: await nativeEmulatorJS.setFavorite(id, favorite) })
+    }
+    if (action === 'play') {
+      const game = await nativeEmulatorJS.markPlayed(id)
+      if (!game) return response.notFound({ error: 'This game is no longer available in its storage location.' })
+      const rom = await nativeEmulatorJS.romFile(game.path, game.locationId)
+      if (!rom) return response.notFound({ error: 'This game storage is currently unavailable.' })
+      const boot = new URLSearchParams({ rom: game.path, core: game.core, locationId: game.locationId, launch: randomUUID() })
+      return response.ok({ url: `/retro-gaming/launch?${boot.toString()}` })
+    }
+    return response.badRequest({ error: 'Unknown library action.' })
+  }
+
+  async librarySettings({ request, response }: HttpContext) {
+    if (isDocker) return response.status(503).send({ error: 'Native EmulatorJS is unavailable in Docker mode.' })
+    try { return response.ok({ preferences: nativeEmulatorJS.setPreferences(request.input('preferences')) }) }
+    catch (error) { return response.badRequest({ error: error instanceof Error ? error.message : 'Invalid library preferences.' }) }
+  }
+
+  async rescan({ response }: HttpContext) {
+    if (isDocker) return response.status(503).send({ error: 'Native EmulatorJS is unavailable in Docker mode.' })
+    return response.ok(await nativeEmulatorJS.library({}, true))
+  }
+
+  async artwork({ params, response }: HttpContext) {
+    if (isDocker) return response.notFound()
+    const art = await nativeEmulatorJS.artworkFile(String(params.id ?? ''))
+    if (!art) return response.notFound()
+    const types: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }
+    response.header('Content-Type', types[art.type] ?? 'application/octet-stream')
+    response.header('Cache-Control', 'private, max-age=3600')
+    response.header('X-Content-Type-Options', 'nosniff')
+    response.header('Content-Security-Policy', "default-src 'none'; sandbox")
+    return response.stream(createReadStream(art.file))
   }
 
   async rom({ request, response }: HttpContext) {
@@ -142,9 +226,10 @@ export default class NativeEmulatorJSController {
     if (typeof path !== 'string' || typeof requestedCore !== 'string' || !Object.hasOwn(emulatorJSCores, requestedCore)) return response.badRequest({ error: 'Choose a valid game and emulator core.' })
     const rom = await nativeEmulatorJS.romFile(path, typeof locationId === 'string' ? locationId : undefined)
     if (!rom) return response.notFound({ error: 'That ROM is unavailable in the shared ROM folder.' })
+    nativeEmulatorJS.markPlayedPath(path, typeof locationId === 'string' ? locationId : 'internal-shared')
     const boot = new URLSearchParams({ rom: path, core: requestedCore, locationId: typeof locationId === 'string' ? locationId : 'internal-shared', launch: randomUUID() })
     response.header('Cache-Control', 'private, no-store, max-age=0')
     response.header('Referrer-Policy', 'no-referrer')
-    return response.redirect(`/retro-gaming?${boot.toString()}`)
+    return response.redirect(`/retro-gaming/player?${boot.toString()}`)
   }
 }

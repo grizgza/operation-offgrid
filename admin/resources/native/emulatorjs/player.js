@@ -44,7 +44,10 @@
 
   async function loadLibrary() {
     try {
-      const response = await fetch('/api/emulatorjs/roms', { credentials: 'same-origin', cache: 'no-store' })
+      const initial = new URLSearchParams(location.search)
+      const query = new URLSearchParams()
+      for (const key of ['rom', 'locationId', 'core']) if (initial.has(key)) query.set(key === 'rom' ? 'path' : key, initial.get(key))
+      const response = await fetch(`/api/emulatorjs/roms${query.size ? `?${query}` : ''}`, { credentials: 'same-origin', cache: 'no-store' })
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
       const data = await response.json()
       roms = data.roms || []
@@ -65,7 +68,6 @@
         startButton.disabled = true
         return
       }
-      const initial = new URLSearchParams(location.search)
       const selected = roms.find((rom) => rom.path === initial.get('rom') && rom.locationId === (initial.get('locationId') || 'internal-shared'))
       if (selected) romSelect.value = `${selected.locationId}:${selected.path}`
       updateSelection()

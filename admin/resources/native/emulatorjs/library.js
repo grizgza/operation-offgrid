@@ -1,0 +1,169 @@
+(() => {
+  const $ = (selector) => document.querySelector(selector)
+  const status = $('#library-status')
+  const games = $('#games')
+  const categories = $('#categories')
+  const state = { view: 'all', console: 'all', search: '', sort: 'title', locationId: '', layout: 'grid', offset: 0, total: 0, selected: null, pending: false }
+  const consoleNames = { nes: 'NES', snes: 'Super Nintendo', segaMD: 'Sega Genesis', gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance' }
+  let timer
+
+  function apiToken() {
+    const item = document.cookie.split('; ').find((value) => value.startsWith('XSRF-TOKEN='))
+    return item ? decodeURIComponent(item.slice('XSRF-TOKEN='.length)) : ''
+  }
+
+  async function post(url, body) {
+    const response = await fetch(url, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': apiToken() }, body: JSON.stringify(body) })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(data.error || `Request failed (HTTP ${response.status})`)
+    return data
+  }
+
+  function button(label, action, className = '') {
+    const node = document.createElement('button')
+    node.type = 'button'
+    node.textContent = label
+    node.className = className
+    node.addEventListener('click', action)
+    return node
+  }
+
+  function fallbackArt(game) {
+    const art = document.createElement('div')
+    art.className = `cover-fallback console-${game.console}`
+    const mark = document.createElement('span')
+    mark.textContent = consoleNames[game.console] || 'Retro'
+    const title = document.createElement('strong')
+    title.textContent = game.title
+    art.append(mark, title)
+    return art
+  }
+
+  function renderGame(game) {
+    const card = document.createElement('article')
+    card.className = 'game-card'
+    card.dataset.gameId = game.id
+    const cover = document.createElement('div')
+    cover.className = 'game-cover'
+    if (game.artworkPath) {
+      const image = document.createElement('img')
+      image.loading = 'lazy'
+      image.alt = `${game.title} cover`
+      image.src = `/api/emulatorjs/library/${encodeURIComponent(game.id)}/artwork`
+      image.addEventListener('error', () => cover.replaceChildren(fallbackArt(game)), { once: true })
+      cover.append(image)
+    } else cover.append(fallbackArt(game))
+    const body = document.createElement('div')
+    body.className = 'game-card-body'
+    const heading = document.createElement('h3')
+    heading.textContent = game.title
+    const meta = document.createElement('p')
+    meta.textContent = `${consoleNames[game.console] || game.console} · ${game.locationLabel} · ${(game.size / 1048576).toFixed(1)} MiB`
+    const actions = document.createElement('div')
+    actions.className = 'game-actions'
+    actions.append(button(game.favorite ? '★ Favorited' : '☆ Favorite', () => toggleFavorite(game), 'favorite-button'), button('Details', () => showDetails(game)))
+    body.append(heading, meta, actions)
+    card.append(cover, body)
+    card.addEventListener('dblclick', () => play(game))
+    return card
+  }
+
+  function showDetails(game) {
+    state.selected = game
+    const panel = $('#details')
+    panel.replaceChildren()
+    const close = button('Close', () => { panel.hidden = true }, 'details-close')
+    const title = document.createElement('h2'); title.textContent = game.title
+    const info = document.createElement('p'); info.textContent = `${consoleNames[game.console] || game.console} · ${game.locationLabel} · ${game.path} · ${game.extension} · ${(game.size / 1048576).toFixed(1)} MiB`
+    const actions = document.createElement('div'); actions.className = 'game-actions'
+    actions.append(button('Play', () => play(game), 'primary-button'), button(game.favorite ? 'Remove from Favorites' : 'Add to Favorites', () => toggleFavorite(game)))
+    panel.append(close, title, info, actions)
+    panel.hidden = false
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }
+
+  async function play(game) {
+    try {
+      status.textContent = `Opening ${game.title}…`
+      const result = await post(`/api/emulatorjs/library/${encodeURIComponent(game.id)}`, { action: 'play' })
+      location.assign(result.url)
+    } catch (error) { status.textContent = error.message; status.dataset.error = 'true' }
+  }
+
+  async function toggleFavorite(game) {
+    try {
+      await post(`/api/emulatorjs/library/${encodeURIComponent(game.id)}`, { action: 'favorite', favorite: !game.favorite })
+      await load(true)
+      if (state.selected?.id === game.id) state.selected.favorite = !game.favorite
+    } catch (error) { status.textContent = error.message; status.dataset.error = 'true' }
+  }
+
+  function renderCategories(data) {
+    const count = data.categories.reduce((sum, item) => sum + item.count, 0)
+    const entries = [
+      { id: 'all', label: `All Games (${count})`, view: 'all' },
+      { id: 'favorites', label: 'Favorites', view: 'favorites' },
+      { id: 'recent', label: 'Recently Played', view: 'recent' },
+      ...data.categories.map((item) => ({ id: item.console, label: `${consoleNames[item.console] || item.console} (${item.count})`, view: 'all' })),
+    ]
+    categories.replaceChildren(...entries.map((item) => button(item.label, () => {
+      state.console = ['all', 'favorites', 'recent'].includes(item.id) ? 'all' : item.id
+      state.view = item.view
+      renderCategories(data)
+      load(false)
+    }, (state.console === item.id || state.view === item.id) ? 'category active' : 'category')))
+  }
+
+  async function load(append) {
+    if (state.pending) return
+    state.pending = true
+    if (!append) { state.offset = 0; games.replaceChildren() }
+    status.dataset.error = 'false'
+    status.textContent = 'Scanning configured ROM locations…'
+    const params = new URLSearchParams({ search: state.search, console: state.console, view: state.view, sort: state.sort, locationId: state.locationId, offset: String(state.offset), limit: '48' })
+    try {
+      const response = await fetch(`/api/emulatorjs/library?${params}`, { credentials: 'same-origin', cache: 'no-store' })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+      if (!state.preferenceLoaded && data.preferences) {
+        const previous = `${state.layout}:${state.sort}:${state.locationId}`
+        state.layout = data.preferences.view === 'list' ? 'list' : 'grid'
+        state.sort = data.preferences.sort === 'recent' ? 'recent' : 'title'
+        state.locationId = typeof data.preferences.locationId === 'string' ? data.preferences.locationId : ''
+        state.preferenceLoaded = true
+        $('#sort').value = state.sort
+        $('#grid-view').setAttribute('aria-pressed', String(state.layout === 'grid'))
+        $('#list-view').setAttribute('aria-pressed', String(state.layout === 'list'))
+        if (previous !== `${state.layout}:${state.sort}:${state.locationId}`) { state.pending = false; await load(false); return }
+      }
+      if (!append) {
+        renderCategories(data)
+        const selected = state.locationId
+        const options = [new Option('All storage locations', ''), ...data.locations.map((location) => new Option(`${location.label}${location.state === 'disconnected' ? ' (disconnected)' : location.state === 'unavailable' ? ' (unavailable)' : ''}`, location.id))]
+        $('#location').replaceChildren(...options)
+        $('#location').value = selected
+      }
+      games.classList.toggle('list-view', state.layout === 'list')
+      games.append(...data.games.map(renderGame))
+      state.total = data.total
+      state.offset += data.games.length
+      $('#load-more').hidden = state.offset >= state.total
+      status.textContent = data.total ? `${data.total.toLocaleString()} game${data.total === 1 ? '' : 's'}${state.search ? ' found' : ''}` : 'No games found. Add supported ROMs to a configured ROM folder using File Sharing, then rescan.'
+    } catch (error) { status.textContent = `Could not load the game library: ${error.message}`; status.dataset.error = 'true' }
+    finally { state.pending = false }
+  }
+
+  async function savePreferences() {
+    try { await post('/api/emulatorjs/library/settings', { preferences: { view: state.layout, sort: state.sort, locationId: state.locationId } }) }
+    catch (error) { status.textContent = `Could not save library preferences: ${error.message}`; status.dataset.error = 'true' }
+  }
+
+  $('#search').addEventListener('input', (event) => { state.search = event.target.value; clearTimeout(timer); timer = setTimeout(() => load(false), 220) })
+  $('#sort').addEventListener('change', (event) => { state.sort = event.target.value; savePreferences(); load(false) })
+  $('#location').addEventListener('change', (event) => { state.locationId = event.target.value; savePreferences(); load(false) })
+  $('#grid-view').addEventListener('click', () => { state.layout = 'grid'; $('#grid-view').setAttribute('aria-pressed', 'true'); $('#list-view').setAttribute('aria-pressed', 'false'); savePreferences(); load(false) })
+  $('#list-view').addEventListener('click', () => { state.layout = 'list'; $('#grid-view').setAttribute('aria-pressed', 'false'); $('#list-view').setAttribute('aria-pressed', 'true'); savePreferences(); load(false) })
+  $('#load-more').addEventListener('click', () => load(true))
+  $('#rescan').addEventListener('click', async () => { $('#rescan').disabled = true; try { await post('/api/emulatorjs/library/rescan', {}); state.offset = 0; await load(false) } catch (error) { status.textContent = error.message } finally { $('#rescan').disabled = false } })
+  load(false)
+})()
