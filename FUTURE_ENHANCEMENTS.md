@@ -13,6 +13,8 @@ These proposals are a backlog for later development. They leave the current mile
 
 ### Offline retro gaming
 
+**Assessment:** Milestone 5C.1 evaluated and checksum-verified the official EmulatorJS v4.2.3 static release; Mac and Android Chrome rendered an MIT-licensed homebrew NES title over LAN. The Android page did not render when both Wi-Fi and mobile data were disabled, so offline playback remains an unresolved gate. No permanent integration has started. See [MILESTONE_5C1_EMULATORJS.md](MILESTONE_5C1_EMULATORJS.md).
+
 - **Implementation and effort** — High. Self-host EmulatorJS with a small, version-pinned set of libretro WebAssembly cores. Start with lightweight 8-bit and 16-bit systems. Serve loaders, cores, workers, and UI assets locally, and load games from the local library or user files. [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS) · [Libretro core documentation](https://docs.libretro.com/)
 - **Android, resources, and offline use** — WebAssembly runs in the Android ARM64 browser. Test audio latency, GPU support, memory ceilings, thermal throttling, and tab suspension. Keep single-threaded cores available where possible and test secure-context and cross-origin-isolation requirements before enabling threaded builds. Allow tens of MiB for an initial core set and budget roughly 100–300 MiB of browser memory for early testing. Play works fully offline once the core and user content are present.
 - **Security and licensing** — Run the emulator in an isolated browser context and validate and cap ROM and BIOS inputs. EmulatorJS is GPLv3. Review every core's separate license, including any noncommercial terms or source-delivery obligations, before bundling it. Supply games and BIOS separately.
