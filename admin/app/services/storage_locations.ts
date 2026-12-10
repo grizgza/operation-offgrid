@@ -1,8 +1,8 @@
 import { constants } from 'node:fs'
-import { access, mkdir, readFile, readdir, realpath, stat, statfs, writeFile, rename } from 'node:fs/promises'
+import { access, lstat, mkdir, readFile, readdir, realpath, stat, statfs, writeFile, rename } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { homedir } from 'node:os'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { paths } from '#config/runtime'
 
 export const STORAGE_CATEGORIES = ['roms', 'music', 'videos', 'books', 'photos', 'documents', 'downloads', 'software'] as const
@@ -22,6 +22,7 @@ export type StorageLocation = StoredLocation & {
   filesystem: string | null
 }
 export type CategoryDirectory = { category: StorageCategory; locationId: string; label: string; path: string; state: 'available' | 'unavailable' | 'disconnected'; readOnly: boolean; availableBytes: number | null }
+export type StorageSnapshot = { locations: StorageLocation[]; directories: CategoryDirectory[]; romDirectories: CategoryDirectory[]; assignments: Record<StorageCategory, string[]> }
 
 function inside(parent: string, child: string) {
   const rel = relative(parent, child)
@@ -113,6 +114,46 @@ export class StorageLocationsService {
     }
   }
 
+  private async existingRomDirectories(locations: StorageLocation[]): Promise<CategoryDirectory[]> {
+    const found: CategoryDirectory[] = []
+    const suffix = '/Android/data/com.termux/files'
+    for (const location of locations.filter((item) => item.kind === 'removable' && item.state === 'available')) {
+      const volumeId = location.id.slice('removable-'.length)
+      const aliasTarget = await realpath(location.path).catch(() => null)
+      if (!aliasTarget?.endsWith(suffix)) continue
+      const volumeRoot = aliasTarget.slice(0, -suffix.length)
+      if (basename(volumeRoot).toUpperCase() !== volumeId) continue
+      let entries
+      try { entries = await readdir(volumeRoot, { withFileTypes: true }) }
+      catch (error) {
+        console.warn('Could not inspect the removable volume for an existing ROMS directory:', volumeRoot, (error as NodeJS.ErrnoException).code)
+        continue
+      }
+      for (const entry of entries.filter((item) => item.name.toLowerCase() === 'roms').sort((a, b) => a.name.localeCompare(b.name))) {
+        const directory = join(volumeRoot, entry.name)
+        try {
+          const info = await stat(directory)
+          const linkInfo = await lstat(directory)
+          const canonical = await realpath(directory)
+          if (!entry.isDirectory() || linkInfo.isSymbolicLink() || !info.isDirectory() || dirname(canonical) !== volumeRoot) continue
+          const canRead = await access(canonical, constants.R_OK).then(() => true, () => false)
+          const canWrite = await access(canonical, constants.W_OK).then(() => true, () => false)
+          const suffix = createHash('sha256').update(entry.name).digest('hex').slice(0, 8)
+          found.push({
+            category: 'roms', locationId: `removable-${volumeId}-existing-roms-${suffix}`,
+            label: `${location.label} · existing /${entry.name}`, path: canonical,
+            state: canRead ? 'available' : 'unavailable', readOnly: !canWrite, availableBytes: location.availableBytes,
+          })
+        } catch (error) {
+          const code = (error as NodeJS.ErrnoException).code
+          console.warn('Could not inspect an existing removable ROM directory:', directory, code)
+          found.push({ category: 'roms', locationId: `removable-${volumeId}-existing-roms-${createHash('sha256').update(entry.name).digest('hex').slice(0, 8)}`, label: `${location.label} · existing /${entry.name}`, path: directory, state: 'unavailable', readOnly: true, availableBytes: location.availableBytes })
+        }
+      }
+    }
+    return found
+  }
+
   async snapshot() {
     const config = await this.config()
     const discovered = await this.roots()
@@ -136,7 +177,8 @@ export class StorageLocationsService {
         directories.push({ category, locationId: id, label: location.label, path, state: location.state === 'disconnected' ? 'disconnected' : available ? 'available' : location.state === 'available' ? 'unavailable' : location.state, readOnly: location.readOnly, availableBytes: location.availableBytes })
       }
     }
-    return { locations, directories, assignments: Object.fromEntries(STORAGE_CATEGORIES.map((category) => [category, config.assignments[category] ?? ['internal-shared']])) }
+    const romDirectories = await this.existingRomDirectories(locations)
+    return { locations, directories, romDirectories, assignments: Object.fromEntries(STORAGE_CATEGORIES.map((category) => [category, config.assignments[category] ?? ['internal-shared']])) }
   }
 
   async setAssignments(input: unknown) {

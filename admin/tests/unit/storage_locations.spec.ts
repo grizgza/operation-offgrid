@@ -1,5 +1,5 @@
 import { test } from '@japa/runner'
-import { mkdtemp, mkdir, readFile, rm, symlink } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, realpath, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { StorageLocationsService, STORAGE_CATEGORIES } from '#services/storage_locations'
@@ -63,5 +63,29 @@ test('disconnected removable storage is reported without redirecting category pa
     assert.isFalse(romDirectory?.path.includes('/internal/'))
     assert.deepEqual(state.assignments.roms, ['removable-A1B2-C3D4'])
     assert.equal(state.locations.find((location) => location.id === 'removable-D4E5-F6A7')?.state, 'available')
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+test('discovers an existing removable ROMS folder case-insensitively without changing saved category assignments', async ({ assert }) => {
+  const root = await mkdtemp(join(tmpdir(), 'nomad-storage-existing-roms-'))
+  const internal = join(root, 'internal')
+  const home = join(root, 'home')
+  const storage = join(home, 'storage')
+  const alias = join(storage, 'external-1')
+  const volumeRoot = join(root, 'mounts', 'A1B2-C3D4')
+  const cardFiles = join(volumeRoot, 'Android', 'data', 'com.termux', 'files')
+  const existingRoms = join(volumeRoot, 'ROMS')
+  await Promise.all([mkdir(internal, { recursive: true }), mkdir(cardFiles, { recursive: true }), mkdir(existingRoms, { recursive: true }), mkdir(storage, { recursive: true })])
+  await symlink(cardFiles, alias)
+  const service = new StorageLocationsService(internal, join(root, 'config', 'storage-locations.json'), home)
+  try {
+    const state = await service.snapshot()
+    assert.deepEqual(state.assignments.roms, ['internal-shared'])
+    assert.equal(state.romDirectories.length, 1)
+    assert.equal(state.romDirectories[0].path, await realpath(existingRoms))
+    assert.include(state.romDirectories[0].label, 'existing /ROMS')
+    assert.equal(state.romDirectories[0].state, 'available')
+    assert.isFalse(state.directories.some((directory) => directory.path === existingRoms))
+    assert.deepEqual(JSON.parse(await readFile(join(root, 'config', 'storage-locations.json'), 'utf8').catch(() => '{}')), {})
   } finally { await rm(root, { recursive: true, force: true }) }
 })

@@ -3,6 +3,7 @@
   const status = $('#library-status')
   const games = $('#games')
   const categories = $('#categories')
+  const diagnostics = $('#library-diagnostics')
   const state = { view: 'all', console: 'all', search: '', sort: 'title', locationId: '', layout: 'grid', offset: 0, total: 0, selected: null, pending: false }
   const consoleNames = { nes: 'NES', snes: 'Super Nintendo', segaMD: 'Sega Genesis', gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance' }
   let timer
@@ -125,6 +126,29 @@
       const response = await fetch(`/api/emulatorjs/library?${params}`, { credentials: 'same-origin', cache: 'no-store' })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+      const scan = data.scan || { discovered: data.total || 0, skipped: 0, inaccessibleCount: 0, inaccessible: [] }
+      diagnostics.replaceChildren()
+      diagnostics.hidden = !(scan.skipped || scan.inaccessibleCount)
+      if (scan.skipped) {
+        const skipped = document.createElement('span')
+        skipped.textContent = `${scan.skipped} unsupported or empty file${scan.skipped === 1 ? '' : 's'} skipped. `
+        diagnostics.append(skipped)
+      }
+      if (scan.inaccessibleCount) {
+        const summary = document.createElement('strong')
+        summary.textContent = `${scan.inaccessibleCount} ROM location${scan.inaccessibleCount === 1 ? '' : 's'} could not be scanned. Check Settings → Storage, confirm Termux storage access, and reconnect any unavailable card.`
+        diagnostics.append(summary)
+        for (const issue of (scan.inaccessible || []).slice(0, 5)) {
+          const line = document.createElement('div')
+          line.textContent = `${issue.path}: ${issue.reason}`
+          diagnostics.append(line)
+        }
+        if (scan.inaccessibleCount > 5) {
+          const more = document.createElement('div')
+          more.textContent = `${scan.inaccessibleCount - 5} additional inaccessible paths are omitted.`
+          diagnostics.append(more)
+        }
+      }
       if (!state.preferenceLoaded && data.preferences) {
         const previous = `${state.layout}:${state.sort}:${state.locationId}`
         state.layout = data.preferences.view === 'list' ? 'list' : 'grid'
@@ -148,7 +172,7 @@
       state.total = data.total
       state.offset += data.games.length
       $('#load-more').hidden = state.offset >= state.total
-      status.textContent = data.total ? `${data.total.toLocaleString()} game${data.total === 1 ? '' : 's'}${state.search ? ' found' : ''}` : 'No games found. Add supported ROMs to a configured ROM folder using File Sharing, then rescan.'
+      status.textContent = data.total ? `${data.total.toLocaleString()} game${data.total === 1 ? '' : 's'}${state.search ? ' found' : ''} · ${scan.discovered.toLocaleString()} supported files discovered` : scan.inaccessibleCount ? 'No games are currently available because one or more ROM locations could not be read. See scan details below.' : 'No supported games found. Check the configured ROM locations, supported file extensions, and scan details below.'
     } catch (error) { status.textContent = `Could not load the game library: ${error.message}`; status.dataset.error = 'true' }
     finally { state.pending = false }
   }

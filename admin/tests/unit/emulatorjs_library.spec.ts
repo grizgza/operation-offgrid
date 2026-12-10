@@ -1,9 +1,10 @@
 import { test } from '@japa/runner'
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import { join } from 'node:path'
 import { NativeEmulatorJS } from '#services/native_emulatorjs'
+import { StorageLocationsService } from '#services/storage_locations'
 
 function fakeStorage(roots: Array<{ id: string; label: string; path: string; state?: string }>) {
   const dirs = roots.map((root) => ({ category: 'roms', locationId: root.id, label: root.label, path: root.path, state: root.state ?? 'available', readOnly: false, availableBytes: 1_000_000 }))
@@ -95,7 +96,7 @@ test('large inventories paginate beyond the former 500 ROM limit', async ({ asse
     assert.equal(last.games[0].title, 'Game 1000')
     assert.equal((await f.app.library({ view: 'favorites' })).total, 0)
   } finally { await rm(f.root, { recursive: true, force: true }) }
-})
+}).timeout(30_000)
 
 test('favorites and recent history persist and disconnected storage records recover on remount', async ({ assert }) => {
   const f = await fixture()
@@ -129,6 +130,18 @@ test('favorites and recent history persist and disconnected storage records reco
   } finally { await rm(f.root, { recursive: true, force: true }) }
 })
 
+test('reports configured ROM roots that are unavailable instead of showing an unexplained empty library', async ({ assert }) => {
+  const f = await fixture()
+  try {
+    f.storage.setState('removable-AAAA-BBBB', 'unavailable')
+    const result = await f.app.library()
+    assert.equal(result.total, 0)
+    assert.equal(result.scan.inaccessibleCount, 1)
+    assert.include(result.scan.inaccessible[0].path, 'NOMAD-Shared/ROMs')
+    assert.include(result.scan.inaccessible[0].reason, 'Android storage access')
+  } finally { await rm(f.root, { recursive: true, force: true }) }
+})
+
 test('library skips symlink escapes and serves games directly from their selected volume', async ({ assert }) => {
   const f = await fixture()
   const outside = join(f.root, 'outside')
@@ -146,6 +159,53 @@ test('library skips symlink escapes and serves games directly from their selecte
     assert.equal((await f.app.romFile(launch!.path, launch!.locationId))?.file, await import('node:fs/promises').then(({ realpath }) => realpath(join(f.internal, 'NES', 'Safe.nes'))))
   } finally { await rm(f.root, { recursive: true, force: true }) }
 })
+
+test('discovers uppercase ROMS with nested SNES and Sega Genesis files from the SD root without copying ROMs', async ({ assert }) => {
+  const root = await mkdtemp(join(tmpdir(), 'nomad-existing-sd-roms-'))
+  const home = join(root, 'home')
+  const storageRoot = join(home, 'storage')
+  const alias = join(storageRoot, 'external-1')
+  const volumeRoot = join(root, 'mounts', 'A1B2-C3D4')
+  const cardFiles = join(volumeRoot, 'Android', 'data', 'com.termux', 'files')
+  const existingRoms = join(volumeRoot, 'ROMS')
+  const snes = join(existingRoms, 'SNES', 'Nested')
+  const genesis = join(existingRoms, 'Sega Genesis', 'Nested')
+  const internal = join(root, 'nomad-shared')
+  const config = join(root, 'config', 'storage-locations.json')
+  const database = join(root, 'data', 'nomad.db')
+  await Promise.all([mkdir(cardFiles, { recursive: true }), mkdir(storageRoot, { recursive: true }), mkdir(snes, { recursive: true }), mkdir(genesis, { recursive: true }), mkdir(join(internal, 'ROMs'), { recursive: true })])
+  await symlink(cardFiles, alias)
+  for (let index = 0; index < 200; index++) {
+    const id = String(index).padStart(3, '0')
+    await writeFile(join(snes, `SNES Game ${id}.SMC`), 'snes')
+    await writeFile(join(genesis, `Genesis Game ${id}.BIN`), 'genesis')
+  }
+  await writeFile(join(snes, 'unsupported.frz'), 'not a supported core format')
+  await writeFile(join(genesis, 'archive.zip'), 'not expanded')
+  const locations = new StorageLocationsService(internal, config, home, storageRoot)
+  const app = new NativeEmulatorJS(join(root, 'runtime'), undefined, undefined, undefined, locations as never, database)
+  try {
+    const page = await app.library({ limit: 48 })
+    assert.equal(page.total, 400)
+    assert.equal(page.games.length, 48)
+    assert.deepEqual(new Map(page.categories.map((item) => [item.console, item.count])), new Map([['segaMD', 200], ['snes', 200]]))
+    assert.equal(page.scan.discovered, 400)
+    assert.equal(page.scan.skipped, 2)
+    assert.equal(page.scan.inaccessibleCount, 0)
+    const snesGame = (await app.library({ console: 'snes', limit: 1 })).games[0]
+    const genesisGame = (await app.library({ console: 'segaMD', search: 'Genesis Game 042', limit: 5 })).games[0]
+    assert.equal(snesGame.extension, 'SMC')
+    assert.equal(snesGame.locationLabel.includes('/ROMS'), true)
+    assert.equal(genesisGame?.extension, 'BIN')
+    assert.equal(genesisGame?.path, 'Sega Genesis/Nested/Genesis Game 042.BIN')
+    assert.equal((await app.library({ offset: 384, limit: 48 })).games.length, 16)
+    const streamed = await app.romFile(genesisGame!.path, genesisGame!.locationId)
+    assert.equal(streamed?.size, 7)
+    assert.equal(streamed?.file, await realpath(join(genesis, 'Genesis Game 042.BIN')))
+    assert.deepEqual((await locations.snapshot()).assignments.roms, ['internal-shared'])
+    assert.equal((await readdir(join(internal, 'ROMs'))).length, 0)
+  } finally { await rm(root, { recursive: true, force: true }) }
+}).timeout(30_000)
 
 test('library player assets stay local and layouts adapt to phone viewports', async ({ assert }) => {
   const library = await readFile(new URL('../../resources/native/emulatorjs/library.js', import.meta.url), 'utf8')

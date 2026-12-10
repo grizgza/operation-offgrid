@@ -38,6 +38,7 @@ export type Rom = { id: string; path: string; name: string; title: string; size:
 type LibraryRow = { id: string; relative_path: string; filename: string; title: string; size_bytes: number; core: string; console: string; extension: string; location_id: string; artwork_path: string | null; favorite: number; last_played_at: number | null; available: number }
 type LibraryQuery = { search?: string; console?: string; locationId?: string; view?: 'all' | 'favorites' | 'recent'; sort?: 'title' | 'recent'; offset?: number; limit?: number }
 type StorageLike = Pick<typeof storageLocations, 'directories' | 'snapshot'>
+type ScanDiagnostics = { discovered: number; skipped: number; inaccessibleCount: number; inaccessible: Array<{ path: string; reason: string }> }
 
 export class EmulatorJSError extends Error {}
 
@@ -67,6 +68,7 @@ export class NativeEmulatorJS {
   private operation = { phase: 'idle', downloadedBytes: 0, totalBytes: 0 }
   private libraryScannedAt = 0
   private libraryScanning: Promise<void> | null = null
+  private libraryScanDiagnostics: ScanDiagnostics = { discovered: 0, skipped: 0, inaccessibleCount: 0, inaccessible: [] }
   private readonly libraryDb: Database.Database
 
   constructor(
@@ -296,7 +298,12 @@ export class NativeEmulatorJS {
 
   private async performLibraryScan() {
     const snapshot = await this.locations.snapshot()
-    const roots = snapshot.directories.filter((directory) => directory.category === 'roms')
+    const roots = [...snapshot.directories.filter((directory) => directory.category === 'roms'), ...(snapshot.romDirectories ?? [])]
+    const diagnostics: ScanDiagnostics = { discovered: 0, skipped: 0, inaccessibleCount: 0, inaccessible: [] }
+    const reportInaccessible = (path: string, reason: string) => {
+      diagnostics.inaccessibleCount++
+      if (diagnostics.inaccessible.length < 20) diagnostics.inaccessible.push({ path, reason })
+    }
     const upsert = this.libraryDb.prepare(`INSERT INTO emulatorjs_library_games
       (id, location_id, relative_path, filename, title, console, core, extension, size_bytes, mtime_ms, artwork_path, available, updated_at)
       VALUES (@id,@locationId,@path,@name,@title,@console,@core,@extension,@size,@mtime,@artworkPath,1,@now)
@@ -312,7 +319,7 @@ export class NativeEmulatorJS {
       const segments = path.split('/').slice(0, -1).map((part) => part.toLowerCase())
       const joined = segments.join(' ')
       if (/\b(snes|super nintendo|super famicom)\b/.test(joined)) return 'snes'
-      if (/\b(genesis|mega drive|megadrive|master system)\b/.test(joined)) return 'segaMD'
+      if (/\b(sega genesis|genesis|sega mega drive|mega drive|megadrive|sega master system|master system)\b/.test(joined)) return 'segaMD'
       if (/\b(gba|game boy advance)\b/.test(joined)) return 'gba'
       if (/\b(gbc|game boy color|game boy colour)\b/.test(joined)) return 'gbc'
       if (/\b(game boy|gb)\b/.test(joined)) return 'gb'
@@ -343,34 +350,53 @@ export class NativeEmulatorJS {
     for (const source of roots) {
       if (source.state !== 'available') {
         this.libraryDb.prepare('UPDATE emulatorjs_library_games SET available=0 WHERE location_id=?').run(source.locationId)
+        reportInaccessible(source.path, 'Storage is unavailable or cannot be read. Check Android storage access and reconnect the volume if needed.')
         continue
       }
       const root = await realpath(source.path).catch(() => null)
-      if (!root) { this.libraryDb.prepare('UPDATE emulatorjs_library_games SET available=0 WHERE location_id=?').run(source.locationId); continue }
+      if (!root) { this.libraryDb.prepare('UPDATE emulatorjs_library_games SET available=0 WHERE location_id=?').run(source.locationId); reportInaccessible(source.path, 'Configured ROM directory is missing or inaccessible. Check Settings → Storage and the Termux storage grant.'); continue }
       this.libraryDb.exec('DELETE FROM emulatorjs_library_scan_seen')
       let batch: Array<Record<string, unknown>> = []
+      let complete = true
       const walk = async (folder: string, rel: string): Promise<void> => {
-        for (const entry of await readdir(folder, { withFileTypes: true })) {
+        let entries
+        try { entries = await readdir(folder, { withFileTypes: true }) }
+        catch (error) {
+          complete = false
+          reportInaccessible(folder, `Could not read directory (${(error as NodeJS.ErrnoException).code ?? 'I/O error'}). Check Android storage access and directory permissions.`)
+          return
+        }
+        for (const entry of entries) {
           if (entry.name.startsWith('.')) continue
           const path = join(folder, entry.name)
-          const metadata = await lstat(path).catch(() => null)
+          const metadata = await lstat(path).catch((error) => {
+            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') reportInaccessible(path, `Could not inspect entry (${(error as NodeJS.ErrnoException).code ?? 'I/O error'}).`)
+            return null
+          })
           if (!metadata || metadata.isSymbolicLink()) continue
           const relativePath = rel ? `${rel}/${entry.name}` : entry.name
           if (metadata.isDirectory()) await walk(path, relativePath)
           else if (metadata.isFile() && metadata.size > 0 && coreForExtension(extname(entry.name))) {
+            diagnostics.discovered++
             const console = consoleFor(relativePath, extname(entry.name))
             const core = console === 'snes' ? 'snes' : console === 'gba' ? 'gba' : console.startsWith('gb') ? 'gb' : console === 'segaMD' ? 'segaMD' : coreForExtension(extname(entry.name))!
             const art = await artworkFor(root, folder, entry.name, console)
             batch.push({ id: createHash('sha256').update(`${source.locationId}\0${relativePath}`).digest('hex'), locationId: source.locationId, path: relativePath, name: entry.name, title: titleFor(entry.name), console, core, extension: extname(entry.name).slice(1).toUpperCase(), size: metadata.size, mtime: Math.trunc(metadata.mtimeMs), artworkPath: art, now: Date.now() })
             if (batch.length >= 250) { transaction(batch); batch = [] }
-          }
+          } else if (metadata.isFile()) diagnostics.skipped++
         }
       }
-      let complete = true
-      await walk(root, '').catch(() => { complete = false })
+      await walk(root, '')
       if (batch.length) transaction(batch)
       if (complete) this.libraryDb.prepare('UPDATE emulatorjs_library_games SET available=0 WHERE location_id=? AND id NOT IN (SELECT id FROM emulatorjs_library_scan_seen)').run(source.locationId)
     }
+    const activeIds = new Set(roots.map((directory) => directory.locationId))
+    for (const row of this.libraryDb.prepare("SELECT DISTINCT location_id FROM emulatorjs_library_games WHERE location_id LIKE 'removable-%-existing-roms-%'").all() as Array<{ location_id: string }>) {
+      if (activeIds.has(row.location_id)) continue
+      this.libraryDb.prepare('UPDATE emulatorjs_library_games SET available=0 WHERE location_id=?').run(row.location_id)
+      reportInaccessible(row.location_id, 'The removable ROM directory is no longer detected. Reconnect the SD card and rescan.')
+    }
+    this.libraryScanDiagnostics = diagnostics
     this.libraryScannedAt = Date.now()
   }
 
@@ -392,7 +418,13 @@ export class NativeEmulatorJS {
     const total = (this.libraryDb.prepare(`SELECT COUNT(*) AS total FROM emulatorjs_library_games ${clause}`).get(args) as { total: number }).total
     const categories = this.libraryDb.prepare('SELECT console, COUNT(*) AS count FROM emulatorjs_library_games WHERE available = 1 GROUP BY console ORDER BY console').all() as Array<{ console: string; count: number }>
     const locations = await this.locations.snapshot()
-    return { games: items.map((row) => ({ id: row.id, path: row.relative_path, name: row.filename, title: row.title, size: row.size_bytes, core: row.core, console: row.console, extension: row.extension, locationId: row.location_id, locationLabel: locations.locations.find((loc) => loc.id === row.location_id)?.label ?? row.location_id, artworkPath: row.artwork_path, favorite: Boolean(row.favorite), lastPlayedAt: row.last_played_at, available: Boolean(row.available) })), total, offset, limit, categories, locations: locations.locations.filter((loc) => locations.directories.some((dir) => dir.category === 'roms' && dir.locationId === loc.id)), preferences: this.preferences() }
+    const romRoots = [...locations.directories.filter((dir) => dir.category === 'roms'), ...(locations.romDirectories ?? [])]
+    const rootLabels = new Map(romRoots.map((dir) => [dir.locationId, dir.label]))
+    const libraryLocations = [
+      ...locations.locations.filter((loc) => locations.directories.some((dir) => dir.category === 'roms' && dir.locationId === loc.id)),
+      ...(locations.romDirectories ?? []).map((dir) => ({ id: dir.locationId, label: dir.label, path: dir.path, kind: 'removable-rom-folder', state: dir.state, readOnly: true, totalBytes: null, usedBytes: null, availableBytes: dir.availableBytes, filesystem: 'Removable storage' })),
+    ]
+    return { games: items.map((row) => ({ id: row.id, path: row.relative_path, name: row.filename, title: row.title, size: row.size_bytes, core: row.core, console: row.console, extension: row.extension, locationId: row.location_id, locationLabel: locations.locations.find((loc) => loc.id === row.location_id)?.label ?? rootLabels.get(row.location_id) ?? row.location_id, artworkPath: row.artwork_path, favorite: Boolean(row.favorite), lastPlayedAt: row.last_played_at, available: Boolean(row.available) })), total, offset, limit, categories, locations: libraryLocations, preferences: this.preferences(), scan: this.libraryScanDiagnostics }
   }
 
   private preferences() {
@@ -430,7 +462,7 @@ export class NativeEmulatorJS {
     if (!/^[a-f0-9]{64}$/.test(id)) return null
     const row = this.libraryDb.prepare('SELECT artwork_path, location_id FROM emulatorjs_library_games WHERE id=? AND available=1').get(id) as { artwork_path: string | null; location_id: string } | undefined
     if (!row?.artwork_path) return null
-    const source = (await this.locations.directories('roms')).find((directory) => directory.locationId === row.location_id)
+    const source = await this.libraryRomDirectories().then((directories) => directories.find((directory) => directory.locationId === row.location_id))
     if (!source || row.artwork_path.split('/').some((part) => !part || part === '.' || part === '..' || !romSegmentPattern.test(part))) return null
     const root = await realpath(source.path).catch(() => null)
     if (!root) return null
@@ -442,7 +474,7 @@ export class NativeEmulatorJS {
     if (!relativePath || relativePath.includes('\0') || relativePath.includes('\\') || isAbsolute(relativePath)) return null
     const parts = relativePath.split('/')
     if (parts.some((part) => !romSegmentPattern.test(part) || part === '.' || part === '..')) return null
-    const source = (await this.locations.directories('roms')).find((directory) => directory.locationId === locationId)
+    const source = await this.libraryRomDirectories().then((directories) => directories.find((directory) => directory.locationId === locationId))
     if (!source) return null
     const root = await realpath(source.path).catch(() => null)
     if (!root) return null
@@ -453,6 +485,11 @@ export class NativeEmulatorJS {
       if (!inside(root, canonical) || !metadata.isFile() || metadata.isSymbolicLink() || metadata.size === 0 || !coreForExtension(extname(file))) return null
       return { file: canonical, size: metadata.size, name: basename(file) }
     } catch (error) { if (['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) return null; throw error }
+  }
+
+  private async libraryRomDirectories() {
+    const snapshot = await this.locations.snapshot()
+    return [...snapshot.directories.filter((directory) => directory.category === 'roms'), ...(snapshot.romDirectories ?? [])]
   }
 
   async roms(): Promise<Rom[]> {

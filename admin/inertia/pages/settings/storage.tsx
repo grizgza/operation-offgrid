@@ -5,12 +5,13 @@ import SettingsLayout from '~/layouts/SettingsLayout'
 import StyledButton from '~/components/StyledButton'
 
 type Location = { id: string; label: string; path: string; kind: string; state: string; readOnly: boolean; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
+type RomDirectory = { locationId: string; label: string; path: string; state: string; readOnly: boolean; availableBytes: number | null }
 type Category = 'roms' | 'music' | 'videos' | 'books' | 'photos' | 'documents' | 'downloads' | 'software'
 const categories: Array<{ id: Category; name: string }> = [
   { id: 'roms', name: 'ROMs' }, { id: 'music', name: 'Music' }, { id: 'videos', name: 'Videos' }, { id: 'books', name: 'Books' },
   { id: 'photos', name: 'Photos' }, { id: 'documents', name: 'Documents' }, { id: 'downloads', name: 'Downloads' }, { id: 'software', name: 'Software' },
 ]
-type Props = { locations: Location[]; assignments: Record<Category, string[]> }
+type Props = { locations: Location[]; romDirectories: RomDirectory[]; assignments: Record<Category, string[]> }
 
 function formatBytes(value: number | null) {
   if (value === null) return 'Unavailable'
@@ -21,7 +22,7 @@ function formatBytes(value: number | null) {
   return `${size.toFixed(unit > 1 ? 1 : 0)} ${units[unit]}`
 }
 
-export default function StorageSettings({ locations, assignments: initialAssignments }: Props) {
+export default function StorageSettings({ locations, romDirectories, assignments: initialAssignments }: Props) {
   const [selected, setSelected] = useState<Record<Category, string[]>>(initialAssignments)
   const [detected, setDetected] = useState(locations)
   const [working, setWorking] = useState(false)
@@ -64,6 +65,16 @@ export default function StorageSettings({ locations, assignments: initialAssignm
           {location.availableBytes !== null && location.availableBytes < 5 * 1024 ** 3 && <p className="text-sm text-amber-600">Low free space: less than 5 GiB available.</p>}
         </article>)}
       </section>
+
+      {romDirectories.length > 0 && <section className="space-y-3 rounded-lg border border-border-primary p-4">
+        <h2 className="text-lg font-semibold">Existing ROM folders</h2>
+        <p className="text-sm text-text-muted">Existing folders named ROMs at the root of a detected removable card are included in the Retro Gaming library without moving or copying files. Discovery is limited to those named folders; the card root is not shared by File Sharing.</p>
+        {romDirectories.map((directory) => <article key={directory.locationId} className="rounded border border-border-primary p-3">
+          <h3 className="font-medium">{directory.label}</h3>
+          <p className="break-all text-sm text-text-muted">{directory.path}</p>
+          <p className="text-sm">{directory.state}{directory.readOnly ? ' · read-only' : ' · read/write'}</p>
+        </article>)}
+      </section>}
 
       <section className="space-y-4 rounded-lg border border-border-primary p-4">
         <h2 className="text-lg font-semibold">Content locations</h2>
