@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, readdir, realpath, rm, symlink, writeFile } f
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import { join } from 'node:path'
-import { NativeEmulatorJS } from '#services/native_emulatorjs'
+import { matchLibretroArtwork, NativeEmulatorJS } from '#services/native_emulatorjs'
 import { StorageLocationsService } from '#services/storage_locations'
 
 function fakeStorage(roots: Array<{ id: string; label: string; path: string; state?: string }>) {
@@ -16,15 +16,104 @@ function fakeStorage(roots: Array<{ id: string; label: string; path: string; sta
   }
 }
 
-async function fixture() {
+async function fixture(artworkProvider?: { index: (console: string, signal: AbortSignal) => Promise<{ commit: string; files: string[] }>; download: (console: string, commit: string, name: string, destination: string, signal: AbortSignal) => Promise<void> }) {
   const root = await mkdtemp(join(tmpdir(), 'nomad-rom-library-'))
   const internal = join(root, 'internal', 'ROMs')
   const sd = join(root, 'sd', 'NOMAD-Shared', 'ROMs')
   await mkdir(internal, { recursive: true }); await mkdir(sd, { recursive: true })
   const storage = fakeStorage([{ id: 'internal-shared', label: 'Internal', path: internal }, { id: 'removable-AAAA-BBBB', label: 'SD Card', path: sd }])
-  const app = new NativeEmulatorJS(join(root, 'runtime'), undefined, undefined, undefined, storage as never, join(root, 'data', 'nomad.db'))
+  const app = new NativeEmulatorJS(join(root, 'runtime'), undefined, undefined, undefined, storage as never, join(root, 'data', 'nomad.db'), artworkProvider as never)
   return { root, internal, sd, storage, app }
 }
+
+test('Libretro artwork matching handles No-Intro region, revision, articles and punctuation without ambiguous guesses', async ({ assert }) => {
+  assert.equal(matchLibretroArtwork('Sonic The Hedgehog (U).bin', ['Sonic The Hedgehog (Europe).png', 'Sonic The Hedgehog (USA).png']), 'Sonic The Hedgehog (USA).png')
+  assert.equal(matchLibretroArtwork('The Legend of Zelda.sfc', ['Legend of Zelda, The (USA).png']), 'Legend of Zelda, The (USA).png')
+  assert.equal(matchLibretroArtwork('Turtles-in-Time (USA) (Rev 1).smc', ['Turtles in Time (Europe).png', 'Turtles in Time (USA) (Rev 1).png']), 'Turtles in Time (USA) (Rev 1).png')
+  assert.isNull(matchLibretroArtwork('Sonic.bin', ['Sonic (USA).png', 'Sonic (Europe).png']), 'no region on the ROM means two regional covers are ambiguous')
+  assert.isNull(matchLibretroArtwork('Sonic 2.bin', ['Sonic (USA).png']))
+})
+
+test('missing artwork downloads to the ROM volume, records attribution and skips existing art by default', async ({ assert }) => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/d5sAAAAASUVORK5CYII=', 'base64')
+  let downloads = 0
+  const provider = {
+    index: async () => ({ commit: 'a'.repeat(40), files: ['Chrono Trigger (USA).png'] }),
+    download: async (_console: string, _commit: string, _name: string, destination: string) => { downloads++; await writeFile(destination, png, { flag: 'wx' }) },
+  }
+  const f = await fixture(provider)
+  try {
+    await mkdir(join(f.sd, 'SNES'), { recursive: true })
+    await writeFile(join(f.sd, 'SNES', 'Chrono.Trigger (U).SMC'), 'rom')
+    const game = (await f.app.library()).games[0]
+    const started = await f.app.startArtworkDownload({ scope: 'game', gameId: game.id })
+    assert.equal(started.total, 1)
+    for (let retry = 0; retry < 40 && f.app.artworkDownloadStatus()?.state === 'running'; retry++) await delay(5)
+    const completed = f.app.artworkDownloadStatus()!
+    assert.equal(completed.state, 'complete')
+    assert.equal(completed.matched, 1)
+    assert.equal(downloads, 1)
+    const artwork = await f.app.artworkFile(game.id)
+    assert.equal(artwork?.file, await realpath(join(f.sd, 'SNES', 'Chrono.Trigger (U).png')))
+    assert.equal((await readFile(artwork!.file)).equals(png), true)
+    assert.equal((await f.app.romFile(game.path, game.locationId))?.file, await realpath(join(f.sd, 'SNES', 'Chrono.Trigger (U).SMC')))
+    const listed = (await f.app.library({ console: 'snes' })).games[0]
+    assert.match(listed.artworkSourceUrl ?? '', /^https:\/\/github\.com\/libretro-thumbnails\/Nintendo_-_Super_Nintendo_Entertainment_System\/blob\//)
+    const skipped = await f.app.startArtworkDownload({ scope: 'console', console: 'snes' })
+    assert.equal(skipped.total, 1)
+    for (let retry = 0; retry < 40 && f.app.artworkDownloadStatus()?.state === 'running'; retry++) await delay(5)
+    assert.equal(f.app.artworkDownloadStatus()?.skipped, 1)
+    assert.equal(downloads, 1)
+  } finally { await rm(f.root, { recursive: true, force: true }) }
+})
+
+test('failed artwork downloads can be retried and image writes never fall back to internal storage', async ({ assert }) => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/d5sAAAAASUVORK5CYII=', 'base64')
+  let fail = true
+  const provider = {
+    index: async () => ({ commit: 'b'.repeat(40), files: ['Chrono Trigger (USA).png'] }),
+    download: async (_console: string, _commit: string, _name: string, destination: string) => { if (fail) throw new Error('temporary network failure'); await writeFile(destination, png, { flag: 'wx' }) },
+  }
+  const f = await fixture(provider)
+  try {
+    await mkdir(join(f.sd, 'SNES'), { recursive: true })
+    await writeFile(join(f.sd, 'SNES', 'Chrono Trigger (USA).smc'), 'rom')
+    const game = (await f.app.library()).games[0]
+    await f.app.startArtworkDownload({ scope: 'game', gameId: game.id })
+    for (let retry = 0; retry < 40 && f.app.artworkDownloadStatus()?.state === 'running'; retry++) await delay(5)
+    assert.equal(f.app.artworkDownloadStatus()?.failed, 1)
+    fail = false
+    await f.app.startArtworkDownload({ scope: 'retry' })
+    for (let retry = 0; retry < 40 && f.app.artworkDownloadStatus()?.state === 'running'; retry++) await delay(5)
+    assert.equal(f.app.artworkDownloadStatus()?.matched, 1)
+    assert.equal((await readdir(f.internal)).length, 0)
+  } finally { await rm(f.root, { recursive: true, force: true }) }
+})
+
+test('artwork download cancellation stops the current stream and removes its temporary file', async ({ assert }) => {
+  let entered!: () => void
+  const downloadStarted = new Promise<void>((resolve) => { entered = resolve })
+  const provider = {
+    index: async () => ({ commit: 'c'.repeat(40), files: ['Chrono Trigger (USA).png'] }),
+    download: async (_console: string, _commit: string, _name: string, _destination: string, signal: AbortSignal) => {
+      entered()
+      await new Promise<void>((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))
+    },
+  }
+  const f = await fixture(provider)
+  try {
+    await mkdir(join(f.sd, 'SNES'), { recursive: true })
+    await writeFile(join(f.sd, 'SNES', 'Chrono Trigger (USA).smc'), 'rom')
+    const game = (await f.app.library()).games[0]
+    await f.app.startArtworkDownload({ scope: 'game', gameId: game.id })
+    await downloadStarted
+    assert.isTrue(f.app.cancelArtworkDownload())
+    for (let retry = 0; retry < 40 && ['running', 'cancelling'].includes(f.app.artworkDownloadStatus()!.state); retry++) await delay(5)
+    assert.equal(f.app.artworkDownloadStatus()?.state, 'cancelled')
+    assert.equal((await readdir(join(f.sd, 'SNES'))).some((name) => name.includes('.nomad-artwork-')), false)
+    assert.isNull(await f.app.artworkFile(game.id))
+  } finally { await rm(f.root, { recursive: true, force: true }) }
+})
 
 test('library unifies assigned storage, distinguishes duplicate paths and matches local artwork', async ({ assert }) => {
   const f = await fixture()

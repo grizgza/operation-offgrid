@@ -6,6 +6,10 @@
   const diagnostics = $('#library-diagnostics')
   const state = { view: 'all', console: 'all', search: '', sort: 'title', locationId: '', layout: 'grid', offset: 0, total: 0, selected: null, pending: false }
   const consoleNames = { nes: 'NES', snes: 'Super Nintendo', segaMD: 'Sega Genesis', gb: 'Game Boy', gbc: 'Game Boy Color', gba: 'Game Boy Advance' }
+  const rightsNote = document.createElement('p')
+  rightsNote.className = 'artwork-rights'
+  rightsNote.textContent = 'Artwork is user-downloaded from Libretro Thumbnails. Copyright remains with the game publishers and developers; the archive does not grant a blanket redistribution license.'
+  $('#download-artwork').parentElement.before(rightsNote)
   let timer
 
   function apiToken() {
@@ -32,11 +36,17 @@
   function fallbackArt(game) {
     const art = document.createElement('div')
     art.className = `cover-fallback console-${game.console}`
+    art.setAttribute('aria-label', `${consoleNames[game.console] || 'Retro'} artwork placeholder`)
+    const glyph = document.createElement('span')
+    glyph.className = 'cover-glyph'
+    glyph.setAttribute('aria-hidden', 'true')
+    glyph.textContent = ({ snes: 'S', segaMD: '16', nes: '8', gba: 'A', gbc: 'C', gb: 'B' })[game.console] || '▶'
     const mark = document.createElement('span')
+    mark.className = 'cover-console'
     mark.textContent = consoleNames[game.console] || 'Retro'
     const title = document.createElement('strong')
     title.textContent = game.title
-    art.append(mark, title)
+    art.append(glyph, mark, title)
     return art
   }
 
@@ -54,6 +64,15 @@
       image.addEventListener('error', () => cover.replaceChildren(fallbackArt(game)), { once: true })
       cover.append(image)
     } else cover.append(fallbackArt(game))
+    if (game.artworkSourceUrl) {
+      const credit = document.createElement('a')
+      credit.className = 'art-credit'
+      credit.href = game.artworkSourceUrl
+      credit.target = '_blank'
+      credit.rel = 'noopener noreferrer'
+      credit.textContent = 'Artwork: Libretro Thumbnails'
+      cover.append(credit)
+    }
     const body = document.createElement('div')
     body.className = 'game-card-body'
     const heading = document.createElement('h3')
@@ -77,8 +96,19 @@
     const title = document.createElement('h2'); title.textContent = game.title
     const info = document.createElement('p'); info.textContent = `${consoleNames[game.console] || game.console} · ${game.locationLabel} · ${game.path} · ${game.extension} · ${(game.size / 1048576).toFixed(1)} MiB`
     const actions = document.createElement('div'); actions.className = 'game-actions'
-    actions.append(button('Play', () => play(game), 'primary-button'), button(game.favorite ? 'Remove from Favorites' : 'Add to Favorites', () => toggleFavorite(game)))
+    actions.append(button('Play', () => play(game), 'primary-button'), button(game.favorite ? 'Remove from Favorites' : 'Add to Favorites', () => toggleFavorite(game)), button(game.artworkPath ? 'Replace artwork' : 'Download artwork', async () => {
+      await runArtwork('game', game.console, game.id, Boolean($('#artwork-replace').checked) || Boolean(game.artworkPath))
+      const params = new URLSearchParams({ search: game.title, limit: '100' })
+      const response = await fetch(`/api/emulatorjs/library?${params}`, { credentials: 'same-origin', cache: 'no-store' })
+      const data = await response.json()
+      const updated = data.games?.find((item) => item.id === game.id)
+      if (updated) showDetails(updated)
+    }))
     panel.append(close, title, info, actions)
+    if (game.artworkSourceUrl) {
+      const credit = document.createElement('a'); credit.href = game.artworkSourceUrl; credit.target = '_blank'; credit.rel = 'noopener noreferrer'; credit.textContent = 'Artwork source and attribution (Libretro Thumbnails)'
+      panel.append(credit)
+    }
     panel.hidden = false
     panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }
@@ -182,6 +212,44 @@
     catch (error) { status.textContent = `Could not save library preferences: ${error.message}`; status.dataset.error = 'true' }
   }
 
+  function artworkSummary(job) {
+    return `Artwork: ${job.processed}/${job.total} checked · ${job.matched} downloaded · ${job.unmatched} unmatched · ${job.skipped} skipped · ${job.failed} failed${job.currentTitle ? ` · ${job.currentTitle}` : ''}`
+  }
+
+  async function runArtwork(scope, consoleName = '', gameId = '', replace = false, action = 'download') {
+    const output = $('#artwork-status')
+    const progress = $('#artwork-progress')
+    const cancel = $('#cancel-artwork')
+    const retry = $('#retry-artwork')
+    $('#download-artwork').disabled = true
+    retry.disabled = true
+    cancel.hidden = false
+    progress.hidden = false
+    try {
+      let job
+      if (action === 'retry') job = (await post('/api/emulatorjs/artwork', { action: 'retry', replace })).job
+      else job = (await post('/api/emulatorjs/artwork', { action: 'download', scope, console: consoleName, gameId, replace })).job
+      while (job && ['running', 'cancelling'].includes(job.state)) {
+        progress.max = Math.max(1, job.total)
+        progress.value = job.processed
+        output.textContent = artworkSummary(job)
+        await new Promise((resolve) => setTimeout(resolve, 650))
+        const response = await fetch('/api/emulatorjs/artwork/job', { credentials: 'same-origin', cache: 'no-store' })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+        job = data.job
+      }
+      if (job) {
+        progress.max = Math.max(1, job.total)
+        progress.value = job.processed
+        output.textContent = `${artworkSummary(job)}${job.state === 'cancelled' ? ' · cancelled' : ''}${job.error ? ` · ${job.error}` : ''}`
+        retry.hidden = job.failed === 0
+      }
+      if (action !== 'retry') await load(false)
+    } catch (error) { output.textContent = `Artwork download could not run: ${error.message}`; output.dataset.error = 'true' }
+    finally { $('#download-artwork').disabled = false; retry.disabled = false; cancel.hidden = true }
+  }
+
   $('#search').addEventListener('input', (event) => { state.search = event.target.value; clearTimeout(timer); timer = setTimeout(() => load(false), 220) })
   $('#sort').addEventListener('change', (event) => { state.sort = event.target.value; savePreferences(); load(false) })
   $('#location').addEventListener('change', (event) => { state.locationId = event.target.value; savePreferences(); load(false) })
@@ -189,5 +257,8 @@
   $('#list-view').addEventListener('click', () => { state.layout = 'list'; $('#grid-view').setAttribute('aria-pressed', 'false'); $('#list-view').setAttribute('aria-pressed', 'true'); savePreferences(); load(false) })
   $('#load-more').addEventListener('click', () => load(true))
   $('#rescan').addEventListener('click', async () => { $('#rescan').disabled = true; try { await post('/api/emulatorjs/library/rescan', {}); state.offset = 0; await load(false) } catch (error) { status.textContent = error.message } finally { $('#rescan').disabled = false } })
+  $('#download-artwork').addEventListener('click', () => { const selectedConsole = $('#artwork-console').value; runArtwork(selectedConsole ? 'console' : 'all', selectedConsole, '', $('#artwork-replace').checked) })
+  $('#cancel-artwork').addEventListener('click', async () => { try { await post('/api/emulatorjs/artwork', { action: 'cancel' }) } catch (error) { $('#artwork-status').textContent = error.message } })
+  $('#retry-artwork').addEventListener('click', () => runArtwork('retry', '', '', $('#artwork-replace').checked, 'retry'))
   load(false)
 })()

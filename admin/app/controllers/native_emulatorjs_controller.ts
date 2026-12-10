@@ -40,7 +40,7 @@ const playerPage = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Retro Gaming — N.O.M.A.D.</title><link rel="stylesheet" href="/emulatorjs/player.css"></head>
 <body><main><header><a href="/retro-gaming">← Return to Library</a><h1>Retro Gaming</h1><p>ROMs and BIOS files must be supplied separately where required.</p></header><section id="launcher"><label for="rom">Game</label><select id="rom"><option value="">Loading shared ROMs…</option></select><label for="core">Emulator core</label><select id="core"></select><button id="start" type="button" disabled>Load Game</button></section><p id="message" role="status">Loading local player…</p><div id="game" aria-label="Game screen"></div><p id="license">EmulatorJS is licensed under GPL-3.0. Core licenses vary; ROMs and BIOS are supplied by the user.</p></main><script src="/emulatorjs/player.js" defer></script></body></html>`
 
-const libraryPage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Retro Gaming Library — N.O.M.A.D.</title><link rel="stylesheet" href="/emulatorjs/library.css"></head><body><main class="library"><header class="library-header"><a href="/home">← Command Center</a><div><h1>Retro Gaming</h1><p>Your offline game library across configured storage locations.</p></div><button id="rescan" type="button">Rescan Library</button></header><section class="library-toolbar"><input id="search" type="search" placeholder="Search games" aria-label="Search games"><select id="location" aria-label="Storage location"><option value="">All storage</option></select><select id="sort" aria-label="Sort games"><option value="title">Alphabetical</option><option value="recent">Recently played</option></select><div class="view-toggle"><button id="grid-view" type="button" aria-pressed="true">Grid</button><button id="list-view" type="button" aria-pressed="false">List</button></div></section><nav id="categories" class="categories" aria-label="Library categories"></nav><p id="library-status" role="status">Loading library…</p><p id="library-diagnostics" role="note" hidden></p><section id="games" class="games" aria-live="polite"></section><button id="load-more" class="load-more" type="button" hidden>Load more</button><section id="details" class="details" hidden></section><footer><a href="/file-manager/ROMs/" target="_blank" rel="noopener noreferrer">Manage ROMs in File Sharing</a><span>Games and artwork are read directly from configured storage. No files are copied.</span></footer></main><script src="/emulatorjs/library.js" defer></script></body></html>`
+const libraryPage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Retro Gaming Library — N.O.M.A.D.</title><link rel="stylesheet" href="/emulatorjs/library.css"></head><body><main class="library"><header class="library-header"><a href="/home">← Command Center</a><div><h1>Retro Gaming</h1><p>Your offline game library across configured storage locations.</p></div><button id="rescan" type="button">Rescan Library</button></header><section class="library-toolbar"><input id="search" type="search" placeholder="Search games" aria-label="Search games"><select id="location" aria-label="Storage location"><option value="">All storage</option></select><select id="sort" aria-label="Sort games"><option value="title">Alphabetical</option><option value="recent">Recently played</option></select><div class="view-toggle"><button id="grid-view" type="button" aria-pressed="true">Grid</button><button id="list-view" type="button" aria-pressed="false">List</button></div></section><section class="artwork-tools" aria-label="Artwork downloads"><button id="download-artwork" type="button">Download Missing Artwork</button><select id="artwork-console" aria-label="Artwork download console"><option value="">All consoles</option><option value="nes">NES</option><option value="snes">Super Nintendo</option><option value="segaMD">Sega Genesis</option><option value="gb">Game Boy</option><option value="gbc">Game Boy Color</option><option value="gba">Game Boy Advance</option></select><label><input id="artwork-replace" type="checkbox"> Replace existing artwork</label><button id="cancel-artwork" type="button" hidden>Cancel</button><button id="retry-artwork" type="button" hidden>Retry failed</button><progress id="artwork-progress" max="1" value="0" hidden></progress><p id="artwork-status" role="status" aria-live="polite"></p></section><nav id="categories" class="categories" aria-label="Library categories"></nav><p id="library-status" role="status">Loading library…</p><p id="library-diagnostics" role="note" hidden></p><section id="games" class="games" aria-live="polite"></section><button id="load-more" class="load-more" type="button" hidden>Load more</button><section id="details" class="details" hidden></section><footer><a href="/file-manager/ROMs/" target="_blank" rel="noopener noreferrer">Manage ROMs in File Sharing</a><span>Games and downloaded artwork stay on their original storage volume. No ROMs are copied.</span><span>Libretro thumbnail art is copyrighted by respective publishers/developers; each downloaded image links to its upstream source.</span></footer></main><script src="/emulatorjs/library.js" defer></script></body></html>`
 
 export default class NativeEmulatorJSController {
   async page({ response }: HttpContext) {
@@ -171,6 +171,32 @@ export default class NativeEmulatorJSController {
   async rescan({ response }: HttpContext) {
     if (isDocker) return response.status(503).send({ error: 'Native EmulatorJS is unavailable in Docker mode.' })
     return response.ok(await nativeEmulatorJS.library({}, true))
+  }
+
+  async artworkJob({ response }: HttpContext) {
+    if (isDocker) return response.status(503).send({ error: 'Native EmulatorJS is unavailable in Docker mode.' })
+    return response.ok({ job: nativeEmulatorJS.artworkDownloadStatus() })
+  }
+
+  async artworkDownload({ request, response }: HttpContext) {
+    if (isDocker) return response.status(503).send({ error: 'Native EmulatorJS is unavailable in Docker mode.' })
+    const action = request.input('action')
+    try {
+      if (action === 'cancel') return response.ok({ cancelled: nativeEmulatorJS.cancelArtworkDownload(), job: nativeEmulatorJS.artworkDownloadStatus() })
+      if (action !== 'download' && action !== 'retry') return response.badRequest({ error: 'Choose an artwork download or retry action.' })
+      const scope = action === 'retry' ? 'retry' : request.input('scope')
+      const job = await nativeEmulatorJS.startArtworkDownload({
+        scope,
+        console: request.input('console'),
+        gameId: request.input('gameId'),
+        replace: request.input('replace') === true,
+      })
+      return response.accepted({ job })
+    } catch (error) {
+      if (error instanceof EmulatorJSError) return response.status(error.message.includes('already running') ? 409 : 400).send({ error: error.message })
+      logger.warn({ err: error }, 'Retro gaming artwork download could not start')
+      return response.status(503).send({ error: 'Artwork download could not start. Check internet access, GitHub availability, storage access, and free space.' })
+    }
   }
 
   async artwork({ params, response }: HttpContext) {
