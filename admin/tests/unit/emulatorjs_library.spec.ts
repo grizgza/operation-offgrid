@@ -155,6 +155,7 @@ test('library player assets stay local and layouts adapt to phone viewports', as
   assert.match(player, /\/api\/emulatorjs\/rom/)
   assert.match(styles, /@media\(max-width:620px\)/)
   assert.match(styles, /\.game-cover img/)
+  assert.match(styles, /#load-more\[hidden\]\{display:none\}/)
   assert.equal(library.includes('https://'), false)
   assert.equal(styles.includes('@media'), true)
 })
