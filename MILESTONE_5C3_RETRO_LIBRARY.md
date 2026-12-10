@@ -1,6 +1,6 @@
 # Milestone 5C.3 — Retro Gaming Library
 
-**Status:** Implemented and verified on macOS. Physical Android deployment and broader 5C.5 service/WAN acceptance remain out of scope. Milestone 5C.4 has not started.
+**Status:** Implemented and targeted verification completed on macOS and the physical Moto G Power (2026). The library is deployed and available for user testing. SD card removal/reboot and WAN-isolated LAN acceptance remain deferred to their assigned milestones. Milestone 5C.4 has not started.
 
 ## Implementation
 
@@ -24,8 +24,13 @@
 | Artwork and fallback | Pass for local WebP sidecar matching and secured artwork resolution; console-specific offline fallback layouts are covered by the local stylesheet test. |
 | Favorites, recent history, preferences, disconnected/remounted storage | Pass across service instances sharing the same SQLite file; unavailable records retain metadata and return with the same ID after remount. |
 | Direct launch and isolation | Pass: library records resolve to the original storage path; symlinked ROM entries and traversal are rejected. |
-| Offline and responsive assets | Pass: page resources are local, the library client contains no external URLs, player dependencies stay same-origin, and the stylesheet has phone breakpoints verified by tests. No physical-device layout check was performed. |
-| Physical Android and WAN-isolated LAN | Not run; deployment is deferred until review. WAN isolation remains a later 5C.5 acceptance gate. |
+| Offline and responsive assets | Pass: page resources are local, the library client contains no external URLs, player dependencies stay same-origin, and the stylesheet has phone breakpoints verified by tests. Android Chrome was checked on the phone; Mac Chrome was checked over LAN. |
+| Mac Chrome over LAN | Pass: unified library, filters, search, favorites/recent views, location labels, fallback artwork, and player launch were exercised against the Android-hosted Command Center. A local-artwork sidecar is covered by automated tests; a physical local-artwork fixture was not created. |
+| Physical Android deployment | Pass: source deployed to the existing Termux checkout with existing compatible dependencies; production build and typecheck passed. App health returned `{"status":"ok"}` over a temporary USB forward, which was removed after the check. |
+| Android library, responsive layout and persistence | Pass: internal F-Zero and removable-SD ROM appeared together; console and location filters, search, favorites, recent history, details, and saved view/sort/location preferences were checked. Favorite and preferences survived a normal managed application restart. Mac Chrome exercised the 51-item library pagination; Android Chrome showed the responsive two-column layout with the same synthetic fixture. |
+| Direct launch and offline operation | Pass for direct player routing from the internal and removable locations. With Wi-Fi and mobile data disabled, Android Chrome browsed the local library and launched the disposable SD-hosted NES homebrew from its original SD path; a real touch on the visible **Start Game** control rendered the game title screen. The internal F-Zero player route opened, but this verification did not establish a rendered F-Zero game screen. |
+| Android cleanup and preservation | Pass: removed the test ROM, its 49-copy pagination folder, and exactly 50 corresponding test database rows. Original internal `F-Zero.smc` remains. SQLite integrity is `ok`; storage registry SHA-256 is unchanged at `446f87353f684db11ad8fc16f170e280e44e4c7425b10f0fd55bb6bf109ce9b5`. Saved storage assignments, LAN/auth policy, runtime paths, and installed content were preserved. Wi-Fi/mobile data were restored and airplane mode is off. |
+| WAN-isolated LAN, card removal/reinsert, full device reboot | Deferred to Milestone 5C.5 / Milestone 7 as specified; no router or unrelated device was modified. |
 
 ## Storage layout and limitations
 
