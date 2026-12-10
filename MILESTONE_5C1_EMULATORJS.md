@@ -1,12 +1,12 @@
 # Milestone 5C.1 — EmulatorJS Compatibility and Architecture Assessment
 
 **Assessment date:** December 9, 2026  
-**Branch / baseline:** `modernize-termux`, `f6cc4a9`  
-**Status:** The Android offline NES failure is diagnosed and repeatable cold-cache offline NES startup/rendering now passes. The wider 5C.1 assessment remains open for additional console checks and a true WAN-isolated Mac Chrome run. Milestone 5C.2 is not started; EmulatorJS is not installed as a permanent N.O.M.A.D. feature.
+**Branch / baseline:** `modernize-termux`, `c94a226`
+**Status:** Android offline NES playback passes with fresh URLs and empty cache; the saved-MHTML cause is documented. Mac Chrome loaded the NES, Genesis and GBA homebrew titles with an empty incognito cache while HTTPS requests were blocked and local assets were served by the phone. The SNES test core loaded but its screen remained black, so SNES gameplay is not accepted. True WAN-isolated LAN testing was not attempted to avoid changing the primary router and is deferred to final Milestone 5C acceptance. 5C.1 results are documented for review; 5C.2 has not started and EmulatorJS is not installed as a permanent N.O.M.A.D. feature.
 
 ## Recommendation
 
-The NES offline gate now passes with a fresh local URL and an empty browser cache. Keep 5C.2 deferred until the remaining 5C.1 compatibility checks are reviewed. If approved later, use the official, pinned EmulatorJS v4.2.3 static release through N.O.M.A.D.'s existing local file-sharing gateway. Do not run EmulatorJS's optional standalone server or add an application server process. Keep its static runtime separate from users' shared ROM library. The trial used a legally redistributable homebrew NES game.
+The Android offline NES gate and Mac Chrome fresh-cache/external-request-blocking gate pass. The browser loaded NES, Genesis and GBA test screens; SNES core loading did not produce visible gameplay. The physical true-WAN-isolated LAN check remains deferred because it would require changing router WAN access. Keep 5C.2 deferred until the assessment is reviewed. If approved later, use the official, pinned EmulatorJS v4.2.3 static release through N.O.M.A.D.'s existing local file-sharing gateway. Do not run EmulatorJS's optional standalone server or add an application server process. Keep its static runtime separate from users' shared ROM library. Tests used only redistributable homebrew ROMs.
 
 The initial “blank emulator” was Android Chrome's offline MHTML snapshot for the exact previously visited `localhost` game URL, not a live EmulatorJS page. CDP reported the document as `multipart/related` with status `0`, an embedded `cid:` stylesheet, no script elements, no `EJS_*` runtime, and a zero-sized canvas rectangle. The Settings control could not open because the page had no live JavaScript. A fresh query on the same `localhost` origin bypassed that saved snapshot and returned the real page with HTTP 200 while the phone had no active network. A separate fresh incognito context with an empty cache also loaded and rendered offline. The emulator started without a user gesture. This rules out the external version check as the cause of the visual failure.
 
@@ -56,9 +56,9 @@ Sizes describe the four shipped browser variants for each core, not a single loa
 
 ### Controls and game behavior
 
-- Keyboard play was not tested. The Android page displayed EmulatorJS's touch d-pad, A/B, Start/Select and Fast/Slow controls; actual touchscreen input was not exercised.
+- The browser exposed keyboard mappings and the Genesis title screen was visible; no sustained input/gameplay sequence was measured. Android touch controls displayed in the earlier physical NES run; physical touchscreen input was not exercised in this Mac run.
 - A gamepad was not available for testing. Upstream documents browser controller mapping and up to four configured players; browser and core support must be validated per device.
-- Upstream includes save/load state controls, cache management, and pause/restart; state export/import, SRAM persistence, audio and fullscreen were not tested in this assessment.
+- Upstream save/load state controls were exercised on the NES test page; the UI reported `SAVED STATE TO SLOT 1` and `LOADED STATE FROM SLOT 1`. This confirms the browser controls ran, but no cross-restart SRAM persistence or exported-state portability was tested. NES and Genesis browser tabs reported audio active; GBA Proposal includes silent audio stubs, so GBA audio is not verified. Fullscreen and physical gamepad were not tested.
 - Upstream FAQ describes netplay as unsupported/in progress. Do not promise online multiplayer. Local multi-player depends on the core and game.
 - Rotation to landscape was not tested; the Android portrait viewport showed a narrow/cropped game area. Validate responsive layout and orientation before 5C.2 acceptance.
 - Archive extraction helpers ship in the release, but archive support varies by core and was not tested. Do not imply that every compressed ROM archive is supported.
@@ -68,6 +68,11 @@ Sizes describe the four shipped browser variants for each core, not a single loa
 | Check | Result |
 |---|---|
 | Mac Chrome, local gateway, unmodified v4.2.3 files | Pass. UI and NES title screen loaded. First visible title screen was observed within the 15-second check window; this is not a precise load-time benchmark. |
+| Mac Chrome, fresh Incognito context, empty cache, HTTPS requests blocked | Pass for NES. DevTools Disable cache and an `https://*` request-blocking rule were enabled before launch. The request list contained 15 same-origin HTTP/blob requests only, including local page, loader, core metadata/data, WASM and ROM; no external host request was needed. The emulator rendered its NES title screen and Chrome reported audio playing. |
+| Mac Chrome, Genesis | Pass for core launch and visible game title/menu. The MIT Tank Battle homebrew rendered its title screen and Chrome reported audio playing. Because `.bin` requires an explicit core choice in the stock demo launcher, Sega Mega Drive was selected from its local core list. A sustained game session was not tested. |
+| Mac Chrome, Game Boy Advance | Pass for core launch and visible game screen (`FELIZ CUMPLEAÑOS`) using the MIT Proposal demo. The ROM's audio stubs are silent, so GBA sound was not verified. A sustained game session was not tested. |
+| Mac Chrome, SNES | Partial/fail for visual compatibility. The `.sfc` file selected the SNES core; the loader reached the standard controls, but the game canvas remained black. No SNES gameplay or audio pass is claimed. This needs investigation with a second redistributable SNES homebrew ROM before advertising SNES support. |
+| Browser controls and state | Pass for NES save/load UI: EmulatorJS reported save to and load from slot 1. Genesis keyboard bindings were visible in Control Settings; directional/action input was not validated through a complete play sequence. |
 | Android Chrome over LAN | Pass for page/core startup. Homebrew NES title screen and touch-control overlay displayed after about 12 seconds. Touch input itself was not exercised. |
 | Test content | VOID LANCER v1.0.0, an original MIT-licensed NES homebrew release; official SHA-256 `5eb801aca68131a3d17fa82d8901d46f6098b878d1e00cd1c47d00c001c2405a` verified. It is assessment content, not a commercial ROM. |
 | Static asset localization | Pass for the loaded path: page, loader, core and game were served from the local N.O.M.A.D./Copyparty host; loader returned HTTP 200 over USB forwarding. No CDN was needed for this successful online-LAN run. |
@@ -79,13 +84,14 @@ Sizes describe the four shipped browser variants for each core, not a single loa
 | Animation, WebGL and audio | In a cold launch without user activation, `EJS_emulator.started=true`, `paused=false`, canvas was visible, and WebGL was healthy while the core's AudioContext was `suspended`. After physical taps, the context was `running`. RAF instrumentation recorded 31,832 scheduled / 31,831 executed callbacks and 8,380 draw calls over the observed session. This supports a browser user gesture requirement for audio, not for visual initialization. |
 | External update request | The pinned runtime requests `https://cdn.emulatorjs.org/stable/data/version.json` on localhost. With radios off it fails as `net::ERR_INTERNET_DISCONNECTED` and produces an unhandled `TypeError: Failed to fetch` from `EmulatorJS.checkForUpdates`; local core and ROM loads still succeed and the emulator starts/renders. This request is noisy but is not the blank-screen cause. The core CDN fallback is used only if the local core data is missing. |
 | Android LAN with browser-level external request blocking | Local LAN page, core/WASM and ROM loaded and the emulator started while the phone was connected to Wi-Fi and `navigator.onLine` was true. The observed CDN version-check URL was blocked for that tab. This is browser-level egress blocking, not a WAN-disconnected LAN test. |
-| Mac Chrome over LAN | The page and controls opened from the Moto's LAN address. The latest screenshot showed title/game graphics with a large gray area; the CUA page inspection did not expose page JavaScript globals, so full Mac rendering was not certified in this pass. Earlier Mac online title-screen rendering remains in the baseline. |
-| LAN with WAN unavailable | Not tested. The router's WAN was not changed. |
-| SNES, Genesis and GBA | Not tested. No additional legally redistributable test ROMs were staged on the device. |
-| Save states/SRAM, touch response, physical gamepad, audio, landscape, additional systems | Not tested. |
+| LAN with WAN unavailable | Deferred. The primary router and other devices were not altered. Browser-level HTTPS blocking isolates external HTTPS requests but does not prove that the WAN path is physically disconnected. Repeat with an isolated test access point or at final Milestone 5C acceptance. |
+| Copyparty shared ROM files | The test ROMs were uploaded into the temporary EmulatorJS test folder through the existing Copyparty gateway. The browser listing showed all three uploaded files complete at the expected byte sizes. EmulatorJS read local files through the same gateway origin. Transfer integrity hashes were not recomputed after upload. |
+| NES/SNES/Genesis/GBA test content | NES VOID LANCER v1.0.0 (MIT, SHA-256 `5eb801aca68131a3d17fa82d8901d46f6098b878d1e00cd1c47d00c001c2405a`); SNES GothicVania v1.0.0 (MIT, 524,288 bytes, SHA-256 `11d32045c69839309490676fe2dd46e3385806f79c8dad279c2d1f4ffa6027df`); Genesis Tank Battle build 26 (MIT per upstream README, 131,072 bytes, SHA-256 `0cdb580a87c88e6f81248253f8a2a549d41ded5632344c656b8b5ff8e06caff6`); GBA Proposal demo v1.0.0 (MIT, 11,134,308 bytes, SHA-256 `ae0c494a55642923d0d4fc418f4920e98dfe2d578418571dd926cb35b672ea28`). ROM hashes were calculated from the Mac source downloads before browser upload. |
+| SNES, Genesis and GBA | Genesis and GBA rendered game screens; SNES core initialized but rendered black. The Genesis and GBA files are freely redistributable homebrew test releases. |
+| Touch response, physical gamepad, SRAM persistence, fullscreen, landscape and additional systems | Not tested. |
 | External request interception / exhaustive network audit | Not performed. Static review of the active test page showed same-origin runtime paths; upstream source contains optional/configuration and diagnostic links to external hosts. Runtime egress blocking is required for 5C.2 sign-off. |
 
-The Android NES offline failure is resolved: the exact stable URL was served from Chrome's saved offline MHTML copy. A launcher should use a fresh per-launch query token (or otherwise avoid the stale offline-copy URL); no “Play Game” gesture is needed to initialize video. The optional CDN update check should be removed or caught in a future packaged runtime to avoid an unhandled console rejection, but it does not block offline launch. The isolated cold-cache test passed. The compatibility assessment remains open for Mac Chrome with a full egress-blocked rendering check, a true WAN-isolated LAN check if safely available, and SNES/Genesis/GBA tests.
+The Android NES offline failure was caused by Chrome serving a saved offline MHTML snapshot for the exact previously visited URL. A launcher should use a fresh per-launch query token (or otherwise avoid that stale URL); a user gesture was not needed for video initialization. Mac Chrome successfully ran a fresh-cache NES launch with external HTTPS blocked and all observed assets local. Genesis and GBA rendered their homebrew screens; SNES did not render. The optional CDN version check should be disabled through supported configuration or caught to avoid an unhandled console rejection, but it did not block NES offline launch. The physical WAN-isolated LAN check remains deferred to final 5C acceptance.
 
 ## Resource measurements
 
@@ -116,7 +122,7 @@ No new persistent process was started. Memory and CPU values are point samples, 
 
 Suggested focused sequence (planning only; 5C.2 is not started):
 
-1. Verify Mac Chrome rendering with external requests blocked and, if practical without changing router settings, run a true LAN-without-WAN check. Obtain legally redistributable SNES, Genesis and GBA homebrew test ROMs and verify their bundled cores.
+1. Before 5C.2 acceptance, retest the SNES core with a second redistributable homebrew ROM and run a true LAN-without-WAN check on an isolated access point (or defer that physical check to final 5C acceptance). Preserve the passing Mac empty-cache/HTTPS-blocked results.
 2. Add a pinned static runtime install/update/remove flow behind Settings → Apps, with archive path validation, hash verification, staged atomic activation and rollback.
 3. Add a dashboard card and ROM library screen using existing card/layout patterns and the shared `ROMs/` root. Support local folder selection/import, metadata-only indexing, filtering and explicit refresh; do not move content.
 4. Add a safe game launch route that selects a supported core, passes local paths, and keeps EmulatorJS isolated from Command Center credentials.
@@ -124,6 +130,16 @@ Suggested focused sequence (planning only; 5C.2 is not started):
 6. Provide local help for touch/gamepad/keyboard, supported systems, BIOS requirements, and ROM rights; show actionable unsupported-format messages.
 
 Estimated effort: **medium** for pinned runtime management and a basic local ROM library/launcher; **medium-high** if isolated origins, robust save-state lifecycle, per-core validation and browser compatibility fallbacks are required. Avoid online databases, cloud sync, netplay, transcoding and broad core catalog management in the first implementation.
+
+## Milestone 5C.2 requirements carried forward
+
+- Add an explicit **Start Game** interaction so the first user gesture can reliably activate browser audio.
+- Use fresh per-launch URLs and suitable cache headers for player documents to avoid stale offline MHTML snapshots.
+- Disable unnecessary upstream version checks via supported configuration when possible; keep every asset, core, ROM and supporting resource local.
+- Present explicit loading, ready and actionable error states.
+- Support ordinary LAN HTTP; do not require secure context or internet access for normal cores.
+- Keep upstream changes minimal, pin the release, and reuse Copyparty's shared `ROMs/` storage without duplicating files.
+- Isolate the player from authenticated Command Center state, constrain file paths to the shared ROM/save roots, and preserve existing gateway authentication/LAN policy.
 
 ## Sources
 
@@ -135,5 +151,8 @@ Estimated effort: **medium** for pinned runtime management and a basic local ROM
 - [Documentation: FAQ](https://emulatorjs.org/docs/faq/)
 - [Documentation: supported systems](https://emulatorjs.org/docs/systems/)
 - [VOID LANCER v1.0.0, MIT-licensed homebrew test release](https://github.com/Riyoway/void-lancer-nes/releases/tag/v1.0.0)
+- [GothicVania SNES homebrew release](https://github.com/donth77/snes-homebrew)
+- [Retro Homebrew Games Genesis release](https://github.com/monteslu/retro-homebrew-games)
+- [Proposal GBA homebrew release](https://github.com/JoeMatt/Proposal)
 
-No production application source, Android runtime profile, credentials, database, or installed content was changed for this diagnostic follow-up. Wi-Fi and mobile data are restored to enabled; airplane mode is off. The temporary DevTools ADB forward is removed. The Android test directory remains at `Software/EmulatorJS-5C1-TEMP/` because SNES/Genesis/GBA checks are still pending. It contains the pinned runtime and task-generated test files; remove it only after remaining 5C.1 checks finish and the directory is re-inspected.
+No production application source, Android runtime profile, credentials, database, or installed content was changed for this diagnostic follow-up. Wi-Fi and mobile data remain enabled; airplane mode is off. No temporary service was started and no ADB port forward remains. The temporary EmulatorJS directory contains only the pinned distribution and task-generated test ROMs. Its deletion was authorized, but the Copyparty page lost focus when Chrome switched to Remote Desktop, so the folder remains pending cleanup. DevTools may still have the temporary device-emulation and network-block settings enabled; Chrome control was released before I could restore them.
