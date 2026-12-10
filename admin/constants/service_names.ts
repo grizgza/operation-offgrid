@@ -6,4 +6,5 @@ export const SERVICE_NAMES = {
   FLATNOTES: 'nomad_flatnotes',
   KOLIBRI: 'nomad_kolibri',
   FILE_SHARING: 'nomad_file_sharing',
+  EMULATORJS: 'nomad_emulatorjs',
 }

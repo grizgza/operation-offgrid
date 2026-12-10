@@ -1,6 +1,7 @@
 import { applicationRoot, isDocker, paths } from '#config/runtime'
 import { resolveServiceManager } from './service_manager.js'
 import { cyberChefRelease, nativeCyberChef } from '#services/native_cyberchef'
+import { emulatorJSRelease, nativeEmulatorJS } from '#services/native_emulatorjs'
 import Service from '#models/service'
 import { inject } from '@adonisjs/core'
 import { DockerService } from '#services/docker_service'
@@ -250,6 +251,15 @@ export class SystemService {
         container_image: 'copyparty:v1.20.29', available_update_version: null,
       } as (typeof services)[number])
     }
+    if (!isDocker && !services.some((service) => service.service_name === SERVICE_NAMES.EMULATORJS)) {
+      services.push({
+        id: -2, service_name: SERVICE_NAMES.EMULATORJS, installed: false, installation_status: 'idle',
+        ui_location: '/settings/emulatorjs', friendly_name: 'Retro Gaming',
+        description: 'Play games from your local shared ROM library',
+        icon: 'IconDeviceGamepad2', powered_by: 'EmulatorJS', display_order: 5,
+        container_image: '', available_update_version: null,
+      } as (typeof services)[number])
+    }
     if (!services || services.length === 0) {
       return []
     }
@@ -261,9 +271,11 @@ export class SystemService {
       const isNativeCyberChef = !isDocker && service.service_name === SERVICE_NAMES.CYBERCHEF
       const isNativeInference = !isDocker && service.service_name === SERVICE_NAMES.OLLAMA
       const isNativeFileSharing = !isDocker && service.service_name === SERVICE_NAMES.FILE_SHARING
+      const isNativeEmulatorJS = !isDocker && service.service_name === SERVICE_NAMES.EMULATORJS
       const cyberChefVersion = isNativeCyberChef ? nativeCyberChef.installation()?.version : undefined
       const fileSharingStatus = isNativeFileSharing ? await nativeCopyparty.status() : undefined
-      const nativeInstalled = Boolean(cyberChefVersion) || Boolean(fileSharingStatus?.installed) || status?.status === 'running' || status?.status === 'stopped' || status?.status === 'healthy' || status?.status === 'remote'
+      const emulatorJSVersion = isNativeEmulatorJS ? nativeEmulatorJS.installation()?.version : undefined
+      const nativeInstalled = Boolean(cyberChefVersion) || Boolean(emulatorJSVersion) || Boolean(fileSharingStatus?.installed) || status?.status === 'running' || status?.status === 'stopped' || status?.status === 'healthy' || status?.status === 'remote'
       if (!isDocker && installedOnly && !nativeInstalled) continue
       toReturn.push({
         id: service.id,
@@ -274,18 +286,21 @@ export class SystemService {
         installed: isDocker ? service.installed : nativeInstalled,
         installation_status: isDocker ? service.installation_status : 'idle',
         status: isNativeCyberChef ? (cyberChefVersion ? 'ready' : 'not-installed')
+          : isNativeEmulatorJS ? (emulatorJSVersion ? 'ready' : 'not-installed')
           : isNativeFileSharing ? fileSharingStatus!.status
           : status?.status ?? (isDocker ? 'unknown' : 'unsupported'),
         ui_location: isNativeCyberChef ? (cyberChefVersion ? '/cyberchef' : '/settings/cyberchef')
+          : isNativeEmulatorJS ? (emulatorJSVersion ? '/retro-gaming' : '/settings/emulatorjs')
           : isNativeInference ? '/settings/models'
           : isNativeFileSharing ? (fileSharingStatus!.installed ? '/file-manager/' : '/settings/apps')
           : !isDocker && status ? '/settings/kiwix' : service.ui_location || '',
         powered_by: service.powered_by,
         display_order: service.display_order,
         container_image: service.container_image,
-        native_version: cyberChefVersion ?? fileSharingStatus?.version ?? undefined,
+        native_version: cyberChefVersion ?? emulatorJSVersion ?? fileSharingStatus?.version ?? undefined,
         available_update_version: isNativeCyberChef
           ? (cyberChefVersion && isNewerVersion(cyberChefRelease.version, cyberChefVersion) ? cyberChefRelease.version : null)
+          : isNativeEmulatorJS ? (emulatorJSVersion && isNewerVersion(emulatorJSRelease.version, emulatorJSVersion) ? emulatorJSRelease.version : null)
           : service.available_update_version,
       })
     }

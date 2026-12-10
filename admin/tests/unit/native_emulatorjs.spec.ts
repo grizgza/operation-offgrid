@@ -1,0 +1,53 @@
+import { test } from '@japa/runner'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import JSZip from 'jszip'
+import { EmulatorJSError, NativeEmulatorJS } from '#services/native_emulatorjs'
+
+async function distribution(version: string, unsafe = false) {
+  const zip = new JSZip()
+  zip.file('data/loader.js', 'window.localLoader = true')
+  zip.file('data/emulator.min.js', 'check&&this.checkForUpdates()')
+  zip.file('data/emulator.min.css', 'body{}')
+  zip.file('data/cores/cores.json', '[]')
+  zip.file('LICENSE', 'GPL-3.0')
+  if (unsafe) zip.file('../outside.txt', 'blocked')
+  const bytes = await zip.generateAsync({ type: 'nodebuffer' })
+  const path = join(tmpdir(), `emulatorjs-${version}-${Date.now()}.7z`)
+  await writeFile(path, bytes)
+  return { bytes, path, release: { version, sha256: createHash('sha256').update(bytes).digest('hex'), url: 'https://release.invalid/emulatorjs.7z' } }
+}
+
+test('EmulatorJS verifies, stages and atomically activates the pinned distribution', async ({ assert }) => {
+  if (spawnSync('bsdtar', ['--version']).error) return
+  const root = await mkdtemp(join(tmpdir(), 'nomad-emulatorjs-install-'))
+  const fixture = await distribution('4.2.3')
+  const app = new NativeEmulatorJS(root, fixture.release)
+  try {
+    assert.equal((await app.install(fixture.path)).version, '4.2.3')
+    const active = app.installation()
+    assert.isNotNull(active)
+    assert.equal(active!.archiveSha256, fixture.release.sha256)
+    const patched = await readFile(join(root, active!.directory, 'data', 'emulator.min.js'), 'utf8')
+    assert.equal(patched, 'check&&void 0')
+    assert.equal(await readFile(join(root, active!.directory, 'data', 'NOMAD-LICENSE-AND-VERSION.txt'), 'utf8').then((text) => text.includes(fixture.release.sha256)), true)
+
+    const corrupt = join(root, 'corrupt.7z')
+    await writeFile(corrupt, Buffer.from('not the pinned archive'))
+    await assert.rejects(() => app.install(corrupt), EmulatorJSError)
+    assert.equal(app.installation()?.directory, active!.directory, 'a failed update keeps the prior runtime active')
+
+    const unsafe = await distribution('4.2.4', true)
+    const unsafeApp = new NativeEmulatorJS(root, unsafe.release)
+    await assert.rejects(() => unsafeApp.install(unsafe.path), /unsafe or unexpected path/)
+    assert.equal(app.installation()?.directory, active!.directory, 'an unsafe update does not replace the working runtime')
+    await app.remove()
+    assert.isNull(app.installation())
+  } finally {
+    await rm(fixture.path, { force: true })
+    await rm(root, { recursive: true, force: true })
+  }
+})

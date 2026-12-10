@@ -1,6 +1,7 @@
 import { middleware } from '#start/kernel'
 import NativeKiwixController from '#controllers/native_kiwix_controller'
 import NativeCyberChefController from '#controllers/native_cyberchef_controller'
+import NativeEmulatorJSController from '#controllers/native_emulatorjs_controller'
 import NativeFileSharingController from '#controllers/native_file_sharing_controller'
 import CustomServiceCardsController from '#controllers/custom_service_cards_controller'
 import db from '@adonisjs/lucid/services/db'
@@ -47,6 +48,15 @@ router.get('/settings/cyberchef', [NativeCyberChefController, 'page'])
 router.post('/api/cyberchef', [NativeCyberChefController, 'change'])
 router.get('/cyberchef', [NativeCyberChefController, 'open'])
 router.get('/cyberchef/*', [NativeCyberChefController, 'asset'])
+router.get('/settings/emulatorjs', [NativeEmulatorJSController, 'settings'])
+router.get('/api/emulatorjs', [NativeEmulatorJSController, 'info'])
+router.post('/api/emulatorjs', [NativeEmulatorJSController, 'change'])
+router.get('/api/emulatorjs/roms', [NativeEmulatorJSController, 'roms'])
+router.get('/api/emulatorjs/rom', [NativeEmulatorJSController, 'rom'])
+router.get('/retro-gaming/launch', [NativeEmulatorJSController, 'launch'])
+router.get('/retro-gaming', [NativeEmulatorJSController, 'page'])
+router.get('/emulatorjs/:name', [NativeEmulatorJSController, 'playerAsset'])
+router.get('/emulatorjs/*', [NativeEmulatorJSController, 'asset'])
 router.get('/settings/file-sharing', [NativeFileSharingController, 'page'])
 router.get('/file-manager/open', [NativeFileSharingController, 'open'])
 router.get('/api/file-sharing', [NativeFileSharingController, 'info'])

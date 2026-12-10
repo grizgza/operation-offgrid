@@ -972,6 +972,95 @@ test('CyberChef serves authenticated local assets and requires verified installs
   assert.ok(!remaining.some((service) => service.service_name === 'nomad_cyberchef'))
 })
 
+test('Retro Gaming keeps the verified runtime local and serves only shared ROM files', async () => {
+  const runtime = join(root, 'data', 'emulatorjs')
+  const directory = 'release-ABC123'
+  const release = join(runtime, directory)
+  const romRoot = join(sharedPath, 'ROMs')
+  await mkdir(join(release, 'data', 'cores'), { recursive: true })
+  await mkdir(romRoot, { recursive: true })
+  await writeFile(join(runtime, 'current.json'), JSON.stringify({
+    version: '4.2.3', directory,
+    archiveSha256: '07d451bc06fa3ad04ab30d9b94eb63ac34ad0babee52d60357b002bde8f3850b',
+  }))
+  await writeFile(join(release, 'data', 'loader.js'), '/* pinned local loader fixture */')
+  await writeFile(join(release, 'data', 'emulator.min.js'), '/* local emulator runtime */')
+  await writeFile(join(release, 'data', 'emulator.min.css'), '/* local player style */')
+  await writeFile(join(release, 'data', 'cores', 'cores.json'), '[]')
+  await writeFile(join(release, 'LICENSE'), 'GPL-3.0 fixture')
+  const romBytes = Buffer.from('local-homebrew-rom-content')
+  await writeFile(join(romRoot, 'test.nes'), romBytes)
+  const privateFile = join(root, 'data', 'nomad.db')
+  await symlink(privateFile, join(romRoot, 'escape.nes'))
+
+  const options = { auth: true, remember: true }
+  assert.equal((await request('/settings/emulatorjs')).status, 302)
+  const settings = await request('/settings/emulatorjs', options)
+  assert.equal(settings.status, 200)
+  assert.match(await settings.text(), /07d451bc06fa3ad04ab30d9b94eb63ac34ad0babee52d60357b002bde8f3850b/)
+
+  const apps = await (await request('/settings/apps', options)).text()
+  assert.match(apps, /Retro Gaming/)
+  const services = await (await request('/api/system/services', options)).json()
+  const emulator = services.find((service) => service.service_name === 'nomad_emulatorjs')
+  assert.equal(emulator.native_version, '4.2.3')
+  assert.equal(emulator.ui_location, '/retro-gaming')
+
+  const unauthenticated = await request('/retro-gaming')
+  assert.equal(unauthenticated.status, 302)
+  assert.equal(unauthenticated.headers.get('location'), '/login')
+  const player = await request('/retro-gaming', options)
+  assert.equal(player.status, 200)
+  assert.equal(player.headers.get('cache-control'), 'private, no-store, max-age=0')
+  assert.match(player.headers.get('content-security-policy'), /script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval'/)
+  assert.match(player.headers.get('content-security-policy'), /style-src 'self' 'unsafe-inline'/)
+  assert.match(player.headers.get('content-security-policy'), /connect-src 'self' blob: data:/)
+  assert.doesNotMatch(player.headers.get('content-security-policy'), /https:/)
+  const playerPage = await player.text()
+  assert.match(playerPage, /Load Game/)
+  assert.ok(playerPage.indexOf('id="launcher"') < playerPage.indexOf('id="message"'), 'status remains visible after the launch controls collapse')
+
+  const playerJs = await request('/emulatorjs/player.js', options)
+  assert.equal(playerJs.status, 200)
+  const playerJsBody = await playerJs.text()
+  assert.match(playerJsBody, /EJS_startOnLoaded = false/)
+  assert.match(playerJsBody, /EJS_startButtonName = 'Start Game'/)
+  assert.match(playerJsBody, /launcher\.hidden = true/, 'launch controls cannot cover the upstream audio activation button')
+  assert.equal((await request('/emulatorjs/player.js')).status, 302)
+  const localLoader = await request(`/emulatorjs/${directory}/data/loader.js`, options)
+  assert.equal(localLoader.status, 200)
+  assert.equal(localLoader.headers.get('cache-control'), 'private, max-age=31536000, immutable')
+  assert.equal((await request(`/emulatorjs/${directory}/data/loader.js`)).status, 302)
+
+  const library = await (await request('/api/emulatorjs/roms', options)).json()
+  assert.deepEqual(library.roms.map((rom) => [rom.path, rom.core]), [['test.nes', 'nes']])
+  assert.equal((await request('/api/emulatorjs/roms')).status, 401)
+  assert.equal((await request('/api/emulatorjs', { method: 'POST' })).status, 401)
+  assert.equal((await request('/api/emulatorjs', {
+    ...options, method: 'POST', headers: { Origin: local, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'remove', confirmed: true }),
+  })).status, 403, 'runtime management keeps the existing CSRF protection')
+  assert.equal((await request('/api/emulatorjs', {
+    ...options, method: 'POST', headers: { Origin: 'http://other.invalid', 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'remove', confirmed: true }),
+  })).status, 403, 'runtime management keeps same-origin validation')
+  const fullRom = await request('/api/emulatorjs/rom?path=test.nes', options)
+  assert.equal(fullRom.status, 200)
+  assert.deepEqual(Buffer.from(await fullRom.arrayBuffer()), romBytes)
+  const rangeRom = await request('/api/emulatorjs/rom?path=test.nes', { ...options, headers: { Range: 'bytes=5-10' } })
+  assert.equal(rangeRom.status, 206)
+  assert.equal(rangeRom.headers.get('content-range'), `bytes 5-10/${romBytes.length}`)
+  assert.deepEqual(Buffer.from(await rangeRom.arrayBuffer()), romBytes.subarray(5, 11))
+  assert.equal((await request('/api/emulatorjs/rom?path=escape.nes', options)).status, 404)
+  assert.equal((await request('/api/emulatorjs/rom?path=..%2F..%2Fdata%2Fnomad.db', options)).status, 404)
+  const launch = await request('/retro-gaming/launch?rom=test.nes&core=nes', options)
+  assert.equal(launch.status, 302)
+  assert.match(launch.headers.get('location'), /^\/retro-gaming\?rom=/)
+  const launchAgain = await request('/retro-gaming/launch?rom=test.nes&core=nes', options)
+  assert.notEqual(new URL(launch.headers.get('location'), local).searchParams.get('launch'),
+    new URL(launchAgain.headers.get('location'), local).searchParams.get('launch'), 'each game launch receives a fresh URL token')
+  assert.equal((await request('/retro-gaming/launch?rom=escape.nes&core=nes', options)).status, 404)
+  assert.equal((await request('/api/emulatorjs', options)).status, 200)
+})
+
 test('local map archives require authentication and stream validated byte ranges', async () => {
   const directory = join(root, 'data', 'maps', 'pmtiles')
   await mkdir(directory, { recursive: true })

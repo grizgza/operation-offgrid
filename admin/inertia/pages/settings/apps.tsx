@@ -238,6 +238,9 @@ export default function SettingsPage(props: { system: { services: ServiceSlim[] 
         <StyledButton icon="IconDownload" variant="primary" onClick={() => handleInstallService(record)} disabled={isInstalling} loading={isInstalling}>Install offline</StyledButton>
       )
     }
+    if (record.service_name === 'nomad_emulatorjs') {
+      return <a href="/settings/emulatorjs" className="underline">Manage Retro Gaming</a>
+    }
     if (record.ui_location === '/settings/kiwix') return <a href="/settings/kiwix">Manage Kiwix</a>
     if (record.ui_location === '/settings/cyberchef' || record.ui_location === '/cyberchef') {
       return <a href="/settings/cyberchef" className="underline">Manage CyberChef</a>

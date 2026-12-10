@@ -2,11 +2,11 @@
 
 **Assessment date:** December 9, 2026  
 **Branch / baseline:** `modernize-termux`, `c94a226`
-**Status:** Android offline NES playback passes with fresh URLs and empty cache; the saved-MHTML cause is documented. Mac Chrome loaded the NES, Genesis and GBA homebrew titles with an empty incognito cache while HTTPS requests were blocked and local assets were served by the phone. The SNES test core loaded but its screen remained black, so SNES gameplay is not accepted. True WAN-isolated LAN testing was not attempted to avoid changing the primary router and is deferred to final Milestone 5C acceptance. 5C.1 results are documented for review; 5C.2 has not started and EmulatorJS is not installed as a permanent N.O.M.A.D. feature.
+**Status:** Approved and complete. Android offline NES playback passed with fresh URLs and an empty cache; the saved-MHTML cause is documented. Mac Chrome loaded the NES, Genesis and GBA homebrew titles with an empty incognito cache while HTTPS requests were blocked and local assets were served by the phone. The SNES test core loaded but its screen remained black, so SNES gameplay is not accepted. True WAN-isolated LAN testing is deferred to final Milestone 5C acceptance. See the [5C.2 implementation report](MILESTONE_5C2_EMULATORJS.md).
 
 ## Recommendation
 
-The Android offline NES gate and Mac Chrome fresh-cache/external-request-blocking gate pass. The browser loaded NES, Genesis and GBA test screens; SNES core loading did not produce visible gameplay. The physical true-WAN-isolated LAN check remains deferred because it would require changing router WAN access. Keep 5C.2 deferred until the assessment is reviewed. If approved later, use the official, pinned EmulatorJS v4.2.3 static release through N.O.M.A.D.'s existing local file-sharing gateway. Do not run EmulatorJS's optional standalone server or add an application server process. Keep its static runtime separate from users' shared ROM library. Tests used only redistributable homebrew ROMs.
+The Android offline NES gate and Mac Chrome fresh-cache/external-request-blocking gate pass. The official v4.2.3 core catalog contains only `snes9x` for SNES; no alternate official SNES core exists in the pinned release. The previous ROM remains black, so do not claim SNES gameplay support until another redistributable title is tested. The true-WAN-isolated LAN check is required at 5C.5. The 5C.2 implementation uses the pinned static release, local shared ROM storage and the existing N.O.M.A.D. server; it adds no EmulatorJS server process. Tests use only redistributable homebrew ROMs.
 
 The initial “blank emulator” was Android Chrome's offline MHTML snapshot for the exact previously visited `localhost` game URL, not a live EmulatorJS page. CDP reported the document as `multipart/related` with status `0`, an embedded `cid:` stylesheet, no script elements, no `EJS_*` runtime, and a zero-sized canvas rectangle. The Settings control could not open because the page had no live JavaScript. A fresh query on the same `localhost` origin bypassed that saved snapshot and returned the real page with HTTP 200 while the phone had no active network. A separate fresh incognito context with an empty cache also loaded and rendered offline. The emulator started without a user gesture. This rules out the external version check as the cause of the visual failure.
 
@@ -118,28 +118,28 @@ No new persistent process was started. Memory and CPU values are point samples, 
 - Constrain all file routes to the approved ROM/save roots, canonicalize paths, reject symlink escape, cap upload sizes according to available storage, and use the existing authentication/CSRF/host/LAN gateway. LAN HTTP does not provide transport encryption; retain the project’s explicit passwordless-LAN confirmation policy.
 - Avoid an online cover-art lookup service by default. Allow user-provided local artwork; document the rights and license of distributed artwork.
 
-## Milestone 5C.2 implementation gates and effort
+## Milestone 5C.2 implementation guidance (completed in the following milestone)
 
-Suggested focused sequence (planning only; 5C.2 is not started):
+The implementation follows these retained constraints:
 
-1. Before 5C.2 acceptance, retest the SNES core with a second redistributable homebrew ROM and run a true LAN-without-WAN check on an isolated access point (or defer that physical check to final 5C acceptance). Preserve the passing Mac empty-cache/HTTPS-blocked results.
-2. Add a pinned static runtime install/update/remove flow behind Settings → Apps, with archive path validation, hash verification, staged atomic activation and rollback.
-3. Add a dashboard card and ROM library screen using existing card/layout patterns and the shared `ROMs/` root. Support local folder selection/import, metadata-only indexing, filtering and explicit refresh; do not move content.
-4. Add a safe game launch route that selects a supported core, passes local paths, and keeps EmulatorJS isolated from Command Center credentials.
-5. Implement save-state export/import and scoped SRAM persistence; test restart persistence, storage limits and file isolation.
-6. Provide local help for touch/gamepad/keyboard, supported systems, BIOS requirements, and ROM rights; show actionable unsupported-format messages.
+1. Keep runtime integrity, atomic activation and verified-update rollback. Preserve ROM files in the shared `ROMs/` tree.
+2. Use fresh no-store launch documents, local runtime assets and an in-player Start Game gesture for audio activation.
+3. Keep routes authenticated and constrain ROM access to the canonical shared ROM root, rejecting traversal and symlinks.
+4. Investigate the SNES black screen with a second redistributable homebrew ROM before claiming compatibility; the official v4.2.3 catalog has only `snes9x` for SNES.
+5. Perform true WAN-isolated LAN gameplay at the 5C.5 acceptance gate without changing the primary router.
 
 Estimated effort: **medium** for pinned runtime management and a basic local ROM library/launcher; **medium-high** if isolated origins, robust save-state lifecycle, per-core validation and browser compatibility fallbacks are required. Avoid online databases, cloud sync, netplay, transcoding and broad core catalog management in the first implementation.
 
-## Milestone 5C.2 requirements carried forward
+## Milestone 5C.2 requirements fulfilled or retained for later acceptance
 
-- Add an explicit **Start Game** interaction so the first user gesture can reliably activate browser audio.
-- Use fresh per-launch URLs and suitable cache headers for player documents to avoid stale offline MHTML snapshots.
-- Disable unnecessary upstream version checks via supported configuration when possible; keep every asset, core, ROM and supporting resource local.
-- Present explicit loading, ready and actionable error states.
-- Support ordinary LAN HTTP; do not require secure context or internet access for normal cores.
-- Keep upstream changes minimal, pin the release, and reuse Copyparty's shared `ROMs/` storage without duplicating files.
-- Isolate the player from authenticated Command Center state, constrain file paths to the shared ROM/save roots, and preserve existing gateway authentication/LAN policy.
+- The game page requires an explicit **Load Game** action followed by EmulatorJS's **Start Game** control once ready, providing a gesture for audio activation.
+- The player document is no-store; launch URLs select the chosen game and core.
+- The pinned distribution is served locally; its unused CDN version-check call is suppressed and the player CSP rejects nonlocal network destinations.
+- Loading, ready, empty-library and failure states are surfaced.
+- The player uses ordinary LAN HTTP without an internet or secure-context requirement for local core paths.
+- Runtime files stay in the app-managed directory; ROMs stay in the Copyparty share and are streamed without copying.
+- Administrator authentication remains required. Traversal and symlink escapes are rejected under the validated shared ROM root.
+- Polished library, artwork, advanced save management and controller enhancements remain deferred. True WAN-isolated LAN operation remains required at 5C.5.
 
 ## Sources
 
@@ -155,4 +155,4 @@ Estimated effort: **medium** for pinned runtime management and a basic local ROM
 - [Retro Homebrew Games Genesis release](https://github.com/monteslu/retro-homebrew-games)
 - [Proposal GBA homebrew release](https://github.com/JoeMatt/Proposal)
 
-No production application source, Android runtime profile, credentials, database, or installed content was changed for this diagnostic follow-up. Wi-Fi and mobile data are enabled; airplane mode is off. The temporary EmulatorJS directory was deleted through Copyparty after action-time user approval, and the `Software/` listing confirmed it was gone. No temporary service was started and `adb forward --list` is empty. The Chrome tab used for cleanup was closed. The earlier emulator/DevTools tab had already been closed by the user; its per-target emulation and request-blocking context is no longer active.
+The temporary Android service and assessment directory from 5C.1 were stopped and removed with user approval; radios were restored and no ADB forwarding remained. The 5C.2 source has not been deployed to Android. True WAN-isolated LAN gameplay remains a 5C.5 acceptance check.
