@@ -334,6 +334,23 @@ export default function DocumentsPage(props: PageProps) {
     setPdfZoom(value)
   }
 
+  function findPdfText() {
+    const app = pdfAppRef.current
+    const query = pdfSearch.trim()
+    if (!app || !query) return
+    app.eventBus.dispatch('find', {
+      source: app,
+      type: 'find',
+      query,
+      phraseSearch: true,
+      caseSensitive: false,
+      entireWord: false,
+      highlightAll: true,
+      findPrevious: false,
+      matchDiacritics: false,
+    })
+  }
+
   function toggleFullscreen() {
     const element = window.document.querySelector<HTMLElement>('[data-document-reader]')
     if (!element) return
@@ -415,7 +432,7 @@ export default function DocumentsPage(props: PageProps) {
               <label className="flex items-center gap-2 text-sm">Page <input aria-label="Current PDF page" type="number" min={1} max={pageCount || undefined} value={currentPage} onChange={(event) => setPdfPage(Number(event.target.value))} className="w-16 rounded border border-border-primary bg-surface-primary px-2 py-1" /> / {pageCount || '…'}</label>
               <button className="rounded border border-border-primary px-2 py-1" disabled={!readerReady || (pageCount > 0 && currentPage >= pageCount)} onClick={() => setPdfPage(currentPage + 1)}>Next page</button>
               <label className="flex items-center gap-1 text-sm">Zoom <select aria-label="PDF zoom" value={pdfZoom} onChange={(event) => setPdfScale(event.target.value)} className="max-w-32 rounded border border-border-primary bg-surface-primary px-2 py-1"><option value="page-width">Fit width</option><option value="page-fit">Fit page</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option></select></label>
-              <label className="flex min-w-40 flex-1 items-center gap-1"><span className="sr-only">Search PDF text</span><input aria-label="Search PDF text" value={pdfSearch} onChange={(event) => setPdfSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && pdfSearch.trim()) pdfAppRef.current?.findController.executeCommand('find', { query: pdfSearch, phraseSearch: true }) }} placeholder="Search text" className="min-w-0 flex-1 rounded border border-border-primary bg-surface-primary px-2 py-1 text-sm"/><button className="rounded border border-border-primary px-2 py-1 text-sm" onClick={() => pdfSearch.trim() && pdfAppRef.current?.findController.executeCommand('find', { query: pdfSearch, phraseSearch: true })}>Find</button></label>
+              <label className="flex min-w-40 flex-1 items-center gap-1"><span className="sr-only">Search PDF text</span><input aria-label="Search PDF text" value={pdfSearch} onChange={(event) => setPdfSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') findPdfText() }} placeholder="Search text" className="min-w-0 flex-1 rounded border border-border-primary bg-surface-primary px-2 py-1 text-sm"/><button className="rounded border border-border-primary px-2 py-1 text-sm" onClick={findPdfText}>Find</button></label>
               <button className="rounded border border-border-primary px-2 py-1 text-sm" onClick={() => { const doc = readerFrameRef.current?.contentWindow?.document; doc?.querySelector<HTMLButtonElement>('#viewsManagerToggleButton')?.click(); doc?.querySelector<HTMLButtonElement>('#viewsManagerSelectorButton')?.click(); doc?.querySelector<HTMLButtonElement>('#outlinesViewMenu')?.click() }}>Contents</button>
             </nav>
             {!readerReady && <p role="status" className="text-sm text-text-muted">Opening PDF and loading pages…</p>}
