@@ -4,6 +4,7 @@ import NativeCyberChefController from '#controllers/native_cyberchef_controller'
 import NativeEmulatorJSController from '#controllers/native_emulatorjs_controller'
 import NativeFileSharingController from '#controllers/native_file_sharing_controller'
 import NativeTranslationController from '#controllers/native_translation_controller'
+import NativeDocumentsController from '#controllers/native_documents_controller'
 import CustomServiceCardsController from '#controllers/custom_service_cards_controller'
 import DashboardCardOrderController from '#controllers/dashboard_card_order_controller'
 import db from '@adonisjs/lucid/services/db'
@@ -42,6 +43,14 @@ router.get('/settings/storage', [SettingsController, 'storage'])
 router.get('/settings/translation', [NativeTranslationController, 'page'])
 router.get('/offline-translator', [NativeTranslationController, 'translator'])
 router.get('/api/translation/status', [NativeTranslationController, 'status'])
+router.get('/documents', [NativeDocumentsController, 'page'])
+router.get('/documents/pdfjs/*', [NativeDocumentsController, 'pdfAsset'])
+router.get('/documents/foliate/*', [NativeDocumentsController, 'foliateAsset'])
+router.get('/api/documents/status', [NativeDocumentsController, 'status'])
+router.get('/api/documents', [NativeDocumentsController, 'library'])
+router.post('/api/documents/rescan', [NativeDocumentsController, 'rescan'])
+router.get('/api/documents/:id/file', [NativeDocumentsController, 'file'])
+router.get('/api/documents/:id/cover', [NativeDocumentsController, 'cover'])
 router.get('/api/translation/storage', [NativeTranslationController, 'storage'])
 router.post('/api/translation/engine', [NativeTranslationController, 'engineAction'])
 router.post('/api/translation/packs/:direction/download', [NativeTranslationController, 'downloadPack'])

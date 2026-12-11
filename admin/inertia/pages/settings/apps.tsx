@@ -20,6 +20,7 @@ import UpdateServiceModal from '~/components/UpdateServiceModal'
 import { Link } from '@inertiajs/react'
 
 type TranslationStatus = { engine: { installed: boolean; version: string; sizeBytes: number; updateAvailable: boolean }; directions: Array<{ installed: boolean; label: string }> }
+type DocumentsStatus = { pdf: string; epub: string; pdfBytes: number; epubBytes: number; total: number; available: number; directories: Array<{ category: string; label: string; state: string; readOnly: boolean }> }
 
 function extractTag(containerImage: string): string {
   if (!containerImage) return ''
@@ -27,7 +28,7 @@ function extractTag(containerImage: string): string {
   return parts.length > 1 ? parts[parts.length - 1] : 'latest'
 }
 
-export default function SettingsPage(props: { system: { services: ServiceSlim[]; translation?: TranslationStatus } }) {
+export default function SettingsPage(props: { system: { services: ServiceSlim[]; translation?: TranslationStatus; documents?: DocumentsStatus } }) {
   const { openModal, closeAllModals } = useModals()
   const { showError } = useErrorNotification()
   const { isOnline } = useInternetStatus()
@@ -375,6 +376,15 @@ export default function SettingsPage(props: { system: { services: ServiceSlim[];
               <p className="text-sm text-text-muted">{props.system.translation?.engine.installed ? `Bergamot ${props.system.translation.engine.version} · ${props.system.translation.directions.filter((direction) => direction.installed).map((direction) => direction.label).join(', ') || 'No language packs installed'}` : 'Engine not installed'}{props.system.translation?.engine.updateAvailable ? ' · Update available' : ''}</p>
             </div>
             <Link href="/settings/translation" className="rounded bg-desert-green px-3 py-2 text-sm font-semibold text-white hover:bg-btn-green-hover">Manage Translation</Link>
+          </section>
+          <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border-primary bg-surface-primary p-4">
+            <div>
+              <h2 className="text-lg font-semibold">Books &amp; Documents</h2>
+              <p className="text-sm text-text-muted">Bundled PDF.js {props.system.documents?.pdf} and Foliate-js · {props.system.documents?.available ?? 0} of {props.system.documents?.total ?? 0} indexed documents available</p>
+              <p className="text-xs text-text-muted">Reader assets are stored locally ({((props.system.documents?.pdfBytes ?? 0) / (1024 * 1024)).toFixed(1)} MiB PDF.js and {((props.system.documents?.epubBytes ?? 0) / 1024).toFixed(0)} KiB EPUB reader). Configure Books and Documents folders in Settings → Storage.</p>
+              {props.system.documents?.directories.map((directory) => <p key={`${directory.category}:${directory.label}`} className="text-xs text-text-muted">{directory.category}: {directory.label} · {directory.state}{directory.readOnly ? ' · read-only' : ''}</p>)}
+            </div>
+            <Link href="/documents" className="rounded bg-desert-green px-3 py-2 text-sm font-semibold text-white hover:bg-btn-green-hover">Open Books &amp; Documents</Link>
           </section>
           {loading && <LoadingSpinner fullscreen />}
           {!loading && (

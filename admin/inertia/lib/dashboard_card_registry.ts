@@ -9,6 +9,10 @@ export const STATIC_DASHBOARD_CARDS = [
     description: 'Translate locally with installed language packs', icon: 'IconWorld', displayOrder: 5,
   },
   {
+    key: 'system:documents', label: 'Books & Documents', to: '/documents', target: '',
+    description: 'Read local PDF and EPUB files from configured Books and Documents storage', icon: 'IconBooks', displayOrder: 6,
+  },
+  {
     key: 'system:setup', label: 'Easy Setup', to: '/easy-setup', target: '',
     description: 'Not sure where to start? Use the setup wizard to quickly configure your N.O.M.A.D.!',
     icon: 'IconBolt', displayOrder: 50,
