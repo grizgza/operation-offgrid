@@ -101,7 +101,7 @@ export default function EmulatorJSSettings({ emulatorJS, roms: initialRoms }: { 
 
         <section className="space-y-3 border-t border-gray-500/30 pt-5">
           <h2 className="text-xl font-semibold">Shared ROM library</h2>
-          <p>{info.fileSharingInstalled ? `Copyparty ${info.fileSharingStatus}; shared folder: ${info.storagePath}` : 'Install File Sharing to manage the shared ROM folder from the browser.'}</p>
+          <p className="break-all">{info.fileSharingInstalled ? `Copyparty ${info.fileSharingStatus}; shared folder: ${info.storagePath}` : 'Install File Sharing to manage the shared ROM folder from the browser.'}</p>
           {info.fileSharingInstalled && <a href="/file-manager/ROMs/" className="underline" target="_blank" rel="noopener noreferrer">Manage shared ROMs</a>}
           {!roms.length && <p>No supported ROMs found. Add user-supplied ROM files to the shared ROMs folder.</p>}
           {roms.length > 0 && <ul className="space-y-2">

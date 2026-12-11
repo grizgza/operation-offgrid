@@ -57,7 +57,7 @@ export default function ZimPage() {
   return (
     <SettingsLayout>
       <Head title="Content Manager | Project N.O.M.A.D." />
-      <div className="xl:pl-72 w-full">
+      <div className="w-full">
         <main className="px-12 py-6">
           <div className="flex items-center justify-between">
             <div className="flex flex-col">

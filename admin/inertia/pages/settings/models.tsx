@@ -304,7 +304,7 @@ export default function ModelsPage(props: {
   return (
     <SettingsLayout>
       <Head title={`${aiAssistantName} Settings | Project N.O.M.A.D.`} />
-      <div className="xl:pl-72 w-full">
+      <div className="w-full">
         <main className="px-12 py-6">
           <h1 className="text-4xl font-semibold mb-4">{aiAssistantName}</h1>
           <p className="text-text-muted mb-4">
@@ -427,7 +427,7 @@ export default function ModelsPage(props: {
                           <p className="text-sm text-text-secondary">{model.description}</p>
                           <p className="mt-2 text-xs text-text-muted">{model.sizeLabel} · estimated memory {formatBytes(model.estimatedMemoryBytes)} · {model.hardware}</p>
                           {(model.estimatedMemoryBytes > (nativeManagement.data?.availableMemoryBytes || 0) || model.sizeBytes > (nativeManagement.data?.availableStorageBytes || 0)) && <p className="mt-1 text-xs font-medium text-amber-700">This model may exceed currently available memory or storage. Estimates are approximate; check device capacity before downloading or loading.</p>}
-                          <p className="mt-1 text-xs text-text-muted">License: <a className="underline" href={model.licenseUrl} target="_blank" rel="noreferrer">{model.license}</a> · pinned revision <code>{model.revision}</code></p>
+                          <p className="mt-1 text-xs text-text-muted">License: <a className="underline" href={model.licenseUrl} target="_blank" rel="noreferrer">{model.license}</a> · pinned revision <code className="break-all">{model.revision}</code></p>
                           {model.partialBytes > 0 && <p className="mt-1 text-xs text-amber-700">Recoverable partial download: {formatBytes(model.partialBytes)}. The next attempt resumes when the source supports ranges.</p>}
                         </div>
                         {model.installed ? <span className="rounded bg-green-100 px-3 py-1 text-sm text-green-800">Installed</span> : <StyledButton variant="primary" size="sm" disabled={Boolean(nativeManagement.data?.jobs?.some((job: any) => job.status === 'downloading'))} onClick={() => void handleInstallModel(model.id)}>Download</StyledButton>}
@@ -452,57 +452,59 @@ export default function ModelsPage(props: {
                 No models installed. Browse the model catalog below to get started.
               </p>
             ) : (
-              <table className="min-w-full divide-y divide-border-subtle">
-                <thead>
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-text-muted uppercase tracking-wider">
-                      Model
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-text-muted uppercase tracking-wider">
-                      Parameters
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-text-muted uppercase tracking-wider">
-                      Disk Size
-                    </th>
-                    <th className="px-4 py-3 text-right text-xs font-medium text-text-muted uppercase tracking-wider">
-                      Action
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-subtle">
-                  {managedModels.map((model: any) => (
-                    <tr key={model.name} className="hover:bg-surface-secondary">
-                      <td className="px-4 py-3">
-                        <span className="text-sm font-medium text-text-primary">{model.name}</span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="text-sm text-text-secondary">
-                          {model.details?.parameter_size || 'N/A'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="text-sm text-text-secondary">
-                          {formatBytes(model.size)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {props.models.settings.nativeMode && <div className="flex justify-end gap-2">
-                          <StyledButton variant="secondary" size="sm" loading={verifyingModel === model.name} onClick={() => void handleVerifyNativeModel(model.name)}>Verify</StyledButton>
-                          <StyledButton variant="danger" size="sm" onClick={() => confirmDeleteModel(model.name)}>Delete</StyledButton>
-                        </div>}
-                        {!props.models.settings.nativeMode && <StyledButton
-                          variant="danger"
-                          size="sm"
-                          onClick={() => confirmDeleteModel(model.name)}
-                          icon="IconTrash"
-                        >
-                          Delete
-                        </StyledButton>}
-                      </td>
+              <div className="min-w-0 overflow-x-auto">
+                <table className="min-w-full divide-y divide-border-subtle">
+                  <thead>
+                    <tr>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-text-muted uppercase tracking-wider">
+                        Model
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-text-muted uppercase tracking-wider">
+                        Parameters
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-text-muted uppercase tracking-wider">
+                        Disk Size
+                      </th>
+                      <th className="px-4 py-3 text-right text-xs font-medium text-text-muted uppercase tracking-wider">
+                        Action
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border-subtle">
+                    {managedModels.map((model: any) => (
+                      <tr key={model.name} className="hover:bg-surface-secondary">
+                        <td className="px-4 py-3">
+                          <span className="text-sm font-medium text-text-primary">{model.name}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="text-sm text-text-secondary">
+                            {model.details?.parameter_size || 'N/A'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="text-sm text-text-secondary">
+                            {formatBytes(model.size)}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {props.models.settings.nativeMode && <div className="flex justify-end gap-2">
+                            <StyledButton variant="secondary" size="sm" loading={verifyingModel === model.name} onClick={() => void handleVerifyNativeModel(model.name)}>Verify</StyledButton>
+                            <StyledButton variant="danger" size="sm" onClick={() => confirmDeleteModel(model.name)}>Delete</StyledButton>
+                          </div>}
+                          {!props.models.settings.nativeMode && <StyledButton
+                            variant="danger"
+                            size="sm"
+                            onClick={() => confirmDeleteModel(model.name)}
+                            icon="IconTrash"
+                          >
+                            Delete
+                          </StyledButton>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
 
