@@ -119,12 +119,17 @@ test('reader runtime assets are bundled locally with scripting and remote access
     'foliate/vendor/zip.js', 'foliate/vendor/fflate.js',
   ]
   for (const asset of required) await access(join(documentsRoot, asset))
-  const [pdfViewer, pdfHtml, paginator, foliateView] = await Promise.all([
+  const [pdfViewer, pdfHtml, pdfCore, pdfWorker, paginator, foliateView] = await Promise.all([
     readFile(join(documentsRoot, 'pdfjs/web/viewer.mjs'), 'utf8'),
     readFile(join(documentsRoot, 'pdfjs/web/viewer.html'), 'utf8'),
+    readFile(join(documentsRoot, 'pdfjs/build/pdf.mjs'), 'utf8'),
+    readFile(join(documentsRoot, 'pdfjs/build/pdf.worker.mjs'), 'utf8'),
     readFile(join(documentsRoot, 'foliate/paginator.js'), 'utf8'),
     readFile(join(documentsRoot, 'foliate/view.js'), 'utf8'),
   ])
+  assert.match(pdfViewer, /pdfjsVersion = 6\.5\.438/)
+  assert.match(pdfCore, /apiVersion = "6\.5\.438"/)
+  assert.match(pdfWorker, /workerVersion = "6\.5\.438"/)
   assert.match(pdfViewer, /\["enableScripting",\s*\{\s*value:\s*false/)
   assert.include(pdfHtml, "connect-src 'self' blob: data:")
   assert.include(documentPolicy, "frame-src 'self' blob:")
