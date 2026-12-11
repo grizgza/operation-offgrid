@@ -4,6 +4,8 @@
   const startButton = document.querySelector('#start')
   const launcher = document.querySelector('#launcher')
   const message = document.querySelector('#message')
+  const emulatorShell = document.querySelector('#emulator-shell')
+  const fullscreenButton = document.querySelector('#fullscreen')
   const game = document.querySelector('#game')
   const systems = {
     nes: 'Nintendo Entertainment System',
@@ -13,6 +15,40 @@
     gba: 'Game Boy Advance',
   }
   let roms = []
+
+  const fullscreenIcons = {
+    enter: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>',
+    exit: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v5H3M16 3v5h5M8 21v-5H3m13 5v-5h5"/></svg>',
+  }
+
+  function syncFullscreenState() {
+    const active = document.fullscreenElement === emulatorShell || document.webkitFullscreenElement === emulatorShell
+    document.body.classList.toggle('player-fullscreen', active)
+    fullscreenButton.setAttribute('aria-pressed', String(active))
+    fullscreenButton.setAttribute('aria-label', active ? 'Exit Fullscreen' : 'Fullscreen')
+    fullscreenButton.replaceChildren()
+    fullscreenButton.insertAdjacentHTML('afterbegin', fullscreenIcons[active ? 'exit' : 'enter'])
+    const label = document.createElement('span')
+    label.textContent = active ? 'Exit Fullscreen' : 'Fullscreen'
+    fullscreenButton.append(label)
+  }
+
+  async function toggleFullscreen() {
+    const active = document.fullscreenElement === emulatorShell || document.webkitFullscreenElement === emulatorShell
+    try {
+      if (active) {
+        if (document.exitFullscreen) await document.exitFullscreen()
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen()
+        else status('This browser cannot exit fullscreen. Use its system Back gesture or Escape key.', true)
+        return
+      }
+      if (emulatorShell.requestFullscreen) await emulatorShell.requestFullscreen({ navigationUI: 'hide' })
+      else if (emulatorShell.webkitRequestFullscreen) emulatorShell.webkitRequestFullscreen()
+      else status('Fullscreen is not available in this browser. Continue playing in the embedded view.', true)
+    } catch (error) {
+      status(`Could not change fullscreen mode: ${error.message || 'browser permission denied'}`, true)
+    }
+  }
 
   function status(value, failed = false) {
     message.textContent = value
@@ -123,6 +159,9 @@
 
   romSelect.addEventListener('change', updateSelection)
   startButton.addEventListener('click', startGame)
+  fullscreenButton.addEventListener('click', toggleFullscreen)
+  document.addEventListener('fullscreenchange', syncFullscreenState)
+  document.addEventListener('webkitfullscreenchange', syncFullscreenState)
   window.addEventListener('error', (event) => {
     if (event.filename && event.filename.startsWith(location.origin) && !/^ResizeObserver loop/.test(event.message)) {
       const detail = event.message ? ` (${event.message})` : ''
