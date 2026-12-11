@@ -1,0 +1,37 @@
+{
+  "name": "@browsermt/bergamot-translator",
+  "version": "0.4.9",
+  "npmTarballUrl": "https://registry.npmjs.org/@browsermt/bergamot-translator/-/bergamot-translator-0.4.9.tgz",
+  "npmIntegrity": "sha512-bNuuCwM/JnsIYQCKXcYKFT4Qc5vLMoB8Nbvz8ReIgs7xzebK8Sa+R8iEK8mLvNBe/WaZ6zrPaUQilLsRT/ea8Q==",
+  "npmTarballSha1": "224cd32c6e89c92a0d4945dc0fceb4400dcb2ae4",
+  "gitHead": "8cc5d0495479c9ec56eafafd6bcd7fb5b929ca98",
+  "license": "MPL-2.0",
+  "unpackedSizeBytes": 5314609,
+  "assets": [
+    {
+      "path": "translator.js",
+      "sizeBytes": 30661,
+      "sha256": "b46f0ccf834392caf097cf4eed968d72e3ec8a855faaabe1b57bcc5f661994a5"
+    },
+    {
+      "path": "main.js",
+      "sizeBytes": 481,
+      "sha256": "bd87a583a14525cd101fb31bd0ed08d1a9ea36cf09e585267a5166789e310cd7"
+    },
+    {
+      "path": "worker/translator-worker.js",
+      "sizeBytes": 17191,
+      "sha256": "90257af9ee0758983501bdce77ca7ec168cd7360d4689298c20a81b0251d6b62"
+    },
+    {
+      "path": "worker/bergamot-translator-worker.js",
+      "sizeBytes": 80474,
+      "sha256": "748b2418418a2ffc6e70721aeb10098d8e6fb589ea156b91f4ae8bc3490d8f7a"
+    },
+    {
+      "path": "worker/bergamot-translator-worker.wasm",
+      "sizeBytes": 5174294,
+      "sha256": "95a2b58dd6773bf1b3f345d71f9149928b9f75f4ec9c9064c0b3e42c298671b2"
+    }
+  ]
+}

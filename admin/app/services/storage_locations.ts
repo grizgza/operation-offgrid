@@ -5,10 +5,10 @@ import { homedir } from 'node:os'
 import { createHash, randomUUID } from 'node:crypto'
 import { paths } from '#config/runtime'
 
-export const STORAGE_CATEGORIES = ['roms', 'music', 'videos', 'books', 'photos', 'documents', 'downloads', 'software'] as const
+export const STORAGE_CATEGORIES = ['roms', 'music', 'videos', 'books', 'photos', 'documents', 'downloads', 'software', 'translation_models'] as const
 export type StorageCategory = typeof STORAGE_CATEGORIES[number]
 const categoryFolders: Record<StorageCategory, string> = {
-  roms: 'ROMs', music: 'Music', videos: 'Videos', books: 'Books', photos: 'Photos', documents: 'Documents', downloads: 'Downloads', software: 'Software',
+  roms: 'ROMs', music: 'Music', videos: 'Videos', books: 'Books', photos: 'Photos', documents: 'Documents', downloads: 'Downloads', software: 'Software', translation_models: 'Translation Models',
 }
 type LocationKind = 'internal' | 'shared' | 'removable'
 type StoredLocation = { id: string; label: string; path: string; kind: LocationKind }

@@ -3,6 +3,7 @@ import NativeKiwixController from '#controllers/native_kiwix_controller'
 import NativeCyberChefController from '#controllers/native_cyberchef_controller'
 import NativeEmulatorJSController from '#controllers/native_emulatorjs_controller'
 import NativeFileSharingController from '#controllers/native_file_sharing_controller'
+import NativeTranslationController from '#controllers/native_translation_controller'
 import CustomServiceCardsController from '#controllers/custom_service_cards_controller'
 import DashboardCardOrderController from '#controllers/dashboard_card_order_controller'
 import db from '@adonisjs/lucid/services/db'
@@ -38,6 +39,20 @@ router.post('/login', [AdminController, 'login'])
 router.get('/settings/kiwix', [NativeKiwixController, 'page'])
 router.get('/settings/service-cards', [SettingsController, 'customServiceCards'])
 router.get('/settings/storage', [SettingsController, 'storage'])
+router.get('/settings/translation', [NativeTranslationController, 'page'])
+router.get('/offline-translator', [NativeTranslationController, 'translator'])
+router.get('/api/translation/status', [NativeTranslationController, 'status'])
+router.get('/api/translation/storage', [NativeTranslationController, 'storage'])
+router.post('/api/translation/engine', [NativeTranslationController, 'engineAction'])
+router.post('/api/translation/packs/:direction/download', [NativeTranslationController, 'downloadPack'])
+router.post('/api/translation/packs/:direction/remove', [NativeTranslationController, 'removePack'])
+router.post('/api/translation/packs/import', [NativeTranslationController, 'importPack'])
+router.get('/api/translation/packs/:direction/export', [NativeTranslationController, 'exportPack'])
+router.get('/api/translation/packs/:direction/:type', [NativeTranslationController, 'packAsset'])
+router.get('/api/translation/registry', [NativeTranslationController, 'registry'])
+router.get('/api/translation/operations/:id', [NativeTranslationController, 'operation'])
+router.post('/api/translation/operations/:id/cancel', [NativeTranslationController, 'cancel'])
+router.get('/api/translation/engine/:version/*', [NativeTranslationController, 'asset'])
 router.post('/api/storage', [SettingsController, 'updateStorage'])
 router.get('/api/custom-service-cards', [CustomServiceCardsController, 'index'])
 router.post('/api/custom-service-cards', [CustomServiceCardsController, 'create'])

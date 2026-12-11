@@ -17,6 +17,7 @@ import type CustomServiceCard from '#models/custom_service_card'
 import { storageLocations } from '#services/storage_locations'
 import { nativeCopyparty } from '#services/native_copyparty_service'
 import { dashboardCardOrder, visibleDashboardCards } from '#services/dashboard_card_order_service'
+import { nativeTranslation } from '#services/native_translation_service'
 
 @inject()
 export default class SettingsController {
@@ -44,10 +45,11 @@ export default class SettingsController {
   }
 
   async apps({ inertia }: HttpContext) {
-    const services = await this.systemService.getServices({ installedOnly: false })
+    const [services, translation] = await Promise.all([this.systemService.getServices({ installedOnly: false }), nativeTranslation.status()])
     return inertia.render('settings/apps', {
       system: {
         services,
+        translation,
       },
     })
   }

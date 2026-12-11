@@ -54,6 +54,7 @@ export default function Home(props: {
     services: ServiceSlim[]
     customCards: CustomCard[]
     dashboardOrder: string[]
+    translation?: { installed: boolean; available: boolean }
   }
 }) {
   const items: DashboardItem[] = []
@@ -91,12 +92,17 @@ export default function Home(props: {
       })
     })
 
-  items.push(...STATIC_DASHBOARD_CARDS.map((card) => ({
-    ...card,
-    icon: <DynamicIcon icon={card.icon as DynamicIconName} className="!size-12" />,
-    installed: true,
-    poweredBy: null,
-  })))
+  items.push(...STATIC_DASHBOARD_CARDS.map((card) => {
+    const translatorMissing = card.key === 'system:translator' && (!props.system.translation?.installed || !props.system.translation.available)
+    return {
+      ...card,
+      to: translatorMissing ? '/settings/translation' : card.to,
+      description: translatorMissing ? 'Install the local engine and a language pack to begin translating.' : card.description,
+      icon: <DynamicIcon icon={card.icon as DynamicIconName} className="!size-12" />,
+      installed: true,
+      poweredBy: null,
+    }
+  }))
 
   props.system.customCards.forEach((card) => items.push({
     key: `custom:${card.id}`,

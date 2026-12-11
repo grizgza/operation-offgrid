@@ -5,6 +5,10 @@ export const STATIC_DASHBOARD_CARDS = [
     description: 'View offline maps', icon: 'IconMapRoute', displayOrder: 4,
   },
   {
+    key: 'system:translator', label: 'Offline Translator', to: '/offline-translator', target: '',
+    description: 'Translate locally with installed language packs', icon: 'IconWorld', displayOrder: 5,
+  },
+  {
     key: 'system:setup', label: 'Easy Setup', to: '/easy-setup', target: '',
     description: 'Not sure where to start? Use the setup wizard to quickly configure your N.O.M.A.D.!',
     icon: 'IconBolt', displayOrder: 50,

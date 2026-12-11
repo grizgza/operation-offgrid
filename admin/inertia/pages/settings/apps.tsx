@@ -17,6 +17,9 @@ import { useTransmit } from 'react-adonis-transmit'
 import { BROADCAST_CHANNELS } from '../../../constants/broadcast'
 import { IconArrowUp, IconCheck, IconDownload } from '@tabler/icons-react'
 import UpdateServiceModal from '~/components/UpdateServiceModal'
+import { Link } from '@inertiajs/react'
+
+type TranslationStatus = { engine: { installed: boolean; version: string; sizeBytes: number; updateAvailable: boolean }; directions: Array<{ installed: boolean; label: string }> }
 
 function extractTag(containerImage: string): string {
   if (!containerImage) return ''
@@ -24,7 +27,7 @@ function extractTag(containerImage: string): string {
   return parts.length > 1 ? parts[parts.length - 1] : 'latest'
 }
 
-export default function SettingsPage(props: { system: { services: ServiceSlim[] } }) {
+export default function SettingsPage(props: { system: { services: ServiceSlim[]; translation?: TranslationStatus } }) {
   const { openModal, closeAllModals } = useModals()
   const { showError } = useErrorNotification()
   const { isOnline } = useInternetStatus()
@@ -366,6 +369,13 @@ export default function SettingsPage(props: { system: { services: ServiceSlim[] 
               Check for Updates
             </StyledButton>
           </div>
+          <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border-primary bg-surface-primary p-4">
+            <div>
+              <h2 className="text-lg font-semibold">Offline Translation</h2>
+              <p className="text-sm text-text-muted">{props.system.translation?.engine.installed ? `Bergamot ${props.system.translation.engine.version} · ${props.system.translation.directions.filter((direction) => direction.installed).map((direction) => direction.label).join(', ') || 'No language packs installed'}` : 'Engine not installed'}{props.system.translation?.engine.updateAvailable ? ' · Update available' : ''}</p>
+            </div>
+            <Link href="/settings/translation" className="rounded bg-desert-green px-3 py-2 text-sm font-semibold text-white hover:bg-btn-green-hover">Manage Translation</Link>
+          </section>
           {loading && <LoadingSpinner fullscreen />}
           {!loading && (
             <StyledTable<ServiceSlim & { actions?: any }>

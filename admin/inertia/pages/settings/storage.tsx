@@ -6,10 +6,11 @@ import StyledButton from '~/components/StyledButton'
 
 type Location = { id: string; label: string; path: string; kind: string; state: string; readOnly: boolean; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
 type RomDirectory = { locationId: string; label: string; path: string; state: string; readOnly: boolean; availableBytes: number | null }
-type Category = 'roms' | 'music' | 'videos' | 'books' | 'photos' | 'documents' | 'downloads' | 'software'
+type Category = 'roms' | 'music' | 'videos' | 'books' | 'photos' | 'documents' | 'downloads' | 'software' | 'translation_models'
 const categories: Array<{ id: Category; name: string }> = [
   { id: 'roms', name: 'ROMs' }, { id: 'music', name: 'Music' }, { id: 'videos', name: 'Videos' }, { id: 'books', name: 'Books' },
   { id: 'photos', name: 'Photos' }, { id: 'documents', name: 'Documents' }, { id: 'downloads', name: 'Downloads' }, { id: 'software', name: 'Software' },
+  { id: 'translation_models', name: 'Translation Models' },
 ]
 type Props = { locations: Location[]; romDirectories: RomDirectory[]; assignments: Record<Category, string[]> }
 

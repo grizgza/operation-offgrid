@@ -1,6 +1,6 @@
 # Milestone 5D.1 — Offline Language Translation Compatibility Assessment
 
-**Status:** Assessment complete; no translation engine has been permanently integrated. Milestone 5D.2 has not started.
+**Status:** Assessment complete. Milestone 5D.2 implements the recommended Bergamot browser integration; see [the 5D.2 implementation report](MILESTONE_5D2_TRANSLATION.md). The measurements below describe the assessment prototype and are not presented as 5D.2 device verification.
 
 ## Recommendation
 
@@ -85,4 +85,4 @@ Start with the three tested bidirectional pairs (six directional packs, roughly 
 
 Estimated **4–6 engineering days** for a focused first release: pin and package the client/runtime, add protected static asset and model routes, implement language-pack install/update/remove and storage integration, add offline/source integrity tests, then verify macOS and Android. Supporting the complete 60-language catalog, automated quality benchmarking, or interrupted downloads across arbitrary upstream hosts would add roughly 1–2 weeks and should be separately scoped.
 
-**5D.1 exit:** candidate comparison and physical offline compatibility assessment are documented. No permanent engine integration was made. Await review before beginning 5D.2.
+**5D.1 exit:** candidate comparison and physical offline compatibility assessment are documented. Its recommendation was implemented in Milestone 5D.2; physical Android verification of that production integration remains deferred to a reviewed follow-up.
