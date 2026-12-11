@@ -5,7 +5,7 @@ import { extname, isAbsolute, join, relative, sep } from 'node:path'
 import { applicationRoot } from '#config/runtime'
 import { nativeDocuments } from '#services/native_documents_service'
 
-const documentPolicy = [
+export const documentPolicy = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
@@ -14,7 +14,7 @@ const documentPolicy = [
   "img-src 'self' blob: data:",
   "font-src 'self' blob: data:",
   "media-src 'self' blob:",
-  "frame-src blob:",
+  "frame-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -95,7 +95,8 @@ export default class NativeDocumentsController {
       .header('Cache-Control', 'private, no-store, max-age=0')
       .header('Referrer-Policy', 'no-referrer')
       .header('X-Content-Type-Options', 'nosniff')
-    return inertia.render('documents', await nativeDocuments.library())
+    const [library, recent] = await Promise.all([nativeDocuments.library(), nativeDocuments.recent(6)])
+    return inertia.render('documents', { ...library, recent })
   }
 
   async status() {
@@ -104,7 +105,51 @@ export default class NativeDocumentsController {
 
   async library({ request }: HttpContext) {
     const query = request.qs()
-    return nativeDocuments.library({ search: typeof query.search === 'string' ? query.search : '', format: typeof query.format === 'string' ? query.format : '', category: typeof query.category === 'string' ? query.category : '', offset: Number(query.offset) || 0, limit: Number(query.limit) || 100 })
+    return nativeDocuments.library({ search: typeof query.search === 'string' ? query.search : '', format: typeof query.format === 'string' ? query.format : '', category: typeof query.category === 'string' ? query.category : '', locationKey: typeof query.locationKey === 'string' ? query.locationKey : '', sort: typeof query.sort === 'string' ? query.sort : 'title', offset: Number(query.offset) || 0, limit: Number(query.limit) || 100 })
+  }
+
+  async recent() {
+    return { items: await nativeDocuments.recent(6) }
+  }
+
+  async openDocument({ request, response }: HttpContext) {
+    const state = await nativeDocuments.recordOpened(request.param('id'))
+    if (!state) return response.notFound({ error: 'This document is unavailable. Refresh the library and check its configured storage.' })
+    return state
+  }
+
+  async savePosition({ request, response }: HttpContext) {
+    const body = request.body() as { pdfPage?: unknown; pdfPageCount?: unknown; epubLocator?: unknown; progress?: unknown }
+    if (typeof body.progress !== 'number') return response.badRequest({ error: 'Reading progress must be a number between zero and one.' })
+    const accepted = await nativeDocuments.savePosition(request.param('id'), {
+      pdfPage: typeof body.pdfPage === 'number' ? body.pdfPage : undefined,
+      pdfPageCount: typeof body.pdfPageCount === 'number' ? body.pdfPageCount : undefined,
+      epubLocator: typeof body.epubLocator === 'string' ? body.epubLocator : null,
+      progress: body.progress,
+    })
+    if (!accepted) return response.status(409).send({ error: 'Reading position was not saved. The document may have changed or its storage is unavailable.' })
+    return { saved: true }
+  }
+
+  async clearPosition({ request, response }: HttpContext) {
+    if (!await nativeDocuments.clearPosition(request.param('id'))) return response.notFound({ error: 'Document was not found.' })
+    return { cleared: true }
+  }
+
+  async saveThumbnail({ request, response }: HttpContext) {
+    const body = request.body() as { type?: unknown; data?: unknown }
+    if (typeof body.type !== 'string' || !['image/webp', 'image/jpeg'].includes(body.type) || typeof body.data !== 'string' || body.data.length > 350_000 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(body.data)) return response.badRequest({ error: 'Thumbnail must be a small JPEG or WebP image.' })
+    const bytes = Buffer.from(body.data, 'base64')
+    if (!await nativeDocuments.savePdfThumbnail(request.param('id'), body.type, bytes)) return response.badRequest({ error: 'The PDF thumbnail could not be saved or exceeds the 256 KiB limit.' })
+    return { saved: true }
+  }
+
+  async thumbnail({ request, response }: HttpContext) {
+    const result = await nativeDocuments.pdfThumbnail(request.param('id'))
+    if (!result?.bytes || !['image/webp', 'image/jpeg'].includes(result.type)) return response.notFound()
+    return response.header('Content-Type', result.type).header('Content-Length', String(result.bytes.length))
+      .header('Cache-Control', 'private, max-age=86400').header('Content-Security-Policy', "default-src 'none'; sandbox")
+      .header('X-Content-Type-Options', 'nosniff').header('Cross-Origin-Resource-Policy', 'same-origin').send(result.bytes)
   }
 
   async rescan({ response }: HttpContext) {

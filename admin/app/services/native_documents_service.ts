@@ -20,9 +20,14 @@ const EXTENSIONS = new Set(['.pdf', '.epub'])
 
 type DocumentCategory = 'books' | 'documents'
 type DocumentRecord = {
-  id: string; category: DocumentCategory; location_id: string; location_label: string; relative_path: string
+  id: string; category: DocumentCategory; location_id: string; relative_path: string
   filename: string; format: 'pdf' | 'epub'; size_bytes: number; mtime_ms: number; title: string; author: string | null
   page_count: number | null; cover_type: string | null; cover_blob: Buffer | null; available: number; updated_at: number
+}
+type ReadingState = {
+  document_id: string; source_size_bytes: number; source_mtime_ms: number; pdf_page: number | null
+  pdf_page_count: number | null; epub_locator: string | null; progress: number; last_opened_ms: number
+  thumbnail_type: string | null; thumbnail_blob: Buffer | null
 }
 type StorageLike = { snapshot: () => Promise<{ directories: CategoryDirectory[] }> }
 type ZipEntry = { name: string; method: number; compressed: number; size: number; localOffset: number; crc: number }
@@ -230,12 +235,23 @@ export class NativeDocumentsService {
       id TEXT PRIMARY KEY, category TEXT NOT NULL, location_id TEXT NOT NULL, relative_path TEXT NOT NULL,
       filename TEXT NOT NULL, format TEXT NOT NULL, size_bytes INTEGER NOT NULL, mtime_ms INTEGER NOT NULL,
       title TEXT NOT NULL, author TEXT, page_count INTEGER, cover_type TEXT, cover_blob BLOB,
-      available INTEGER NOT NULL DEFAULT 1, updated_at INTEGER NOT NULL, last_seen_scan INTEGER NOT NULL DEFAULT 0,
+      available INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, last_seen_scan INTEGER NOT NULL DEFAULT 0,
       UNIQUE(category, location_id, relative_path)
     );
     CREATE INDEX IF NOT EXISTS native_documents_title_idx ON native_documents(title COLLATE NOCASE);
     CREATE INDEX IF NOT EXISTS native_documents_location_idx ON native_documents(category, location_id, available);
     CREATE INDEX IF NOT EXISTS native_documents_format_idx ON native_documents(format);`)
+    const documentColumns = database.pragma('table_info(native_documents)') as Array<{ name: string }>
+    if (!documentColumns.some((column) => column.name === 'created_at')) {
+      database.exec('ALTER TABLE native_documents ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0')
+      database.exec('UPDATE native_documents SET created_at=updated_at WHERE created_at=0')
+    }
+    database.exec(`CREATE TABLE IF NOT EXISTS native_document_reading_state (
+      document_id TEXT PRIMARY KEY, source_size_bytes INTEGER NOT NULL, source_mtime_ms INTEGER NOT NULL,
+      pdf_page INTEGER, pdf_page_count INTEGER, epub_locator TEXT, progress REAL NOT NULL DEFAULT 0,
+      last_opened_ms INTEGER NOT NULL DEFAULT 0, thumbnail_type TEXT, thumbnail_blob BLOB
+    );
+    CREATE INDEX IF NOT EXISTS native_document_recent_idx ON native_document_reading_state(last_opened_ms DESC);`)
     this.databaseConnection = database
     return database
   }
@@ -258,7 +274,7 @@ export class NativeDocumentsService {
     return { ...this.versions(), total: documents.total, available: documents.available ?? 0, directories: directories.map(({ category, locationId, label, state, readOnly }) => ({ category, locationId, label, state, readOnly })), lastScan: this.lastScan }
   }
 
-  async library(query: { search?: string; format?: string; category?: string; offset?: number; limit?: number } = {}) {
+  async library(query: { search?: string; format?: string; category?: string; locationKey?: string; sort?: string; offset?: number; limit?: number } = {}) {
     const snapshot = await this.locations.snapshot()
     const dirs = new Map(snapshot.directories.filter((item) => item.category === 'books' || item.category === 'documents').map((item) => [`${item.category}:${item.locationId}`, item]))
     const filters: string[] = []
@@ -266,18 +282,28 @@ export class NativeDocumentsService {
     if (query.search?.trim()) { filters.push('(d.title LIKE @search OR d.author LIKE @search OR d.filename LIKE @search)'); params.search = `%${query.search.trim().slice(0, 150)}%` }
     if (query.format === 'pdf' || query.format === 'epub') { filters.push('d.format=@format'); params.format = query.format }
     if (query.category === 'books' || query.category === 'documents') { filters.push('d.category=@category'); params.category = query.category }
+    const location = typeof query.locationKey === 'string' && /^(books|documents):[A-Za-z0-9._-]{1,128}$/.test(query.locationKey) ? query.locationKey.split(':') : null
+    if (location) { filters.push('d.category=@locationCategory AND d.location_id=@locationId'); params.locationCategory = location[0]; params.locationId = location[1] }
     const where = filters.length ? `WHERE ${filters.join(' AND ')}` : ''
     const offset = Math.max(0, Math.trunc(query.offset ?? 0))
     const limit = Math.max(1, Math.min(200, Math.trunc(query.limit ?? 100)))
     const database = this.database()
+    const sort = query.sort
+    const order = sort === 'author' ? 'COALESCE(d.author, d.title) COLLATE NOCASE, d.title COLLATE NOCASE'
+      : sort === 'recently-added' ? 'd.created_at DESC, d.title COLLATE NOCASE'
+        : sort === 'recently-opened' ? 'COALESCE(s.last_opened_ms, 0) DESC, d.title COLLATE NOCASE'
+          : sort === 'size' ? 'd.size_bytes DESC, d.title COLLATE NOCASE' : 'd.title COLLATE NOCASE, d.filename COLLATE NOCASE'
     const total = (database.prepare(`SELECT COUNT(*) AS total FROM native_documents d ${where}`).get(params) as { total: number }).total
-    const rows = database.prepare(`SELECT d.* FROM native_documents d ${where} ORDER BY d.title COLLATE NOCASE, d.filename COLLATE NOCASE LIMIT @limit OFFSET @offset`).all({ ...params, limit, offset }) as DocumentRecord[]
+    const rows = database.prepare(`SELECT d.*, s.pdf_page, s.pdf_page_count, s.epub_locator, s.progress AS reading_progress, s.last_opened_ms, s.thumbnail_type, s.thumbnail_blob
+      FROM native_documents d LEFT JOIN native_document_reading_state s ON s.document_id=d.id ${where}
+      ORDER BY ${order} LIMIT @limit OFFSET @offset`).all({ ...params, limit, offset }) as Array<DocumentRecord & Partial<ReadingState> & { reading_progress: number | null; last_opened_ms: number | null }>
     const items = rows.map((row) => {
       const source = dirs.get(`${row.category}:${row.location_id}`)
       const available = row.available === 1 && source?.state === 'available'
-      return { id: row.id, category: row.category, locationId: row.location_id, locationLabel: source?.label ?? 'Configured storage unavailable', relativePath: row.relative_path, filename: row.filename, format: row.format, sizeBytes: row.size_bytes, modifiedAt: row.mtime_ms, title: row.title, author: row.author, pageCount: row.page_count, hasCover: Boolean(row.cover_blob), available, unavailableReason: available ? null : source?.state === 'disconnected' ? 'Storage is disconnected. Reconnect it in Settings → Storage and refresh the library.' : source?.state === 'unavailable' ? 'Storage is unavailable or read-only access was denied. Check Settings → Storage.' : 'Refresh the library after the configured storage is accessible again.' }
+      return { id: row.id, category: row.category, locationId: row.location_id, locationLabel: source?.label ?? 'Configured storage unavailable', relativePath: row.relative_path, filename: row.filename, format: row.format, sizeBytes: row.size_bytes, modifiedAt: row.mtime_ms, title: row.title, author: row.author, pageCount: row.page_count, hasCover: Boolean(row.cover_blob), available, unavailableReason: available ? null : source?.state === 'disconnected' ? 'Storage is disconnected. Reconnect it in Settings → Storage and refresh the library.' : source?.state === 'unavailable' ? 'Storage is unavailable or read-only access was denied. Check Settings → Storage.' : 'Refresh the library after the configured storage is accessible again.', readingState: { pdfPage: row.pdf_page ?? null, pdfPageCount: row.pdf_page_count ?? null, epubLocator: row.epub_locator ?? null, progress: row.reading_progress ?? 0, lastOpened: row.last_opened_ms ?? 0 }, hasPdfThumbnail: row.format === 'pdf' && Boolean(row.thumbnail_blob) }
     })
-    return { items, total, offset, limit, lastScan: this.lastScan, inaccessible: directoriesMissing(snapshot), versions: this.versions() }
+    const locations = snapshot.directories.filter((item) => item.category === 'books' || item.category === 'documents').map(({ category, locationId, label, state, readOnly }) => ({ category, locationId, label, state, readOnly }))
+    return { items, total, offset, limit, lastScan: this.lastScan, inaccessible: directoriesMissing(snapshot), locations, versions: this.versions() }
   }
 
   scan() {
@@ -293,10 +319,10 @@ export class NativeDocumentsService {
     const database = this.database()
     this.scanSequence = Math.max(Date.now(), this.scanSequence + 1)
     const scanId = this.scanSequence
-    const upsert = database.prepare(`INSERT INTO native_documents(id,category,location_id,relative_path,filename,format,size_bytes,mtime_ms,title,author,page_count,cover_type,cover_blob,available,updated_at,last_seen_scan)
-      VALUES(@id,@category,@location_id,@relative_path,@filename,@format,@size_bytes,@mtime_ms,@title,@author,@page_count,@cover_type,@cover_blob,1,@updated_at,@last_seen_scan)
+    const upsert = database.prepare(`INSERT INTO native_documents(id,category,location_id,relative_path,filename,format,size_bytes,mtime_ms,title,author,page_count,cover_type,cover_blob,available,created_at,updated_at,last_seen_scan)
+      VALUES(@id,@category,@location_id,@relative_path,@filename,@format,@size_bytes,@mtime_ms,@title,@author,@page_count,@cover_type,@cover_blob,1,@created_at,@updated_at,@last_seen_scan)
       ON CONFLICT(category,location_id,relative_path) DO UPDATE SET filename=excluded.filename,format=excluded.format,size_bytes=excluded.size_bytes,mtime_ms=excluded.mtime_ms,title=excluded.title,author=excluded.author,page_count=excluded.page_count,cover_type=excluded.cover_type,cover_blob=excluded.cover_blob,available=1,updated_at=excluded.updated_at,last_seen_scan=excluded.last_seen_scan`)
-    const find = database.prepare('SELECT size_bytes,mtime_ms,available FROM native_documents WHERE category=? AND location_id=? AND relative_path=?')
+    const find = database.prepare('SELECT id,size_bytes,mtime_ms,available,created_at FROM native_documents WHERE category=? AND location_id=? AND relative_path=?')
     for (const source of sources) {
       const inaccessible = (reason: string) => {
         diagnostics.inaccessibleCount++
@@ -332,12 +358,13 @@ export class NativeDocumentsService {
             const info = await stat(canonical)
             if (!link.isFile() || link.isSymbolicLink() || !info.isFile() || !inside(root, canonical)) { diagnostics.skipped++; continue }
             const id = createHash('sha256').update(`${source.category}\0${source.locationId}\0${relativePath}`).digest('hex').slice(0, 40)
-            const previous = find.get(source.category, source.locationId, relativePath) as { size_bytes: number; mtime_ms: number; available: number } | undefined
+            const previous = find.get(source.category, source.locationId, relativePath) as { id: string; size_bytes: number; mtime_ms: number; available: number; created_at: number } | undefined
             if (previous?.size_bytes === info.size && previous.mtime_ms === Math.trunc(info.mtimeMs)) {
               database.prepare('UPDATE native_documents SET available=1,updated_at=?,last_seen_scan=? WHERE id=?').run(Date.now(), scanId, id)
               diagnostics.unchanged++; diagnostics.discovered++; continue
             }
             const format = extname(entry.name).toLowerCase() === '.pdf' ? 'pdf' : 'epub'
+            if (previous) database.prepare('DELETE FROM native_document_reading_state WHERE document_id=?').run(previous.id)
             const epub = format === 'epub' ? await inspectEpubArchive(canonical) : null
             if (format === 'epub' && !epub) {
               diagnostics.skipped++
@@ -346,7 +373,7 @@ export class NativeDocumentsService {
               continue
             }
             const metadata = epub ?? { title: null, author: null, cover: null, coverType: null }
-            upsert.run({ id, category: source.category, location_id: source.locationId, relative_path: relativePath, filename: entry.name, format, size_bytes: info.size, mtime_ms: Math.trunc(info.mtimeMs), title: metadata.title?.trim() || titleFromName(entry.name), author: metadata.author?.trim() || null, page_count: null, cover_type: metadata.coverType, cover_blob: metadata.cover, updated_at: Date.now(), last_seen_scan: scanId })
+            upsert.run({ id, category: source.category, location_id: source.locationId, relative_path: relativePath, filename: entry.name, format, size_bytes: info.size, mtime_ms: Math.trunc(info.mtimeMs), title: metadata.title?.trim() || titleFromName(entry.name), author: metadata.author?.trim() || null, page_count: null, cover_type: metadata.coverType, cover_blob: metadata.cover, created_at: previous?.created_at || Date.now(), updated_at: Date.now(), last_seen_scan: scanId })
             diagnostics.discovered++
             if (previous) diagnostics.updated++; else diagnostics.added++
           } catch {
@@ -393,6 +420,64 @@ export class NativeDocumentsService {
   }
 
   async file(id: string) { return this.locate(id) }
+
+  private readingDocument(id: string) {
+    if (!/^[a-f0-9]{40}$/.test(id)) return null
+    return this.database().prepare('SELECT * FROM native_documents WHERE id=?').get(id) as DocumentRecord | undefined ?? null
+  }
+
+  async recordOpened(id: string) {
+    const document = this.readingDocument(id)
+    if (!document || document.available !== 1) return null
+    const database = this.database()
+    const previous = database.prepare('SELECT * FROM native_document_reading_state WHERE document_id=?').get(id) as ReadingState | undefined
+    if (previous && (previous.source_size_bytes !== document.size_bytes || previous.source_mtime_ms !== document.mtime_ms)) database.prepare('DELETE FROM native_document_reading_state WHERE document_id=?').run(id)
+    database.prepare(`INSERT INTO native_document_reading_state(document_id,source_size_bytes,source_mtime_ms,last_opened_ms)
+      VALUES(?,?,?,?) ON CONFLICT(document_id) DO UPDATE SET last_opened_ms=excluded.last_opened_ms`).run(id, document.size_bytes, document.mtime_ms, Date.now())
+    return database.prepare('SELECT pdf_page AS pdfPage,pdf_page_count AS pdfPageCount,epub_locator AS epubLocator,progress,last_opened_ms AS lastOpened FROM native_document_reading_state WHERE document_id=?').get(id)
+  }
+
+  async savePosition(id: string, state: { pdfPage?: number; pdfPageCount?: number; epubLocator?: string | null; progress: number }) {
+    const document = this.readingDocument(id)
+    if (!document || document.available !== 1) return false
+    if (!Number.isFinite(state.progress) || state.progress < 0 || state.progress > 1) return false
+    if (document.format === 'pdf' && (!Number.isInteger(state.pdfPage) || (state.pdfPage ?? 0) < 1 || !Number.isInteger(state.pdfPageCount) || (state.pdfPageCount ?? 0) < 1 || (state.pdfPage ?? 0) > (state.pdfPageCount ?? 0))) return false
+    if (document.format === 'epub' && (typeof state.epubLocator !== 'string' || state.epubLocator.length > 2048)) return false
+    const database = this.database()
+    database.prepare(`INSERT INTO native_document_reading_state(document_id,source_size_bytes,source_mtime_ms,pdf_page,pdf_page_count,epub_locator,progress,last_opened_ms)
+      VALUES(@id,@size,@mtime,@page,@pageCount,@locator,@progress,@lastOpened)
+      ON CONFLICT(document_id) DO UPDATE SET pdf_page=excluded.pdf_page,pdf_page_count=excluded.pdf_page_count,epub_locator=excluded.epub_locator,progress=excluded.progress,last_opened_ms=excluded.last_opened_ms`)
+      .run({ id, size: document.size_bytes, mtime: document.mtime_ms, page: document.format === 'pdf' ? state.pdfPage : null, pageCount: document.format === 'pdf' ? state.pdfPageCount : null, locator: document.format === 'epub' ? state.epubLocator : null, progress: state.progress, lastOpened: Date.now() })
+    return true
+  }
+
+  async clearPosition(id: string) {
+    const document = this.readingDocument(id)
+    if (!document) return false
+    this.database().prepare(`UPDATE native_document_reading_state SET pdf_page=NULL,pdf_page_count=NULL,epub_locator=NULL,progress=0,last_opened_ms=0 WHERE document_id=?`).run(id)
+    return true
+  }
+
+  async savePdfThumbnail(id: string, type: string, bytes: Buffer) {
+    const document = this.readingDocument(id)
+    if (!document || document.format !== 'pdf' || document.available !== 1 || bytes.length > 256 * 1024) return false
+    const valid = type === 'image/webp' && bytes.length > 12 && bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP'
+      || type === 'image/jpeg' && bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+    if (!valid) return false
+    this.database().prepare(`INSERT INTO native_document_reading_state(document_id,source_size_bytes,source_mtime_ms,thumbnail_type,thumbnail_blob)
+      VALUES(?,?,?,?,?) ON CONFLICT(document_id) DO UPDATE SET thumbnail_type=excluded.thumbnail_type,thumbnail_blob=excluded.thumbnail_blob`)
+      .run(id, document.size_bytes, document.mtime_ms, type, bytes)
+    return true
+  }
+
+  async pdfThumbnail(id: string) {
+    if (!/^[a-f0-9]{40}$/.test(id)) return null
+    return this.database().prepare('SELECT thumbnail_type AS type,thumbnail_blob AS bytes FROM native_document_reading_state WHERE document_id=?').get(id) as { type: string; bytes: Buffer } | undefined ?? null
+  }
+
+  async recent(limit = 6) {
+    return this.library({ sort: 'recently-opened', limit: Math.min(12, Math.max(1, limit)) }).then(({ items }) => items.filter((item) => item.readingState.lastOpened > 0))
+  }
 
   async cover(id: string) {
     if (!/^[a-f0-9]{40}$/.test(id)) return null

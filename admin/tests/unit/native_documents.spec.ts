@@ -1,10 +1,10 @@
 import { test } from '@japa/runner'
-import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import JSZip from 'jszip'
 import { NativeDocumentsService, inspectEpubArchive } from '#services/native_documents_service'
-import { parseByteRange } from '#controllers/native_documents_controller'
+import { documentPolicy, parseByteRange } from '#controllers/native_documents_controller'
 import type { CategoryDirectory } from '#services/storage_locations'
 import { applicationRoot } from '#config/runtime'
 
@@ -66,6 +66,7 @@ test('document discovery covers multiple roots incrementally and retains disconn
     const library = await service.library({ search: 'Shared Title', limit: 10 })
     assert.equal(library.total, 2)
     assert.equal(new Set(library.items.map((item) => item.id)).size, 2)
+    assert.equal((await service.library({ locationKey: 'documents:sd-documents' })).total, 1)
     const book = library.items.find((item) => item.format === 'epub')!
     assert.equal(book.title, 'Nested Lanterns')
     assert.equal(book.author, 'Test Author')
@@ -126,8 +127,87 @@ test('reader runtime assets are bundled locally with scripting and remote access
   ])
   assert.match(pdfViewer, /\["enableScripting",\s*\{\s*value:\s*false/)
   assert.include(pdfHtml, "connect-src 'self' blob: data:")
+  assert.include(documentPolicy, "frame-src 'self' blob:")
   assert.include(paginator, "setAttribute('sandbox', 'allow-same-origin')")
   assert.notInclude(paginator, 'allow-scripts')
   assert.include(foliateView, "this.#emit('external-link'")
   assert.include(foliateView, 'e.preventDefault()')
+})
+
+test('large libraries are paged and support deterministic sorting and storage filters', async ({ assert }) => {
+  const root = await mkdtemp(join(tmpdir(), 'nomad-documents-large-'))
+  const books = join(root, 'books')
+  const db = join(root, 'nomad.db')
+  await mkdir(books, { recursive: true })
+  for (let index = 0; index < 250; index++) await writeFile(join(books, `Book ${String(index).padStart(3, '0')}.pdf`), Buffer.from(`%PDF-1.7 ${index}`))
+  const service = new NativeDocumentsService(db, storageFor([{ category: 'books', locationId: 'internal-books', label: 'Books', path: books, state: 'available', readOnly: false, availableBytes: 1000 }]))
+  try {
+    assert.equal((await service.scan()).discovered, 250)
+    const first = await service.library({ limit: 100, offset: 0, sort: 'title' })
+    const second = await service.library({ limit: 100, offset: 100, sort: 'title' })
+    const filtered = await service.library({ limit: 200, locationKey: 'books:internal-books', format: 'pdf' })
+    assert.equal(first.items.length, 100)
+    assert.equal(second.items.length, 100)
+    assert.equal(first.items[0].filename, 'Book 000.pdf')
+    assert.equal(second.items[0].filename, 'Book 100.pdf')
+    assert.equal(new Set([...first.items, ...second.items].map((item) => item.id)).size, 200)
+    assert.equal(filtered.total, 250)
+    assert.equal(filtered.items[0].format, 'pdf')
+  } finally {
+    await service.resetForTests()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('reading positions, recent items and PDF thumbnails persist and reset when source files change', async ({ assert }) => {
+  const root = await mkdtemp(join(tmpdir(), 'nomad-document-reading-'))
+  const books = join(root, 'books')
+  const docs = join(root, 'documents')
+  const db = join(root, 'nomad.db')
+  await mkdir(books, { recursive: true })
+  await mkdir(docs, { recursive: true })
+  const epubPath = join(books, 'A Book.epub')
+  const pdfPath = join(docs, 'A Manual.pdf')
+  await writeFile(epubPath, await epubFixture())
+  await writeFile(pdfPath, Buffer.from('%PDF-1.7\nfirst revision'))
+  const dirs: CategoryDirectory[] = [
+    { category: 'books', locationId: 'internal-books', label: 'Books', path: books, state: 'available', readOnly: false, availableBytes: 1000 },
+    { category: 'documents', locationId: 'sd-documents', label: 'SD Documents', path: docs, state: 'available', readOnly: false, availableBytes: 1000 },
+  ]
+  const service = new NativeDocumentsService(db, storageFor(dirs))
+  try {
+    await service.scan()
+    const library = await service.library({ limit: 10 })
+    const epub = library.items.find((item) => item.format === 'epub')!
+    const pdf = library.items.find((item) => item.format === 'pdf')!
+    await service.recordOpened(epub.id)
+    await service.recordOpened(pdf.id)
+    assert.isTrue(await service.savePosition(epub.id, { epubLocator: 'epubcfi(/6/4[chapter]!/4/2/1:17)', progress: 0.42 }))
+    assert.isTrue(await service.savePosition(pdf.id, { pdfPage: 3, pdfPageCount: 12, progress: 0.25 }))
+    const thumbnail = Buffer.alloc(16)
+    thumbnail.write('RIFF', 0); thumbnail.write('WEBP', 8)
+    assert.isTrue(await service.savePdfThumbnail(pdf.id, 'image/webp', thumbnail))
+    assert.equal((await service.pdfThumbnail(pdf.id))?.bytes.length, thumbnail.length)
+
+    const restartedService = new NativeDocumentsService(db, storageFor(dirs))
+    const recent = await restartedService.recent()
+    assert.equal(recent.length, 2)
+    assert.equal(recent[0].readingState.pdfPage, 3)
+    assert.equal(recent.find((item) => item.format === 'epub')?.readingState.epubLocator, 'epubcfi(/6/4[chapter]!/4/2/1:17)')
+    assert.isTrue(recent.find((item) => item.format === 'pdf')?.hasPdfThumbnail)
+    assert.isTrue(await restartedService.clearPosition(epub.id))
+    assert.equal((await restartedService.recent()).length, 1)
+
+    await writeFile(pdfPath, Buffer.from('%PDF-1.7\nsecond revision with changed size'))
+    await utimes(pdfPath, new Date(), new Date(Date.now() + 5_000))
+    await restartedService.scan()
+    const rescanned = await restartedService.library({ format: 'pdf' })
+    assert.equal(rescanned.items[0].readingState.pdfPage, null)
+    assert.equal(rescanned.items[0].readingState.progress, 0)
+    assert.isFalse(rescanned.items[0].hasPdfThumbnail)
+    await restartedService.resetForTests()
+  } finally {
+    await service.resetForTests()
+    await rm(root, { recursive: true, force: true })
+  }
 })

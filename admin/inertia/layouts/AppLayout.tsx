@@ -12,6 +12,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [isChatOpen, setIsChatOpen] = useState(false)
   const aiAssistantInstalled = useServiceInstalledStatus(SERVICE_NAMES.OLLAMA)
   const isOfflineTranslator = window.location.pathname === '/offline-translator'
+  const useInlineChatButton = isOfflineTranslator || window.location.pathname === '/documents'
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -36,13 +37,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         )} />
       <div className="flex-1 w-full bg-desert">
         {children}
-        {aiAssistantInstalled && isOfflineTranslator && <ChatButton floating={false} onClick={() => setIsChatOpen(true)} />}
+        {aiAssistantInstalled && useInlineChatButton && <ChatButton floating={false} onClick={() => setIsChatOpen(true)} />}
       </div>
       <Footer />
 
       {aiAssistantInstalled && (
         <>
-          {!isOfflineTranslator && <ChatButton onClick={() => setIsChatOpen(true)} />}
+          {!useInlineChatButton && <ChatButton onClick={() => setIsChatOpen(true)} />}
           <ChatModal open={isChatOpen} onClose={() => setIsChatOpen(false)} />
         </>
       )}
