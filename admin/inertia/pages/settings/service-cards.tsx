@@ -1,8 +1,10 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import axios from 'axios'
-import { IconArrowDown, IconArrowUp, IconDeviceTv, IconExternalLink, IconLink, IconPlus, IconTrash } from '@tabler/icons-react'
+import { IconDeviceTv, IconExternalLink, IconLink, IconPlus, IconTrash, IconGripVertical } from '@tabler/icons-react'
 import SettingsLayout from '~/layouts/SettingsLayout'
 import DynamicIcon from '~/components/DynamicIcon'
+import { STATIC_DASHBOARD_CARDS } from '~/lib/dashboard_card_registry'
+import type { ServiceSlim } from '../../../types/services'
 
 type ServiceCard = {
   id: number
@@ -36,13 +38,98 @@ function errorMessage(error: unknown) {
   return 'Could not save service cards. Check the values and try again.'
 }
 
-export default function ServiceCardsPage({ cards: initialCards, detectedLanIp }: { cards: ServiceCard[]; detectedLanIp: string | null }) {
+type OrderCard = { key: string; name: string; description: string; icon: string; customIconUrl?: string | null; accentColor?: string }
+
+export default function ServiceCardsPage({ cards: initialCards, detectedLanIp, services, orderedKeys: initialOrderedKeys }: {
+  cards: ServiceCard[]; detectedLanIp: string | null; services: ServiceSlim[]; orderedKeys: string[]
+}) {
   const [cards, setCards] = useState(initialCards)
+  const [orderedKeys, setOrderedKeys] = useState(initialOrderedKeys)
+  const [savedOrderedKeys, setSavedOrderedKeys] = useState(initialOrderedKeys)
+  const [savingOrder, setSavingOrder] = useState(false)
+  const [draggingKey, setDraggingKey] = useState<string | null>(null)
+  const dragRef = useRef<{ key: string; pointerId: number } | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const editing = useMemo(() => cards.find((card) => card.id === draft?.id), [cards, draft?.id])
+  const orderCards = useMemo<OrderCard[]>(() => [
+    ...services.filter((service) => service.installed && service.ui_location).map((service) => ({
+      key: `service:${service.service_name}`,
+      name: service.friendly_name || service.service_name,
+      description: service.description || `Access the ${service.friendly_name || service.service_name} application`,
+      icon: service.icon || 'IconServer',
+    })),
+    ...STATIC_DASHBOARD_CARDS.map((card) => ({ key: card.key, name: card.label, description: card.description, icon: card.icon })),
+    ...cards.map((card) => ({ key: `custom:${card.id}`, name: card.name, description: card.description || card.url, icon: card.icon, customIconUrl: card.customIconUrl, accentColor: card.accentColor })),
+  ], [services, cards])
+  const orderCardMap = useMemo(() => new Map(orderCards.map((card) => [card.key, card])), [orderCards])
+  const orderedCards = useMemo(() => orderedKeys.flatMap((key) => orderCardMap.has(key) ? [orderCardMap.get(key)!] : []), [orderedKeys, orderCardMap])
+  const orderIsDirty = orderedKeys.length !== savedOrderedKeys.length || orderedKeys.some((key, index) => key !== savedOrderedKeys[index])
+
+  function moveOrderKey(key: string, targetKey: string, after = false) {
+    if (key === targetKey) return
+    setOrderedKeys((current) => {
+      if (!current.includes(key) || !current.includes(targetKey)) return current
+      const next = current.filter((item) => item !== key)
+      const targetIndex = next.indexOf(targetKey)
+      if (targetIndex < 0) return current
+      next.splice(targetIndex + (after ? 1 : 0), 0, key)
+      return next
+    })
+  }
+
+  function handlePointerDown(event: PointerEvent<HTMLButtonElement>, key: string) {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    dragRef.current = { key, pointerId: event.pointerId }
+    setDraggingKey(key)
+  }
+
+  function handlePointerMove(event: PointerEvent<HTMLButtonElement>) {
+    if (dragRef.current?.pointerId !== event.pointerId) return
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-dashboard-card-key]')
+    const targetKey = target?.dataset.dashboardCardKey
+    if (targetKey) moveOrderKey(dragRef.current.key, targetKey, target ? event.clientY > target.getBoundingClientRect().top + target.getBoundingClientRect().height / 2 : false)
+  }
+
+  function handlePointerEnd(event: PointerEvent<HTMLButtonElement>) {
+    if (dragRef.current?.pointerId !== event.pointerId) return
+    dragRef.current = null
+    setDraggingKey(null)
+  }
+
+  async function saveOrder() {
+    setSavingOrder(true)
+    setError('')
+    try {
+      const response = await axios.post('/api/dashboard-cards/reorder', { keys: orderedKeys })
+      setOrderedKeys(response.data.keys as string[])
+      setSavedOrderedKeys(response.data.keys as string[])
+      setNotice('Dashboard card order saved.')
+    } catch (cause) {
+      setError(errorMessage(cause))
+    } finally {
+      setSavingOrder(false)
+    }
+  }
+
+  async function resetOrder() {
+    setSavingOrder(true)
+    setError('')
+    try {
+      const response = await axios.post('/api/dashboard-cards/reset')
+      setOrderedKeys(response.data.keys as string[])
+      setSavedOrderedKeys(response.data.keys as string[])
+      setNotice('Default dashboard order restored.')
+    } catch (cause) {
+      setError(errorMessage(cause))
+    } finally {
+      setSavingOrder(false)
+    }
+  }
 
   function startNew(template?: 'plex') {
     setError('')
@@ -85,6 +172,10 @@ export default function ServiceCardsPage({ cards: initialCards, detectedLanIp }:
       setCards((current) => draft.id
         ? current.map((card) => card.id === saved.id ? saved : card)
         : [...current, saved].sort((a, b) => a.displayOrder - b.displayOrder))
+      if (!draft.id) {
+        setOrderedKeys((current) => current.includes(`custom:${saved.id}`) ? current : [...current, `custom:${saved.id}`])
+        setSavedOrderedKeys((current) => current.includes(`custom:${saved.id}`) ? current : [...current, `custom:${saved.id}`])
+      }
       setDraft(null)
       setNotice(`${saved.name} card saved.`)
     } catch (cause) {
@@ -100,22 +191,10 @@ export default function ServiceCardsPage({ cards: initialCards, detectedLanIp }:
     try {
       await axios.delete(`/api/custom-service-cards/${card.id}`)
       setCards((current) => current.filter((item) => item.id !== card.id))
+      setOrderedKeys((current) => current.filter((key) => key !== `custom:${card.id}`))
+      setSavedOrderedKeys((current) => current.filter((key) => key !== `custom:${card.id}`))
       if (draft?.id === card.id) setDraft(null)
       setNotice(`${card.name} card removed.`)
-    } catch (cause) {
-      setError(errorMessage(cause))
-    }
-  }
-
-  async function move(index: number, offset: -1 | 1) {
-    const next = [...cards]
-    const destination = index + offset
-    if (destination < 0 || destination >= next.length) return
-    ;[next[index], next[destination]] = [next[destination], next[index]]
-    setError('')
-    try {
-      const response = await axios.post('/api/custom-service-cards/reorder', { ids: next.map((card) => card.id) })
-      setCards(response.data.cards as ServiceCard[])
     } catch (cause) {
       setError(errorMessage(cause))
     }
@@ -135,6 +214,22 @@ export default function ServiceCardsPage({ cards: initialCards, detectedLanIp }:
 
         {error && <p role="alert" className="rounded border border-red-500 bg-red-50 p-3 text-red-900">{error}</p>}
         {notice && <p role="status" className="rounded border border-green-600 bg-green-50 p-3 text-green-900">{notice}</p>}
+
+        <section className="rounded border border-border-subtle bg-surface-primary p-4" aria-labelledby="reorder-dashboard-heading">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 id="reorder-dashboard-heading" className="text-lg font-semibold">Reorder Dashboard Cards</h2><p className="text-sm text-text-secondary">Drag cards on desktop or touchscreen, or use the accessible up/down controls. Saved order is shared across browsers.{orderIsDirty && <span className="ml-1 font-semibold">Unsaved changes.</span>}</p></div>
+            <div className="flex flex-wrap gap-2"><button type="button" disabled={savingOrder} onClick={() => void resetOrder()} className="rounded border border-border-subtle px-3 py-2 text-sm disabled:opacity-50">Reset to Default Order</button><button type="button" disabled={savingOrder} onClick={() => void saveOrder()} className="rounded bg-desert-green px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{savingOrder ? 'Saving…' : 'Save Order'}</button></div>
+          </div>
+          <ol className="mt-4 space-y-2" aria-label="Dashboard card order">
+            {orderedCards.map((card, index) => <li key={card.key} data-dashboard-card-key={card.key} className={`flex min-w-0 flex-wrap items-center gap-3 rounded border border-border-subtle p-3 ${draggingKey === card.key ? 'opacity-60' : ''}`}>
+              <button type="button" aria-label={`Drag ${card.name}`} title="Drag to reorder" onPointerDown={(event) => handlePointerDown(event, card.key)} onPointerMove={handlePointerMove} onPointerUp={handlePointerEnd} onPointerCancel={handlePointerEnd} className="touch-none cursor-grab rounded p-2 active:cursor-grabbing"><IconGripVertical className="size-5" /></button>
+              <span className="w-7 text-center text-sm text-text-muted">{index + 1}</span>
+              <div className="flex size-10 shrink-0 items-center justify-center rounded border" style={card.accentColor ? { borderColor: card.accentColor } : undefined}>{card.customIconUrl ? <img src={card.customIconUrl} alt="" className="size-7 object-contain" /> : <DynamicIcon icon={card.icon as never} className="!size-6" />}</div>
+              <div className="min-w-0 flex-1"><p className="font-medium">{card.name}</p><p className="break-words text-xs text-text-secondary">{card.description}</p></div>
+              <div className="flex shrink-0 gap-1"><button type="button" aria-label={`Move ${card.name} up`} disabled={index === 0 || savingOrder} onClick={() => index > 0 && moveOrderKey(card.key, orderedCards[index - 1].key)} className="rounded border border-border-subtle p-2 disabled:opacity-40"><span aria-hidden="true">↑</span></button><button type="button" aria-label={`Move ${card.name} down`} disabled={index === orderedCards.length - 1 || savingOrder} onClick={() => index < orderedCards.length - 1 && moveOrderKey(card.key, orderedCards[index + 1].key, true)} className="rounded border border-border-subtle p-2 disabled:opacity-40"><span aria-hidden="true">↓</span></button></div>
+            </li>)}
+          </ol>
+        </section>
 
         <section className="rounded border border-border-subtle bg-surface-primary p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -179,7 +274,7 @@ export default function ServiceCardsPage({ cards: initialCards, detectedLanIp }:
             <label className="flex items-center gap-2"><input type="checkbox" checked={draft.openInNewTab} onChange={(event) => update('openInNewTab', event.target.checked)} /> Open in a new browser tab</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={draft.availabilityIndicator} onChange={(event) => update('availabilityIndicator', event.target.checked)} /> Show an on-demand availability check</label>
           </div>
-          <p className="text-xs text-text-secondary">Availability is checked only when you press the card's Check button. The browser sends an unauthenticated request to the configured address; N.O.M.A.D. does not poll or fetch it from the server.</p>
+          <p className="text-xs text-text-secondary">Availability is checked only when you press the card's Check button. Plex uses the protected N.O.M.A.D. API to check the local `/identity` endpoint without a Plex token; other custom links are checked by your browser and may be limited by browser security. N.O.M.A.D. does not poll in the background.</p>
           <div className="flex gap-2">
             <button type="submit" disabled={saving} className="rounded bg-desert-green px-4 py-2 font-semibold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save card'}</button>
             <button type="button" onClick={() => setDraft(null)} className="rounded border border-border-subtle px-4 py-2">Cancel</button>
@@ -187,19 +282,17 @@ export default function ServiceCardsPage({ cards: initialCards, detectedLanIp }:
         </form>}
 
         <section className="space-y-3">
-          <div className="flex items-center justify-between"><h2 className="text-lg font-semibold">Dashboard cards</h2>
+          <div className="flex items-center justify-between"><h2 className="text-lg font-semibold">Custom dashboard cards</h2>
             <button type="button" onClick={() => startNew()} className="rounded border border-desert-green px-3 py-2 text-sm text-desert-green"><IconPlus className="mr-1 inline size-4" />Add custom card</button>
           </div>
           {cards.length === 0 && <p className="rounded border border-dashed border-border-subtle p-5 text-sm text-text-secondary">No custom cards yet. Add a service or configure your Plex shortcut.</p>}
-          {cards.map((card, index) => <article key={card.id} className="flex flex-wrap items-center gap-3 rounded border border-border-subtle bg-surface-primary p-3">
+          {cards.map((card) => <article key={card.id} className="flex flex-wrap items-center gap-3 rounded border border-border-subtle bg-surface-primary p-3">
             <div className="flex size-12 shrink-0 items-center justify-center rounded border-2" style={{ borderColor: card.accentColor }}>
               {card.customIconUrl ? <img src={card.customIconUrl} alt="" className="size-8 object-contain" /> : <DynamicIcon icon={card.icon as never} className="!size-7" />}
             </div>
             <div className="min-w-0 flex-1"><h3 className="font-semibold">{card.name}</h3><p className="truncate text-sm text-text-secondary">{card.description || card.url}</p><p className="truncate text-xs text-text-secondary">{card.url}</p></div>
             {card.openInNewTab && <span className="text-xs text-text-secondary"><IconExternalLink className="mr-1 inline size-3" />New tab</span>}
             <div className="flex gap-1">
-              <button type="button" onClick={() => void move(index, -1)} disabled={index === 0} aria-label={`Move ${card.name} up`} className="rounded border border-border-subtle p-2 disabled:opacity-40"><IconArrowUp className="size-4" /></button>
-              <button type="button" onClick={() => void move(index, 1)} disabled={index === cards.length - 1} aria-label={`Move ${card.name} down`} className="rounded border border-border-subtle p-2 disabled:opacity-40"><IconArrowDown className="size-4" /></button>
               <button type="button" onClick={() => edit(card)} className="rounded border border-border-subtle px-3 py-2 text-sm">Edit</button>
               <button type="button" onClick={() => void remove(card)} aria-label={`Remove ${card.name}`} className="rounded border border-desert-red px-3 py-2 text-sm text-desert-red"><IconTrash className="size-4" /></button>
             </div>

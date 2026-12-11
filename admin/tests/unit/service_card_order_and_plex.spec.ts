@@ -1,0 +1,44 @@
+import { test } from '@japa/runner'
+import { isAllowedPlexAddress, classifyPlexIdentityResponse } from '#services/plex_availability_service'
+import { isValidDashboardKey, mergeDashboardCardOrder, visibleDashboardCards } from '#services/dashboard_card_order_service'
+import { STATIC_DASHBOARD_CARDS } from '../../inertia/lib/dashboard_card_registry.js'
+
+test('unified dashboard ordering keeps hidden service positions and rejects partial or unknown orders', ({ assert }) => {
+  const stored = ['service:kiwix', 'custom:12', 'service:emulatorjs', 'system:maps']
+  const visible = ['custom:12', 'service:emulatorjs', 'system:maps']
+  assert.deepEqual(mergeDashboardCardOrder(stored, visible, ['system:maps', 'custom:12', 'service:emulatorjs']), [
+    'service:kiwix', 'system:maps', 'custom:12', 'service:emulatorjs',
+  ])
+  assert.throws(() => mergeDashboardCardOrder(stored, visible, ['system:maps', 'custom:12']), /reorder every available/)
+  assert.throws(() => mergeDashboardCardOrder(stored, visible, ['system:maps', 'custom:12', 'service:other']), /reorder every available/)
+  assert.isTrue(isValidDashboardKey('service:file-sharing'))
+  assert.isTrue(isValidDashboardKey('custom:12'))
+  assert.isFalse(isValidDashboardKey('custom:0'))
+  assert.isFalse(isValidDashboardKey('service:../../etc/passwd'))
+})
+
+test('dashboard registry shares the static cards and stable legacy default order', ({ assert }) => {
+  const cards = visibleDashboardCards([
+    { service_name: 'file-sharing', display_order: 11, ui_location: '/file-manager/' },
+    { service_name: 'emulatorjs', display_order: 10, ui_location: '/retro-gaming' },
+    { service_name: 'hidden-dependency', display_order: 1, ui_location: null },
+  ], [{ id: 12, display_order: 0 }])
+  assert.equal(cards.length, 8)
+  assert.deepEqual(cards.filter((card) => card.displayOrder <= 11).sort((a, b) => a.displayOrder - b.displayOrder).map((card) => card.key), [
+    'system:maps', 'service:emulatorjs', 'service:file-sharing',
+  ])
+  assert.isTrue(cards.some((card) => card.key === STATIC_DASHBOARD_CARDS[4].key))
+  assert.isFalse(cards.some((card) => card.key === 'service:hidden-dependency'))
+})
+
+test('Plex availability accepts only private LAN targets and reports identity outcomes', ({ assert }) => {
+  for (const address of ['10.1.2.3', '172.20.1.4', '192.168.50.54', 'fd12::1']) assert.isTrue(isAllowedPlexAddress(address))
+  for (const address of ['127.0.0.1', '169.254.1.2', '8.8.8.8', '::1', 'fe80::1']) assert.isFalse(isAllowedPlexAddress(address))
+
+  assert.equal(classifyPlexIdentityResponse(200, '<MediaContainer machineIdentifier="abc" version="1.43"/>').status, 'online')
+  assert.equal(classifyPlexIdentityResponse(401, '').status, 'authentication_required')
+  assert.equal(classifyPlexIdentityResponse(403, '').status, 'authentication_required')
+  assert.equal(classifyPlexIdentityResponse(302, '').status, 'offline')
+  assert.equal(classifyPlexIdentityResponse(500, '').status, 'offline')
+  assert.match(classifyPlexIdentityResponse(302, '').message, /redirected/)
+})

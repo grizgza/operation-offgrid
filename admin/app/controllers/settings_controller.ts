@@ -16,6 +16,7 @@ import { detectedLanIpv4 } from '#services/lan_interface'
 import type CustomServiceCard from '#models/custom_service_card'
 import { storageLocations } from '#services/storage_locations'
 import { nativeCopyparty } from '#services/native_copyparty_service'
+import { dashboardCardOrder, visibleDashboardCards } from '#services/dashboard_card_order_service'
 
 @inject()
 export default class SettingsController {
@@ -75,10 +76,15 @@ export default class SettingsController {
   }
 
   async customServiceCards({ inertia }: HttpContext) {
-    const [cards, detectedLanIp] = await Promise.all([customServiceCards.list(), detectedLanIpv4()])
+    const [cards, detectedLanIp, services] = await Promise.all([
+      customServiceCards.list(), detectedLanIpv4(), this.systemService.getServices({ installedOnly: true }),
+    ])
+    const orderedKeys = await dashboardCardOrder.synchronize(visibleDashboardCards(services, cards))
     return inertia.render('settings/service-cards', {
       cards: cards.map((card: CustomServiceCard) => customServiceCards.publicCard(card)),
       detectedLanIp,
+      services,
+      orderedKeys,
     })
   }
 

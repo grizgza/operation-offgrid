@@ -65,6 +65,12 @@ export default class CustomServiceCardsController {
     return { success: true }
   }
 
+  async checkAvailability({ params, response }: HttpContext) {
+    const id = Number(params.id)
+    if (!Number.isSafeInteger(id) || id < 1) return response.badRequest({ error: 'Invalid service card id.' })
+    return { result: await customServiceCards.checkPlexAvailability(id) }
+  }
+
   async reorder({ request, response }: HttpContext) {
     const { ids } = request.only(['ids'])
     if (!Array.isArray(ids) || ids.some((id) => !Number.isSafeInteger(id) || id < 1)) {

@@ -1,13 +1,9 @@
 import {
-  IconBolt,
-  IconHelp,
-  IconMapRoute,
-  IconPlus,
-  IconSettings,
   IconWifiOff,
   IconCheck,
   IconExternalLink,
 } from '@tabler/icons-react'
+import axios from 'axios'
 import { Head, Link, router, usePage } from '@inertiajs/react'
 import { useState } from 'react'
 import AppLayout from '~/layouts/AppLayout'
@@ -18,68 +14,7 @@ import { useUpdateAvailable } from '~/hooks/useUpdateAvailable'
 import { useSystemSetting } from '~/hooks/useSystemSetting'
 import Alert from '~/components/Alert'
 import { SERVICE_NAMES } from '../../constants/service_names'
-
-// Maps is a Core Capability (display_order: 4)
-const MAPS_ITEM = {
-  key: 'system:maps',
-  label: 'Maps',
-  to: '/maps',
-  target: '',
-  description: 'View offline maps',
-  icon: <IconMapRoute size={48} />,
-  installed: true,
-  displayOrder: 4,
-  poweredBy: null,
-}
-
-// System items shown after all apps
-const SYSTEM_ITEMS = [
-  {
-    key: 'system:setup',
-    label: 'Easy Setup',
-    to: '/easy-setup',
-    target: '',
-    description:
-      'Not sure where to start? Use the setup wizard to quickly configure your N.O.M.A.D.!',
-    icon: <IconBolt size={48} />,
-    installed: true,
-    displayOrder: 50,
-    poweredBy: null,
-  },
-  {
-    key: 'system:apps',
-    label: 'Install Apps',
-    to: '/settings/apps',
-    target: '',
-    description: 'Not seeing your favorite app? Install it here!',
-    icon: <IconPlus size={48} />,
-    installed: true,
-    displayOrder: 51,
-    poweredBy: null,
-  },
-  {
-    key: 'system:docs',
-    label: 'Docs',
-    to: '/docs/home',
-    target: '',
-    description: 'Read Project N.O.M.A.D. manuals and guides',
-    icon: <IconHelp size={48} />,
-    installed: true,
-    displayOrder: 52,
-    poweredBy: null,
-  },
-  {
-    key: 'system:settings',
-    label: 'Settings',
-    to: '/settings/system',
-    target: '',
-    description: 'Configure your N.O.M.A.D. settings',
-    icon: <IconSettings size={48} />,
-    installed: true,
-    displayOrder: 53,
-    poweredBy: null,
-  },
-]
+import { STATIC_DASHBOARD_CARDS } from '~/lib/dashboard_card_registry'
 
 interface DashboardItem {
   key: string
@@ -109,14 +44,20 @@ type CustomCard = {
   displayOrder: number
 }
 
+type AvailabilityResult = {
+  status: 'checking' | 'online' | 'offline' | 'authentication_required' | 'error'
+  message?: string
+}
+
 export default function Home(props: {
   system: {
     services: ServiceSlim[]
     customCards: CustomCard[]
+    dashboardOrder: string[]
   }
 }) {
   const items: DashboardItem[] = []
-  const [availability, setAvailability] = useState<Record<number, 'checking' | 'available' | 'unavailable'>>({})
+  const [availability, setAvailability] = useState<Record<number, AvailabilityResult>>({})
   const updateInfo = useUpdateAvailable();
   const { aiAssistantName } = usePage<{ aiAssistantName: string }>().props
 
@@ -150,11 +91,12 @@ export default function Home(props: {
       })
     })
 
-  // Add Maps as a Core Capability
-  items.push(MAPS_ITEM)
-
-  // Add system items
-  items.push(...SYSTEM_ITEMS)
+  items.push(...STATIC_DASHBOARD_CARDS.map((card) => ({
+    ...card,
+    icon: <DynamicIcon icon={card.icon as DynamicIconName} className="!size-12" />,
+    installed: true,
+    poweredBy: null,
+  })))
 
   props.system.customCards.forEach((card) => items.push({
     key: `custom:${card.id}`,
@@ -175,11 +117,24 @@ export default function Home(props: {
     customIconUrl: card.customIconUrl,
   }))
 
-  // Sort all items by display order
-  items.sort((a, b) => a.displayOrder - b.displayOrder)
+  // Persisted server ordering is shared by all browsers; legacy order is only a fallback.
+  const order = new Map(props.system.dashboardOrder.map((key, index) => [key, index]))
+  items.sort((a, b) => (order.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.key) ?? Number.MAX_SAFE_INTEGER) || a.displayOrder - b.displayOrder)
 
   async function checkAvailability(card: CustomCard) {
-    setAvailability((current) => ({ ...current, [card.id]: 'checking' }))
+    setAvailability((current) => ({ ...current, [card.id]: { status: 'checking' } }))
+    if (card.name.trim().toLowerCase() === 'plex') {
+      try {
+        const response = await axios.post(`/api/custom-service-cards/${card.id}/check-availability`)
+        setAvailability((current) => ({ ...current, [card.id]: response.data.result }))
+      } catch (error) {
+        const message = axios.isAxiosError(error) && typeof error.response?.data?.error === 'string'
+          ? error.response.data.error
+          : 'N.O.M.A.D. could not check Plex. Confirm access and try again.'
+        setAvailability((current) => ({ ...current, [card.id]: { status: 'error', message } }))
+      }
+      return
+    }
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort(), 3000)
     try {
@@ -187,9 +142,9 @@ export default function Home(props: {
         method: 'GET', mode: 'no-cors', credentials: 'omit', redirect: 'error',
         cache: 'no-store', signal: controller.signal,
       })
-      setAvailability((current) => ({ ...current, [card.id]: 'available' }))
+      setAvailability((current) => ({ ...current, [card.id]: { status: 'online', message: 'The browser reached this address.' } }))
     } catch {
-      setAvailability((current) => ({ ...current, [card.id]: 'unavailable' }))
+      setAvailability((current) => ({ ...current, [card.id]: { status: 'offline', message: 'The browser could not reach this address.' } }))
     } finally {
       window.clearTimeout(timeout)
     }
@@ -246,11 +201,11 @@ export default function Home(props: {
               {item.poweredBy && <p className="text-sm opacity-80">Powered by {item.poweredBy}</p>}
               <p className="xl:text-lg mt-2">{item.description}</p>
               {item.availabilityIndicator && <p className="mt-2 text-xs opacity-90" role="status">
-                {item.customIconUrl || item.key.startsWith('custom:')
-                  ? (availability[Number(item.key.slice(7))] === 'checking' ? 'Checking availability…'
-                    : availability[Number(item.key.slice(7))] === 'available' ? 'Available'
-                      : availability[Number(item.key.slice(7))] === 'unavailable' ? 'No response' : 'Availability not checked')
-                  : ''}
+                {availability[Number(item.key.slice(7))]?.status === 'checking' ? 'Checking availability…'
+                  : availability[Number(item.key.slice(7))]?.status === 'online' ? 'Online'
+                    : availability[Number(item.key.slice(7))]?.status === 'authentication_required' ? 'Authentication required'
+                      : availability[Number(item.key.slice(7))]?.status === 'offline' ? 'Offline'
+                        : availability[Number(item.key.slice(7))]?.status === 'error' ? 'Could not check' : 'Not checked'}
               </p>}
             </div>
           )
@@ -265,11 +220,14 @@ export default function Home(props: {
             ) : (
               <Link href={item.to}>{tileContent}</Link>
             )}
-            {customCard?.availabilityIndicator && <button type="button" onClick={() => void checkAvailability(customCard)}
-              disabled={availability[customCard.id] === 'checking'}
-              className="mt-1 inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary disabled:opacity-50">
-              <IconCheck className="size-3" /> Check availability
-            </button>}
+            {customCard?.availabilityIndicator && <div>
+              <button type="button" onClick={() => void checkAvailability(customCard)}
+                disabled={availability[customCard.id]?.status === 'checking'}
+                className="mt-1 inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary disabled:opacity-50">
+                <IconCheck className="size-3" /> Check availability
+              </button>
+              {availability[customCard.id]?.message && <p className="mt-1 max-w-sm break-words text-xs text-text-secondary" role="status">{availability[customCard.id]?.message}</p>}
+            </div>}
           </div>
         })}
       </div>

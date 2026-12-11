@@ -4,6 +4,7 @@ import NativeCyberChefController from '#controllers/native_cyberchef_controller'
 import NativeEmulatorJSController from '#controllers/native_emulatorjs_controller'
 import NativeFileSharingController from '#controllers/native_file_sharing_controller'
 import CustomServiceCardsController from '#controllers/custom_service_cards_controller'
+import DashboardCardOrderController from '#controllers/dashboard_card_order_controller'
 import db from '@adonisjs/lucid/services/db'
 import { QueueService } from '#services/queue_service'
 import AdminController from '#controllers/admin_controller'
@@ -43,7 +44,11 @@ router.post('/api/custom-service-cards', [CustomServiceCardsController, 'create'
 router.put('/api/custom-service-cards/:id', [CustomServiceCardsController, 'update'])
 router.delete('/api/custom-service-cards/:id', [CustomServiceCardsController, 'remove'])
 router.post('/api/custom-service-cards/reorder', [CustomServiceCardsController, 'reorder'])
+router.post('/api/custom-service-cards/:id/check-availability', [CustomServiceCardsController, 'checkAvailability'])
 router.get('/api/custom-service-cards/:id/icon', [CustomServiceCardsController, 'icon'])
+router.get('/api/dashboard-cards/order', [DashboardCardOrderController, 'index'])
+router.post('/api/dashboard-cards/reorder', [DashboardCardOrderController, 'reorder'])
+router.post('/api/dashboard-cards/reset', [DashboardCardOrderController, 'reset'])
 router.get('/api/kiwix', [NativeKiwixController, 'info'])
 router.post('/api/kiwix', [NativeKiwixController, 'change'])
 router.get('/settings/cyberchef', [NativeCyberChefController, 'page'])

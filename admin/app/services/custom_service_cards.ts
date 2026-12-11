@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import db from '@adonisjs/lucid/services/db'
 import { paths } from '#config/runtime'
 import CustomServiceCard from '#models/custom_service_card'
+import { checkPlexIdentity } from '#services/plex_availability_service'
+import { dashboardCardOrder } from '#services/dashboard_card_order_service'
 
 export const CUSTOM_CARD_ICONS = [
   'IconBooks', 'IconChefHat', 'IconCode', 'IconDatabase', 'IconDeviceTv', 'IconHome',
@@ -165,7 +167,16 @@ export class CustomServiceCardsService {
     const card = await CustomServiceCard.findOrFail(id)
     const filename = card.custom_icon_filename
     await card.delete()
+    await dashboardCardOrder.removeCustomCard(id)
     if (filename) await rm(iconPath(filename), { force: true })
+  }
+
+  async checkPlexAvailability(id: number) {
+    const card = await CustomServiceCard.find(id)
+    if (!card || card.name.trim().toLowerCase() !== 'plex') {
+      return { status: 'offline' as const, message: 'Plex availability can only be checked for the saved Plex card.' }
+    }
+    return checkPlexIdentity(card.url)
   }
 
   async reorder(ids: number[]) {

@@ -91,6 +91,7 @@ let redis
 let web
 let key
 let customCardIds = []
+let expectedDashboardOrderAfterRestart = []
 const cookies = new Map()
 
 async function request(path, options = {}) {
@@ -624,18 +625,30 @@ server.listen(port, host)
   const cardPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jLZ8AAAAASUVORK5CYII=', 'base64')
   const plexForm = new FormData()
   for (const [name, value] of Object.entries({
-    name: 'Plex', description: 'Local media server', url: 'http://plex.local', port: '32400',
+    name: 'Plex', description: 'Local media server', url: 'http://203.0.113.10', port: '32400',
     icon: 'IconDeviceTv', accentColor: '#E5A00D', openInNewTab: 'true', availabilityIndicator: 'true',
   })) plexForm.set(name, value)
   plexForm.set('iconFile', new Blob([cardPng], { type: 'image/png' }), 'plex.png')
   const plexResponse = await request('/api/custom-service-cards', { auth: true, method: 'POST', headers: { Origin: local, 'X-XSRF-TOKEN': csrf }, body: plexForm })
   assert.equal(plexResponse.status, 201, await plexResponse.clone().text())
   const plexCard = (await plexResponse.json()).card
-  assert.equal(plexCard.url, 'http://plex.local:32400/')
+  assert.equal(plexCard.url, 'http://203.0.113.10:32400/')
   assert.equal(plexCard.port, 32400)
   assert.equal(plexCard.icon, 'IconDeviceTv')
   assert.equal(plexCard.openInNewTab, true)
   assert.equal(plexCard.availabilityIndicator, true)
+  const anonymousPlexCheck = await request(`/api/custom-service-cards/${plexCard.id}/check-availability`)
+  assert.ok([401, 404].includes(anonymousPlexCheck.status),
+    'Plex reachability checks are hidden or rejected without administrator authentication')
+  const plexAvailability = await request(`/api/custom-service-cards/${plexCard.id}/check-availability`, {
+    auth: true, method: 'POST', headers: { Origin: local, 'X-XSRF-TOKEN': csrf, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: 'http://127.0.0.1:32400/identity' }),
+  })
+  assert.equal(plexAvailability.status, 200, await plexAvailability.clone().text())
+  const plexAvailabilityResult = (await plexAvailability.json()).result
+  assert.equal(plexAvailabilityResult.status, 'offline')
+  assert.match(plexAvailabilityResult.message, /private LAN address|hostname lookup|local network/i,
+    'the check uses the saved Plex URL, ignores a client-supplied target, and reports actionable local reachability')
   const iconResponse = await request(plexCard.customIconUrl, { auth: true })
   assert.equal(iconResponse.status, 200)
   assert.match(iconResponse.headers.get('content-type'), /image\/png/)
@@ -664,10 +677,30 @@ server.listen(port, host)
   const cardsPage = await request('/home', { auth: true, headers: { Accept: 'text/html' } })
   const cardsHtml = await cardsPage.text()
   assert.match(cardsHtml, /Plex/)
-  assert.match(cardsHtml, /plex\.local:32400/)
+  assert.match(cardsHtml, /203\.0\.113\.10:32400/)
   assert.doesNotMatch(cardsHtml, /<script>alert\(1\)<\/script>/)
   const serviceCards = await (await request('/api/custom-service-cards', { auth: true })).json()
   assert.deepEqual(serviceCards.cards.map((card) => card.name), ['Plex', 'Library'])
+  assert.equal((await request('/api/dashboard-cards/order')).status, 401, 'global dashboard ordering requires administrator authentication')
+  const dashboardOrderResponse = await request('/api/dashboard-cards/order', { auth: true })
+  assert.equal(dashboardOrderResponse.status, 200)
+  const dashboardOrder = (await dashboardOrderResponse.json()).keys
+  assert.ok(dashboardOrder.some((key) => key.startsWith('service:')), `global order includes registered services: ${dashboardOrder.join(', ')}`)
+  for (const key of ['system:maps', `custom:${plexCard.id}`, `custom:${libraryCard.id}`]) {
+    assert.ok(dashboardOrder.includes(key), `global ordering includes ${key}`)
+  }
+  assert.equal((await request('/api/dashboard-cards/reorder', { auth: true, method: 'POST', headers: { Origin: local, 'Content-Type': 'application/json' }, body: JSON.stringify({ keys: dashboardOrder }) })).status, 403,
+    'global order mutations retain CSRF protection')
+  const plexKey = `custom:${plexCard.id}`
+  const mixedDashboardOrder = [...dashboardOrder.filter((key) => key !== plexKey)]
+  mixedDashboardOrder.splice(1, 0, plexKey)
+  expectedDashboardOrderAfterRestart = mixedDashboardOrder
+  const dashboardPostHeaders = { Origin: local, 'X-XSRF-TOKEN': csrf, 'Content-Type': 'application/json' }
+  const savedDashboardOrderResponse = await request('/api/dashboard-cards/reorder', {
+    auth: true, method: 'POST', headers: dashboardPostHeaders, body: JSON.stringify({ keys: mixedDashboardOrder }),
+  })
+  assert.equal(savedDashboardOrderResponse.status, 200, await savedDashboardOrderResponse.clone().text())
+  assert.deepEqual((await savedDashboardOrderResponse.json()).keys, mixedDashboardOrder, 'mixed built-in and custom order is saved as one list')
   const reorder = await request('/api/custom-service-cards/reorder', { auth: true, method: 'POST', headers: postHeaders, body: JSON.stringify({ ids: [libraryCard.id, plexCard.id] }) })
   assert.equal(reorder.status, 200, await reorder.clone().text())
   assert.deepEqual((await reorder.json()).cards.map((card) => card.id), [libraryCard.id, plexCard.id])
@@ -1395,8 +1428,16 @@ test('workers and HTTP shut down on signals, restart with persisted state, and l
   assert.equal(createHash('sha256').update(await readFile(join(sharedPath, 'Downloads', 'gateway-up2k-small.bin'))).digest('hex'),
     createHash('sha256').update('actual Copyparty up2k small upload').digest('hex'))
   const persistedCards = await (await request('/api/custom-service-cards', { auth: true })).json()
-  assert.deepEqual(persistedCards.cards.map((card) => card.name), ['Library', 'Plex'], 'dashboard cards survive process restart in SQLite')
+  assert.deepEqual(persistedCards.cards.map((card) => card.name), ['Library', 'Plex'], 'custom card settings remain intact across process restart')
+  const persistedDashboardOrder = await (await request('/api/dashboard-cards/order', { auth: true })).json()
+  assert.deepEqual(persistedDashboardOrder.keys.slice(0, expectedDashboardOrderAfterRestart.length), expectedDashboardOrderAfterRestart,
+    'saved card order survives restart; newly registered cards are appended')
+  assert.ok(persistedDashboardOrder.keys.slice(expectedDashboardOrderAfterRestart.length).every((cardKey) => cardKey.startsWith('service:')),
+    'newly registered services are appended after the existing saved order')
   const postHeaders = { Origin: local, 'X-XSRF-TOKEN': cookies.get('XSRF-TOKEN'), 'Content-Type': 'application/json' }
+  const resetDashboardOrder = await request('/api/dashboard-cards/reset', { auth: true, method: 'POST', headers: postHeaders })
+  assert.equal(resetDashboardOrder.status, 200, await resetDashboardOrder.clone().text())
+  assert.notDeepEqual((await resetDashboardOrder.json()).keys, [], 'default dashboard order can be restored')
   const stoppedFileSharing = await request('/api/file-sharing', {
     auth: true, method: 'POST', headers: postHeaders, body: JSON.stringify({ action: 'stop' }),
   })
