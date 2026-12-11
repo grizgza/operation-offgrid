@@ -1,6 +1,6 @@
 # Milestone 5D.2 — Translation Engine Integration and Language Pack Management
 
-**Status:** Implemented and verified on macOS; awaiting review. Not deployed to Android. Milestone 5D.3 has not started.
+**Status:** Approved and complete for macOS implementation and verification. Not deployed to Android; physical device checks remain deferred to 5D.4. Milestone 5D.3 is documented separately.
 
 ## Implementation
 
@@ -47,12 +47,12 @@ The six language directions are catalogued, but this integration session only tr
 
 ## Limitations and follow-up
 
-- Browser model memory is proportional to the selected direction; only requested models load on first use. This implementation does not load all installed packs together. Browser/WASM memory behavior and resource reclamation require physical-device validation before 5D.3.
+- Browser model memory is proportional to the selected direction; only requested models load on first use. This implementation does not load all installed packs together. Browser/WASM memory behavior and resource reclamation require physical-device validation in 5D.4.
 - The browser import is deliberately capped at 50 MiB. JSZip stages the compressed ZIP in memory for central-directory validation, then streams individual artifacts to disk; this bounded import path should be revisited if larger packages are introduced.
 - Automatic language detection is not part of the UI; users choose an installed direction. Translation quality was checked with one simple sentence on macOS, not a corpus or domain benchmark.
 - Model updates are pinned catalog revisions. The manager exposes verified engine updates and a confirmed pack re-download/replacement flow; no upstream update is silently selected.
-- 5D.3 physical Android deployment, six-direction acceptance and device memory measurements remain gated on review of this milestone.
+- 5D.4 remains responsible for physical Android deployment, six-direction device acceptance and memory measurements.
 
 ## 5D.2 exit
 
-Mac production build, typecheck, focused tests and a real integrated offline-capable browser translation passed. This milestone is ready for review. No Android deployment was performed, and 5D.3 has not begun.
+Mac production build, typecheck, focused tests and a real integrated offline-capable browser translation passed. Milestone 5D.2 is approved and complete. No Android deployment was performed; its physical verification remains deferred to 5D.4.

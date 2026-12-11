@@ -33,8 +33,11 @@ export default class NativeTranslationController {
       .header('Cache-Control', 'no-store')
       .header('X-Content-Type-Options', 'nosniff')
     const status = await nativeTranslation.status()
-    const ready = status.engine.installed && status.directions.some((direction) => direction.installed)
-    return inertia.render('offline-translator', { ready, engineVersion: status.engine.version })
+    return inertia.render('offline-translator', {
+      engineInstalled: status.engine.installed,
+      engineVersion: status.engine.version,
+      directions: status.directions.map(({ id, from, to, label, version, installed, recorded, pack }) => ({ id, from, to, label, version, installed, recorded, locationLabel: pack?.locationLabel ?? null })),
+    })
   }
 
   async status() {
