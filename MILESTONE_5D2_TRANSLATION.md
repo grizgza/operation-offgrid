@@ -1,6 +1,6 @@
 # Milestone 5D.2 — Translation Engine Integration and Language Pack Management
 
-**Status:** Approved and complete for macOS implementation and verification. Not deployed to Android; physical device checks remain deferred to 5D.4. Milestone 5D.3 is documented separately.
+**Status:** Approved and complete. The macOS implementation and verification are recorded here; the physical Android deployment and device acceptance are recorded in [Milestone 5D.4](MILESTONE_5D4_TRANSLATION_ANDROID.md). Milestone 5D.3 is documented separately.
 
 ## Implementation
 
@@ -47,12 +47,12 @@ The six language directions are catalogued, but this integration session only tr
 
 ## Limitations and follow-up
 
-- Browser model memory is proportional to the selected direction; only requested models load on first use. This implementation does not load all installed packs together. Browser/WASM memory behavior and resource reclamation require physical-device validation in 5D.4.
+- Browser model memory is proportional to the selected direction; only requested models load on first use. This implementation does not load all installed packs together. The 5D.4 acceptance did not include a device-memory benchmark, so no physical translation-memory measurement is claimed.
 - The browser import is deliberately capped at 50 MiB. JSZip stages the compressed ZIP in memory for central-directory validation, then streams individual artifacts to disk; this bounded import path should be revisited if larger packages are introduced.
 - Automatic language detection is not part of the UI; users choose an installed direction. Translation quality was checked with one simple sentence on macOS, not a corpus or domain benchmark.
 - Model updates are pinned catalog revisions. The manager exposes verified engine updates and a confirmed pack re-download/replacement flow; no upstream update is silently selected.
-- 5D.4 remains responsible for physical Android deployment, six-direction device acceptance and memory measurements.
+- Physical Android deployment and six-direction acceptance are complete in 5D.4. A device-memory benchmark remains unperformed and is not claimed.
 
 ## 5D.2 exit
 
-Mac production build, typecheck, focused tests and a real integrated offline-capable browser translation passed. Milestone 5D.2 is approved and complete. No Android deployment was performed; its physical verification remains deferred to 5D.4.
+Mac production build, typecheck, focused tests and a real integrated offline-capable browser translation passed. The integrated Android deployment and the physical verification now pass; the device results are detailed in [Milestone 5D.4](MILESTONE_5D4_TRANSLATION_ANDROID.md).
