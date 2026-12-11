@@ -1,6 +1,6 @@
 # Milestone 5C.3 — Retro Gaming Library
 
-**Status:** Implemented and targeted verification completed on macOS and the physical Moto G Power (2026). The library is deployed and available for user testing. SD card removal/reboot and WAN-isolated LAN acceptance remain deferred to their assigned milestones. Milestone 5C.4 has not started.
+**Status:** Implemented and targeted verification completed on macOS and the physical Moto G Power (2026). The library is deployed and available for user testing. The user has deferred Milestones 5C.4 and 5C.5; existing Retro Gaming features remain intact.
 
 ## Implementation
 
@@ -34,7 +34,7 @@
 | Direct launch and offline operation | Pass for direct player routing from internal and removable locations. Android Chrome with Wi-Fi and mobile data disabled loaded the localhost library and displayed a downloaded SD cover and console fallback art. Earlier 5C.3 checks confirmed offline SD-ROM gameplay with the visible **Start Game** control. |
 | Responsive EmulatorJS settings | Pass at 360×800, 390×844, 844×390, 768×1024, and 1280×800. On each size, settings stayed within the usable page width, document width did not exceed the viewport, and the landscape panel retained vertical scrolling. A browser fullscreen API transition was not granted in this automated Chrome session; fullscreen-specific CSS and regression assertions are present. |
 | Android cleanup and preservation | Pass: removed the test ROM, its 49-copy pagination folder, and exactly 50 corresponding test database rows. Original internal `F-Zero.smc` remains. SQLite integrity is `ok`; storage registry SHA-256 is unchanged at `446f87353f684db11ad8fc16f170e280e44e4c7425b10f0fd55bb6bf109ce9b5`. Saved storage assignments, LAN/auth policy, runtime paths, and installed content were preserved. Wi-Fi/mobile data were restored and airplane mode is off. |
-| WAN-isolated LAN, card removal/reinsert, full device reboot | Deferred to Milestone 5C.5 / Milestone 7 as specified; no router or unrelated device was modified. |
+| WAN-isolated LAN, card removal/reinsert, full device reboot | WAN-isolated LAN is deferred by the user with 5C.5. Card removal/reinsert and full reboot remain assigned to Milestone 7. No router or unrelated device was modified. |
 
 ## Storage layout and limitations
 
@@ -91,3 +91,7 @@ Added a compact N.O.M.A.D. toolbar immediately above the game container, with **
 Focused player regressions passed 2/2, production build and typecheck passed, and the revision was deployed to the Moto G Power (2026) using the existing Termux runtime. The fullscreen control is available for manual Android verification. No physical fullscreen transition is claimed in this closeout; the user-facing acceptance remains pending. No artwork matching, ROM/library data, storage assignment or application setting was changed by this follow-up.
 
 On macOS, final focused library/EmulatorJS tests passed 17/17, and `npm run build` plus `npm run typecheck` passed. The final Android production build and TypeScript compilation passed with the existing Termux dependency tree. `/api/health` returned `{"status":"ok"}` and SQLite integrity returned `ok`. One deployment script's optional procfs listener check was blocked by Termux's `/proc/net/tcp` access restriction; the restarted application was independently confirmed healthy over its existing forwarded port. Network and storage settings, user ROMs, earlier artwork, and application data were preserved. The 5C.4 milestone has not started.
+
+### Follow-up scheduling decision (December 10, 2026)
+
+The user deferred 5C.4 and 5C.5. Preserve the existing library, artwork, storage assignments, player and fullscreen implementation. The dedicated fullscreen toolbar's physical manual acceptance remains outstanding and is tracked separately in [PROJECT_STATUS.md](PROJECT_STATUS.md); this deferral does not imply a functional regression or removal.
