@@ -1,6 +1,6 @@
 # Milestone 5I.1 — FlatNotes Native Termux Compatibility Assessment
 
-**Status:** Assessment complete. Permanent integration is not approved by this assessment. Do not begin 5I.2 until the runtime compatibility finding is reviewed.
+**Status:** Compatibility assessment complete; FlatNotes integration was superseded by the user-approved native Notes direction in Milestone 5I.2. The Android dependency incompatibility findings below remain valid.
 
 ## Summary
 
@@ -67,7 +67,7 @@ The previous maintained stable release inspected was [v5.4.1](https://github.com
 
 ## Security and gateway recommendation
 
-- The environment docs support `FLATNOTES_PATH`, `FLATNOTES_AUTH_TYPE` (`none`, `read_only`, `password`, `totp`) and `FLATNOTES_PATH_PREFIX`. The prefix is applied to API/router/static mounting and the HTML base URL ([environment-variable documentation](https://github.com/dullage/flatnotes/wiki/Environment-Variables)). This is promising for a protected `/notes` subpath, but proxy behavior for attachments, redirects, auth and CSRF must be exercised in 5I.2.
+- The environment docs support `FLATNOTES_PATH`, `FLATNOTES_AUTH_TYPE` (`none`, `read_only`, `password`, `totp`) and `FLATNOTES_PATH_PREFIX`. The prefix is applied to API/router/static mounting and the HTML base URL ([environment-variable documentation](https://github.com/dullage/flatnotes/wiki/Environment-Variables)). This would have required proxy testing for attachments, redirects, authentication and CSRF if FlatNotes had been selected; FlatNotes was superseded, so that work is not part of 5I.2.
 - The upstream container entrypoint defaults to `0.0.0.0` and trusts forwarded headers from `*`; the native adapter must explicitly set `127.0.0.1` and trust only the local gateway hop. The entrypoint also applies the base-path rewrite to the installed `index.html` at startup, so the integration must ensure that asset is writable or apply the rewrite to a per-install copy.
 - Bind the child listener only to `127.0.0.1`, then expose it solely through the N.O.M.A.D. authenticated gateway. `auth_type=none` can avoid duplicate credentials only if the gateway consistently applies session authorization, host/origin validation and CSRF protection to reads and every mutation/upload route. An optional read-only mode is useful for sharing.
 - Explicitly disclose that passwordless LAN mode may allow any connected client to read, edit, upload or delete shared notes through the gateway.
@@ -75,11 +75,14 @@ The previous maintained stable release inspected was [v5.4.1](https://github.com
 - The TOAST UI viewer uses its built-in HTML sanitization and the app does not enable editor usage statistics. Treat Markdown as untrusted regardless: test script/event-handler payloads and external image URLs; use a same-origin CSP (including `connect-src`, `img-src`, `object-src`, `frame-src` and `form-action`) at the gateway. Permit outbound links only as an explicit user action.
 - Preserve upstream MIT notices and inventory third-party notices for bundled fonts and frontend packages. Complete a refreshed production dependency audit before integration.
 
-## Recommended integration and decision gate
+## Original FlatNotes integration recommendation (superseded)
+
+The service/gateway/storage notes below describe the initial FlatNotes proposal and are retained as historical assessment findings. They do not authorize FlatNotes integration. The user subsequently approved replacing FlatNotes with native N.O.M.A.D. Notes; see [Milestone 5I.2](MILESTONE_5I2_NOTES.md).
+
 
 The shape of an eventual integration is straightforward once the runtime is supported: a managed native service adapter for start/stop/status/restart/update/remove; one loopback Uvicorn process; a built-in Notes dashboard card in the global ordering system; Settings → Apps controls; a protected `/notes` gateway route; and a dedicated `Notes` storage assignment. Updates must preserve Markdown and attachments, while uninstall removes only application assets unless the user explicitly chooses to delete notes. Backup/restore should copy the plain files and rebuild the index when needed.
 
-Do not implement 5I.2 on the assumption that Python 3.14 is supported. Reopen implementation only after a repeatable compatible runtime is established, for example a supported Termux Python 3.13 environment with verified Bionic builds/wheels for every locked native dependency, or an upstream FlatNotes release that supports the Termux Android target. The 5.4.1 downgrade is not recommended. Once that gate passes, estimate 1–2 weeks for a focused service/gateway/storage integration and browser tests; add time if native packaging, dependency remediation or safe concurrent editing requires upstream changes.
+The prior recommendation to gate FlatNotes integration on Python compatibility is superseded. The user chose a native Notes service in the existing React/AdonisJS stack, avoiding FlatNotes and its Python dependency graph. The findings above remain useful only as compatibility evidence; follow the native architecture in [Milestone 5I.2](MILESTONE_5I2_NOTES.md).
 
 ## Roadmap
 
@@ -87,8 +90,9 @@ Do not implement 5I.2 on the assumption that Python 3.14 is supported. Reopen im
 - Milestone 5F — Books and Documents: approved and complete through targeted physical verification; known limitations remain in [5F.4](MILESTONE_5F4_DOCUMENTS.md).
 - Milestone 5G — Offline HTML5 Games: deferred by the user.
 - Milestone 5H — Kolibri Educational Platform: pending.
-- Milestone 5I.1 — FlatNotes Native Termux Compatibility Assessment: complete; findings documented here.
-- Milestone 5I.2 — FlatNotes Integration: not started; pending review and a supported Android Python/native-dependency path.
+- Milestone 5I.1 — FlatNotes Native Termux Compatibility Assessment: complete; findings documented here. FlatNotes integration was superseded.
+- Milestone 5I.2 — Markdown Editor and Native Notes Architecture Assessment: complete; see [MILESTONE_5I2_NOTES.md](MILESTONE_5I2_NOTES.md).
+- Milestone 5I.3 — Native Markdown Notes Service: not started; pending review of 5I.2.
 
 ## Cleanup
 
