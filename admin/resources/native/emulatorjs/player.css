@@ -64,13 +64,32 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 #game [class*="ejs_settings"] input, #game [class*="ejs_Settings"] input, #game [class*="ejs_options"] input, #game [class*="ejs_Options"] input, #game [class*="ejs_settings"] select, #game [class*="ejs_Settings"] select, #game [class*="ejs_options"] select, #game [class*="ejs_Options"] select { min-width: 0; max-width: 100%; }
 body.emulator-active #message { position: fixed; z-index: 1000; top: max(.5rem, env(safe-area-inset-top)); left: .5rem; max-width: calc(100vw - 1rem); margin: 0; padding: .25rem .5rem; border-radius: .3rem; background: rgb(17 24 20 / 88%); color: #f7eedc; pointer-events: none; }
 #license { margin-top: .85rem; font-size: .8rem; }
-#emulator-shell:fullscreen, #emulator-shell:-webkit-full-screen { display: flex; width: 100vw; max-width: 100vw; height: 100vh; height: 100dvh; min-height: 0; flex-direction: column; gap: .35rem; overflow: hidden; padding: max(.5rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left)); border: 0; border-radius: 0; background: #050505; }
-#emulator-shell:fullscreen #player-toolbar, #emulator-shell:-webkit-full-screen #player-toolbar { flex: 0 0 auto; margin: 0; }
-#emulator-shell:fullscreen #back-library, #emulator-shell:-webkit-full-screen #back-library { display: none; }
-#emulator-shell:fullscreen #game, #emulator-shell:-webkit-full-screen #game { width: 100%; max-width: 100%; height: auto; min-height: 0; max-height: none; flex: 1 1 auto; overflow: visible; border-radius: 0; }
-#emulator-shell:fullscreen #game canvas, #emulator-shell:-webkit-full-screen #game canvas { max-width: 100%; max-height: 100%; object-fit: contain; }
-#emulator-shell:fullscreen .ejs_menu_bar, #emulator-shell:-webkit-full-screen .ejs_menu_bar { width: 100%; max-width: 100%; }
-#emulator-shell:fullscreen .ejs_settings_parent, #emulator-shell:-webkit-full-screen .ejs_settings_parent { max-height: min(82vh, 48rem) !important; }
-body.player-fullscreen main > header, body.player-fullscreen #launcher, body.player-fullscreen #license { display: none; }
+#emulator-shell:fullscreen, #emulator-shell:-webkit-full-screen, body.player-fullscreen-simulated #emulator-shell { position: fixed; inset: 0; z-index: 9999; display: flex; width: 100vw; max-width: 100vw; height: 100vh; height: 100dvh; min-height: 0; flex-direction: column; gap: .35rem; overflow: hidden; margin: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); border: 0; border-radius: 0; background: #050505; }
+html.player-fullscreen, body.player-fullscreen { width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body.player-fullscreen-simulated { position: fixed; top: var(--nomad-scroll-lock-top, 0); right: 0; left: 0; width: 100%; overflow: hidden; }
+#emulator-shell:fullscreen #player-toolbar, #emulator-shell:-webkit-full-screen #player-toolbar, body.player-fullscreen-simulated #player-toolbar { flex: 0 0 auto; margin: 0; }
+#emulator-shell:fullscreen #back-library, #emulator-shell:-webkit-full-screen #back-library, body.player-fullscreen-simulated #back-library { display: none; }
+#emulator-shell:fullscreen #game, #emulator-shell:-webkit-full-screen #game, body.player-fullscreen-simulated #game { width: 100%; max-width: 100%; height: auto; min-height: 0; max-height: none; flex: 1 1 auto; overflow: visible; border-radius: 0; }
+#emulator-shell:fullscreen #game canvas, #emulator-shell:-webkit-full-screen #game canvas, body.player-fullscreen-simulated #game canvas { max-width: 100%; max-height: 100%; object-fit: contain; }
+#emulator-shell:fullscreen .ejs_menu_bar, #emulator-shell:-webkit-full-screen .ejs_menu_bar, body.player-fullscreen-simulated #game .ejs_menu_bar { width: 100%; max-width: 100%; }
+#emulator-shell:fullscreen .ejs_settings_parent, #emulator-shell:-webkit-full-screen .ejs_settings_parent, body.player-fullscreen-simulated #game .ejs_settings_parent { max-height: min(82vh, 48rem) !important; }
+body.player-fullscreen main > header, body.player-fullscreen #launcher, body.player-fullscreen #license, body.player-fullscreen nav:not(#player-toolbar), body.player-fullscreen button[aria-label="Open chat"] { display: none !important; }
+body.player-fullscreen #message { display: none; }
+@media (orientation: portrait) and (max-width: 900px) {
+  body.player-fullscreen #emulator-shell { gap: 0; }
+  body.player-fullscreen #player-toolbar { min-height: 2.7rem; padding: 0 .5rem; background: var(--page); }
+  body.player-fullscreen #game.nomad-handheld-controls { position: relative; display: block; flex: 1 1 auto; min-height: 0; padding: 0; background: var(--page); touch-action: none; }
+  body.player-fullscreen #game.nomad-handheld-controls .ejs_canvas_parent { width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
+  body.player-fullscreen #game.nomad-handheld-controls canvas { display: block; width: 100% !important; height: auto !important; max-width: 100% !important; max-height: 42vh !important; max-height: 42dvh !important; margin-inline: auto; object-fit: contain; }
+  body.player-fullscreen #game.nomad-handheld-controls .ejs_virtualGamepad_parent { position: absolute !important; top: var(--nomad-controller-parent-top) !important; right: 0 !important; bottom: auto !important; left: 0 !important; width: 100% !important; height: 0 !important; }
+  body.player-fullscreen #game.nomad-handheld-controls .ejs_virtualGamepad_left { left: max(.5rem, env(safe-area-inset-left, 0px)) !important; }
+  body.player-fullscreen #game.nomad-handheld-controls .ejs_virtualGamepad_right { right: max(.5rem, env(safe-area-inset-right, 0px)) !important; left: auto !important; }
+  body.player-fullscreen #game.nomad-handheld-controls .ejs_virtualGamepad_bottom { left: 50% !important; transform: translateX(-50%); }
+  body.player-fullscreen #game.nomad-handheld-controls .ejs_virtualGamepad_button { min-width: 50px; min-height: 50px; border: 1px solid var(--focus) !important; border-radius: 50%; background: var(--accent) !important; box-shadow: 0 2px 7px rgb(0 0 0 / 28%); color: #fff !important; font-weight: 700; touch-action: none; user-select: none; -webkit-user-select: none; }
+  body.player-fullscreen #game.nomad-handheld-controls .ejs_dpad_main { border-radius: 50%; background: rgb(66 68 32 / 30%); touch-action: none; }
+  body.player-fullscreen #game.nomad-handheld-controls .ejs_dpad_bar { border-radius: .35rem; background: var(--accent); }
+  [data-theme="dark"] body.player-fullscreen #game.nomad-handheld-controls .ejs_dpad_main { background: rgb(165 171 125 / 26%); }
+  body.player-fullscreen #game.nomad-handheld-controls .ejs_settings_parent { max-width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important; }
+}
 @media (orientation: landscape) and (max-height: 560px) { main { padding-top: .5rem; } header p, #license { display: none; } #game { min-height: calc(100vh - 11rem); } #game .ejs_menu_bar { max-height: 60vh; } }
 @media (max-width: 620px) { main { padding-right: max(.75rem, env(safe-area-inset-right)); padding-left: max(.75rem, env(safe-area-inset-left)); } #game .ejs_menu_bar .ejs_menu_button { flex-basis: 7.5rem; } }

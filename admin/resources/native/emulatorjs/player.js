@@ -18,6 +18,10 @@
     gba: 'Game Boy Advance',
   }
   let roms = []
+  let simulatedFullscreen = false
+  let previousScroll = { x: 0, y: 0 }
+  let wasNativeFullscreen = false
+  let handheldLayoutFrame = 0
 
   const fullscreenIcons = {
     enter: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>',
@@ -25,8 +29,15 @@
   }
 
   function syncFullscreenState() {
-    const active = document.fullscreenElement === emulatorShell || document.webkitFullscreenElement === emulatorShell
+    const nativeActive = document.fullscreenElement === emulatorShell || document.webkitFullscreenElement === emulatorShell
+    const exitedNativeFullscreen = wasNativeFullscreen && !nativeActive
+    wasNativeFullscreen = nativeActive
+    if (nativeActive) simulatedFullscreen = false
+    const active = nativeActive || simulatedFullscreen
     document.body.classList.toggle('player-fullscreen', active)
+    document.documentElement.classList.toggle('player-fullscreen', active)
+    document.body.classList.toggle('player-fullscreen-simulated', simulatedFullscreen && !nativeActive)
+    document.documentElement.classList.toggle('player-fullscreen-simulated', simulatedFullscreen && !nativeActive)
     fullscreenButton.setAttribute('aria-pressed', String(active))
     fullscreenButton.setAttribute('aria-label', active ? 'Exit Fullscreen' : 'Fullscreen')
     fullscreenButton.replaceChildren()
@@ -34,23 +45,101 @@
     const label = document.createElement('span')
     label.textContent = active ? 'Exit Fullscreen' : 'Fullscreen'
     fullscreenButton.append(label)
+    scheduleHandheldControlLayout()
+    if (exitedNativeFullscreen) requestAnimationFrame(() => window.scrollTo(previousScroll.x, previousScroll.y))
+  }
+
+  function enterSimulatedFullscreen() {
+    previousScroll = { x: window.scrollX, y: window.scrollY }
+    document.body.style.setProperty('--nomad-scroll-lock-top', `${-previousScroll.y}px`)
+    simulatedFullscreen = true
+    syncFullscreenState()
+    window.scrollTo(0, 0)
+  }
+
+  function exitSimulatedFullscreen() {
+    simulatedFullscreen = false
+    syncFullscreenState()
+    document.body.style.removeProperty('--nomad-scroll-lock-top')
+    requestAnimationFrame(() => window.scrollTo(previousScroll.x, previousScroll.y))
+  }
+
+  function syncHandheldControlLayout() {
+    const portraitFullscreen = document.body.classList.contains('player-fullscreen')
+      && window.matchMedia('(orientation: portrait) and (max-width: 900px)').matches
+    const controlParent = game.querySelector('.ejs_virtualGamepad_parent')
+    const canvas = game.querySelector('canvas')
+    if (!portraitFullscreen || !controlParent || !canvas) {
+      game.classList.remove('nomad-handheld-controls')
+      game.style.removeProperty('--nomad-controller-shoulder-top')
+      game.style.removeProperty('--nomad-controller-main-top')
+      game.style.removeProperty('--nomad-controller-bottom-top')
+      return
+    }
+
+    game.classList.add('nomad-handheld-controls')
+    const gameRect = game.getBoundingClientRect()
+    const canvasRect = canvas.getBoundingClientRect()
+    const screenBottom = Math.max(0, canvasRect.bottom - gameRect.top)
+    // Measure the actual native controller cluster for this console/core. The
+    // group composition and spacing differ between NES, SNES, Genesis and GB;
+    // moving the existing parent keeps EmulatorJS's mappings and multitouch
+    // listeners intact without guessing at console-specific pixel offsets.
+    const controlNodes = [...game.querySelectorAll('.ejs_virtualGamepad_button, .ejs_dpad_main')]
+      .map((node) => ({ node, rect: node.getBoundingClientRect(), style: getComputedStyle(node) }))
+      .filter(({ rect, style }) => style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 1 && rect.height > 1)
+    if (!controlNodes.length) return
+
+    const controlTop = Math.min(...controlNodes.map(({ rect }) => rect.top))
+    const controlBottom = Math.max(...controlNodes.map(({ rect }) => rect.bottom))
+    const parentRect = controlParent.getBoundingClientRect()
+    const controlOffset = controlTop - parentRect.top
+    const controllerHeight = controlBottom - controlTop
+    const remainingHeight = Math.max(0, game.clientHeight - screenBottom)
+    const gap = remainingHeight >= controllerHeight ? (remainingHeight - controllerHeight) / 2 : 4
+    const clusterTop = Math.max(screenBottom + 4, Math.min(screenBottom + gap, game.clientHeight - controllerHeight))
+    const parentTop = clusterTop - controlOffset
+    game.style.setProperty('--nomad-controller-parent-top', `${parentTop}px`)
+  }
+
+  function scheduleHandheldControlLayout() {
+    if (handheldLayoutFrame) return
+    handheldLayoutFrame = requestAnimationFrame(() => {
+      handheldLayoutFrame = 0
+      syncHandheldControlLayout()
+    })
   }
 
   async function toggleFullscreen() {
-    const active = document.fullscreenElement === emulatorShell || document.webkitFullscreenElement === emulatorShell
-    try {
-      if (active) {
+    const nativeActive = document.fullscreenElement === emulatorShell || document.webkitFullscreenElement === emulatorShell
+    if (simulatedFullscreen && !nativeActive) {
+      exitSimulatedFullscreen()
+      return
+    }
+    if (nativeActive) {
+      try {
         if (document.exitFullscreen) await document.exitFullscreen()
-        else if (document.webkitExitFullscreen) document.webkitExitFullscreen()
-        else status('This browser cannot exit fullscreen. Use its system Back gesture or Escape key.', true)
+        else if (document.webkitExitFullscreen) await document.webkitExitFullscreen()
+        syncFullscreenState()
+      } catch {
+        status('The browser could not exit native fullscreen. Use the fullscreen control again or press Escape.', true)
+      }
+      return
+    }
+
+    previousScroll = { x: window.scrollX, y: window.scrollY }
+    try {
+      if (emulatorShell.requestFullscreen) await emulatorShell.requestFullscreen({ navigationUI: 'hide' })
+      else if (emulatorShell.webkitRequestFullscreen) await emulatorShell.webkitRequestFullscreen()
+      if (document.fullscreenElement === emulatorShell || document.webkitFullscreenElement === emulatorShell) {
+        syncFullscreenState()
         return
       }
-      if (emulatorShell.requestFullscreen) await emulatorShell.requestFullscreen({ navigationUI: 'hide' })
-      else if (emulatorShell.webkitRequestFullscreen) emulatorShell.webkitRequestFullscreen()
-      else status('Fullscreen is not available in this browser. Continue playing in the embedded view.', true)
-    } catch (error) {
-      status(`Could not change fullscreen mode: ${error.message || 'browser permission denied'}`, true)
+    } catch {
+      // iPhone browsers commonly omit element fullscreen or reject it. The
+      // local fixed-position fallback keeps gameplay available in that case.
     }
+    enterSimulatedFullscreen()
   }
 
   function status(value, failed = false) {
@@ -154,9 +243,6 @@
     const script = document.createElement('script')
     script.src = `${window.EJS_pathtodata}loader.js`
     script.onerror = () => status('The local EmulatorJS loader could not be opened. Reinstall the verified runtime from Settings → Apps.', true)
-    script.onload = () => {
-      if (!window.EJS_emulator) status('The local emulator could not initialize. Check the selected core and ROM format.', true)
-    }
     document.head.append(script)
   }
 
@@ -165,6 +251,12 @@
   fullscreenButton.addEventListener('click', toggleFullscreen)
   document.addEventListener('fullscreenchange', syncFullscreenState)
   document.addEventListener('webkitfullscreenchange', syncFullscreenState)
+  window.addEventListener('resize', scheduleHandheldControlLayout, { passive: true })
+  window.addEventListener('orientationchange', scheduleHandheldControlLayout, { passive: true })
+  new MutationObserver(scheduleHandheldControlLayout).observe(game, { childList: true, subtree: true })
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && simulatedFullscreen) exitSimulatedFullscreen()
+  })
   window.addEventListener('error', (event) => {
     if (event.filename && event.filename.startsWith(location.origin) && !/^ResizeObserver loop/.test(event.message)) {
       const detail = event.message ? ` (${event.message})` : ''
