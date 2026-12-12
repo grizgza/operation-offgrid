@@ -1,4 +1,7 @@
 (() => {
+  try {
+    document.documentElement.dataset.theme = localStorage.getItem('nomad:theme') === 'dark' ? 'dark' : 'light'
+  } catch {}
   const romSelect = document.querySelector('#rom')
   const coreSelect = document.querySelector('#core')
   const startButton = document.querySelector('#start')

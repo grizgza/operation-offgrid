@@ -11,6 +11,7 @@ import classNames from '~/lib/classNames'
 import { IconX } from '@tabler/icons-react'
 import { DEFAULT_QUERY_REWRITE_MODEL } from '../../../constants/ollama'
 import { useSystemSetting } from '~/hooks/useSystemSetting'
+import { chatErrorMessage } from '~/lib/chatErrorMessage'
 
 interface ChatProps {
   enabled: boolean
@@ -124,7 +125,7 @@ export default function Chat({
       const errorMessage: ChatMessage = {
         id: `msg-${Date.now()}-error`,
         role: 'assistant',
-        content: 'Sorry, there was an error processing your request. Please try again.',
+        content: chatErrorMessage(error),
         timestamp: new Date(),
       }
       setMessages((prev) => [...prev, errorMessage])
@@ -303,11 +304,14 @@ export default function Chat({
           )
         } catch (error: any) {
           if (error?.name !== 'AbortError') {
+            const userMessage = chatErrorMessage(error)
             setMessages((prev) => {
               const hasAssistantMsg = prev.some((m) => m.id === assistantMsgId)
               if (hasAssistantMsg) {
                 return prev.map((m) =>
-                  m.id === assistantMsgId ? { ...m, isStreaming: false } : m
+                  m.id === assistantMsgId
+                    ? { ...m, content: m.content ? `${m.content}\n\n${userMessage}` : userMessage, isStreaming: false }
+                    : m
                 )
               }
               return [
@@ -315,7 +319,7 @@ export default function Chat({
                 {
                   id: assistantMsgId,
                   role: 'assistant',
-                  content: 'Sorry, there was an error processing your request. Please try again.',
+                  content: userMessage,
                   timestamp: new Date(),
                 },
               ]

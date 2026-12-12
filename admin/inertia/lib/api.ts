@@ -7,6 +7,7 @@ import { DownloadJobWithProgress, WikipediaState } from '../../types/downloads'
 import { EmbedJobWithProgress } from '../../types/rag'
 import type { CategoryWithStatus, CollectionWithStatus, ContentUpdateCheckResult, ResourceUpdateInfo } from '../../types/collections'
 import { catchInternal } from './util'
+import { chatErrorMessage } from './chatErrorMessage'
 import { NomadChatResponse, NomadInstalledModel, NomadOllamaModel, OllamaChatRequest } from '../../types/ollama'
 import BenchmarkResult from '#models/benchmark_result'
 import { BenchmarkType, RunBenchmarkResponse, SubmitBenchmarkResponse, UpdateBuilderTagResponse } from '../../types/benchmark'
@@ -336,7 +337,8 @@ class API {
     })
 
     if (!response.ok || !response.body) {
-      throw new Error(`HTTP error: ${response.status}`)
+      const payload = await response.json().catch(() => ({})) as { message?: unknown; error?: unknown }
+      throw new Error(chatErrorMessage(payload.message ?? payload.error ?? `HTTP error: ${response.status}`))
     }
 
     const reader = response.body.getReader()
@@ -359,7 +361,7 @@ class API {
             data = JSON.parse(line.slice(6))
           } catch { continue /* skip malformed chunks */ }
 
-          if (data.error) throw new Error('The model encountered an error. Please try again.')
+          if (data.error) throw new Error(chatErrorMessage(data.message))
 
           onChunk(
             data.message?.content ?? '',

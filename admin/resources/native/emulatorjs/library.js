@@ -1,4 +1,7 @@
 (() => {
+  try {
+    document.documentElement.dataset.theme = localStorage.getItem('nomad:theme') === 'dark' ? 'dark' : 'light'
+  } catch {}
   const $ = (selector) => document.querySelector(selector)
   const status = $('#library-status')
   const games = $('#games')
