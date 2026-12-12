@@ -5,6 +5,7 @@ import NativeEmulatorJSController from '#controllers/native_emulatorjs_controlle
 import NativeFileSharingController from '#controllers/native_file_sharing_controller'
 import NativeTranslationController from '#controllers/native_translation_controller'
 import NativeDocumentsController from '#controllers/native_documents_controller'
+import NativeNotesController from '#controllers/native_notes_controller'
 import CustomServiceCardsController from '#controllers/custom_service_cards_controller'
 import DashboardCardOrderController from '#controllers/dashboard_card_order_controller'
 import db from '@adonisjs/lucid/services/db'
@@ -44,6 +45,15 @@ router.get('/settings/translation', [NativeTranslationController, 'page'])
 router.get('/offline-translator', [NativeTranslationController, 'translator'])
 router.get('/api/translation/status', [NativeTranslationController, 'status'])
 router.get('/documents', [NativeDocumentsController, 'page'])
+router.get('/notes', [NativeNotesController, 'page'])
+router.get('/api/notes', [NativeNotesController, 'list'])
+router.post('/api/notes/rescan', [NativeNotesController, 'rescan'])
+router.post('/api/notes/reindex', [NativeNotesController, 'reindex'])
+router.get('/api/notes/status', [NativeNotesController, 'status'])
+router.post('/api/notes', [NativeNotesController, 'create'])
+router.get('/api/notes/:id', [NativeNotesController, 'read'])
+router.put('/api/notes/:id', [NativeNotesController, 'update'])
+router.delete('/api/notes/:id', [NativeNotesController, 'remove'])
 router.get('/documents/pdfjs/*', [NativeDocumentsController, 'pdfAsset'])
 router.get('/documents/foliate/*', [NativeDocumentsController, 'foliateAsset'])
 router.get('/api/documents/status', [NativeDocumentsController, 'status'])

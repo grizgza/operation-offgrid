@@ -23,11 +23,14 @@ test('dashboard registry shares the static cards and stable legacy default order
     { service_name: 'emulatorjs', display_order: 10, ui_location: '/retro-gaming' },
     { service_name: 'hidden-dependency', display_order: 1, ui_location: null },
   ], [{ id: 12, display_order: 0 }])
-  assert.equal(cards.length, 8)
+  assert.equal(cards.length, 11)
   assert.deepEqual(cards.filter((card) => card.displayOrder <= 11).sort((a, b) => a.displayOrder - b.displayOrder).map((card) => card.key), [
-    'system:maps', 'service:emulatorjs', 'service:file-sharing',
+    'system:maps', 'system:translator', 'system:documents', 'system:notes', 'service:emulatorjs', 'service:file-sharing',
   ])
   assert.isTrue(cards.some((card) => card.key === STATIC_DASHBOARD_CARDS[4].key))
+  assert.include(STATIC_DASHBOARD_CARDS, STATIC_DASHBOARD_CARDS.find((card) => card.key === 'system:notes')!)
+  assert.equal(STATIC_DASHBOARD_CARDS.find((card) => card.key === 'system:notes')?.label, 'Notes')
+  assert.equal(STATIC_DASHBOARD_CARDS.find((card) => card.key === 'system:notes')?.description, 'Create, organize and access your notes offline.')
   assert.isFalse(cards.some((card) => card.key === 'service:hidden-dependency'))
 })
 

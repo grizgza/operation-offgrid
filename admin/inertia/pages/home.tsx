@@ -29,6 +29,7 @@ interface DashboardItem {
   accentColor?: string
   availabilityIndicator?: boolean
   customIconUrl?: string | null
+  availabilityStatus?: string
 }
 
 type CustomCard = {
@@ -55,6 +56,7 @@ export default function Home(props: {
     customCards: CustomCard[]
     dashboardOrder: string[]
     translation?: { installed: boolean; available: boolean }
+    notes?: { available: boolean; writable: boolean }
   }
 }) {
   const items: DashboardItem[] = []
@@ -101,6 +103,9 @@ export default function Home(props: {
       icon: <DynamicIcon icon={card.icon as DynamicIconName} className="!size-12" />,
       installed: true,
       poweredBy: null,
+      availabilityStatus: card.key === 'system:notes'
+        ? props.system.notes?.writable ? 'Storage ready' : props.system.notes?.available ? 'Read-only storage' : 'Storage unavailable'
+        : undefined,
     }
   }))
 
@@ -206,6 +211,7 @@ export default function Home(props: {
               {item.target === '_blank' && <IconExternalLink aria-label="Opens in a new tab" className="absolute right-3 top-3 size-4 opacity-80" />}
               {item.poweredBy && <p className="text-sm opacity-80">Powered by {item.poweredBy}</p>}
               <p className="xl:text-lg mt-2">{item.description}</p>
+              {item.availabilityStatus && <p className="mt-2 text-xs opacity-90" role="status">{item.availabilityStatus}</p>}
               {item.availabilityIndicator && <p className="mt-2 text-xs opacity-90" role="status">
                 {availability[Number(item.key.slice(7))]?.status === 'checking' ? 'Checking availability…'
                   : availability[Number(item.key.slice(7))]?.status === 'online' ? 'Online'

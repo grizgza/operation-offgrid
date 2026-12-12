@@ -64,6 +64,9 @@ export default function LegalPage() {
                 <a href="https://github.com/dullage/flatnotes" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://github.com/dullage/flatnotes</a>
               </li>
               <li>
+                <strong>MDXEditor 4.3.4</strong> - WYSIWYG Markdown editor (MIT License). The license is included at <a href="/licenses/mdxeditor-editor-4.3.4.txt" className="text-blue-600 hover:underline">/licenses/mdxeditor-editor-4.3.4.txt</a>.
+              </li>
+              <li>
                 <strong>Qdrant</strong> - Vector search engine for AI knowledge base (Apache 2.0 License)
                 <br />
                 <a href="https://github.com/qdrant/qdrant" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://github.com/qdrant/qdrant</a>

@@ -12,7 +12,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [isChatOpen, setIsChatOpen] = useState(false)
   const aiAssistantInstalled = useServiceInstalledStatus(SERVICE_NAMES.OLLAMA)
   const isOfflineTranslator = window.location.pathname === '/offline-translator'
-  const useInlineChatButton = isOfflineTranslator || window.location.pathname === '/documents'
+  const useInlineChatButton = isOfflineTranslator || window.location.pathname === '/documents' || window.location.pathname === '/notes'
 
   return (
     <div className="min-h-screen flex flex-col">

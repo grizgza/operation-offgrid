@@ -13,6 +13,10 @@ export const STATIC_DASHBOARD_CARDS = [
     description: 'Read local PDF and EPUB files from configured Books and Documents storage', icon: 'IconBooks', displayOrder: 6,
   },
   {
+    key: 'system:notes', label: 'Notes', to: '/notes', target: '',
+    description: 'Create, organize and access your notes offline.', icon: 'IconNotes', displayOrder: 7,
+  },
+  {
     key: 'system:setup', label: 'Easy Setup', to: '/easy-setup', target: '',
     description: 'Not sure where to start? Use the setup wizard to quickly configure your N.O.M.A.D.!',
     icon: 'IconBolt', displayOrder: 50,
