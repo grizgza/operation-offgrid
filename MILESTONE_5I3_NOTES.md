@@ -1,6 +1,6 @@
 # Milestone 5I.3 — Native N.O.M.A.D. Notes
 
-**Status:** Implemented and focused macOS verification passed; awaiting review. Android deployment and device verification are deferred to 5I.4.
+**Status:** Implemented, deployed to the Moto G Power (2026), and targeted Android verification completed in Milestone 5I.4.
 
 **Baseline:** `modernize-termux` at `07e7dd3`.
 
@@ -24,7 +24,7 @@ An unavailable removable volume is never redirected to internal storage. Its ind
 
 Edits are automatically saved after a 700 ms debounce, with visible Unsaved, Saving, Saved, Save failed, Storage unavailable and Editing conflict states. Before switching notes or deleting, the page attempts to save dirty text. It warns before navigating away with unsaved changes, and preserves the draft when storage is unavailable or a revision conflict occurs.
 
-Each read and save uses a SHA-256 file revision. A save compares the editor's revision with the current canonical file; newer external or browser edits produce HTTP 409 instead of an overwrite. The user can load the latest version or save the preserved draft as a separate note. Internal links use stable `nomad-note://<UUID>` targets and are routed in the Notes page; links to missing notes show a recovery message. External links are limited to HTTP(S) and mailto and open only on a deliberate click.
+Each read and save uses a SHA-256 file revision. A save compares the editor's revision with the current canonical file; newer external or browser edits produce HTTP 409 instead of an overwrite. The user can load the latest version or save the preserved draft as a separate note. Internal links use a stable ID at the reserved `https://nomad-note.invalid/<UUID>` address; the Notes page routes that host internally, and links to missing notes show a recovery message. Lexical renders unknown URL schemes as `about:blank`, so the reserved HTTPS host keeps links visible and serializable without making a request. External links are limited to HTTP(S) and mailto and open only on a deliberate click.
 
 ## Security and LAN privacy
 
@@ -41,17 +41,18 @@ Notes are shared by people who can access this N.O.M.A.D. instance. The Notes pa
 | Notes editor/security/layout regression checks | Passed: WYSIWYG feature allowlist, HTML suppression, link validation, same-origin CSP and narrow-screen toolbar/content rules. |
 | Typecheck | Passed (`npm run typecheck`). |
 | Production build | Passed (`npm run build`). MDXEditor is in the lazy Notes route chunk; generated assets are local. |
-| Offline/runtime network behavior | Build and CSP contain no runtime CDN dependency. The previously approved 5I.2 prototype was tested offline on Android localhost and on Mac Chrome over LAN HTTP. The fully integrated Notes workflow has not yet had physical Android testing. |
-| Physical Android and interactive browser acceptance | Deferred to Milestone 5I.4. No Android deployment was made in 5I.3. |
+| Offline/runtime network behavior | Build and Notes CSP contain no runtime CDN dependency. The integrated Notes route rendered in a fresh Android Chrome Incognito context with Wi-Fi disabled and cellular out of service. |
+| Physical Android | Completed in 5I.4: local page and CSS HTTP 200, touch editing, on-screen keyboard, formatting, checklist toggle, restart persistence, SQLite integrity and cleanup. |
+| Mac Chrome | The Notes interface was exercised against the deployed Android service through USB ADB forwarding. Direct LAN browser access was not confirmed in this pass due the Mac's active VPN/routing state. |
 
 The focused Japa run passed all 9 selected tests (6 Notes and 3 dashboard/order tests). The runner required approval to bind its local test server at `0.0.0.0:3333`; that server is test-only and does not affect production listeners.
 
 ## Bundle footprint and limitations
 
-The production build emitted `notes-*.js` at **588.66 KB raw / 186.22 KB gzip** and `notes-*.css` at **53.28 KB raw / 9.15 KB gzip**. The build reports a chunk-size advisory for this editor route. Because the route is lazy, those assets are not required until Notes opens; the existing global application bundle is separate. MDXEditor retains Markdown constructs outside the enabled editing toolbar only to the extent its core parser preserves them; unsupported content such as tables, attachments, executable MDX, nested folders, revision history, import/export, AI and collaboration remain out of scope.
+The final production build emitted `notes-*.js` at approximately **588.72 KB raw / 186.25 KB gzip** and `notes-*.css` at **53.61 KB raw / 9.21 KB gzip**. The build reports a chunk-size advisory for this editor route. Because the route is lazy, those assets are not required until Notes opens; the existing global application bundle is separate. MDXEditor retains Markdown constructs outside the enabled editing toolbar only to the extent its core parser preserves them; unsupported content such as tables, attachments, executable MDX, nested folders, revision history, import/export, AI and collaboration remain out of scope.
 
-There is no end-to-end Chrome session against the integrated Notes route in this macOS pass; layout behavior is covered by the route/CSS regression checks, and browser/device acceptance remains for 5I.4. External modifications are detected by the next manual rescan, page scan or save conflict check; there is no filesystem watcher. Search rows for unavailable storage remain internal until that storage is rescanned.
+Physical and integrated browser verification, including the Android narrow-screen checklist fix, is recorded in [Milestone 5I.4](MILESTONE_5I4_NOTES.md). Direct Mac-to-phone LAN access was not confirmed in that pass; Mac Chrome reached the actual Android service through a USB ADB forward. External modifications are detected by the next manual rescan, page scan or save conflict check; there is no filesystem watcher. Search rows for unavailable storage remain internal until that storage is rescanned.
 
 ## Deferred features
 
-Markdown source editing, nested folders, attachments, tables, import/export, independent theme settings, note history, AI integration, and live collaboration are deferred. Deploying and verifying the implementation on Android belongs to Milestone 5I.4. Do not begin 5I.4 until this implementation is reviewed.
+Markdown source editing, nested folders, attachments, tables, import/export, independent theme settings, note history, AI integration, and live collaboration are deferred.

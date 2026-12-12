@@ -232,7 +232,10 @@ export default function NotesPage(props: Props) {
     const target = linkItems.find((item) => item.id === linkTarget)
     if (!target) return
     const label = target.title.replace(/\\/g, '\\\\').replace(/\]/g, '\\]')
-    editorRef.current?.insertMarkdown(`[${label}](nomad-note://${target.id})`)
+    // Lexical LinkNode deliberately renders unknown schemes as about:blank.
+    // Use a reserved, syntactically valid HTTPS host so the link survives the
+    // editor serializer; the click handler below routes this host internally.
+    editorRef.current?.insertMarkdown(`[${label}](https://nomad-note.invalid/${target.id})`)
     setLinkPicker(false); setLinkTarget('')
   }
 
@@ -241,7 +244,7 @@ export default function NotesPage(props: Props) {
     const anchor = element.closest('a')
     if (!anchor) return
     const href = anchor.getAttribute('href') ?? ''
-    const internal = /^nomad-note:\/\/([\da-f-]{36})$/i.exec(href)
+    const internal = /^https:\/\/nomad-note\.invalid\/([\da-f-]{36})$/i.exec(href)
     if (internal) {
       event.preventDefault(); event.stopPropagation()
       const id = internal[1]
@@ -320,7 +323,7 @@ export default function NotesPage(props: Props) {
             </div>
             {active.readOnly ? <p className="mb-3 rounded border border-amber-600 p-2 text-sm">This note is on a read-only volume. You can read it, but changes cannot be saved there.</p> : null}
             <div className="notes-editor min-w-0 overflow-hidden rounded-lg border border-border-primary" onClick={(event) => void handleEditorClick(event)}>
-              <MDXEditor key={active.id} ref={editorRef} markdown={draft.content} onChange={(content, initial) => { if (!initial) setCurrentDraft((current) => current ? { ...current, content } : current) }} suppressHtmlProcessing spellCheck contentEditableClassName="notes-editor-content" className={theme === 'dark' ? 'dark-theme' : 'light-theme'} readOnly={active.readOnly} plugins={editorPlugins}/>
+              <MDXEditor key={active.id} ref={editorRef} markdown={draft.content ?? ''} onChange={(content, initial) => { if (!initial) setCurrentDraft((current) => current ? { ...current, content: typeof content === 'string' ? content : '' } : current) }} suppressHtmlProcessing spellCheck contentEditableClassName="notes-editor-content" className={theme === 'dark' ? 'dark-theme' : 'light-theme'} readOnly={active.readOnly} plugins={editorPlugins}/>
             </div>
             <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm">
               <span role="status" aria-live="polite" className={saveState === 'Save failed' || saveState === 'Editing conflict' || saveState === 'Storage unavailable' ? 'text-red-700' : 'text-text-muted'}>{saveState}</span>

@@ -335,7 +335,6 @@ export class NativeNotesService {
     const row = database.prepare('SELECT * FROM native_notes WHERE id=?').get(id) as NoteRow | undefined
     if (!row) return null
     const title = safeNoteTitle(input.title)
-    const content = this.assertContent(input.content)
     const tags = safeNoteTags(input.tags)
     if (typeof input.expectedRevision !== 'string' || !/^[a-f\d]{64}$/i.test(input.expectedRevision)) throw new Error('Reload the note before saving changes.')
     const { directories } = await this.noteDirectories(false)
@@ -352,6 +351,10 @@ export class NativeNotesService {
     }
     const now = Date.now()
     const previous = parseMarkdownFile(currentRaw.toString('utf8'), row.relative_path, row.location_id)
+    // A rich-text editor may omit or send a null body when saving a title-only
+    // change to an empty document. Treat that as unchanged content; explicit
+    // empty text still clears the note, and malformed values remain errors.
+    const content = input.content == null ? previous.content : this.assertContent(input.content)
     const metadata: NoteMetadata = { id, title, tags, created: previous.metadata.created, updated: new Date(now).toISOString() }
     const fileContent = serializeMarkdownFile(metadata, content)
     if (Buffer.byteLength(fileContent, 'utf8') > MAX_NOTE_BYTES) throw new Error('Notes are limited to 1 MiB each.')

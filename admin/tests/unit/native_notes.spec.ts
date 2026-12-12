@@ -32,6 +32,8 @@ test('native Notes create, update, search, tag, rename, persist and rebuild FTS 
 
     const updated = await service.update(created.id, { title: 'Desert Notes', content: '# Evening\n\n**Keep walking.**', tags: ['travel'], expectedRevision: created.revision })
     assert.isNotNull(updated)
+    const titleOnly = await service.update(created.id, { title: 'Desert Notes', content: null, tags: ['travel'], expectedRevision: updated!.revision })
+    assert.equal(titleOnly?.content, '# Evening\n\n**Keep walking.**')
     assert.equal((await service.list({ search: 'walking' })).total, 1)
     assert.equal((await service.list({ search: 'quiet' })).total, 0)
     assert.equal((await readdir(storage.directory.path)).join(''), markdownFilename('Desert Notes', created.id))
@@ -44,7 +46,7 @@ test('native Notes create, update, search, tag, rename, persist and rebuild FTS 
     await restarted.reindex()
     assert.equal((await restarted.list({ search: 'Evening' })).total, 1)
     assert.isNotNull(updated)
-    assert.isTrue(await restarted.remove(created.id, updated!.revision))
+    assert.isTrue(await restarted.remove(created.id, titleOnly!.revision))
     assert.equal((await restarted.list()).total, 0)
     await restarted.resetForTests()
   } finally { await service.resetForTests(); await rm(root, { recursive: true, force: true }) }
@@ -147,22 +149,30 @@ test('Markdown metadata, titles, tags and FTS syntax remain bounded and safe', (
 })
 
 test('Notes editor assets stay local, WYSIWYG-only and responsive under the Notes CSP', async ({ assert }) => {
-  const [page, css] = await Promise.all([
+  const [page, css, layout] = await Promise.all([
     readFile(join(applicationRoot, 'inertia/pages/notes.tsx'), 'utf8'),
     readFile(join(applicationRoot, 'inertia/pages/notes.css'), 'utf8'),
+    readFile(join(applicationRoot, 'inertia/layouts/AppLayout.tsx'), 'utf8'),
   ])
   assert.include(page, "suppressHtmlProcessing")
   assert.include(page, "linkPlugin({ validateUrl: safeLink })")
+  assert.include(page, 'https://nomad-note.invalid/${target.id}')
+  assert.include(page, 'https:\\/\\/nomad-note\\.invalid\\/')
   assert.include(page, "options={['Bold','Italic']}")
   assert.include(page, "options={['bullet','number','check']}")
   assert.include(page, "router.on('before'")
   assert.include(page, 'beforeunload')
+  assert.include(layout, "hasBackLink ? 'pt-14 md:pt-2' : 'pt-2'")
+  assert.include(layout, 'top-2 md:top-1/2 md:-translate-y-1/2')
   assert.notInclude(page, 'diffSourcePlugin')
   assert.notInclude(page, 'imagePlugin')
   assert.notInclude(page, 'document.execCommand')
   assert.include(css, 'flex-wrap: wrap')
   assert.include(css, '@media (max-width: 640px)')
   assert.include(css, 'min-width: 0')
+  assert.include(css, 'li[class*="_listItemUnchecked_"]')
+  assert.include(css, 'margin-inline-start: 0')
+  assert.include(css, 'width: 1.25rem')
   assert.include(notesPolicy, "script-src 'self'")
   assert.include(notesPolicy, "connect-src 'self'")
   assert.include(notesPolicy, "object-src 'none'")
