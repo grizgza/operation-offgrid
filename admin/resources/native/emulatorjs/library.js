@@ -16,7 +16,7 @@
       sessionStorage.removeItem(returnFlagKey)
     }
   } catch {}
-  const state = { view: 'all', console: 'all', search: '', sort: 'title', locationId: '', layout: 'grid', offset: 0, total: 0, selected: null, pending: false, preferenceLoaded: false, restoreOffset: 0, restoreScroll: null, launchPending: false }
+  const state = { view: 'all', console: 'all', search: '', sort: 'title', locationId: '', layout: 'grid', offset: 0, total: 0, selected: null, expandedId: null, pending: false, preferenceLoaded: false, restoreOffset: 0, restoreScroll: null, launchPending: false }
   if (returnState && typeof returnState === 'object') {
     state.view = ['all', 'favorites', 'recent'].includes(returnState.view) ? returnState.view : 'all'
     state.console = typeof returnState.console === 'string' ? returnState.console.slice(0, 32) : 'all'
@@ -64,23 +64,86 @@
   function fallbackArt(game) {
     const art = document.createElement('div')
     art.className = `cover-fallback console-${game.console}`
-    art.setAttribute('aria-label', `${consoleNames[game.console] || 'Retro'} artwork placeholder`)
-    const glyph = document.createElement('span')
-    glyph.className = 'cover-glyph'
-    glyph.setAttribute('aria-hidden', 'true')
-    glyph.textContent = ({ snes: 'S', segaMD: '16', nes: '8', gba: 'A', gbc: 'C', gb: 'B' })[game.console] || '▶'
+    art.setAttribute('aria-label', `${consoleNames[game.console] || game.console}: ${game.title}`)
     const mark = document.createElement('span')
     mark.className = 'cover-console'
     mark.textContent = consoleNames[game.console] || 'Retro'
+    const copy = document.createElement('div')
+    copy.className = 'cover-copy'
     const title = document.createElement('strong')
     title.textContent = game.title
-    art.append(glyph, mark, title)
+    title.title = game.title
+    copy.append(mark, title)
+    art.append(copy)
     return art
   }
 
   function launchUrl(game) {
-    const query = new URLSearchParams({ rom: game.path, core: game.core, locationId: game.locationId, from: 'library' })
+    const query = new URLSearchParams({ rom: game.path, core: game.core, locationId: game.locationId, from: 'library', fullscreen: '1', spa: '1' })
     return `/retro-gaming/launch?${query}`
+  }
+
+  function requestFullscreenFromSelection() {
+    const root = document.documentElement
+    try {
+      if (root.requestFullscreen) return root.requestFullscreen({ navigationUI: 'hide' }).then(() => document.fullscreenElement === root).catch(() => false)
+      if (root.webkitRequestFullscreen) return Promise.resolve(root.webkitRequestFullscreen()).then(() => document.webkitFullscreenElement === root).catch(() => false)
+    } catch {}
+    return Promise.resolve(false)
+  }
+
+  async function launchPlayerInPlace(url) {
+    // Start the native request synchronously inside the original trusted tap.
+    // The document root remains mounted while the library view becomes player.
+    const fullscreen = requestFullscreenFromSelection()
+    window.__nomadInitialFullscreenPromise = fullscreen
+    window.__nomadInlinePlayer = true
+    const waiting = document.createElement('div')
+    waiting.className = 'retro-launch-preparing'
+    waiting.setAttribute('role', 'status')
+    waiting.innerHTML = '<span class="retro-launch-preparing-spinner" aria-hidden="true"></span><strong>Opening game…</strong>'
+    document.body.append(waiting)
+    try {
+      const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', redirect: 'follow' })
+      if (!response.ok) throw new Error(`The selected game could not be opened (HTTP ${response.status}).`)
+      const destination = new URL(response.url, location.href)
+      if (destination.origin !== location.origin || destination.pathname !== '/retro-gaming/player') throw new Error('The game launch returned an unexpected destination.')
+      const html = await response.text()
+      const playerDocument = new DOMParser().parseFromString(html, 'text/html')
+      if (!playerDocument.querySelector('#emulator-shell, #launch-overlay')) throw new Error('The game player could not be prepared. Return to the library and try again.')
+
+      window.removeEventListener('pageshow', onLibraryPageShow)
+      history.pushState({ nomadRetroPlayer: true }, '', destination.href)
+      document.title = playerDocument.title
+      document.querySelectorAll('link[rel="stylesheet"][href*="/emulatorjs/library.css"]').forEach((link) => link.remove())
+      const playerStyles = document.createElement('link')
+      playerStyles.rel = 'stylesheet'
+      playerStyles.href = '/emulatorjs/player.css'
+      document.head.append(playerStyles)
+      await new Promise((resolve) => {
+        if (playerStyles.sheet) resolve()
+        else { playerStyles.addEventListener('load', resolve, { once: true }); playerStyles.addEventListener('error', resolve, { once: true }) }
+      })
+      document.body.className = ''
+      document.body.innerHTML = playerDocument.body.innerHTML
+      document.body.querySelectorAll('script').forEach((script) => script.remove())
+      const nativeFullscreen = await fullscreen
+      if (nativeFullscreen) document.dispatchEvent(new Event('fullscreenchange'))
+      else document.body.classList.add('player-fullscreen', 'player-fullscreen-simulated')
+      const playerScript = document.createElement('script')
+      playerScript.src = '/emulatorjs/player.js'
+      document.body.append(playerScript)
+    } catch (error) {
+      waiting.remove()
+      window.__nomadInlinePlayer = false
+      window.__nomadInitialFullscreenPromise = null
+      window.addEventListener('pageshow', onLibraryPageShow)
+      try { if (document.fullscreenElement) await document.exitFullscreen() } catch {}
+      state.launchPending = false
+      for (const other of document.querySelectorAll('.game-launch')) other.removeAttribute('aria-disabled')
+      status.textContent = error instanceof Error ? error.message : 'The selected game could not be opened.'
+      status.dataset.error = 'true'
+    }
   }
 
   function saveReturnState() {
@@ -101,13 +164,16 @@
     link.href = launchUrl(game)
     link.setAttribute('aria-label', label)
     link.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
       if (state.launchPending) {
         event.preventDefault()
         return
       }
+      event.preventDefault()
       saveReturnState()
       state.launchPending = true
       for (const other of document.querySelectorAll('.game-launch')) other.setAttribute('aria-disabled', 'true')
+      void launchPlayerInPlace(link.href)
     })
     return link
   }
@@ -140,7 +206,9 @@
     meta.textContent = `${consoleNames[game.console] || game.console} · ${game.locationLabel} · ${(game.size / 1048576).toFixed(1)} MiB`
     const actions = document.createElement('div')
     actions.className = 'game-actions'
-    actions.append(button(game.favorite ? '★ Favorited' : '☆ Favorite', () => toggleFavorite(game), 'favorite-button'), button('Details', () => showDetails(game)))
+    const detailsButton = button('Details', () => showDetails(game, card, detailsButton), 'details-toggle')
+    detailsButton.setAttribute('aria-expanded', 'false')
+    actions.append(button(game.favorite ? '★ Favorited' : '☆ Favorite', () => toggleFavorite(game), 'favorite-button'), detailsButton)
     body.append(heading, meta)
     if (game.artworkSourceUrl) {
       const credit = document.createElement('a')
@@ -156,11 +224,46 @@
     return card
   }
 
-  function showDetails(game) {
+  function closeDetails(panel, detailsButton, immediate = false) {
+    if (!panel) return
+    detailsButton?.setAttribute('aria-expanded', 'false')
+    detailsButton?.removeAttribute('aria-controls')
+    if (detailsButton) detailsButton.textContent = 'Details'
+    if (state.expandedId === panel.dataset.gameId) {
+      state.expandedId = null
+      state.selected = null
+    }
+    if (immediate) { panel.remove(); return }
+    panel.style.maxHeight = `${panel.scrollHeight}px`
+    panel.classList.remove('is-open')
+    panel.classList.add('is-closing')
+    requestAnimationFrame(() => { panel.style.maxHeight = '0px' })
+    window.setTimeout(() => panel.remove(), 240)
+  }
+
+  function showDetails(game, card, detailsButton) {
+    const existing = card.querySelector('.game-details')
+    if (existing && state.expandedId === game.id) {
+      closeDetails(existing, detailsButton)
+      return
+    }
+    const previous = games.querySelector('.game-details')
+    if (previous) {
+      const previousButton = previous.closest('.game-card')?.querySelector('.details-toggle')
+      closeDetails(previous, previousButton, true)
+    }
     state.selected = game
-    const panel = $('#details')
-    panel.replaceChildren()
-    const close = button('Close', () => { panel.hidden = true }, 'details-close')
+    state.expandedId = game.id
+    const panel = document.createElement('section')
+    panel.className = 'game-details'
+    panel.dataset.gameId = game.id
+    panel.id = `game-details-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    panel.setAttribute('aria-label', `${game.title} details`)
+    detailsButton.classList.add('details-toggle')
+    detailsButton.textContent = 'Hide details'
+    detailsButton.setAttribute('aria-expanded', 'true')
+    detailsButton.setAttribute('aria-controls', panel.id)
+    const close = button('Close details', () => closeDetails(panel, detailsButton), 'details-close')
     const title = document.createElement('h2'); title.textContent = game.title
     const info = document.createElement('p'); info.textContent = `${consoleNames[game.console] || game.console} · ${game.locationLabel} · ${game.path} · ${game.extension} · ${(game.size / 1048576).toFixed(1)} MiB`
     const actions = document.createElement('div'); actions.className = 'game-actions'
@@ -170,7 +273,12 @@
       const response = await fetch(`/api/emulatorjs/library?${params}`, { credentials: 'same-origin', cache: 'no-store' })
       const data = await response.json()
       const updated = data.games?.find((item) => item.id === game.id)
-      if (updated) showDetails(updated)
+      if (updated) {
+        await load(false)
+        const updatedCard = [...games.querySelectorAll('.game-card')].find((item) => item.dataset.gameId === updated.id)
+        const updatedButton = updatedCard?.querySelector('.details-toggle')
+        if (updatedCard && updatedButton) showDetails(updated, updatedCard, updatedButton)
+      }
     }))
     panel.append(close, title, info, actions)
     const manual = document.createElement('section')
@@ -209,8 +317,10 @@
         const response = await fetch(`/api/emulatorjs/library?${params}`, { credentials: 'same-origin', cache: 'no-store' })
         const data = await response.json()
         const updated = data.games?.find((item) => item.id === game.id)
-        if (updated) showDetails(updated)
         await load(false)
+        const updatedCard = [...games.querySelectorAll('.game-card')].find((item) => item.dataset.gameId === game.id)
+        const updatedButton = updatedCard?.querySelector('.details-toggle')
+        if (updated && updatedCard && updatedButton) showDetails(updated, updatedCard, updatedButton)
       } catch (error) { manualStatus.textContent = `Could not install the selected cover: ${error.message}` }
       finally { apply.disabled = false }
     })
@@ -224,15 +334,32 @@
       const credit = document.createElement('a'); credit.href = game.artworkSourceUrl; credit.target = '_blank'; credit.rel = 'noopener noreferrer'; credit.textContent = 'Artwork source and attribution (Libretro Thumbnails)'
       panel.append(credit)
     }
-    panel.hidden = false
-    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    card.append(panel)
+    panel.style.maxHeight = '0px'
+    requestAnimationFrame(() => {
+      panel.classList.add('is-open')
+      panel.style.maxHeight = `${panel.scrollHeight}px`
+    })
+    panel.addEventListener('transitionend', (event) => {
+      if (event.propertyName === 'max-height' && panel.classList.contains('is-open')) panel.style.maxHeight = 'none'
+    })
   }
 
   async function toggleFavorite(game) {
     try {
-      await post(`/api/emulatorjs/library/${encodeURIComponent(game.id)}`, { action: 'favorite', favorite: !game.favorite })
-      await load(true)
-      if (state.selected?.id === game.id) state.selected.favorite = !game.favorite
+      const updatedGame = { ...game, favorite: !game.favorite }
+      await post(`/api/emulatorjs/library/${encodeURIComponent(game.id)}`, { action: 'favorite', favorite: updatedGame.favorite })
+      const reopen = state.expandedId === game.id
+      const scrollY = window.scrollY
+      state.expandedId = null
+      state.selected = null
+      await load(false)
+      if (reopen) {
+        const updated = [...games.querySelectorAll('.game-card')].find((item) => item.dataset.gameId === game.id)
+        const detailsButton = updated?.querySelector('.game-actions button.details-toggle')
+        if (updated && detailsButton) showDetails(updatedGame, updated, detailsButton)
+      }
+      requestAnimationFrame(() => window.scrollTo(0, scrollY))
     } catch (error) { status.textContent = error.message; status.dataset.error = 'true' }
   }
 
@@ -262,7 +389,7 @@
   async function load(append) {
     if (state.pending) return
     state.pending = true
-    if (!append) { state.offset = 0; games.replaceChildren() }
+    if (!append) { state.offset = 0; state.expandedId = null; state.selected = null; games.replaceChildren() }
     status.dataset.error = 'false'
     status.textContent = 'Scanning configured ROM locations…'
     const params = new URLSearchParams({ search: state.search, console: state.console, view: state.view, sort: state.sort, locationId: state.locationId, offset: String(state.offset), limit: '48' })
@@ -385,10 +512,11 @@
   $('#download-artwork').addEventListener('click', () => { const selectedConsole = $('#artwork-console').value; runArtwork(selectedConsole ? 'console' : 'all', selectedConsole, '', $('#artwork-replace').checked) })
   $('#cancel-artwork').addEventListener('click', async () => { try { await post('/api/emulatorjs/artwork', { action: 'cancel' }) } catch (error) { $('#artwork-status').textContent = error.message } })
   $('#retry-artwork').addEventListener('click', () => runArtwork('retry', '', '', $('#artwork-replace').checked, 'retry'))
-  window.addEventListener('pageshow', () => {
+  function onLibraryPageShow() {
     try { sessionStorage.removeItem(returnFlagKey) } catch {}
     state.launchPending = false
     for (const link of document.querySelectorAll('.game-launch')) link.removeAttribute('aria-disabled')
-  })
+  }
+  window.addEventListener('pageshow', onLibraryPageShow)
   load(false)
 })()

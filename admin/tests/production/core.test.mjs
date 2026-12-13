@@ -1048,7 +1048,8 @@ test('Retro Gaming keeps the verified runtime local and serves only shared ROM f
   assert.equal(libraryPage.headers.get('cache-control'), 'private, no-store, max-age=0')
   assert.doesNotMatch(libraryPage.headers.get('content-security-policy'), /https:/)
   assert.match(libraryPage.headers.get('content-security-policy'), /script-src 'self'/)
-  assert.doesNotMatch(libraryPage.headers.get('content-security-policy'), /unsafe-eval|blob:/)
+  assert.match(libraryPage.headers.get('content-security-policy'), /worker-src 'self' blob:/)
+  assert.match(libraryPage.headers.get('content-security-policy'), /wasm-unsafe-eval/)
   const libraryHtml = await libraryPage.text()
   assert.match(libraryHtml, /id="categories"/)
   assert.match(libraryHtml, /id="search"/)
@@ -1065,6 +1066,7 @@ test('Retro Gaming keeps the verified runtime local and serves only shared ROM f
   assert.doesNotMatch(player.headers.get('content-security-policy'), /https:/)
   const playerHtml = await player.text()
   assert.match(playerHtml, /id="launch-overlay"/)
+  assert.match(playerHtml, /id="loading-fullscreen-exit"/)
   assert.match(playerHtml, /id="launch-stage"[^>]*>Loading game/)
   assert.doesNotMatch(playerHtml, /Load Game|id="launcher"|id="start"/)
 
@@ -1135,9 +1137,13 @@ test('Retro Gaming keeps the verified runtime local and serves only shared ROM f
   assert.deepEqual(Buffer.from(await rangeRom.arrayBuffer()), romBytes.subarray(5, 11))
   assert.equal((await request('/api/emulatorjs/rom?path=escape.nes', options)).status, 404)
   assert.equal((await request('/api/emulatorjs/rom?path=..%2F..%2Fdata%2Fnomad.db', options)).status, 404)
-  const launch = await request('/retro-gaming/launch?rom=test.nes&core=nes', options)
+  const launch = await request('/retro-gaming/launch?rom=test.nes&core=nes&from=library&fullscreen=1&spa=1', options)
   assert.equal(launch.status, 302)
   assert.match(launch.headers.get('location'), /^\/retro-gaming\/player\?rom=/)
+  const launchQuery = new URL(launch.headers.get('location'), local).searchParams
+  assert.equal(launchQuery.get('from'), 'library')
+  assert.equal(launchQuery.get('fullscreen'), '1')
+  assert.equal(launchQuery.get('spa'), '1')
   const launchAgain = await request('/retro-gaming/launch?rom=test.nes&core=nes', options)
   assert.notEqual(new URL(launch.headers.get('location'), local).searchParams.get('launch'),
     new URL(launchAgain.headers.get('location'), local).searchParams.get('launch'), 'each game launch receives a fresh URL token')

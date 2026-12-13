@@ -86,17 +86,20 @@ body.emulator-active #message { position: fixed; z-index: 1000; top: max(.5rem, 
 .launch-cancel { display: inline-block; margin-top: 1.25rem; border-color: transparent; background: transparent; color: #d1d2c5; font-size: .85rem; }
 .launch-cancel:hover:not(:disabled) { background: rgb(255 255 255 / 8%); color: #fff; }
 .loading-sound { display: block; width: max-content; max-width: 100%; margin: 1rem auto 0; border-radius: .6rem; }
+.loading-fullscreen-exit { position: fixed; z-index: 2147483647; top: max(.5rem, env(safe-area-inset-top)); right: max(.5rem, env(safe-area-inset-right)); display: inline-flex; min-height: 2.15rem; align-items: center; gap: .35rem; padding: .3rem .55rem; border: 1px solid #858a55; border-radius: .55rem; background: #424420; color: #fff; font-size: .78rem; }
+.loading-fullscreen-exit[hidden] { display: none; }
 #launch-error[hidden], #launch-stage[hidden], .loading-sound[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .launch-spinner::before { animation: none; } #launch-stage { animation: none; } #launch-overlay { transition-duration: .01ms; } }
-#emulator-shell:fullscreen, #emulator-shell:-webkit-full-screen, body.player-fullscreen-simulated #emulator-shell { position: fixed; inset: 0; z-index: 9999; display: flex; width: 100vw; max-width: 100vw; height: 100vh; height: 100dvh; min-height: 0; flex-direction: column; gap: .35rem; overflow: hidden; margin: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); border: 0; border-radius: 0; background: var(--page); color: var(--text); }
+#emulator-shell:fullscreen, #emulator-shell:-webkit-full-screen, html:fullscreen body.player-fullscreen #emulator-shell, html:-webkit-full-screen body.player-fullscreen #emulator-shell, body.player-fullscreen-simulated #emulator-shell { position: fixed; inset: 0; z-index: 9999; display: flex; width: 100vw; max-width: 100vw; height: 100vh; height: 100dvh; min-height: 0; flex-direction: column; gap: .35rem; overflow: hidden; margin: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); border: 0; border-radius: 0; background: var(--page); color: var(--text); }
 html.player-fullscreen, body.player-fullscreen { width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
 body.player-fullscreen-simulated { position: fixed; top: var(--nomad-scroll-lock-top, 0); right: 0; left: 0; width: 100%; overflow: hidden; }
-#emulator-shell:fullscreen #player-toolbar, #emulator-shell:-webkit-full-screen #player-toolbar, body.player-fullscreen-simulated #player-toolbar { flex: 0 0 auto; margin: 0; }
-#emulator-shell:fullscreen #back-library, #emulator-shell:-webkit-full-screen #back-library, body.player-fullscreen-simulated #back-library { display: none; }
-#emulator-shell:fullscreen #game, #emulator-shell:-webkit-full-screen #game, body.player-fullscreen-simulated #game { width: 100%; max-width: 100%; height: auto; min-height: 0; max-height: none; flex: 1 1 auto; overflow: visible; border-radius: 0; background: var(--page); }
-#emulator-shell:fullscreen #game canvas, #emulator-shell:-webkit-full-screen #game canvas, body.player-fullscreen-simulated #game canvas { max-width: 100%; max-height: 100%; object-fit: contain; }
-#emulator-shell:fullscreen .ejs_menu_bar, #emulator-shell:-webkit-full-screen .ejs_menu_bar, body.player-fullscreen-simulated #game .ejs_menu_bar { width: 100%; max-width: 100%; }
-#emulator-shell:fullscreen .ejs_settings_parent, #emulator-shell:-webkit-full-screen .ejs_settings_parent, body.player-fullscreen-simulated #game .ejs_settings_parent { max-height: min(82vh, 48rem) !important; }
+html:fullscreen body.player-fullscreen #player-toolbar, html:-webkit-full-screen body.player-fullscreen #player-toolbar, #emulator-shell:fullscreen #player-toolbar, #emulator-shell:-webkit-full-screen #player-toolbar, body.player-fullscreen-simulated #player-toolbar { flex: 0 0 auto; margin: 0; }
+html:fullscreen body.player-fullscreen #back-library, html:-webkit-full-screen body.player-fullscreen #back-library, #emulator-shell:fullscreen #back-library, #emulator-shell:-webkit-full-screen #back-library, body.player-fullscreen-simulated #back-library { display: none; }
+html:fullscreen body.player-fullscreen #game, html:-webkit-full-screen body.player-fullscreen #game, #emulator-shell:fullscreen #game, #emulator-shell:-webkit-full-screen #game, body.player-fullscreen-simulated #game { width: 100%; max-width: 100%; height: auto; min-height: 0; max-height: none; flex: 1 1 auto; overflow: visible; border-radius: 0; background: var(--page); }
+html:fullscreen body.player-fullscreen #game canvas, html:-webkit-full-screen body.player-fullscreen #game canvas, #emulator-shell:fullscreen #game canvas, #emulator-shell:-webkit-full-screen #game canvas, body.player-fullscreen-simulated #game canvas { max-width: 100%; max-height: 100%; object-fit: contain; }
+html:fullscreen body.player-fullscreen #game .ejs_menu_bar, html:-webkit-full-screen body.player-fullscreen #game .ejs_menu_bar, #emulator-shell:fullscreen .ejs_menu_bar, #emulator-shell:-webkit-full-screen .ejs_menu_bar, body.player-fullscreen-simulated #game .ejs_menu_bar { width: 100%; max-width: 100%; }
+html:fullscreen body.player-fullscreen #game .ejs_settings_parent, html:-webkit-full-screen body.player-fullscreen #game .ejs_settings_parent, #emulator-shell:fullscreen .ejs_settings_parent, #emulator-shell:-webkit-full-screen .ejs_settings_parent, body.player-fullscreen-simulated #game .ejs_settings_parent { max-height: min(82vh, 48rem) !important; }
+body.player-fullscreen #emulator-shell #fullscreen, #emulator-shell:fullscreen #fullscreen, #emulator-shell:-webkit-full-screen #fullscreen { display: none !important; }
 body.player-fullscreen main > header, body.player-fullscreen #launcher, body.player-fullscreen #license, body.player-fullscreen nav:not(#player-toolbar), body.player-fullscreen button[aria-label="Open chat"] { display: none !important; }
 body.player-fullscreen #message { display: none; }
 [data-theme="dark"] body.player-fullscreen #game .ejs_settings_parent,
@@ -137,9 +140,6 @@ body.player-fullscreen #message { display: none; }
 }
 @media (orientation: landscape) and (max-height: 560px) { main { padding-top: .5rem; } header p, #license { display: none; } #game { min-height: calc(100vh - 11rem); } #game .ejs_menu_bar { max-height: 60vh; } }
 @media (orientation: landscape) {
-  body.player-fullscreen #emulator-shell #player-toolbar { position: absolute; z-index: 10001; top: 0; left: 0; width: max-content; min-height: 0; flex: 0 0 auto; margin: 0; padding: 0; border: 0; background: transparent; pointer-events: none; }
-  body.player-fullscreen #emulator-shell #sound-activation { pointer-events: auto; }
-  body.player-fullscreen #emulator-shell #fullscreen { min-height: 2.4rem; pointer-events: auto; }
   /* Keep the four secondary inputs outside the game's letterboxed image.
      Pair Select/Start and Fast/Slow in the side gutters instead of the
      bottom-center overlay, preserving EmulatorJS's original input nodes. */

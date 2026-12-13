@@ -16,6 +16,7 @@
   const cancelLaunchButton = document.querySelector('#cancel-launch')
   const errorBackLibraryButton = document.querySelector('#error-back-library')
   const loadingSoundButton = document.querySelector('#loading-enable-sound')
+  const loadingFullscreenExitButton = document.querySelector('#loading-fullscreen-exit')
   const soundActivationButton = document.querySelector('#sound-activation')
   const playerQuery = new URLSearchParams(location.search)
   const systems = {
@@ -32,7 +33,7 @@
   let playerRequest
   let loaderScript
   const audioContexts = new Set()
-  let simulatedFullscreen = false
+  let simulatedFullscreen = document.body.classList.contains('player-fullscreen-simulated')
   let previousScroll = { x: 0, y: 0 }
   let wasNativeFullscreen = false
   let handheldLayoutFrame = 0
@@ -54,6 +55,7 @@
 
   function syncFullscreenState() {
     const nativeActive = document.fullscreenElement === emulatorShell || document.webkitFullscreenElement === emulatorShell
+      || document.fullscreenElement === document.documentElement || document.webkitFullscreenElement === document.documentElement
     const exitedNativeFullscreen = wasNativeFullscreen && !nativeActive
     wasNativeFullscreen = nativeActive
     if (nativeActive) simulatedFullscreen = false
@@ -79,6 +81,7 @@
     const label = document.createElement('span')
     label.textContent = active ? 'Exit Fullscreen' : 'Fullscreen'
     fullscreenButton.append(label)
+    if (loadingFullscreenExitButton) loadingFullscreenExitButton.hidden = !active
     scheduleHandheldControlLayout()
     if (exitedNativeFullscreen) requestAnimationFrame(() => window.scrollTo(previousScroll.x, previousScroll.y))
   }
@@ -170,6 +173,7 @@
 
   async function toggleFullscreen() {
     const nativeActive = document.fullscreenElement === emulatorShell || document.webkitFullscreenElement === emulatorShell
+      || document.fullscreenElement === document.documentElement || document.webkitFullscreenElement === document.documentElement
     if (simulatedFullscreen && !nativeActive) {
       exitSimulatedFullscreen()
       return
@@ -187,9 +191,10 @@
 
     previousScroll = { x: window.scrollX, y: window.scrollY }
     try {
-      if (emulatorShell.requestFullscreen) await emulatorShell.requestFullscreen({ navigationUI: 'hide' })
+      if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+      else if (emulatorShell.requestFullscreen) await emulatorShell.requestFullscreen({ navigationUI: 'hide' })
       else if (emulatorShell.webkitRequestFullscreen) await emulatorShell.webkitRequestFullscreen()
-      if (document.fullscreenElement === emulatorShell || document.webkitFullscreenElement === emulatorShell) {
+      if (document.fullscreenElement === document.documentElement || document.webkitFullscreenElement === document.documentElement || document.fullscreenElement === emulatorShell || document.webkitFullscreenElement === emulatorShell) {
         syncFullscreenState()
         return
       }
@@ -233,11 +238,60 @@
   }
 
   function returnToLibrary() {
+    if (window.__nomadInlinePlayer) {
+      try { sessionStorage.setItem('nomad-retro-library-return', '1') } catch {}
+      const nativeActive = document.fullscreenElement === emulatorShell || document.webkitFullscreenElement === emulatorShell
+        || document.fullscreenElement === document.documentElement || document.webkitFullscreenElement === document.documentElement
+      if (nativeActive) {
+        const exit = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen?.()
+        Promise.resolve(exit).catch(() => {}).finally(() => history.back())
+      } else {
+        if (simulatedFullscreen) exitSimulatedFullscreen()
+        history.back()
+      }
+      return
+    }
     if (playerQuery.get('from') === 'library' && history.length > 1) {
       history.back()
       return
     }
     location.assign('/retro-gaming')
+  }
+
+  function ensureStartupFullscreen() {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      syncFullscreenState()
+      return
+    }
+    if (window.__nomadInitialFullscreenPromise) {
+      window.__nomadInitialFullscreenPromise.then((active) => {
+        if (active || document.fullscreenElement || document.webkitFullscreenElement) syncFullscreenState()
+        else enterSimulatedFullscreen()
+      })
+      return
+    }
+    if (playerQuery.get('fullscreen') !== '1') return
+    let request
+    try {
+      if (document.documentElement.requestFullscreen) request = document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+      else if (emulatorShell.requestFullscreen) request = emulatorShell.requestFullscreen({ navigationUI: 'hide' })
+      else if (emulatorShell.webkitRequestFullscreen) request = emulatorShell.webkitRequestFullscreen()
+    } catch {}
+    Promise.resolve(request).then(() => {
+      if (document.fullscreenElement === document.documentElement || document.webkitFullscreenElement === document.documentElement || document.fullscreenElement === emulatorShell || document.webkitFullscreenElement === emulatorShell) syncFullscreenState()
+      else enterSimulatedFullscreen()
+    }).catch(enterSimulatedFullscreen)
+  }
+
+  function preventBackgroundTapFromOpeningMenu(event) {
+    const target = event.target instanceof Element ? event.target : null
+    if (!target || target.closest('.ejs_virtualGamepad_open, .ejs_menu_bar, .ejs_context_menu, .ejs_settings_parent, .ejs_settings_transition')) return
+    // EmulatorJS 4.2.3 attaches a click handler to the whole game parent. It
+    // suppresses menu opening only when click.pointerType is "touch"; some
+    // browser-generated touchscreen clicks omit that value. Preserve the
+    // click and its target handlers, but make the parent treat it as game input.
+    if (event.pointerType === 'touch') return
+    try { Object.defineProperty(event, 'pointerType', { configurable: true, value: 'touch' }) } catch {}
   }
 
   function updateSoundControls() {
@@ -349,6 +403,7 @@
   }
 
   fullscreenButton.addEventListener('click', toggleFullscreen)
+  loadingFullscreenExitButton?.addEventListener('click', toggleFullscreen)
   soundActivationButton.addEventListener('click', activateSound)
   loadingSoundButton.addEventListener('click', activateSound)
   cancelLaunchButton.addEventListener('click', returnToLibrary)
@@ -362,6 +417,7 @@
   })
   document.addEventListener('fullscreenchange', syncFullscreenState)
   document.addEventListener('webkitfullscreenchange', syncFullscreenState)
+  game.addEventListener('click', preventBackgroundTapFromOpeningMenu, true)
   window.addEventListener('resize', scheduleHandheldControlLayout, { passive: true })
   window.addEventListener('orientationchange', scheduleHandheldControlLayout, { passive: true })
   new MutationObserver(scheduleHandheldControlLayout).observe(game, { childList: true, subtree: true })
@@ -395,7 +451,12 @@
     loaderScript?.remove()
     game.replaceChildren()
   })
+  window.addEventListener('popstate', () => {
+    if (window.__nomadInlinePlayer && location.pathname === '/retro-gaming') location.reload()
+  })
   observeAudioContext('AudioContext')
   observeAudioContext('webkitAudioContext')
+  ensureStartupFullscreen()
+  syncFullscreenState()
   loadSelectedGame()
 })()
