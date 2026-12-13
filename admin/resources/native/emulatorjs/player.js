@@ -22,6 +22,16 @@
   let previousScroll = { x: 0, y: 0 }
   let wasNativeFullscreen = false
   let handheldLayoutFrame = 0
+  let fullscreenThemeSnapshot = undefined
+  let nightOpsApplied = false
+
+  const screenAspectRatios = {
+    nes: [4, 3],
+    snes: [4, 3],
+    segaMD: [4, 3],
+    gb: [10, 9],
+    gba: [3, 2],
+  }
 
   const fullscreenIcons = {
     enter: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>',
@@ -34,6 +44,16 @@
     wasNativeFullscreen = nativeActive
     if (nativeActive) simulatedFullscreen = false
     const active = nativeActive || simulatedFullscreen
+    if (active && !nightOpsApplied) {
+      fullscreenThemeSnapshot = document.documentElement.getAttribute('data-theme')
+      document.documentElement.setAttribute('data-theme', 'dark')
+      nightOpsApplied = true
+    } else if (!active && nightOpsApplied) {
+      if (fullscreenThemeSnapshot === null) document.documentElement.removeAttribute('data-theme')
+      else document.documentElement.setAttribute('data-theme', fullscreenThemeSnapshot)
+      fullscreenThemeSnapshot = undefined
+      nightOpsApplied = false
+    }
     document.body.classList.toggle('player-fullscreen', active)
     document.documentElement.classList.toggle('player-fullscreen', active)
     document.body.classList.toggle('player-fullscreen-simulated', simulatedFullscreen && !nativeActive)
@@ -71,9 +91,21 @@
     const canvas = game.querySelector('canvas')
     if (!portraitFullscreen || !controlParent || !canvas) {
       game.classList.remove('nomad-handheld-controls')
-      game.style.removeProperty('--nomad-controller-shoulder-top')
-      game.style.removeProperty('--nomad-controller-main-top')
-      game.style.removeProperty('--nomad-controller-bottom-top')
+      for (const name of [
+        '--nomad-controller-parent-top',
+        '--nomad-primary-top',
+        '--nomad-secondary-top',
+        '--nomad-control-scale',
+        '--nomad-action-scale',
+        '--nomad-dpad-scale',
+        '--nomad-shoulder-width',
+        '--nomad-shoulder-height',
+        '--nomad-shoulder-right-top',
+        '--nomad-secondary-width',
+        '--nomad-secondary-height',
+        '--nomad-secondary-font-size',
+        '--nomad-control-gap',
+      ]) game.style.removeProperty(name)
       return
     }
 
@@ -81,25 +113,37 @@
     const gameRect = game.getBoundingClientRect()
     const canvasRect = canvas.getBoundingClientRect()
     const screenBottom = Math.max(0, canvasRect.bottom - gameRect.top)
-    // Measure the actual native controller cluster for this console/core. The
-    // group composition and spacing differ between NES, SNES, Genesis and GB;
-    // moving the existing parent keeps EmulatorJS's mappings and multitouch
-    // listeners intact without guessing at console-specific pixel offsets.
-    const controlNodes = [...game.querySelectorAll('.ejs_virtualGamepad_button, .ejs_dpad_main')]
-      .map((node) => ({ node, rect: node.getBoundingClientRect(), style: getComputedStyle(node) }))
-      .filter(({ rect, style }) => style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 1 && rect.height > 1)
-    if (!controlNodes.length) return
+    const [aspectWidth, aspectHeight] = screenAspectRatios[window.EJS_core] || [4, 3]
+    const aspect = aspectWidth / aspectHeight
+    const shoulderGap = 50
+    const secondaryGap = 50
+    const availableForControls = Math.max(0, game.clientHeight - screenBottom - 8)
+    const preferredControlsHeight = 350
+    const scale = Math.min(1, Math.max(0.7, availableForControls / preferredControlsHeight))
+    const shoulderHeight = 50 * scale
+    const primaryTop = shoulderHeight + shoulderGap * scale
+    const primaryHeight = 156 * scale
+    const secondaryTop = primaryTop + primaryHeight + secondaryGap * scale
+    const actionScale = 1.2 * scale
 
-    const controlTop = Math.min(...controlNodes.map(({ rect }) => rect.top))
-    const controlBottom = Math.max(...controlNodes.map(({ rect }) => rect.bottom))
-    const parentRect = controlParent.getBoundingClientRect()
-    const controlOffset = controlTop - parentRect.top
-    const controllerHeight = controlBottom - controlTop
-    const remainingHeight = Math.max(0, game.clientHeight - screenBottom)
-    const gap = remainingHeight >= controllerHeight ? (remainingHeight - controllerHeight) / 2 : 4
-    const clusterTop = Math.max(screenBottom + 4, Math.min(screenBottom + gap, game.clientHeight - controllerHeight))
-    const parentTop = clusterTop - controlOffset
-    game.style.setProperty('--nomad-controller-parent-top', `${parentTop}px`)
+    // Keep the existing canvas at the selected core's display ratio so
+    // EmulatorJS can resize its output buffer without stretching or cropping
+    // the game. Position its existing native controls after that measured
+    // canvas, preserving the core-specific mappings and touch handlers.
+    game.style.setProperty('--nomad-screen-aspect', `${aspectWidth} / ${aspectHeight}`)
+    game.style.setProperty('--nomad-controller-parent-top', `${screenBottom + 8}px`)
+    game.style.setProperty('--nomad-primary-top', `${primaryTop}px`)
+    game.style.setProperty('--nomad-secondary-top', `${secondaryTop}px`)
+    game.style.setProperty('--nomad-control-scale', `${scale}`)
+    game.style.setProperty('--nomad-action-scale', `${actionScale}`)
+    game.style.setProperty('--nomad-dpad-scale', `${1.2 * scale}`)
+    game.style.setProperty('--nomad-shoulder-width', `${87.5 * scale}px`)
+    game.style.setProperty('--nomad-shoulder-height', `${shoulderHeight}px`)
+    game.style.setProperty('--nomad-shoulder-right-top', `${-primaryTop / actionScale}px`)
+    game.style.setProperty('--nomad-secondary-width', `${50 * scale}px`)
+    game.style.setProperty('--nomad-secondary-height', `${44 * scale}px`)
+    game.style.setProperty('--nomad-secondary-font-size', `${13 * scale}px`)
+    game.style.setProperty('--nomad-control-gap', `${5 * scale}px`)
   }
 
   function scheduleHandheldControlLayout() {
@@ -227,6 +271,8 @@
 
     window.EJS_player = '#game'
     window.EJS_core = core
+    const [aspectWidth, aspectHeight] = screenAspectRatios[core] || [4, 3]
+    game.style.setProperty('--nomad-screen-aspect', `${aspectWidth} / ${aspectHeight}`)
     window.EJS_gameUrl = `/api/emulatorjs/rom?path=${path}&locationId=${encodeURIComponent(rom.locationId)}`
     window.EJS_gameName = rom.name
     window.EJS_pathtodata = `/emulatorjs/${install}/data/`
@@ -254,6 +300,7 @@
   window.addEventListener('resize', scheduleHandheldControlLayout, { passive: true })
   window.addEventListener('orientationchange', scheduleHandheldControlLayout, { passive: true })
   new MutationObserver(scheduleHandheldControlLayout).observe(game, { childList: true, subtree: true })
+  new ResizeObserver(scheduleHandheldControlLayout).observe(game)
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && simulatedFullscreen) exitSimulatedFullscreen()
   })
