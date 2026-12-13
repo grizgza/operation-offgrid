@@ -29,6 +29,7 @@
   const browserUserAgent = navigator.userAgent || ''
   const isIOSWebKit = /iPhone|iPad|iPod/i.test(browserUserAgent)
     || (browserPlatform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  game.classList.toggle('nomad-ios-webkit', isIOSWebKit)
   const diagnosticEntries = []
   const diagnosticEventSamples = new Map()
   let diagnosticSequence = 0
@@ -197,7 +198,10 @@
     const aspect = aspectWidth / aspectHeight
     const shoulderGap = 50
     const secondaryGap = 50
-    const availableForControls = Math.max(0, game.clientHeight - screenBottom - 8)
+    // Genesis' six-button cluster needs a little more breathing room below
+    // widescreen/title frames so its upper row never rides over the image.
+    const controllerGap = window.EJS_core === 'segaMD' ? 20 : 8
+    const availableForControls = Math.max(0, game.clientHeight - screenBottom - controllerGap)
     const preferredControlsHeight = 350
     const scale = Math.min(1, Math.max(0.7, availableForControls / preferredControlsHeight))
     const shoulderHeight = 50 * scale
@@ -211,7 +215,7 @@
     // the game. Position its existing native controls after that measured
     // canvas, preserving the core-specific mappings and touch handlers.
     game.style.setProperty('--nomad-screen-aspect', `${aspectWidth} / ${aspectHeight}`)
-    game.style.setProperty('--nomad-controller-parent-top', `${screenBottom + 8}px`)
+    game.style.setProperty('--nomad-controller-parent-top', `${screenBottom + controllerGap}px`)
     game.style.setProperty('--nomad-primary-top', `${primaryTop}px`)
     game.style.setProperty('--nomad-secondary-top', `${secondaryTop}px`)
     game.style.setProperty('--nomad-control-scale', `${scale}`)
@@ -634,6 +638,9 @@
       return
     }
     const filename = romPath.split('/').pop() || romPath
+    game.classList.toggle('nomad-nes-controls', core === 'nes')
+    game.classList.toggle('nomad-snes-controls', core === 'snes')
+    game.classList.toggle('nomad-genesis-controls', core === 'segaMD')
     const fallbackName = filename.replace(/\.[^.]+$/, '')
     launchTitle.textContent = fallbackName
     launchConsole.textContent = systems[core]

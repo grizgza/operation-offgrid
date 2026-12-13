@@ -99,6 +99,19 @@ input::placeholder { color: var(--subtle); }
 .art-credit-link { display: inline-block; margin: -.35rem 0 .55rem; color: var(--muted); font-size: .68rem; text-decoration: none; }
 .art-credit-link:hover { color: var(--accent); text-decoration: underline; }
 .cover-fallback { display: flex; width: 100%; height: 100%; min-height: 0; flex-direction: column; justify-content: flex-start; overflow: hidden; padding: clamp(.65rem, 2vw, 1rem) clamp(.6rem, 1.6vw, .9rem) 3.7rem; background: linear-gradient(160deg, var(--surface-secondary), var(--surface)); color: var(--text); }
+.cover-console-art { display: block; width: min(92%, 13rem); height: auto; max-height: 62%; flex: 0 1 auto; margin: .2rem auto .65rem; overflow: visible; filter: drop-shadow(0 8px 12px rgb(0 0 0 / 20%)); }
+.console-shadow { fill: rgb(0 0 0 / 12%); }
+.console-shell { fill: var(--console-shell, #5b5d42); stroke: var(--console-edge, #858a55); stroke-width: 4; }
+.console-screen { fill: var(--console-screen, #18243b); stroke: var(--console-detail-color, #858a55); stroke-width: 5; }
+.console-detail { fill: var(--console-detail-color, #858a55); }
+.console-button { fill: var(--console-button-color, #b7bd7d); stroke: rgb(0 0 0 / 20%); stroke-width: 2; }
+.console-label { fill: var(--console-label-color, #f7eedc); font: 800 13px system-ui, sans-serif; letter-spacing: 2px; }
+.console-nes { --console-shell: #c2c4c5; --console-edge: #85898c; --console-screen: #35373c; --console-detail-color: #8d1e27; --console-button-color: #c72832; --console-label-color: #424420; }
+.console-snes { --console-shell: #aaa6b5; --console-edge: #736c8b; --console-screen: #28213e; --console-detail-color: #77718c; --console-button-color: #8073aa; --console-label-color: #f7eedc; }
+.console-segaMD { --console-shell: #282a31; --console-edge: #15161a; --console-screen: #111827; --console-detail-color: #b9b9bf; --console-button-color: #c6c6ca; --console-label-color: #e4e4e7; }
+.console-gb { --console-shell: #b9beaa; --console-edge: #777d6c; --console-screen: #7c8b63; --console-detail-color: #858a55; --console-button-color: #525530; --console-label-color: #424420; }
+.console-gbc { --console-shell: #8f83b5; --console-edge: #5c4b88; --console-screen: #7a9fa0; --console-detail-color: #59458d; --console-button-color: #c74872; --console-label-color: #f7eedc; }
+.console-gba { --console-shell: #9b91b7; --console-edge: #62577e; --console-screen: #23334d; --console-detail-color: #82779c; --console-button-color: #53507c; --console-label-color: #f7eedc; }
 .cover-copy { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: .55rem; }
 .cover-fallback .cover-console { color: var(--accent); font-size: .66rem; font-weight: 800; letter-spacing: .09em; line-height: 1.25; text-transform: uppercase; overflow-wrap: anywhere; }
 .cover-fallback strong { display: -webkit-box; max-width: 100%; overflow: hidden; color: var(--text); font-size: clamp(.95rem, 2vw, 1.18rem); font-weight: 800; line-height: 1.22; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
@@ -118,7 +131,7 @@ input::placeholder { color: var(--subtle); }
 .list-view .cover-fallback .cover-console { font-size: .44rem; letter-spacing: .02em; }
 .list-view .cover-fallback strong { font-size: .65rem; line-height: 1.15; -webkit-line-clamp: 4; }
 .list-view .game-card-body { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: .75rem; }
-.list-view .game-details { grid-column: 1 / -1; width: auto; margin-right: .75rem; margin-left: .75rem; }
+.list-view .game-details { width: 100%; }
 .list-view .game-card h3, .list-view .game-card p { margin: 0; }
 .list-view .game-card p { margin-top: .25rem; }
 .load-more { display: block; min-width: 10rem; margin: 1.25rem auto; border-color: var(--accent); color: var(--accent); font-weight: 600; }
@@ -131,8 +144,8 @@ input::placeholder { color: var(--subtle); }
 .retro-launch-preparing { position: fixed; inset: 0; z-index: 10020; display: grid; place-content: center; justify-items: center; gap: 1rem; background: radial-gradient(ellipse at 50% 25%, #353625 0%, #202119 45%, #171812 100%); color: #f7eedc; text-align: center; }
 .retro-launch-preparing-spinner { width: 3.25rem; height: 3.25rem; border: 3px solid rgb(165 171 125 / 28%); border-top-color: #c5ca92; border-radius: 50%; animation: retro-launch-spin .9s linear infinite; }
 @keyframes retro-launch-spin { to { transform: rotate(360deg); } }
-.game-details { position: relative; min-width: 0; max-height: 0; overflow: hidden; margin: 0 .75rem; padding: 0 .35rem; border: 0 solid var(--border-subtle); border-radius: .65rem; background: var(--surface-secondary); opacity: 0; transition: max-height .22s ease, opacity .18s ease, margin .22s ease, padding .22s ease; }
-.game-details.is-open { margin: .2rem .75rem .75rem; padding: .9rem; border-width: 1px; opacity: 1; }
+.game-details { position: relative; grid-column: 1 / -1; box-sizing: border-box; width: 100%; min-width: 0; max-height: 0; overflow: hidden; margin: 0; padding: 0 .35rem; border: 0 solid var(--border-subtle); border-radius: .65rem; background: var(--surface-secondary); opacity: 0; transition: max-height .22s ease, opacity .18s ease, margin .22s ease, padding .22s ease; }
+.game-details.is-open { margin: .2rem 0 .75rem; padding: .9rem; border-width: 1px; opacity: 1; }
 .game-details.is-closing { opacity: 0; }
 .game-details h2 { margin: 0 2.2rem .45rem 0; font-size: 1.08rem; line-height: 1.3; overflow-wrap: anywhere; }
 .game-details > p { color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }

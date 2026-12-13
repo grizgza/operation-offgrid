@@ -70,6 +70,44 @@
     const art = document.createElement('div')
     art.className = `cover-fallback console-${game.console}`
     art.setAttribute('aria-label', `${consoleNames[game.console] || game.console}: ${game.title}`)
+    const svgNS = 'http://www.w3.org/2000/svg'
+    const device = document.createElementNS(svgNS, 'svg')
+    device.classList.add('cover-console-art')
+    device.setAttribute('viewBox', '0 0 320 220')
+    device.setAttribute('aria-hidden', 'true')
+    const addShape = (tag, attributes, className) => {
+      const shape = document.createElementNS(svgNS, tag)
+      for (const [name, value] of Object.entries(attributes)) shape.setAttribute(name, value)
+      if (className) shape.classList.add(className)
+      device.append(shape)
+      return shape
+    }
+    const consoleCode = game.console
+    const isHandheld = ['gb', 'gbc', 'gba'].includes(consoleCode)
+    const isPortableWide = consoleCode === 'gba'
+    addShape('rect', { x: 8, y: 8, width: 304, height: 204, rx: 24 }, 'console-shadow')
+    addShape('rect', isHandheld
+      ? (isPortableWide ? { x: 35, y: 42, width: 250, height: 136, rx: 28 } : { x: 108, y: 6, width: 104, height: 208, rx: 22 })
+      : { x: 24, y: 62, width: 272, height: 104, rx: consoleCode === 'segaMD' ? 48 : 18 }, 'console-shell')
+    if (isHandheld) {
+      const screen = isPortableWide ? { x: 91, y: 56, width: 138, height: 80, rx: 8 } : { x: 122, y: 24, width: 76, height: 82, rx: 5 }
+      addShape('rect', screen, 'console-screen')
+      if (!isPortableWide) {
+        addShape('path', { d: 'M130 139h16v-8h8v8h16v8h-16v16h-8v-16h-16z' }, 'console-button')
+        addShape('circle', { cx: 177, cy: 153, r: 7 }, 'console-button')
+        addShape('circle', { cx: 190, cy: 141, r: 7 }, 'console-button')
+      } else {
+        addShape('path', { d: 'M51 132h15v-9h8v9h15v8H74v15h-8v-15H51z' }, 'console-button')
+        addShape('circle', { cx: 253, cy: 137, r: 9 }, 'console-button')
+        addShape('circle', { cx: 235, cy: 151, r: 9 }, 'console-button')
+      }
+    } else {
+      addShape('rect', { x: 80, y: 82, width: 160, height: 18, rx: 5 }, 'console-detail')
+      addShape('rect', { x: 104, y: 123, width: 92, height: 7, rx: 3 }, 'console-detail')
+      addShape('circle', { cx: 254, cy: 114, r: 7 }, 'console-button')
+      addShape('text', { x: 160, y: 151, 'text-anchor': 'middle' }, 'console-label').textContent = ({ nes: '8-BIT', snes: '16-BIT', segaMD: 'GENESIS' })[consoleCode] || 'RETRO'
+    }
+    art.append(device)
     const mark = document.createElement('span')
     mark.className = 'cover-console'
     mark.textContent = consoleNames[game.console] || 'Retro'
@@ -248,14 +286,15 @@
   }
 
   function showDetails(game, card, detailsButton) {
-    const existing = card.querySelector('.game-details')
+    const existing = [...games.querySelectorAll('.game-details')].find((panel) => panel.dataset.gameId === game.id)
     if (existing && state.expandedId === game.id) {
       closeDetails(existing, detailsButton)
       return
     }
     const previous = games.querySelector('.game-details')
     if (previous) {
-      const previousButton = previous.closest('.game-card')?.querySelector('.details-toggle')
+      const previousCard = [...games.querySelectorAll('.game-card')].find((item) => item.dataset.gameId === previous.dataset.gameId)
+      const previousButton = previousCard?.querySelector('.details-toggle')
       closeDetails(previous, previousButton, true)
     }
     state.selected = game
@@ -340,7 +379,9 @@
       const credit = document.createElement('a'); credit.href = game.artworkSourceUrl; credit.target = '_blank'; credit.rel = 'noopener noreferrer'; credit.textContent = 'Artwork source and attribution (Libretro Thumbnails)'
       panel.append(credit)
     }
-    card.append(panel)
+    // Keep the details as its own library-grid item so it can span the full
+    // outer container instead of being constrained to the selected card.
+    games.insertBefore(panel, card.nextSibling)
     panel.style.maxHeight = '0px'
     requestAnimationFrame(() => {
       panel.classList.add('is-open')

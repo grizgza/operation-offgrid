@@ -393,7 +393,7 @@ test('library player assets stay local and layouts adapt to phone viewports', as
   assert.match(library, /function launchPlayerInPlace\(url\)[\s\S]*requestFullscreenFromSelection\(\)[\s\S]*history\.pushState/)
   assert.match(library, /diagnosticsKey = 'nomad-retro-diagnostics'/)
   assert.match(library, /getItem\(diagnosticsKey\) === '1'\) query\.set\('diagnostics', '1'\)/)
-  assert.match(library, /function showDetails\(game, card, detailsButton\)[\s\S]*card\.append\(panel\)/)
+  assert.match(library, /function showDetails\(game, card, detailsButton\)[\s\S]*games\.insertBefore\(panel, card\.nextSibling\)/)
   assert.notInclude(library, 'panel.scrollIntoView')
   assert.notInclude(library, 'cover-glyph')
   assert.notInclude(library, "textContent = ({ snes:")

@@ -50,6 +50,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 #player-toolbar button svg { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; }
 #player-toolbar button[hidden] { display: none; }
 #game .ejs_virtualGamepad_open { display: none !important; pointer-events: none !important; }
+#game.nomad-ios-webkit .ejs_start_button { display: none !important; visibility: hidden !important; }
 #retro-diagnostics-toggle { position: fixed; z-index: 2147483646; top: max(.5rem, env(safe-area-inset-top)); right: max(.5rem, env(safe-area-inset-right)); }
 #retro-diagnostics-toggle[hidden], #retro-diagnostics-panel[hidden] { display: none; }
 #retro-diagnostics-panel { position: fixed; z-index: 2147483646; inset: max(.5rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left)); display: flex; min-width: 0; flex-direction: column; gap: .5rem; padding: .65rem; border: 1px solid var(--focus); border-radius: .75rem; background: var(--surface); color: var(--text); box-shadow: 0 8px 30px rgb(0 0 0 / 35%); }
@@ -135,6 +136,7 @@ body.player-fullscreen #message { display: none; }
   body.player-fullscreen #game.nomad-handheld-controls .ejs_virtualGamepad_left { top: var(--nomad-primary-top) !important; right: auto !important; bottom: auto !important; left: max(.5rem, env(safe-area-inset-left, 0px)) !important; }
   body.player-fullscreen #game.nomad-handheld-controls .ejs_virtualGamepad_right { top: var(--nomad-primary-top) !important; right: calc(max(.5rem, env(safe-area-inset-right, 0px)) + var(--nomad-action-spacing, 8px)) !important; bottom: auto !important; left: auto !important; transform: scale(var(--nomad-action-scale, 1.2)); transform-origin: top right; }
   body.player-fullscreen #game.nomad-handheld-controls .ejs_virtualGamepad_button { min-width: 50px; min-height: 50px; border: 1px solid var(--focus) !important; border-radius: 50%; background: var(--accent) !important; box-shadow: 0 2px 7px rgb(0 0 0 / 28%); color: var(--text) !important; font-weight: 700; touch-action: none; user-select: none; -webkit-user-select: none; }
+  body.player-fullscreen #game.nomad-handheld-controls .ejs_virtualGamepad_right .ejs_virtualGamepad_button { display: flex !important; align-items: center !important; justify-content: center !important; padding: 0 !important; text-align: center !important; line-height: 1 !important; }
   body.player-fullscreen #game.nomad-handheld-controls .ejs_virtualGamepad_left .b_l { top: calc(0px - var(--nomad-primary-top)) !important; width: var(--nomad-shoulder-width, 87.5px) !important; min-width: var(--nomad-shoulder-width, 87.5px) !important; height: var(--nomad-shoulder-height, 50px) !important; min-height: var(--nomad-shoulder-height, 50px) !important; display: flex !important; align-items: center; justify-content: center; padding: 0 !important; font-size: calc(30px * var(--nomad-control-scale, 1)) !important; font-weight: 700 !important; line-height: calc(31px * var(--nomad-control-scale, 1)) !important; border-radius: .75rem !important; }
   body.player-fullscreen #game.nomad-handheld-controls .ejs_virtualGamepad_right .b_r { top: var(--nomad-shoulder-right-top, -83.3333px) !important; width: 72.9167px !important; min-width: 72.9167px !important; height: 41.6667px !important; min-height: 41.6667px !important; display: flex !important; align-items: center; justify-content: center; padding: 0 !important; font-size: 25px !important; font-weight: 700 !important; line-height: 25.8333px !important; transform: none !important; border-radius: .75rem !important; }
   body.player-fullscreen #game.nomad-handheld-controls .ejs_virtualGamepad_right .b_x,
@@ -145,6 +147,48 @@ body.player-fullscreen #message { display: none; }
   body.player-fullscreen #game.nomad-handheld-controls .ejs_virtualGamepad_right .b_y { translate: calc(0px - var(--nomad-action-spacing, 8px)) 0; }
   body.player-fullscreen #game.nomad-handheld-controls .ejs_virtualGamepad_right .b_a { translate: var(--nomad-action-spacing, 8px) 0; }
   body.player-fullscreen #game.nomad-handheld-controls .ejs_virtualGamepad_right .b_b { translate: 0 var(--nomad-action-spacing, 8px); }
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_right {
+    display: grid !important;
+    width: max-content !important;
+    height: max-content !important;
+    grid-template-columns: repeat(3, 50px);
+    grid-template-rows: repeat(2, 50px);
+    gap: var(--nomad-action-spacing, 8px);
+  }
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_right .ejs_virtualGamepad_button {
+    position: relative !important;
+    inset: auto !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 50px !important;
+    min-width: 50px !important;
+    height: 50px !important;
+    min-height: 50px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    translate: none !important;
+    transform: none !important;
+    text-align: center !important;
+    line-height: 1 !important;
+  }
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_right .b_x { grid-area: 1 / 1; }
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_right .b_y { grid-area: 1 / 2; }
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_right .b_z { grid-area: 1 / 3; }
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_right .b_a { grid-area: 2 / 1; }
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_right .b_b { grid-area: 2 / 2; }
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_right .b_c { grid-area: 2 / 3; }
+  body.player-fullscreen #game.nomad-nes-controls .ejs_virtualGamepad_right {
+    display: grid !important;
+    width: max-content !important;
+    height: max-content !important;
+    grid-template-columns: repeat(2, 50px);
+    grid-template-rows: 50px;
+    gap: calc(var(--nomad-action-spacing, 8px) * 2);
+  }
+  body.player-fullscreen #game.nomad-nes-controls .ejs_virtualGamepad_right .ejs_virtualGamepad_button { position: relative !important; inset: auto !important; display: flex !important; align-items: center !important; justify-content: center !important; width: 50px !important; min-width: 50px !important; height: 50px !important; min-height: 50px !important; margin: 0 !important; padding: 0 !important; translate: none !important; text-align: center !important; line-height: 1 !important; }
+  body.player-fullscreen #game.nomad-nes-controls .ejs_virtualGamepad_right .b_b { grid-area: 1 / 1; }
+  body.player-fullscreen #game.nomad-nes-controls .ejs_virtualGamepad_right .b_a { grid-area: 1 / 2; }
   body.player-fullscreen #game.nomad-handheld-controls .b_dpad .ejs_dpad_main { transform: scale(var(--nomad-dpad-scale, 1.2)); transform-origin: top left; border-radius: 50%; background: rgb(66 68 32 / 30%); touch-action: none; }
   [data-theme="dark"] body.player-fullscreen #game.nomad-handheld-controls .b_dpad .ejs_dpad_main { background: rgb(165 171 125 / 26%); }
   body.player-fullscreen #game.nomad-handheld-controls .ejs_dpad_bar { border-radius: .35rem; background: var(--accent); }
@@ -164,10 +208,44 @@ body.player-fullscreen #message { display: none; }
      Pair Select/Start and Fast/Slow in the side gutters instead of the
      bottom-center overlay, preserving EmulatorJS's original input nodes. */
   body.player-fullscreen #game .ejs_virtualGamepad_bottom { position: fixed !important; inset: 0 !important; z-index: 2; display: block !important; width: 100vw !important; height: 100vh !important; height: 100dvh !important; margin: 0 !important; transform: none !important; pointer-events: none; }
-  body.player-fullscreen #game .ejs_virtualGamepad_bottom .ejs_virtualGamepad_button { position: absolute !important; top: 35% !important; inset-block-end: auto !important; width: 44px !important; min-width: 44px !important; max-width: 44px !important; height: 44px !important; min-height: 44px !important; padding: 0 2px !important; border: 1px solid var(--focus) !important; border-radius: .65rem !important; background: var(--accent) !important; box-shadow: 0 2px 7px rgb(0 0 0 / 28%); color: var(--text) !important; font-size: 10px !important; font-weight: 700 !important; line-height: 1 !important; pointer-events: auto; }
-  body.player-fullscreen #game .ejs_virtualGamepad_bottom .b_start { left: clamp(.5rem, 7vw, 4rem) !important; right: auto !important; }
-  body.player-fullscreen #game .ejs_virtualGamepad_bottom .b_select { left: calc(clamp(.5rem, 7vw, 4rem) + 48px) !important; right: auto !important; }
-  body.player-fullscreen #game .ejs_virtualGamepad_bottom .b_speed_fast { right: calc(clamp(.5rem, 7vw, 4rem) + 48px) !important; left: auto !important; }
-  body.player-fullscreen #game .ejs_virtualGamepad_bottom .b_speed_slow { right: clamp(.5rem, 7vw, 4rem) !important; left: auto !important; }
+  body.player-fullscreen #game { --nomad-landscape-control-gutter: clamp(9rem, 17vw, 13rem); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; place-items: center; }
+  body.player-fullscreen #game .ejs_canvas_parent { width: calc(100% - 2 * var(--nomad-landscape-control-gutter)) !important; max-width: calc(100% - 2 * var(--nomad-landscape-control-gutter)) !important; height: 100% !important; min-height: 0 !important; max-height: 100% !important; margin: 0 auto !important; display: flex !important; align-items: center; justify-content: center; overflow: hidden !important; }
+  body.player-fullscreen #game .ejs_canvas_parent canvas { display: block; width: auto !important; height: 100% !important; aspect-ratio: var(--nomad-screen-aspect, 4 / 3) !important; max-width: 100% !important; max-height: 100% !important; object-fit: contain; }
+  body.player-fullscreen #game .ejs_virtualGamepad_parent { position: fixed !important; inset: 0 !important; z-index: 3; width: 100vw !important; height: 100vh !important; height: 100dvh !important; pointer-events: none; }
+  body.player-fullscreen #game .ejs_virtualGamepad_left,
+  body.player-fullscreen #game .ejs_virtualGamepad_right { position: absolute !important; top: 50% !important; bottom: auto !important; width: max-content !important; height: max-content !important; transform: translateY(-50%) !important; pointer-events: auto; }
+  body.player-fullscreen #game .ejs_virtualGamepad_left { left: max(.5rem, env(safe-area-inset-left, 0px)) !important; right: auto !important; width: 144px !important; height: 144px !important; }
+  body.player-fullscreen #game .ejs_virtualGamepad_right { right: max(.5rem, env(safe-area-inset-right, 0px)) !important; left: auto !important; }
+  body.player-fullscreen #game .ejs_virtualGamepad_left .ejs_virtualGamepad_button,
+  body.player-fullscreen #game .ejs_virtualGamepad_right .ejs_virtualGamepad_button { display: flex !important; align-items: center !important; justify-content: center !important; padding: 0 !important; text-align: center !important; line-height: 1 !important; white-space: nowrap !important; pointer-events: auto; }
+  body.player-fullscreen #game.nomad-snes-controls .ejs_virtualGamepad_right { display: grid !important; grid-template: repeat(3, 44px) / repeat(3, 44px); gap: var(--nomad-landscape-button-gap, 4px); }
+  body.player-fullscreen #game.nomad-snes-controls .ejs_virtualGamepad_right .ejs_virtualGamepad_button { position: relative !important; inset: auto !important; width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; margin: 0 !important; translate: none !important; transform: none !important; }
+  body.player-fullscreen #game.nomad-snes-controls .ejs_virtualGamepad_right .b_x { grid-area: 1 / 2; }
+  body.player-fullscreen #game.nomad-snes-controls .ejs_virtualGamepad_right .b_y { grid-area: 2 / 1; }
+  body.player-fullscreen #game.nomad-snes-controls .ejs_virtualGamepad_right .b_a { grid-area: 2 / 3; }
+  body.player-fullscreen #game.nomad-snes-controls .ejs_virtualGamepad_right .b_b { grid-area: 3 / 2; }
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_right { display: grid !important; grid-template: repeat(2, 44px) / repeat(3, 44px); gap: var(--nomad-landscape-button-gap, 4px); }
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_right .ejs_virtualGamepad_button { position: relative !important; inset: auto !important; width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; margin: 0 !important; translate: none !important; transform: none !important; }
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_right .b_x { grid-area: 1 / 1; }
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_right .b_y { grid-area: 1 / 2; }
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_right .b_z { grid-area: 1 / 3; }
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_right .b_a { grid-area: 2 / 1; }
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_right .b_b { grid-area: 2 / 2; }
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_right .b_c { grid-area: 2 / 3; }
+  body.player-fullscreen #game.nomad-nes-controls .ejs_virtualGamepad_right { display: grid !important; grid-template: 44px / repeat(2, 44px); gap: var(--nomad-landscape-button-gap, 8px); }
+  body.player-fullscreen #game.nomad-nes-controls .ejs_virtualGamepad_right .ejs_virtualGamepad_button { position: relative !important; inset: auto !important; width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; margin: 0 !important; translate: none !important; transform: none !important; }
+  body.player-fullscreen #game .ejs_virtualGamepad_left .b_l { position: absolute !important; top: -3.25rem !important; right: auto !important; left: 0 !important; display: flex !important; width: 3.75rem !important; min-width: 3.75rem !important; height: 2.5rem !important; min-height: 2.5rem !important; align-items: center !important; justify-content: center !important; padding: 0 !important; border-radius: .65rem !important; line-height: 1 !important; }
+  body.player-fullscreen #game.nomad-nes-controls .ejs_virtualGamepad_right .b_b { grid-area: 1 / 1; }
+  body.player-fullscreen #game.nomad-nes-controls .ejs_virtualGamepad_right .b_a { grid-area: 1 / 2; }
+  body.player-fullscreen #game .ejs_virtualGamepad_right .b_r { position: absolute !important; top: -3.25rem !important; right: 0 !important; left: auto !important; width: 3.75rem !important; min-width: 3.75rem !important; height: 2.5rem !important; min-height: 2.5rem !important; border-radius: .65rem !important; }
+  body.player-fullscreen #game.nomad-snes-controls .ejs_virtualGamepad_left .b_l,
+  body.player-fullscreen #game.nomad-snes-controls .ejs_virtualGamepad_right .b_r { width: 3.75rem !important; min-width: 3.75rem !important; height: 2.5rem !important; min-height: 2.5rem !important; padding: 0 !important; border-radius: .65rem !important; font-size: calc(30px * var(--nomad-control-scale, 1)) !important; font-weight: 700 !important; line-height: 1 !important; }
+  body.player-fullscreen #game.nomad-snes-controls .ejs_virtualGamepad_right .b_r { position: absolute !important; top: -3.25rem !important; right: 0 !important; bottom: auto !important; left: auto !important; }
+  body.player-fullscreen #game .ejs_virtualGamepad_bottom .ejs_virtualGamepad_button { position: absolute !important; top: auto !important; bottom: max(1rem, env(safe-area-inset-bottom, 0px)) !important; inset-block-end: max(1rem, env(safe-area-inset-bottom, 0px)) !important; display: flex !important; align-items: center !important; justify-content: center !important; width: 44px !important; min-width: 44px !important; max-width: 44px !important; height: 44px !important; min-height: 44px !important; padding: 0 !important; border: 1px solid var(--focus) !important; border-radius: .65rem !important; background: var(--accent) !important; box-shadow: 0 2px 7px rgb(0 0 0 / 28%); color: var(--text) !important; font-size: 10px !important; font-weight: 700 !important; line-height: 1 !important; text-align: center !important; white-space: nowrap !important; pointer-events: auto; }
+  body.player-fullscreen #game .ejs_virtualGamepad_bottom .b_start { left: clamp(.5rem, 5vw, 3rem) !important; right: auto !important; }
+  body.player-fullscreen #game .ejs_virtualGamepad_bottom .b_select,
+  body.player-fullscreen #game.nomad-genesis-controls .ejs_virtualGamepad_bottom .b_mode { left: calc(clamp(.5rem, 5vw, 3rem) + 48px) !important; right: auto !important; }
+  body.player-fullscreen #game .ejs_virtualGamepad_bottom .b_speed_fast { right: calc(clamp(.5rem, 5vw, 3rem) + 48px) !important; left: auto !important; }
+  body.player-fullscreen #game .ejs_virtualGamepad_bottom .b_speed_slow { right: clamp(.5rem, 5vw, 3rem) !important; left: auto !important; }
 }
 @media (max-width: 620px) { main { padding-right: max(.75rem, env(safe-area-inset-right)); padding-left: max(.75rem, env(safe-area-inset-left)); } #game .ejs_menu_bar .ejs_menu_button { flex-basis: 7.5rem; } }
