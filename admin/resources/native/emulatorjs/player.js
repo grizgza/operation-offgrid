@@ -2,14 +2,22 @@
   try {
     document.documentElement.dataset.theme = localStorage.getItem('nomad:theme') === 'dark' ? 'dark' : 'light'
   } catch {}
-  const romSelect = document.querySelector('#rom')
-  const coreSelect = document.querySelector('#core')
-  const startButton = document.querySelector('#start')
-  const launcher = document.querySelector('#launcher')
   const message = document.querySelector('#message')
   const emulatorShell = document.querySelector('#emulator-shell')
   const fullscreenButton = document.querySelector('#fullscreen')
   const game = document.querySelector('#game')
+  const launchOverlay = document.querySelector('#launch-overlay')
+  const launchTitle = document.querySelector('#launch-title')
+  const launchConsole = document.querySelector('#launch-console')
+  const launchStage = document.querySelector('#launch-stage')
+  const launchError = document.querySelector('#launch-error')
+  const launchErrorMessage = document.querySelector('#launch-error-message')
+  const retryLaunchButton = document.querySelector('#retry-launch')
+  const cancelLaunchButton = document.querySelector('#cancel-launch')
+  const errorBackLibraryButton = document.querySelector('#error-back-library')
+  const loadingSoundButton = document.querySelector('#loading-enable-sound')
+  const soundActivationButton = document.querySelector('#sound-activation')
+  const playerQuery = new URLSearchParams(location.search)
   const systems = {
     nes: 'Nintendo Entertainment System',
     snes: 'Super Nintendo (Snes9x)',
@@ -17,7 +25,13 @@
     gb: 'Game Boy / Game Boy Color',
     gba: 'Game Boy Advance',
   }
-  let roms = []
+  let launchStarted = false
+  let gameStarted = false
+  let readyForInput = false
+  let launchTimeout
+  let playerRequest
+  let loaderScript
+  const audioContexts = new Set()
   let simulatedFullscreen = false
   let previousScroll = { x: 0, y: 0 }
   let wasNativeFullscreen = false
@@ -191,110 +205,161 @@
     message.dataset.error = failed ? 'true' : 'false'
   }
 
-  function fillCores(selected) {
-    coreSelect.replaceChildren(...Object.entries(systems).map(([value, label]) => {
-      const option = document.createElement('option')
-      option.value = value
-      option.textContent = label
-      option.selected = value === selected
-      return option
-    }))
+  function setLaunchStage(value) {
+    launchStage.textContent = value
+    status(value)
   }
 
-  function selectedRom() {
-    return roms.find((rom) => `${rom.locationId}:${rom.path}` === romSelect.value)
+  function showLaunchError(value) {
+    clearTimeout(launchTimeout)
+    launchOverlay.dataset.state = 'error'
+    launchOverlay.classList.remove('is-leaving')
+    launchOverlay.hidden = false
+    launchErrorMessage.textContent = value
+    launchError.hidden = false
+    launchStage.hidden = true
+    loadingSoundButton.hidden = true
+    cancelLaunchButton.hidden = true
+    status(value, true)
   }
 
-  function updateSelection() {
-    const rom = selectedRom()
-    startButton.disabled = !rom || !window.EJS_INSTALLATION
-    if (rom) {
-      fillCores(rom.core)
-      status(`${rom.name} · ${(rom.size / (1024 * 1024)).toFixed(1)} MiB`)
-    }
+  function hideLaunchOverlay() {
+    clearTimeout(launchTimeout)
+    launchOverlay.classList.add('is-leaving')
+    window.setTimeout(() => {
+      launchOverlay.hidden = true
+      launchOverlay.classList.remove('is-leaving')
+    }, 260)
   }
 
-  async function loadLibrary() {
-    try {
-      const initial = new URLSearchParams(location.search)
-      const query = new URLSearchParams()
-      for (const key of ['rom', 'locationId', 'core']) if (initial.has(key)) query.set(key === 'rom' ? 'path' : key, initial.get(key))
-      const response = await fetch(`/api/emulatorjs/roms${query.size ? `?${query}` : ''}`, { credentials: 'same-origin', cache: 'no-store' })
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      const data = await response.json()
-      roms = data.roms || []
-      window.EJS_INSTALLATION = data.installation || null
-      const options = roms.map((rom) => {
-        const option = document.createElement('option')
-        option.value = `${rom.locationId}:${rom.path}`
-        option.textContent = `${rom.path} — ${rom.locationLabel} (${rom.extension}, ${(rom.size / (1024 * 1024)).toFixed(1)} MiB)`
-        return option
-      })
-      romSelect.replaceChildren(...options)
-      if (!roms.length) {
-        const empty = document.createElement('option')
-        empty.textContent = 'No supported ROM files found in shared ROMs folder'
-        empty.value = ''
-        romSelect.append(empty)
-        status('Add a ROM in the File Sharing app under the shared ROMs folder.', true)
-        startButton.disabled = true
-        return
-      }
-      const selected = roms.find((rom) => rom.path === initial.get('rom') && rom.locationId === (initial.get('locationId') || 'internal-shared'))
-      if (selected) romSelect.value = `${selected.locationId}:${selected.path}`
-      updateSelection()
-      const selectedCore = initial.get('core')
-      if (selectedCore && Object.hasOwn(systems, selectedCore)) coreSelect.value = selectedCore
-    } catch (error) {
-      status(`Could not load the shared ROM library: ${error.message}`, true)
-    }
-  }
-
-  function startGame() {
-    const rom = selectedRom()
-    if (!rom) return
-    const core = coreSelect.value
-    const path = encodeURIComponent(rom.path)
-    const install = window.EJS_INSTALLATION
-    if (!install) {
-      status('The local EmulatorJS runtime is not installed. Open Settings → Apps to install it.', true)
+  function returnToLibrary() {
+    if (playerQuery.get('from') === 'library' && history.length > 1) {
+      history.back()
       return
     }
-
-    startButton.disabled = true
-    romSelect.disabled = true
-    coreSelect.disabled = true
-    launcher.hidden = true
-    document.body.classList.add('emulator-active')
-    status(`Loading ${rom.name} with ${systems[core]} from local storage. When ready, tap the in-player Start Game control to activate audio.`)
-    game.replaceChildren()
-
-    window.EJS_player = '#game'
-    window.EJS_core = core
-    const [aspectWidth, aspectHeight] = screenAspectRatios[core] || [4, 3]
-    game.style.setProperty('--nomad-screen-aspect', `${aspectWidth} / ${aspectHeight}`)
-    window.EJS_gameUrl = `/api/emulatorjs/rom?path=${path}&locationId=${encodeURIComponent(rom.locationId)}`
-    window.EJS_gameName = rom.name
-    window.EJS_pathtodata = `/emulatorjs/${install}/data/`
-    window.EJS_startOnLoaded = false
-    window.EJS_startButtonName = 'Start Game'
-    window.EJS_disableAutoLang = true
-    window.EJS_disableDatabases = true
-    window.EJS_threads = false
-    window.EJS_volume = 0.5
-    window.EJS_gameID = Array.from(rom.path).reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619), 2166136261) >>> 0
-    window.EJS_ready = () => status(`${rom.name} is ready. Tap the in-player Start Game control to begin with audio.`)
-    window.EJS_onGameStart = () => status(`Playing ${rom.name} offline.`)
-
-    const script = document.createElement('script')
-    script.src = `${window.EJS_pathtodata}loader.js`
-    script.onerror = () => status('The local EmulatorJS loader could not be opened. Reinstall the verified runtime from Settings → Apps.', true)
-    document.head.append(script)
+    location.assign('/retro-gaming')
   }
 
-  romSelect.addEventListener('change', updateSelection)
-  startButton.addEventListener('click', startGame)
+  function updateSoundControls() {
+    const suspended = Array.from(audioContexts).some((context) => context.state === 'suspended')
+    const inputMayBeNeeded = readyForInput && !gameStarted && navigator.userActivation && !navigator.userActivation.hasBeenActive
+    const show = suspended || inputMayBeNeeded
+    soundActivationButton.hidden = !gameStarted || !suspended
+    loadingSoundButton.hidden = !readyForInput || !show
+  }
+
+  function observeAudioContext(name) {
+    const NativeContext = window[name]
+    if (typeof NativeContext !== 'function' || NativeContext.__nomadObserved) return
+    const ObservedContext = new Proxy(NativeContext, {
+      construct(target, args, newTarget) {
+        const context = Reflect.construct(target, args, newTarget)
+        audioContexts.add(context)
+        context.addEventListener('statechange', updateSoundControls)
+        updateSoundControls()
+        return context
+      },
+    })
+    try {
+      Object.defineProperty(ObservedContext, '__nomadObserved', { value: true })
+      window[name] = ObservedContext
+    } catch {}
+  }
+
+  async function activateSound() {
+    let failed = false
+    for (const context of audioContexts) {
+      if (context.state === 'closed' || context.state === 'running') continue
+      try { await context.resume() } catch { failed = true }
+    }
+    updateSoundControls()
+    if (failed || Array.from(audioContexts).some((context) => context.state === 'suspended')) {
+      status('The browser is still holding game audio. Check the device media volume and tap Enable Sound again.', true)
+    }
+  }
+
+  async function loadSelectedGame() {
+    if (launchStarted) return
+    launchStarted = true
+    const romPath = playerQuery.get('rom')
+    const locationId = playerQuery.get('locationId')
+    const core = playerQuery.get('core')
+    if (!romPath || !locationId || !core || !Object.hasOwn(systems, core)) {
+      showLaunchError('Choose a game from the Retro Gaming library to start playing.')
+      return
+    }
+    const filename = romPath.split('/').pop() || romPath
+    launchTitle.textContent = filename.replace(/\.[^.]+$/, '')
+    launchConsole.textContent = systems[core]
+    launchOverlay.dataset.state = 'loading'
+    document.body.classList.add('emulator-active')
+    setLaunchStage('Loading game…')
+    launchTimeout = window.setTimeout(() => {
+      if (!gameStarted) showLaunchError('The game is taking too long to start. Check your storage connection, ROM file, and required BIOS, then try again.')
+    }, 180000)
+    playerRequest = new AbortController()
+    try {
+      const query = new URLSearchParams({ path: romPath, locationId, core })
+      const response = await fetch(`/api/emulatorjs/roms?${query}`, { credentials: 'same-origin', cache: 'no-store', signal: playerRequest.signal })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || `The selected game could not be read (HTTP ${response.status}).`)
+      const rom = data.roms?.[0]
+      if (!rom) throw new Error('That game is no longer available in its configured storage location.')
+      if (!data.installation) throw new Error('The local EmulatorJS runtime is not installed. Open Settings → Apps to install it.')
+
+      const path = encodeURIComponent(rom.path)
+      window.EJS_INSTALLATION = data.installation
+      window.EJS_player = '#game'
+      window.EJS_core = core
+      const [aspectWidth, aspectHeight] = screenAspectRatios[core] || [4, 3]
+      game.style.setProperty('--nomad-screen-aspect', `${aspectWidth} / ${aspectHeight}`)
+      window.EJS_gameUrl = `/api/emulatorjs/rom?path=${path}&locationId=${encodeURIComponent(rom.locationId)}`
+      window.EJS_gameName = rom.name
+      window.EJS_pathtodata = `/emulatorjs/${data.installation}/data/`
+      // EmulatorJS documents this option for automatically starting after the
+      // core and ROM are ready; its game-start callback dismisses our overlay.
+      window.EJS_startOnLoaded = true
+      window.EJS_disableAutoLang = true
+      window.EJS_disableDatabases = true
+      window.EJS_threads = false
+      window.EJS_volume = 0.5
+      window.EJS_gameID = Array.from(rom.path).reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619), 2166136261) >>> 0
+      window.EJS_ready = () => {
+        readyForInput = true
+        setLaunchStage('Starting game…')
+        updateSoundControls()
+      }
+      window.EJS_onGameStart = () => {
+        gameStarted = true
+        readyForInput = true
+        hideLaunchOverlay()
+        status(`Playing ${rom.name} offline.`)
+        updateSoundControls()
+      }
+
+      game.replaceChildren()
+      setLaunchStage('Initializing emulator…')
+      loaderScript = document.createElement('script')
+      loaderScript.src = `${window.EJS_pathtodata}loader.js`
+      loaderScript.onerror = () => showLaunchError('The local EmulatorJS loader could not be opened. Reinstall the verified runtime from Settings → Apps.')
+      document.head.append(loaderScript)
+    } catch (error) {
+      if (error.name !== 'AbortError') showLaunchError(error instanceof Error ? error.message : 'The game could not be loaded.')
+    }
+  }
+
   fullscreenButton.addEventListener('click', toggleFullscreen)
+  soundActivationButton.addEventListener('click', activateSound)
+  loadingSoundButton.addEventListener('click', activateSound)
+  cancelLaunchButton.addEventListener('click', returnToLibrary)
+  errorBackLibraryButton.addEventListener('click', returnToLibrary)
+  retryLaunchButton.addEventListener('click', () => location.reload())
+  document.querySelector('#back-library').addEventListener('click', (event) => {
+    if (playerQuery.get('from') === 'library' && history.length > 1) {
+      event.preventDefault()
+      returnToLibrary()
+    }
+  })
   document.addEventListener('fullscreenchange', syncFullscreenState)
   document.addEventListener('webkitfullscreenchange', syncFullscreenState)
   window.addEventListener('resize', scheduleHandheldControlLayout, { passive: true })
@@ -307,12 +372,30 @@
   window.addEventListener('error', (event) => {
     if (event.filename && event.filename.startsWith(location.origin) && !/^ResizeObserver loop/.test(event.message)) {
       const detail = event.message ? ` (${event.message})` : ''
-      status(`A local emulator asset failed to load${detail}. Reinstall the verified runtime or check that the selected core is supported.`, true)
+      const text = `A local emulator asset failed to load${detail}. Reinstall the verified runtime or check that the selected core is supported.`
+      if (!gameStarted) showLaunchError(text)
+      else status(text, true)
     }
   })
   window.addEventListener('unhandledrejection', (event) => {
     const detail = event.reason instanceof Error ? ` (${event.reason.message})` : ''
-    status(`The game failed to initialize${detail}. Confirm the ROM is valid and any required BIOS is available in your shared library.`, true)
+    const text = `The game failed to initialize${detail}. Confirm the ROM is valid and any required BIOS is available in your shared library.`
+    if (!gameStarted) showLaunchError(text)
+    else status(text, true)
   })
-  loadLibrary()
+  window.addEventListener('pagehide', () => {
+    clearTimeout(launchTimeout)
+    playerRequest?.abort()
+    if (playerQuery.get('from') === 'library') {
+      try { sessionStorage.setItem('nomad-retro-library-return', '1') } catch {}
+    }
+    for (const context of audioContexts) {
+      try { if (context.state !== 'closed') context.close() } catch {}
+    }
+    loaderScript?.remove()
+    game.replaceChildren()
+  })
+  observeAudioContext('AudioContext')
+  observeAudioContext('webkitAudioContext')
+  loadSelectedGame()
 })()
