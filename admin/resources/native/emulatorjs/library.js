@@ -9,6 +9,11 @@
   const diagnostics = $('#library-diagnostics')
   const returnStateKey = 'nomad-retro-library-state'
   const returnFlagKey = 'nomad-retro-library-return'
+  const diagnosticsKey = 'nomad-retro-diagnostics'
+  if (new URLSearchParams(location.search).get('diagnostics') === '1') {
+    try { sessionStorage.setItem(diagnosticsKey, '1') } catch {}
+    history.replaceState(history.state, '', `${location.pathname}${location.hash}`)
+  }
   let returnState = null
   try {
     if (sessionStorage.getItem(returnFlagKey) === '1') {
@@ -80,6 +85,7 @@
 
   function launchUrl(game) {
     const query = new URLSearchParams({ rom: game.path, core: game.core, locationId: game.locationId, from: 'library', fullscreen: '1', spa: '1' })
+    try { if (sessionStorage.getItem(diagnosticsKey) === '1') query.set('diagnostics', '1') } catch {}
     return `/retro-gaming/launch?${query}`
   }
 

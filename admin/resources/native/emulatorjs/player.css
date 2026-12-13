@@ -49,6 +49,15 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 #player-toolbar button:hover:not(:disabled) { border-color: var(--accent-hover); background: var(--accent-hover); }
 #player-toolbar button svg { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; }
 #player-toolbar button[hidden] { display: none; }
+#game .ejs_virtualGamepad_open { display: none !important; pointer-events: none !important; }
+#retro-diagnostics-toggle { position: fixed; z-index: 2147483646; top: max(.5rem, env(safe-area-inset-top)); right: max(.5rem, env(safe-area-inset-right)); }
+#retro-diagnostics-toggle[hidden], #retro-diagnostics-panel[hidden] { display: none; }
+#retro-diagnostics-panel { position: fixed; z-index: 2147483646; inset: max(.5rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left)); display: flex; min-width: 0; flex-direction: column; gap: .5rem; padding: .65rem; border: 1px solid var(--focus); border-radius: .75rem; background: var(--surface); color: var(--text); box-shadow: 0 8px 30px rgb(0 0 0 / 35%); }
+#retro-diagnostics-panel header { display: flex; min-width: 0; align-items: center; gap: .45rem; }
+#retro-diagnostics-panel header strong { margin-right: auto; }
+#retro-diagnostics-log { width: 100%; min-width: 0; min-height: 0; flex: 1 1 auto; resize: none; border: 1px solid var(--border); border-radius: .45rem; background: var(--page); color: var(--text); font: 11px/1.4 ui-monospace, monospace; }
+#retro-diagnostics-panel button, #retro-diagnostics-toggle { min-height: 2.3rem; padding: .35rem .6rem; border-color: var(--focus); background: var(--accent); color: #fff; }
+#emulator-menu-toggle[hidden] { display: none; }
 #game { position: relative; width: 100%; min-width: 0; max-width: 100%; min-height: 50vh; overflow: visible; border-radius: .6rem; background: #050505; }
 #game .ejs_game { min-width: 0; max-width: 100%; }
 #game canvas { max-width: 100%; max-height: 82vh; object-fit: contain; }
@@ -100,6 +109,7 @@ body.emulator-active #message { position: fixed; z-index: 1000; top: max(.5rem, 
 html.player-fullscreen, body.player-fullscreen { width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
 body.player-fullscreen-simulated { position: fixed; top: var(--nomad-scroll-lock-top, 0); right: 0; left: 0; width: 100%; overflow: hidden; }
 html:fullscreen body.player-fullscreen #player-toolbar, html:-webkit-full-screen body.player-fullscreen #player-toolbar, #emulator-shell:fullscreen #player-toolbar, #emulator-shell:-webkit-full-screen #player-toolbar, body.player-fullscreen-simulated #player-toolbar { flex: 0 0 auto; margin: 0; }
+body.player-fullscreen #emulator-menu-toggle { position: fixed; z-index: 10002; top: max(.5rem, env(safe-area-inset-top)); left: max(.5rem, env(safe-area-inset-left)); }
 html:fullscreen body.player-fullscreen #back-library, html:-webkit-full-screen body.player-fullscreen #back-library, #emulator-shell:fullscreen #back-library, #emulator-shell:-webkit-full-screen #back-library, body.player-fullscreen-simulated #back-library { display: none; }
 html:fullscreen body.player-fullscreen #game, html:-webkit-full-screen body.player-fullscreen #game, #emulator-shell:fullscreen #game, #emulator-shell:-webkit-full-screen #game, body.player-fullscreen-simulated #game { width: 100%; max-width: 100%; height: auto; min-height: 0; max-height: none; flex: 1 1 auto; overflow: visible; border-radius: 0; background: var(--page); }
 html:fullscreen body.player-fullscreen #game canvas, html:-webkit-full-screen body.player-fullscreen #game canvas, #emulator-shell:fullscreen #game canvas, #emulator-shell:-webkit-full-screen #game canvas, body.player-fullscreen-simulated #game canvas { max-width: 100%; max-height: 100%; object-fit: contain; }

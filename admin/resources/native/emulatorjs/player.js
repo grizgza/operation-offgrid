@@ -17,9 +17,21 @@
   const errorBackLibraryButton = document.querySelector('#error-back-library')
   const gameActivation = document.querySelector('#game-activation')
   const gameActivationButton = document.querySelector('#game-activation-button')
+  const emulatorMenuToggle = document.querySelector('#emulator-menu-toggle')
+  const diagnosticsToggle = document.querySelector('#retro-diagnostics-toggle')
+  const diagnosticsPanel = document.querySelector('#retro-diagnostics-panel')
+  const diagnosticsLog = document.querySelector('#retro-diagnostics-log')
+  const diagnosticsEnabled = new URLSearchParams(location.search).get('diagnostics') === '1'
   const loadingFullscreenExitButton = document.querySelector('#loading-fullscreen-exit')
   const soundActivationButton = document.querySelector('#sound-activation')
   const playerQuery = new URLSearchParams(location.search)
+  const browserPlatform = navigator.platform || ''
+  const browserUserAgent = navigator.userAgent || ''
+  const isIOSWebKit = /iPhone|iPad|iPod/i.test(browserUserAgent)
+    || (browserPlatform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  const diagnosticEntries = []
+  const diagnosticEventSamples = new Map()
+  let diagnosticSequence = 0
   const systems = {
     nes: 'Nintendo Entertainment System',
     snes: 'Super Nintendo (Snes9x)',
@@ -40,6 +52,52 @@
   let handheldLayoutFrame = 0
   let fullscreenThemeSnapshot = undefined
   let nightOpsApplied = false
+  let activeTouches = 0
+  let lastTouchTimestamp = 0
+  let pendingStartAudioContext = null
+  let pendingStartAudioContextConsumed = false
+  let startGestureReceived = false
+  let lastActivationDiagnosticState = null
+
+  function diagnostic(name, detail = {}) {
+    if (!diagnosticsEnabled) return
+    const entry = { n: ++diagnosticSequence, t: Math.round(performance.now()), event: name, ...detail }
+    diagnosticEntries.push(entry)
+    if (diagnosticEntries.length > 500) {
+      diagnosticEntries.shift()
+      if (diagnosticsLog) diagnosticsLog.value = diagnosticEntries.map((item) => JSON.stringify(item)).join('\n')
+      return
+    }
+    if (diagnosticsLog) diagnosticsLog.value += `${JSON.stringify(entry)}\n`
+  }
+
+  function diagnosticEventSampleAllowed(event, sampleName = event.type) {
+    if (!diagnosticsEnabled || !['touchmove', 'pointermove', 'mousemove'].includes(event.type)) return true
+    const now = performance.now()
+    const last = diagnosticEventSamples.get(sampleName) ?? -Infinity
+    if (now - last < 75) return false
+    diagnosticEventSamples.set(sampleName, now)
+    return true
+  }
+
+  function targetLabel(target) {
+    if (!(target instanceof Element)) return 'non-element'
+    return `${target.tagName.toLowerCase()}${target.id ? `#${target.id}` : ''}${[...target.classList].slice(0, 4).map((name) => `.${name}`).join('')}`
+  }
+
+  if (diagnosticsEnabled) {
+    diagnosticsToggle.hidden = false
+    diagnostic('player-created', {
+      browser: /CriOS/i.test(browserUserAgent) ? 'Chrome iOS/WebKit' : /Version\//i.test(browserUserAgent) && /Safari\//i.test(browserUserAgent) ? 'Safari/WebKit' : /Android/i.test(browserUserAgent) ? 'Android' : 'other',
+      platform: browserPlatform,
+      touchPoints: navigator.maxTouchPoints || 0,
+      isIOSWebKit,
+      standalone: Boolean(navigator.standalone || matchMedia('(display-mode: standalone)').matches),
+      userActivationSupported: Boolean(navigator.userActivation),
+      userActivationActive: navigator.userActivation?.isActive ?? null,
+      core: playerQuery.get('core') || 'unknown',
+    })
+  }
 
   const screenAspectRatios = {
     nes: [4, 3],
@@ -61,6 +119,7 @@
     wasNativeFullscreen = nativeActive
     if (nativeActive) simulatedFullscreen = false
     const active = nativeActive || simulatedFullscreen
+    diagnostic('fullscreen-change', { nativeActive, simulatedFullscreen, active, height: Math.round(window.innerHeight) })
     if (active && !nightOpsApplied) {
       fullscreenThemeSnapshot = document.documentElement.getAttribute('data-theme')
       document.documentElement.setAttribute('data-theme', 'dark')
@@ -91,12 +150,14 @@
     previousScroll = { x: window.scrollX, y: window.scrollY }
     document.body.style.setProperty('--nomad-scroll-lock-top', `${-previousScroll.y}px`)
     simulatedFullscreen = true
+    diagnostic('fullscreen-simulated-enter')
     syncFullscreenState()
     window.scrollTo(0, 0)
   }
 
   function exitSimulatedFullscreen() {
     simulatedFullscreen = false
+    diagnostic('fullscreen-simulated-exit')
     syncFullscreenState()
     document.body.style.removeProperty('--nomad-scroll-lock-top')
     requestAnimationFrame(() => window.scrollTo(previousScroll.x, previousScroll.y))
@@ -216,6 +277,7 @@
 
   function setLaunchStage(value) {
     launchStage.textContent = value
+    diagnostic('launch-stage', { stage: value })
     status(value)
   }
 
@@ -229,14 +291,17 @@
     launchStage.hidden = true
     cancelLaunchButton.hidden = true
     status(value, true)
+    diagnostic('launch-error', { message: value.slice(0, 180) })
   }
 
   function hideLaunchOverlay() {
     clearTimeout(launchTimeout)
+    diagnostic('loading-overlay-dismiss-requested')
     launchOverlay.classList.add('is-leaving')
     window.setTimeout(() => {
       launchOverlay.hidden = true
       launchOverlay.classList.remove('is-leaving')
+      diagnostic('loading-overlay-hidden')
     }, 260)
   }
 
@@ -315,6 +380,57 @@
     if (event.pointerType === 'mouse' && event.clientY >= menuTriggerTop) event.stopImmediatePropagation()
   }
 
+  function blockTouchCompatibilityMousemove(event) {
+    // EmulatorJS 4.2.3 binds an implicit menu-reveal handler to the entire
+    // #game parent for `mousemove`. On iOS WebKit, blank controller taps emit
+    // compatibility MouseEvents, and on desktop any hover can reveal the
+    // menu. Child canvas/controller handlers have already received movement
+    // by the time this bubbles to #game. Stop at this one parent to retain core
+    // input while leaving menu opening to the explicit toolbar control.
+    if (diagnosticEventSampleAllowed(event, 'upstream-auto-menu-mousemove')) {
+      diagnostic('upstream-auto-menu-mousemove-blocked', {
+        target: targetLabel(event.target), activeTouches,
+        ageSinceTouchMs: lastTouchTimestamp ? Math.round(performance.now() - lastTouchTimestamp) : null,
+        clientX: Math.round(event.clientX), clientY: Math.round(event.clientY),
+      })
+    }
+    event.stopImmediatePropagation()
+  }
+
+  function updateNativeMenuControl() {
+    const upstreamMenuButton = game.querySelector('.ejs_virtualGamepad_open')
+    if (!upstreamMenuButton || !gameStarted) return
+    emulatorMenuToggle.hidden = false
+    const menuOpen = Boolean(game.querySelector('.ejs_menu_bar:not(.ejs_menu_bar_hidden)'))
+    emulatorMenuToggle.setAttribute('aria-pressed', String(menuOpen))
+    emulatorMenuToggle.setAttribute('aria-label', menuOpen ? 'Close emulator menu' : 'Open emulator menu')
+    emulatorMenuToggle.textContent = menuOpen ? '☰ Close Menu' : '☰ Menu'
+  }
+
+  function toggleEmulatorMenu() {
+    const upstreamMenuButton = game.querySelector('.ejs_virtualGamepad_open')
+    if (!upstreamMenuButton || !gameStarted) return
+    diagnostic('menu-explicit-toggle', { wasOpen: Boolean(game.querySelector('.ejs_menu_bar:not(.ejs_menu_bar_hidden)')) })
+    upstreamMenuButton.click()
+    requestAnimationFrame(updateNativeMenuControl)
+  }
+
+  function logInputEvent(event) {
+    if (!diagnosticsEnabled) return
+    if (!diagnosticEventSampleAllowed(event)) return
+    diagnostic(`input-${event.type}`, {
+      target: targetLabel(event.target), trusted: event.isTrusted,
+      pointerType: 'pointerType' in event ? event.pointerType : undefined,
+      buttons: 'buttons' in event ? event.buttons : undefined,
+      touches: 'touches' in event ? event.touches.length : undefined,
+      changedTouches: 'changedTouches' in event ? event.changedTouches.length : undefined,
+      x: 'clientX' in event ? Math.round(event.clientX) : undefined,
+      y: 'clientY' in event ? Math.round(event.clientY) : undefined,
+      defaultPrevented: event.defaultPrevented,
+      userActivationActive: navigator.userActivation?.isActive ?? null,
+    })
+  }
+
   const guardedControllerGroups = new WeakSet()
   function guardEmptyControllerZones() {
     for (const group of game.querySelectorAll('.ejs_virtualGamepad_left, .ejs_virtualGamepad_right, .ejs_virtualGamepad_bottom')) {
@@ -334,14 +450,24 @@
 
   function updateSoundControls() {
     const suspended = Array.from(audioContexts).some((context) => context.state === 'suspended')
-    const activationRequired = readyForInput
-      && (suspended || (!gameStarted && navigator.userActivation && !navigator.userActivation.isActive))
+    const activationRequired = readyForInput && (
+      (isIOSWebKit && !gameStarted && !startGestureReceived)
+      || suspended
+      || (!gameStarted && navigator.userActivation && !navigator.userActivation.isActive)
+    )
     gameActivation.hidden = !activationRequired
     soundActivationButton.hidden = !gameStarted || !suspended || activationRequired
     if (activationRequired) {
       gameActivationButton.textContent = gameStarted ? 'Tap to Resume & Enable Sound' : 'Tap to Play'
       positionGameActivation()
+      const state = `${gameStarted}:${suspended}:${audioContexts.size}`
+      if (state !== lastActivationDiagnosticState) {
+        lastActivationDiagnosticState = state
+        diagnostic('activation-overlay-visible', { gameStarted, suspended, audioContexts: audioContexts.size, isIOSWebKit })
+      }
       hideLaunchOverlay()
+    } else {
+      lastActivationDiagnosticState = null
     }
   }
 
@@ -360,9 +486,19 @@
     if (typeof NativeContext !== 'function' || NativeContext.__nomadObserved) return
     const ObservedContext = new Proxy(NativeContext, {
       construct(target, args, newTarget) {
+        if (pendingStartAudioContext && !pendingStartAudioContextConsumed) {
+          const primedContext = pendingStartAudioContext
+          pendingStartAudioContextConsumed = true
+          audioContexts.add(primedContext)
+          primedContext.addEventListener('statechange', () => { diagnostic('audio-context-state', { state: primedContext.state }); updateSoundControls() })
+          pendingStartAudioContext = null
+          diagnostic('emulator-audio-context-created-after-start-gesture', { state: primedContext.state })
+          return primedContext
+        }
         const context = Reflect.construct(target, args, newTarget)
         audioContexts.add(context)
-        context.addEventListener('statechange', updateSoundControls)
+        context.addEventListener('statechange', () => { diagnostic('audio-context-state', { state: context.state }); updateSoundControls() })
+        diagnostic('audio-context-created', { state: context.state })
         updateSoundControls()
         return context
       },
@@ -371,6 +507,57 @@
       Object.defineProperty(ObservedContext, '__nomadObserved', { value: true })
       window[name] = ObservedContext
     } catch {}
+  }
+
+  function observeEmulatorInstance() {
+    if (!diagnosticsEnabled) return
+    const existing = Object.getOwnPropertyDescriptor(window, 'EJS_emulator')
+    if (existing && existing.configurable === false) {
+      diagnostic('emulator-instance-hook-unavailable')
+      return
+    }
+    let instance = existing?.value
+    Object.defineProperty(window, 'EJS_emulator', {
+      configurable: true,
+      enumerable: true,
+      get: () => instance,
+      set: (value) => {
+        instance = value
+        diagnostic('emulator-instance-created', { started: Boolean(value?.started), paused: Boolean(value?.paused), core: playerQuery.get('core') || 'unknown' })
+        for (const eventName of ['ready', 'start-clicked', 'start', 'pause', 'play']) {
+          try { value?.on?.(eventName, () => { diagnostic(`emulator-event-${eventName}`, { started: Boolean(value.started), paused: Boolean(value.paused) }); updateNativeMenuControl() }) } catch {}
+        }
+      },
+    })
+    if (instance) diagnostic('emulator-instance-already-created')
+  }
+
+  function setupDiagnosticPanel() {
+    if (!diagnosticsEnabled) return
+    new MutationObserver(() => diagnostic('activation-overlay-visibility', { visible: !gameActivation.hidden }))
+      .observe(gameActivation, { attributes: true, attributeFilter: ['hidden'] })
+    new MutationObserver(() => diagnostic('loading-overlay-visibility', { visible: !launchOverlay.hidden, state: launchOverlay.dataset.state || 'unknown' }))
+      .observe(launchOverlay, { attributes: true, attributeFilter: ['hidden', 'data-state'] })
+    diagnosticsToggle.addEventListener('click', () => { diagnosticsPanel.hidden = !diagnosticsPanel.hidden })
+    document.querySelector('#retro-diagnostics-close').addEventListener('click', () => { diagnosticsPanel.hidden = true })
+    document.querySelector('#retro-diagnostics-copy').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(diagnosticsLog.value)
+        diagnostic('diagnostic-log-copied')
+      } catch {
+        diagnosticsLog.focus()
+        diagnosticsLog.select()
+        const copied = document.execCommand('copy')
+        diagnostic(copied ? 'diagnostic-log-copied' : 'diagnostic-log-selected-for-manual-copy')
+      }
+    })
+    document.querySelector('#retro-diagnostics-disable').addEventListener('click', () => {
+      try { sessionStorage.removeItem('nomad-retro-diagnostics') } catch {}
+      returnToLibrary()
+    })
+    diagnosticsPanel.hidden = false
+    diagnosticsLog.value = diagnosticEntries.map((item) => JSON.stringify(item)).join('\n')
+    diagnostic('diagnostics-enabled-local-only', { logLimit: 500, storesRomContent: false, sendsToServer: false })
   }
 
   async function activateSound() {
@@ -386,16 +573,50 @@
   }
 
   function activateGame() {
-    // Call resume/play synchronously from this trusted click, before awaiting,
-    // so iOS grants its transient user activation to both Web Audio and the
-    // emulator's paused main loop.
+    // On iOS WebKit don't auto-start from the asynchronous loader callback.
+    // Resume a primed context synchronously and invoke EmulatorJS's real Start
+    // Game button inside this trusted tap; no return-to-library retry needed.
+    if (isIOSWebKit && !gameStarted) startGestureReceived = true
+    if (isIOSWebKit && !gameStarted && !pendingStartAudioContextConsumed) {
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext
+      if (typeof AudioContextConstructor === 'function') {
+        try {
+          pendingStartAudioContext = new AudioContextConstructor()
+          audioContexts.add(pendingStartAudioContext)
+          pendingStartAudioContext.addEventListener('statechange', updateSoundControls)
+          const primed = pendingStartAudioContext.resume()
+          diagnostic('audio-context-primed-in-start-gesture', { state: pendingStartAudioContext.state })
+          Promise.resolve(primed).catch((error) => diagnostic('audio-context-prime-error', { name: error?.name || 'Error' }))
+        } catch (error) {
+          diagnostic('audio-context-prime-error', { name: error?.name || 'Error' })
+        }
+      }
+    }
     const emulator = window.EJS_emulator
-    let playResult
-    try { if (typeof emulator?.play === 'function') playResult = emulator.play() } catch {}
     const resumes = Array.from(audioContexts).map((context) => {
       if (context.state === 'closed' || context.state === 'running') return Promise.resolve()
-      try { return context.resume() } catch (error) { return Promise.reject(error) }
+      try { return Promise.resolve(context.resume()) } catch (error) { return Promise.reject(error) }
     })
+    const upstreamStart = game.querySelector('.ejs_start_button')
+    let playResult
+    try {
+      if (isIOSWebKit && !gameStarted && upstreamStart) {
+        gameActivation.hidden = true
+        launchOverlay.hidden = false
+        launchOverlay.dataset.state = 'loading'
+        launchOverlay.classList.remove('is-leaving')
+        setLaunchStage('Starting game…')
+        diagnostic('emulator-start-button-activated', { trustedOuterGesture: true, nativeStartButtonFound: true })
+        upstreamStart.click()
+      } else if (typeof emulator?.play === 'function') {
+        diagnostic('emulator-play-resume-requested', { paused: Boolean(emulator.paused), started: Boolean(emulator.started) })
+        playResult = emulator.play()
+      } else if (!gameStarted) {
+        diagnostic('emulator-start-button-missing', { nativeStartButtonFound: false })
+      }
+    } catch (error) {
+      diagnostic('emulator-activation-error', { name: error?.name || 'Error' })
+    }
     Promise.allSettled([...resumes, Promise.resolve(playResult)]).then(() => {
       updateSoundControls()
       if (!gameStarted) status('Starting game…')
@@ -422,6 +643,7 @@
     launchTimeout = window.setTimeout(() => {
       if (!gameStarted) showLaunchError('The game is taking too long to start. Check your storage connection, ROM file, and required BIOS, then try again.')
     }, 180000)
+    diagnostic('rom-api-request-started', { locationConfigured: Boolean(locationId), core })
     playerRequest = new AbortController()
     try {
       const query = new URLSearchParams({ path: romPath, locationId, core })
@@ -447,7 +669,7 @@
       window.EJS_pathtodata = `/emulatorjs/${data.installation}/data/`
       // EmulatorJS documents this option for automatically starting after the
       // core and ROM are ready; its game-start callback dismisses our overlay.
-      window.EJS_startOnLoaded = true
+      window.EJS_startOnLoaded = !isIOSWebKit
       window.EJS_disableAutoLang = true
       window.EJS_disableDatabases = true
       window.EJS_threads = false
@@ -455,20 +677,28 @@
       window.EJS_gameID = Array.from(rom.path).reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619), 2166136261) >>> 0
       window.EJS_ready = () => {
         readyForInput = true
+        diagnostic('emulator-ready-callback', { isIOSWebKit, userActivationSupported: Boolean(navigator.userActivation), userActivationActive: navigator.userActivation?.isActive ?? null, audioContexts: audioContexts.size })
         setLaunchStage('Starting game…')
+        if (isIOSWebKit) {
+          diagnostic('ios-explicit-start-required')
+          gameActivationButton.textContent = 'Tap to Play'
+        }
         updateSoundControls()
       }
       window.EJS_onGameStart = () => {
         gameStarted = true
         readyForInput = true
+        diagnostic('game-start-callback', { audioStates: [...audioContexts].map((context) => context.state) })
         hideLaunchOverlay()
         gameActivation.hidden = true
+        updateNativeMenuControl()
         status(`Playing ${gameName} offline.`)
         updateSoundControls()
       }
 
       game.replaceChildren()
       setLaunchStage('Initializing emulator…')
+      diagnostic('emulator-loader-inserted', { localRuntime: true, automaticStart: !isIOSWebKit })
       loaderScript = document.createElement('script')
       loaderScript.src = `${window.EJS_pathtodata}loader.js`
       loaderScript.onerror = () => showLaunchError('The local EmulatorJS loader could not be opened. Reinstall the verified runtime from Settings → Apps.')
@@ -479,6 +709,7 @@
   }
 
   fullscreenButton.addEventListener('click', toggleFullscreen)
+  emulatorMenuToggle.addEventListener('click', toggleEmulatorMenu)
   loadingFullscreenExitButton?.addEventListener('click', toggleFullscreen)
   soundActivationButton.addEventListener('click', activateSound)
   gameActivationButton.addEventListener('click', activateGame)
@@ -493,16 +724,36 @@
   })
   document.addEventListener('fullscreenchange', syncFullscreenState)
   document.addEventListener('webkitfullscreenchange', syncFullscreenState)
+  game.addEventListener('touchstart', (event) => { activeTouches = event.touches.length; lastTouchTimestamp = performance.now(); logInputEvent(event) }, { capture: true, passive: true })
+  game.addEventListener('touchmove', logInputEvent, { capture: true, passive: true })
+  game.addEventListener('touchend', (event) => { activeTouches = event.touches.length; lastTouchTimestamp = performance.now(); logInputEvent(event) }, { capture: true, passive: true })
+  game.addEventListener('touchcancel', (event) => { activeTouches = event.touches.length; lastTouchTimestamp = performance.now(); logInputEvent(event) }, { capture: true, passive: true })
+  for (const type of ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseup', 'mousemove', 'click']) game.addEventListener(type, logInputEvent, true)
   game.addEventListener('click', preventBackgroundTapFromOpeningMenu, true)
   game.addEventListener('pointermove', preventPointerMovementFromOpeningMenu, true)
+  // Must run at #game bubble before EmulatorJS attaches its own `mousemove`
+  // auto-show listener. Child canvas/gamepad input has already been delivered.
+  game.addEventListener('mousemove', blockTouchCompatibilityMousemove)
   window.addEventListener('resize', scheduleHandheldControlLayout, { passive: true })
   window.addEventListener('orientationchange', scheduleHandheldControlLayout, { passive: true })
-  new MutationObserver(() => { guardEmptyControllerZones(); scheduleHandheldControlLayout() }).observe(game, { childList: true, subtree: true })
+  let lastMenuState = null
+  new MutationObserver(() => {
+    guardEmptyControllerZones()
+    scheduleHandheldControlLayout()
+    updateNativeMenuControl()
+    const menu = game.querySelector('.ejs_menu_bar')
+    const menuState = menu ? !menu.classList.contains('ejs_menu_bar_hidden') : null
+    if (menuState !== lastMenuState) {
+      lastMenuState = menuState
+      diagnostic('menu-panel-transition', { open: menuState, menuButtonFound: Boolean(game.querySelector('.ejs_virtualGamepad_open')) })
+    }
+  }).observe(game, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] })
   new ResizeObserver(scheduleHandheldControlLayout).observe(game)
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && simulatedFullscreen) exitSimulatedFullscreen()
   })
   window.addEventListener('error', (event) => {
+    diagnostic('javascript-error', { message: String(event.message || 'script error').slice(0, 180), localFile: event.filename?.startsWith(location.origin) ?? false })
     if (event.filename && event.filename.startsWith(location.origin) && !/^ResizeObserver loop/.test(event.message)) {
       const detail = event.message ? ` (${event.message})` : ''
       const text = `A local emulator asset failed to load${detail}. Reinstall the verified runtime or check that the selected core is supported.`
@@ -512,11 +763,13 @@
   })
   window.addEventListener('unhandledrejection', (event) => {
     const detail = event.reason instanceof Error ? ` (${event.reason.message})` : ''
+    diagnostic('unhandled-rejection', { reason: String(event.reason?.name || 'Error'), message: String(event.reason?.message || 'rejected promise').slice(0, 180) })
     const text = `The game failed to initialize${detail}. Confirm the ROM is valid and any required BIOS is available in your shared library.`
     if (!gameStarted) showLaunchError(text)
     else status(text, true)
   })
   window.addEventListener('pagehide', () => {
+    diagnostic('pagehide')
     clearTimeout(launchTimeout)
     playerRequest?.abort()
     if (playerQuery.get('from') === 'library') {
@@ -531,8 +784,13 @@
   window.addEventListener('popstate', () => {
     if (window.__nomadInlinePlayer && location.pathname === '/retro-gaming') location.reload()
   })
+  document.addEventListener('visibilitychange', () => diagnostic('visibility-change', { state: document.visibilityState, focused: document.hasFocus() }))
+  window.addEventListener('focus', () => diagnostic('window-focus'))
+  window.addEventListener('blur', () => diagnostic('window-blur'))
   observeAudioContext('AudioContext')
   observeAudioContext('webkitAudioContext')
+  observeEmulatorInstance()
+  setupDiagnosticPanel()
   guardEmptyControllerZones()
   ensureStartupFullscreen()
   syncFullscreenState()
