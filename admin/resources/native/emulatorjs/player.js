@@ -15,7 +15,8 @@
   const retryLaunchButton = document.querySelector('#retry-launch')
   const cancelLaunchButton = document.querySelector('#cancel-launch')
   const errorBackLibraryButton = document.querySelector('#error-back-library')
-  const loadingSoundButton = document.querySelector('#loading-enable-sound')
+  const gameActivation = document.querySelector('#game-activation')
+  const gameActivationButton = document.querySelector('#game-activation-button')
   const loadingFullscreenExitButton = document.querySelector('#loading-fullscreen-exit')
   const soundActivationButton = document.querySelector('#sound-activation')
   const playerQuery = new URLSearchParams(location.search)
@@ -122,6 +123,7 @@
         '--nomad-secondary-height',
         '--nomad-secondary-font-size',
         '--nomad-control-gap',
+        '--nomad-action-spacing',
       ]) game.style.removeProperty(name)
       return
     }
@@ -161,6 +163,7 @@
     game.style.setProperty('--nomad-secondary-height', `${44 * scale}px`)
     game.style.setProperty('--nomad-secondary-font-size', `${13 * scale}px`)
     game.style.setProperty('--nomad-control-gap', `${5 * scale}px`)
+    game.style.setProperty('--nomad-action-spacing', `${8 * scale}px`)
   }
 
   function scheduleHandheldControlLayout() {
@@ -168,6 +171,7 @@
     handheldLayoutFrame = requestAnimationFrame(() => {
       handheldLayoutFrame = 0
       syncHandheldControlLayout()
+      if (!gameActivation.hidden) positionGameActivation()
     })
   }
 
@@ -223,7 +227,6 @@
     launchErrorMessage.textContent = value
     launchError.hidden = false
     launchStage.hidden = true
-    loadingSoundButton.hidden = true
     cancelLaunchButton.hidden = true
     status(value, true)
   }
@@ -283,23 +286,73 @@
     }).catch(enterSimulatedFullscreen)
   }
 
-  function preventBackgroundTapFromOpeningMenu(event) {
+  const allowedMenuTarget = '.ejs_virtualGamepad_open, .ejs_menu_bar, .ejs_context_menu, .ejs_settings_parent, .ejs_settings_transition'
+
+  function targetOf(event) {
     const target = event.target instanceof Element ? event.target : null
-    if (!target || target.closest('.ejs_virtualGamepad_open, .ejs_menu_bar, .ejs_context_menu, .ejs_settings_parent, .ejs_settings_transition')) return
-    // EmulatorJS 4.2.3 attaches a click handler to the whole game parent. It
-    // suppresses menu opening only when click.pointerType is "touch"; some
-    // browser-generated touchscreen clicks omit that value. Preserve the
-    // click and its target handlers, but make the parent treat it as game input.
+    return target
+  }
+
+  function preventBackgroundTapFromOpeningMenu(event) {
+    const target = targetOf(event)
+    if (!target || target.closest(allowedMenuTarget)) return
+    // EmulatorJS 4.2.3 also treats compatibility mouse clicks outside the
+    // explicit menu control as a menu-open gesture. Preserve button clicks,
+    // while identifying the browser-generated click as touch input.
     if (event.pointerType === 'touch') return
     try { Object.defineProperty(event, 'pointerType', { configurable: true, value: 'touch' }) } catch {}
   }
 
+  function preventPointerMovementFromOpeningMenu(event) {
+    const target = targetOf(event)
+    if (!target || target.closest(allowedMenuTarget)) return
+    const menu = game.querySelector('.ejs_menu_bar')
+    const menuTriggerTop = window.innerHeight - ((menu?.offsetHeight || 0) + 30)
+    // EmulatorJS opens its menu when a mouse pointer moves into the lower
+    // menu-trigger strip. iOS synthesizes a mouse pointermove after touch in
+    // that same area. Stop only mouse movement in that trigger strip; native
+    // touch movement and pointer movement elsewhere still reach the core.
+    if (event.pointerType === 'mouse' && event.clientY >= menuTriggerTop) event.stopImmediatePropagation()
+  }
+
+  const guardedControllerGroups = new WeakSet()
+  function guardEmptyControllerZones() {
+    for (const group of game.querySelectorAll('.ejs_virtualGamepad_left, .ejs_virtualGamepad_right, .ejs_virtualGamepad_bottom')) {
+      if (guardedControllerGroups.has(group)) continue
+      guardedControllerGroups.add(group)
+      group.addEventListener('touchstart', (event) => {
+        const target = targetOf(event)
+        if (target?.closest('.ejs_virtualGamepad_button, .ejs_virtualGamepad_open, .ejs_menu_bar, .ejs_settings_parent')) return
+        // EmulatorJS's own buttons cancel touchstart. The uncovered group
+        // areas do not, so iOS synthesizes mouse movement that its parent
+        // interprets as a request to open the menu. Cancel only empty-space
+        // touchstarts, leaving each native button's multi-touch handlers alone.
+        if (event.cancelable) event.preventDefault()
+      }, { capture: true, passive: false })
+    }
+  }
+
   function updateSoundControls() {
     const suspended = Array.from(audioContexts).some((context) => context.state === 'suspended')
-    const inputMayBeNeeded = readyForInput && !gameStarted && navigator.userActivation && !navigator.userActivation.hasBeenActive
-    const show = suspended || inputMayBeNeeded
-    soundActivationButton.hidden = !gameStarted || !suspended
-    loadingSoundButton.hidden = !readyForInput || !show
+    const activationRequired = readyForInput
+      && (suspended || (!gameStarted && navigator.userActivation && !navigator.userActivation.isActive))
+    gameActivation.hidden = !activationRequired
+    soundActivationButton.hidden = !gameStarted || !suspended || activationRequired
+    if (activationRequired) {
+      gameActivationButton.textContent = gameStarted ? 'Tap to Resume & Enable Sound' : 'Tap to Play'
+      positionGameActivation()
+      hideLaunchOverlay()
+    }
+  }
+
+  function positionGameActivation() {
+    const stage = game.querySelector('canvas') || game
+    const stageRect = stage.getBoundingClientRect()
+    const rect = stageRect.width > 0 && stageRect.height > 0 ? stageRect : game.getBoundingClientRect()
+    gameActivation.style.setProperty('--activation-top', `${rect.top}px`)
+    gameActivation.style.setProperty('--activation-left', `${rect.left}px`)
+    gameActivation.style.setProperty('--activation-width', `${rect.width}px`)
+    gameActivation.style.setProperty('--activation-height', `${rect.height}px`)
   }
 
   function observeAudioContext(name) {
@@ -332,6 +385,23 @@
     }
   }
 
+  function activateGame() {
+    // Call resume/play synchronously from this trusted click, before awaiting,
+    // so iOS grants its transient user activation to both Web Audio and the
+    // emulator's paused main loop.
+    const emulator = window.EJS_emulator
+    let playResult
+    try { if (typeof emulator?.play === 'function') playResult = emulator.play() } catch {}
+    const resumes = Array.from(audioContexts).map((context) => {
+      if (context.state === 'closed' || context.state === 'running') return Promise.resolve()
+      try { return context.resume() } catch (error) { return Promise.reject(error) }
+    })
+    Promise.allSettled([...resumes, Promise.resolve(playResult)]).then(() => {
+      updateSoundControls()
+      if (!gameStarted) status('Starting game…')
+    })
+  }
+
   async function loadSelectedGame() {
     if (launchStarted) return
     launchStarted = true
@@ -343,7 +413,8 @@
       return
     }
     const filename = romPath.split('/').pop() || romPath
-    launchTitle.textContent = filename.replace(/\.[^.]+$/, '')
+    const fallbackName = filename.replace(/\.[^.]+$/, '')
+    launchTitle.textContent = fallbackName
     launchConsole.textContent = systems[core]
     launchOverlay.dataset.state = 'loading'
     document.body.classList.add('emulator-active')
@@ -360,6 +431,8 @@
       const rom = data.roms?.[0]
       if (!rom) throw new Error('That game is no longer available in its configured storage location.')
       if (!data.installation) throw new Error('The local EmulatorJS runtime is not installed. Open Settings → Apps to install it.')
+      const gameName = typeof rom.name === 'string' && rom.name.trim() ? rom.name.trim() : fallbackName
+      launchTitle.textContent = gameName
 
       const path = encodeURIComponent(rom.path)
       window.EJS_INSTALLATION = data.installation
@@ -368,7 +441,9 @@
       const [aspectWidth, aspectHeight] = screenAspectRatios[core] || [4, 3]
       game.style.setProperty('--nomad-screen-aspect', `${aspectWidth} / ${aspectHeight}`)
       window.EJS_gameUrl = `/api/emulatorjs/rom?path=${path}&locationId=${encodeURIComponent(rom.locationId)}`
-      window.EJS_gameName = rom.name
+      // EJS uses this value in its built-in start/resume UI; never pass an
+      // absent library title through as the literal string "undefined".
+      window.EJS_gameName = gameName
       window.EJS_pathtodata = `/emulatorjs/${data.installation}/data/`
       // EmulatorJS documents this option for automatically starting after the
       // core and ROM are ready; its game-start callback dismisses our overlay.
@@ -387,7 +462,8 @@
         gameStarted = true
         readyForInput = true
         hideLaunchOverlay()
-        status(`Playing ${rom.name} offline.`)
+        gameActivation.hidden = true
+        status(`Playing ${gameName} offline.`)
         updateSoundControls()
       }
 
@@ -405,7 +481,7 @@
   fullscreenButton.addEventListener('click', toggleFullscreen)
   loadingFullscreenExitButton?.addEventListener('click', toggleFullscreen)
   soundActivationButton.addEventListener('click', activateSound)
-  loadingSoundButton.addEventListener('click', activateSound)
+  gameActivationButton.addEventListener('click', activateGame)
   cancelLaunchButton.addEventListener('click', returnToLibrary)
   errorBackLibraryButton.addEventListener('click', returnToLibrary)
   retryLaunchButton.addEventListener('click', () => location.reload())
@@ -418,9 +494,10 @@
   document.addEventListener('fullscreenchange', syncFullscreenState)
   document.addEventListener('webkitfullscreenchange', syncFullscreenState)
   game.addEventListener('click', preventBackgroundTapFromOpeningMenu, true)
+  game.addEventListener('pointermove', preventPointerMovementFromOpeningMenu, true)
   window.addEventListener('resize', scheduleHandheldControlLayout, { passive: true })
   window.addEventListener('orientationchange', scheduleHandheldControlLayout, { passive: true })
-  new MutationObserver(scheduleHandheldControlLayout).observe(game, { childList: true, subtree: true })
+  new MutationObserver(() => { guardEmptyControllerZones(); scheduleHandheldControlLayout() }).observe(game, { childList: true, subtree: true })
   new ResizeObserver(scheduleHandheldControlLayout).observe(game)
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && simulatedFullscreen) exitSimulatedFullscreen()
@@ -456,6 +533,7 @@
   })
   observeAudioContext('AudioContext')
   observeAudioContext('webkitAudioContext')
+  guardEmptyControllerZones()
   ensureStartupFullscreen()
   syncFullscreenState()
   loadSelectedGame()
