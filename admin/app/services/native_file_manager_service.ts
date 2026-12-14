@@ -11,7 +11,7 @@ import {
   open,
   readdir,
 } from 'node:fs/promises'
-import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { createHash, randomUUID } from 'node:crypto'
 import { storageLocations, type StorageLocationsService } from '#services/storage_locations'
@@ -187,55 +187,20 @@ export class NativeFileManagerService {
 
   private async configuredRoots(): Promise<Root[]> {
     const snapshot = await this.storage.snapshot()
-    const dirs = snapshot.directories.filter((directory) =>
-      visibleCategories.has(directory.category)
-    )
     const roots: Root[] = []
-    for (const directory of dirs) {
-      const location = snapshot.locations.find((item) => item.id === directory.locationId)
-      if (!location) continue
+    for (const directory of snapshot.authorizedRoots ?? []) {
+      if (!visibleCategories.has(directory.category)) continue
       const category = directory.category as FileCategory
-      const details = volumeDetails(location.kind, location.id)
-      const pathLabel = location.kind === 'removable' ? `${categoryLabels[category]} · N.O.M.A.D. Shared` : categoryLabels[category]
-      roots.push({
-        id: `${category}:${directory.locationId}`,
-        category,
-        locationId: directory.locationId,
-        label: `${categoryLabels[category]} · ${location.label}`,
-        folderLabel: pathLabel,
-        volumeKey: location.id,
-        physicalVolumeKey: details.physicalVolumeKey,
-        volumeLabel: details.volumeLabel,
-        locationLabel: location.label,
-        locationKind: location.kind,
-        path: directory.path,
-        state: directory.state,
-        readOnly: directory.readOnly,
-        problem: directory.problem,
-        availableBytes: directory.availableBytes,
-        totalBytes: location.totalBytes,
-        usedBytes: location.usedBytes,
-      })
-    }
-
-    // Retro Gaming already uses this scoped resolver for ROMs stored in a
-    // user-created card-level ROMS folder. Expose only those verified folders,
-    // never the removable volume root itself.
-    for (const directory of snapshot.romDirectories ?? []) {
-      const match = /^removable-([a-f0-9]{4}-[a-f0-9]{4})-existing-roms-[a-f0-9]+$/i.exec(
-        directory.locationId
-      )
-      if (!match) continue
-      const locationId = `removable-${match[1].toUpperCase()}`
+      const locationId = directory.volumeId ?? directory.locationId
       const location = snapshot.locations.find((item) => item.id === locationId)
-      if (!location || location.kind !== 'removable') continue
+      if (!location) continue
       const details = volumeDetails(location.kind, location.id)
       roots.push({
-        id: `roms:${directory.locationId}`,
-        category: 'roms',
+        id: directory.fileManagerId,
+        category,
         locationId: location.id,
-        label: `ROMs · ${location.label}`,
-        folderLabel: `ROMs · existing /${basename(directory.path)}`,
+        label: directory.label,
+        folderLabel: directory.label,
         volumeKey: location.id,
         physicalVolumeKey: details.physicalVolumeKey,
         volumeLabel: details.volumeLabel,
@@ -248,7 +213,7 @@ export class NativeFileManagerService {
         availableBytes: directory.availableBytes,
         totalBytes: location.totalBytes,
         usedBytes: location.usedBytes,
-        existingRomDirectory: true,
+        existingRomDirectory: directory.externalVolumeChild === true,
       })
     }
 
@@ -334,13 +299,19 @@ export class NativeFileManagerService {
       root.path = canonical
       return root
     }
-    const rel = relative(resolve(location.path), resolve(root.path))
+    let canonicalLocationRoot: string
+    try { canonicalLocationRoot = await realpath(location.path) }
+    catch (cause) { throw filesystemFailure(cause, root, 'read') }
+    let canonicalAuthorizedRoot: string
+    try { canonicalAuthorizedRoot = await realpath(root.path) }
+    catch (cause) { throw filesystemFailure(cause, root, 'read') }
+    const rel = relative(canonicalLocationRoot, canonicalAuthorizedRoot)
     if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel))
       throw new FileManagerError(
         'The configured category folder is outside its authorized storage location.',
         403
       )
-    let canonical = await realpath(location.path)
+    let canonical = canonicalLocationRoot
     for (const segment of rel.split(sep)) {
       canonical = join(canonical, segment)
       const info = await lstat(canonical).catch(() => null)

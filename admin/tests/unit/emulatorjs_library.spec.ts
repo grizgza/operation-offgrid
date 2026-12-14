@@ -331,7 +331,7 @@ test('library skips symlink escapes and serves games directly from their selecte
   } finally { await rm(f.root, { recursive: true, force: true }) }
 })
 
-test('discovers uppercase ROMS with nested SNES and Sega Genesis files from the SD root without copying ROMs', async ({ assert }) => {
+test('migrates uppercase ROMS into an explicit SD assignment and stops scanning when that assignment is removed', async ({ assert }) => {
   const root = await mkdtemp(join(tmpdir(), 'nomad-existing-sd-roms-'))
   const home = join(root, 'home')
   const storageRoot = join(home, 'storage')
@@ -373,8 +373,17 @@ test('discovers uppercase ROMS with nested SNES and Sega Genesis files from the 
     const streamed = await app.romFile(genesisGame!.path, genesisGame!.locationId)
     assert.equal(streamed?.size, 7)
     assert.equal(streamed?.file, await realpath(join(genesis, 'Genesis Game 042.BIN')))
-    assert.deepEqual((await locations.snapshot()).assignments.roms, ['internal-shared'])
+    const before = await locations.snapshot()
+    assert.deepEqual(before.assignments.roms, ['internal-shared', 'removable-A1B2-C3D4-existing-roms-1a92d2b8'])
+    const canonicalRoms = await realpath(existingRoms)
+    assert.equal(before.directories.find((directory) => directory.path === canonicalRoms)?.source, 'explicit-directory')
     assert.equal((await readdir(join(internal, 'ROMs'))).length, 0)
+
+    await locations.setAssignments({ ...before.assignments, roms: ['internal-shared'] })
+    const afterRemoval = await app.library({}, true)
+    assert.equal(afterRemoval.total, 0, 'unassigned card ROMs are no longer discovered')
+    assert.equal((await locations.snapshot()).romDirectories[0].assigned, false, 'the saved directory can be re-enabled explicitly')
+    assert.equal(await readdir(snes).then((files) => files.length), 201, 'the original ROM files remain on the card')
   } finally { await rm(root, { recursive: true, force: true }) }
 }).timeout(30_000)
 

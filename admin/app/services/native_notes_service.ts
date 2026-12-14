@@ -136,7 +136,7 @@ export class NativeNotesService {
     const unavailable: NotesScan['inaccessible'] = []
     const accessible: Array<Directory & { label: string }> = []
     for (const directory of directories) {
-      const location = locationsById.get(directory.locationId)
+      const location = locationsById.get(directory.volumeId ?? directory.locationId)
       if (!location || location.state !== 'available') {
         unavailable.push({ locationId: directory.locationId, label: directory.label, reason: 'The configured storage volume is unavailable. Notes stayed at their saved location.' })
         continue

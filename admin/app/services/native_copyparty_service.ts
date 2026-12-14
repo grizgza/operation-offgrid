@@ -61,14 +61,19 @@ export async function planCopypartyExternalVolumes(snapshot: StorageSnapshot, in
   const assignedExternalCount = new Map<StorageCategory, number>()
   for (const category of STORAGE_CATEGORIES) {
     const count = new Set((snapshot.assignments[category] ?? []).filter((id) =>
-      snapshot.locations.find((location) => location.id === id)?.kind !== 'internal'
+      snapshot.locations.find((location) => location.id === id)?.kind !== 'internal' &&
+      !snapshot.directories.some((directory) => directory.category === category && directory.locationId === id && directory.source === 'explicit-directory')
     )).size
     assignedExternalCount.set(category, count)
   }
 
   for (const directory of snapshot.directories) {
+    // Explicit legacy ROM folders remain available to the native Retro Gaming
+    // service and File Manager's separately authorized root. They were not
+    // part of Copyparty's previous volume plan, so keep that LAN scope stable.
+    if (directory.source === 'explicit-directory') continue
     const category = directory.category
-    const location = snapshot.locations.find((item) => item.id === directory.locationId)
+    const location = snapshot.locations.find((item) => item.id === (directory.volumeId ?? directory.locationId))
     // The shared root is already mounted as Copyparty's primary volume.
     const locationRoot = location ? await realpath(location.path).catch(() => resolve(location.path)) : null
     if (inside(root, resolve(directory.path)) || location?.kind === 'internal' && locationRoot && inside(root, locationRoot)) continue

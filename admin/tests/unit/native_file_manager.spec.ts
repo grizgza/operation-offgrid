@@ -76,6 +76,15 @@ async function fixture() {
           mode === 'disconnected' && item.id.includes('removable') ? 'disconnected' : 'available',
         readOnly: mode === 'read-only' && item.id.includes('removable'),
       })),
+      authorizedRoots: directories.map((item) => ({
+        ...item,
+        state: mode === 'disconnected' && item.locationId.includes('removable') ? 'disconnected' : item.state,
+        readOnly: mode === 'read-only' && item.locationId.includes('removable'),
+        id: `${item.category}:${item.locationId}`,
+        fileManagerId: `${item.category}:${item.locationId}`,
+        volumeId: item.locationId,
+        source: 'category-assignment',
+      })),
     }),
   }
   return {
@@ -242,6 +251,29 @@ test('native File Manager sorts, searches and bounds directory pagination', asyn
   } finally {
     await rm(state.base, { recursive: true, force: true })
   }
+})
+
+test('File Manager uses explicit authorized roots independently of service assignments', async ({ assert }) => {
+  const base = await mkdtemp(join(tmpdir(), 'nomad-file-manager-authorized-root-'))
+  const internal = join(base, 'internal')
+  const personal = join(internal, 'Personal')
+  await mkdir(personal, { recursive: true })
+  const storage = {
+    snapshot: async () => ({
+      locations: [{ id: 'internal-shared', label: 'Internal', path: internal, kind: 'internal', state: 'available', readOnly: false, totalBytes: null, usedBytes: null, availableBytes: null, filesystem: null }],
+      directories: [],
+      authorizedRoots: [{ id: 'shared:personal', fileManagerId: 'shared:personal', category: 'documents', locationId: 'internal-shared', volumeId: 'internal-shared', label: 'Personal files', path: personal, state: 'available', readOnly: false, availableBytes: null, source: 'explicit-directory' }],
+    }),
+  }
+  const service = new NativeFileManagerService(storage as never)
+  try {
+    const roots = await service.roots()
+    assert.equal(roots.length, 1)
+    assert.equal(roots[0].id, 'shared:personal')
+    assert.isFalse('path' in roots[0])
+    await service.createFolder('shared:personal', '', 'New Folder')
+    assert.equal((await readdir(personal)).includes('New Folder'), true)
+  } finally { await rm(base, { recursive: true, force: true }) }
 })
 
 test('native File Manager renames files and folders and copies folder trees between configured roots', async ({

@@ -12,7 +12,23 @@ const categoryFolders: Record<StorageCategory, string> = {
 }
 type LocationKind = 'internal' | 'shared' | 'removable'
 type StoredLocation = { id: string; label: string; path: string; kind: LocationKind }
-type StorageConfig = { assignments: Partial<Record<StorageCategory, string[]>>; knownLocations: StoredLocation[] }
+type DirectoryReference = {
+  id: string
+  locationId: string
+  category: StorageCategory
+  label: string
+  scope: 'category' | 'removable-child'
+  relativePath: string
+}
+type AuthorizedRootReference = DirectoryReference & { fileManagerId: string }
+type StorageConfig = {
+  assignments: Partial<Record<StorageCategory, string[]>>
+  knownLocations: StoredLocation[]
+  explicitDirectories?: DirectoryReference[]
+  authorizedRoots?: AuthorizedRootReference[]
+  legacyRomMigrationComplete?: boolean
+  fileManagerAuthorizationMigrationComplete?: boolean
+}
 export type StorageLocation = StoredLocation & {
   state: 'available' | 'unavailable' | 'disconnected'
   readOnly: boolean
@@ -22,8 +38,12 @@ export type StorageLocation = StoredLocation & {
   filesystem: string | null
   problem?: 'missing' | 'permission-denied' | 'unavailable' | 'invalid-assignment'
 }
-export type CategoryDirectory = { category: StorageCategory; locationId: string; label: string; path: string; state: 'available' | 'unavailable' | 'disconnected'; readOnly: boolean; availableBytes: number | null; problem?: 'missing' | 'permission-denied' | 'unavailable' | 'invalid-assignment' }
-export type StorageSnapshot = { locations: StorageLocation[]; directories: CategoryDirectory[]; romDirectories: CategoryDirectory[]; assignments: Record<StorageCategory, string[]> }
+export type CategoryDirectory = { category: StorageCategory; locationId: string; volumeId?: string; label: string; path: string; state: 'available' | 'unavailable' | 'disconnected'; readOnly: boolean; availableBytes: number | null; problem?: 'missing' | 'permission-denied' | 'unavailable' | 'invalid-assignment'; source?: 'category-assignment' | 'explicit-directory'; relativePath?: string; assigned?: boolean; externalVolumeChild?: boolean }
+export type PhysicalStorageVolume = { id: string; label: string; kind: LocationKind; locationIds: string[]; state: StorageLocation['state']; readOnly: boolean; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
+export type AuthorizedStorageRoot = CategoryDirectory & { id: string; fileManagerId: string; locationId: string }
+export type StorageSnapshot = { volumes: PhysicalStorageVolume[]; locations: StorageLocation[]; directories: CategoryDirectory[]; romDirectories: CategoryDirectory[]; authorizedRoots: AuthorizedStorageRoot[]; assignments: Record<StorageCategory, string[]> }
+
+const fileManagerCategories = new Set<StorageCategory>(['books', 'documents', 'downloads', 'music', 'photos', 'roms', 'software', 'videos'])
 
 function inside(parent: string, child: string) {
   const rel = relative(parent, child)
@@ -48,7 +68,14 @@ export class StorageLocationsService {
   private async config(): Promise<StorageConfig> {
     try {
       const value = JSON.parse(await readFile(this.configFile, 'utf8')) as Partial<StorageConfig>
-      return { assignments: value.assignments ?? {}, knownLocations: Array.isArray(value.knownLocations) ? value.knownLocations : [] }
+      return {
+        assignments: value.assignments ?? {},
+        knownLocations: Array.isArray(value.knownLocations) ? value.knownLocations : [],
+        explicitDirectories: Array.isArray(value.explicitDirectories) ? value.explicitDirectories.filter((item) => item && typeof item.id === 'string' && typeof item.locationId === 'string' && STORAGE_CATEGORIES.includes(item.category) && ['category', 'removable-child'].includes(item.scope) && typeof item.relativePath === 'string' && item.relativePath.length <= 512 && item.relativePath.split('/').every((part) => part && part !== '.' && part !== '..' && !part.startsWith('.nomad-'))) : [],
+        authorizedRoots: Array.isArray(value.authorizedRoots) ? value.authorizedRoots.filter((item) => item && typeof item.fileManagerId === 'string' && typeof item.locationId === 'string' && STORAGE_CATEGORIES.includes(item.category) && typeof item.relativePath === 'string') : [],
+        legacyRomMigrationComplete: value.legacyRomMigrationComplete === true,
+        fileManagerAuthorizationMigrationComplete: value.fileManagerAuthorizationMigrationComplete === true,
+      }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       return { assignments: {}, knownLocations: [] }
@@ -64,7 +91,7 @@ export class StorageLocationsService {
 
   private async roots(): Promise<StoredLocation[]> {
     const found: StoredLocation[] = [{ id: 'internal-shared', label: 'OFFGRID Internal Shared Storage', path: this.internalRoot, kind: 'internal' }]
-    const shared = process.env.HOME ? join(process.env.HOME, 'storage', 'shared') : join(this.home, 'storage', 'shared')
+    const shared = join(this.home, 'storage', 'shared')
     const sharedTarget = await realpath(shared).catch(() => null)
     const internalTarget = await realpath(this.internalRoot).catch(() => resolve(this.internalRoot))
     if (sharedTarget && sharedTarget !== internalTarget) found.push({ id: 'android-shared', label: 'Android Shared Storage', path: shared, kind: 'shared' })
@@ -134,8 +161,8 @@ export class StorageLocationsService {
     }
   }
 
-  private async existingRomDirectories(locations: StorageLocation[]): Promise<CategoryDirectory[]> {
-    const found: CategoryDirectory[] = []
+  private async discoverLegacyRomDirectories(locations: StorageLocation[]): Promise<DirectoryReference[]> {
+    const found: DirectoryReference[] = []
     const suffix = '/Android/data/com.termux/files'
     for (const location of locations.filter((item) => item.kind === 'removable' && item.state === 'available')) {
       const volumeId = location.id.slice('removable-'.length)
@@ -156,87 +183,179 @@ export class StorageLocationsService {
           const linkInfo = await lstat(directory)
           const canonical = await realpath(directory)
           if (!entry.isDirectory() || linkInfo.isSymbolicLink() || !info.isDirectory() || dirname(canonical) !== volumeRoot) continue
-          const canRead = await access(canonical, constants.R_OK).then(() => true, () => false)
-          const canWrite = await access(canonical, constants.W_OK).then(() => true, () => false)
           const suffix = createHash('sha256').update(entry.name).digest('hex').slice(0, 8)
-          found.push({
-            category: 'roms', locationId: `removable-${volumeId}-existing-roms-${suffix}`,
-            label: `${location.label} · existing /${entry.name}`, path: canonical,
-            state: canRead ? 'available' : 'unavailable', readOnly: !canWrite, availableBytes: location.availableBytes,
-          })
+          found.push({ id: `removable-${volumeId}-existing-roms-${suffix}`, locationId: location.id, category: 'roms', label: `${location.label} · /${entry.name}`, scope: 'removable-child', relativePath: entry.name })
         } catch (error) {
           const code = (error as NodeJS.ErrnoException).code
           console.warn('Could not inspect an existing removable ROM directory:', directory, code)
-          found.push({ category: 'roms', locationId: `removable-${volumeId}-existing-roms-${createHash('sha256').update(entry.name).digest('hex').slice(0, 8)}`, label: `${location.label} · existing /${entry.name}`, path: directory, state: 'unavailable', readOnly: true, availableBytes: location.availableBytes })
+          found.push({ id: `removable-${volumeId}-existing-roms-${createHash('sha256').update(entry.name).digest('hex').slice(0, 8)}`, locationId: location.id, category: 'roms', label: `${location.label} · /${entry.name}`, scope: 'removable-child', relativePath: entry.name })
         }
       }
     }
     return found
   }
 
+  private async resolveReference(reference: DirectoryReference, locations: StorageLocation[]): Promise<CategoryDirectory> {
+    const location = locations.find((item) => item.id === reference.locationId)
+    const fallback = location?.availableBytes ?? null
+    const unavailable = (state: CategoryDirectory['state'], problem?: CategoryDirectory['problem']): CategoryDirectory => ({
+      category: reference.category, locationId: reference.id, volumeId: reference.locationId, label: reference.label, externalVolumeChild: reference.scope === 'removable-child',
+      path: location ? join(location.path, reference.relativePath) : reference.relativePath,
+      state, readOnly: true, availableBytes: fallback, problem, source: reference.scope === 'category' ? 'category-assignment' : 'explicit-directory', relativePath: reference.relativePath,
+    })
+    if (!location) return unavailable('disconnected', 'unavailable')
+    if (location.state !== 'available') return unavailable(location.state, location.problem)
+    let base = await realpath(location.path).catch(() => location.path)
+    if (reference.scope === 'removable-child') {
+      if (location.kind !== 'removable' || !/^[A-Za-z0-9 _.-]{1,80}$/.test(reference.relativePath) || reference.relativePath === '.' || reference.relativePath === '..') return unavailable('unavailable', 'invalid-assignment')
+      const suffix = '/Android/data/com.termux/files'
+      const alias = base
+      if (!alias?.endsWith(suffix)) return unavailable('disconnected', 'unavailable')
+      base = alias.slice(0, -suffix.length)
+      const expectedId = location.id.slice('removable-'.length)
+      if (basename(base).toUpperCase() !== expectedId) return unavailable('disconnected', 'unavailable')
+    } else if (reference.scope !== 'category' || !reference.relativePath || reference.relativePath.split(/[\\/]/).some((part) => !part || part === '.' || part === '..')) {
+      return unavailable('unavailable', 'invalid-assignment')
+    }
+    const candidate = join(base, ...reference.relativePath.split('/'))
+    try {
+      const link = await lstat(candidate)
+      const canonical = await realpath(candidate)
+      if (!link.isDirectory() || link.isSymbolicLink() || !inside(base, canonical)) return unavailable('unavailable', 'invalid-assignment')
+      if (reference.scope === 'removable-child' && dirname(canonical) !== base) return unavailable('unavailable', 'invalid-assignment')
+      const [canRead, canWrite] = await Promise.all([access(canonical, constants.R_OK).then(() => true, () => false), access(canonical, constants.W_OK).then(() => true, () => false)])
+      return { category: reference.category, locationId: reference.id, volumeId: location.id, label: reference.label, path: canonical, state: canRead ? 'available' : 'unavailable', readOnly: !canWrite || location.readOnly, availableBytes: fallback, problem: canRead ? undefined : 'permission-denied', source: reference.scope === 'category' ? 'category-assignment' : 'explicit-directory', relativePath: reference.relativePath, externalVolumeChild: reference.scope === 'removable-child' }
+    } catch (error) {
+      return unavailable(storageProblem(error) === 'missing' ? 'unavailable' : location.kind === 'removable' ? 'disconnected' : 'unavailable', storageProblem(error))
+    }
+  }
+
+  private async migrate(config: StorageConfig, locations: StorageLocation[]): Promise<StorageConfig> {
+    let changed = false
+    const next: StorageConfig = { ...config, assignments: { ...config.assignments }, explicitDirectories: [...(config.explicitDirectories ?? [])], authorizedRoots: [...(config.authorizedRoots ?? [])] }
+    if (!next.legacyRomMigrationComplete) {
+      const candidates = await this.discoverLegacyRomDirectories(locations)
+      if (candidates.length) {
+        const ids = new Set(next.explicitDirectories!.map((item) => item.id))
+        const added = candidates.filter((item) => !ids.has(item.id))
+        next.explicitDirectories!.push(...added)
+        next.assignments!.roms = [...new Set([...(next.assignments!.roms ?? ['internal-shared']), ...added.map((item) => item.id)])]
+        changed = true
+      }
+      // Once a legacy root was registered, removing its assignment later will
+      // not cause discovery to add it again. If no card is mounted yet, retry
+      // the one-time import when it becomes available.
+      if (next.explicitDirectories!.length > 0) next.legacyRomMigrationComplete = true
+    }
+    if (!next.fileManagerAuthorizationMigrationComplete) {
+      // Freeze the pre-migration File Manager scope. New service assignments do
+      // not become network-accessible without a separate authorization action.
+      for (const category of fileManagerCategories) {
+        for (const id of next.assignments[category] ?? ['internal-shared']) {
+          const location = locations.find((item) => item.id === id)
+          if (!location) continue
+          const relativePath = location.kind === 'internal' ? categoryFolders[category] : `NOMAD-Shared/${categoryFolders[category]}`
+          const reference: DirectoryReference = { id, locationId: id, category, label: `${categoryFolders[category]} · ${location.label}`, scope: 'category', relativePath }
+          const fileManagerId = `${category}:${id}`
+          if (!next.authorizedRoots!.some((root) => root.fileManagerId === fileManagerId)) next.authorizedRoots!.push({ ...reference, fileManagerId })
+        }
+      }
+      for (const reference of next.explicitDirectories!) {
+        if (reference.category !== 'roms') continue
+        const fileManagerId = `roms:${reference.id}`
+        if (!next.authorizedRoots!.some((root) => root.fileManagerId === fileManagerId)) next.authorizedRoots!.push({ ...reference, fileManagerId })
+      }
+      next.fileManagerAuthorizationMigrationComplete = true
+      changed = true
+    }
+    if (changed) await this.save(next)
+    return next
+  }
+
+  private physicalVolumes(locations: StorageLocation[]): PhysicalStorageVolume[] {
+    const groups = new Map<string, StorageLocation[]>()
+    for (const location of locations) {
+      const id = location.kind === 'removable' ? location.id : 'android-internal-volume'
+      groups.set(id, [...(groups.get(id) ?? []), location])
+    }
+    return [...groups].map(([id, members]) => {
+      const available = members.find((item) => item.state === 'available') ?? members[0]
+      return { id, label: available.kind === 'removable' ? `microSD Card (${available.id.replace('removable-', '')})` : 'Internal Storage', kind: available.kind, locationIds: members.map((item) => item.id), state: available.state, readOnly: available.readOnly, totalBytes: available.totalBytes, usedBytes: available.usedBytes, availableBytes: available.availableBytes, filesystem: available.filesystem }
+    })
+  }
+
   async snapshot() {
-    const config = await this.config()
+    let config = await this.config()
     const discovered = await this.roots()
     const known = new Map(config.knownLocations.filter((location) => this.validStoredLocation(location)).map((location) => [location.id, location]))
     for (const location of discovered) known.set(location.id, location)
     const locations = await Promise.all([...known.values()].map((location) => this.inspect(location)))
+    config = await this.migrate(config, locations)
     const byId = new Map(locations.map((location) => [location.id, location]))
     const directories: CategoryDirectory[] = []
     for (const category of STORAGE_CATEGORIES) {
       const ids = config.assignments[category] ?? ['internal-shared']
       for (const id of ids) {
-        const location = byId.get(id) ?? (config.knownLocations.find((item) => item.id === id) ? await this.inspect(config.knownLocations.find((item) => item.id === id)!) : undefined)
-        if (!location) continue
-        const path = location.kind === 'internal'
-          ? join(location.path, categoryFolders[category])
-          : join(location.path, 'NOMAD-Shared', categoryFolders[category])
-        let state: CategoryDirectory['state'] = location.state
-        let problem = location.problem
-        if (location.state === 'available') {
-          try {
-            const [rootPath, target] = await Promise.all([realpath(location.path), realpath(path)])
-            if (!inside(rootPath, target)) {
-              state = 'unavailable'
-              problem = 'invalid-assignment'
-            } else {
-              state = 'available'
-              problem = undefined
-            }
-          } catch (error) {
-            state = 'unavailable'
-            problem = storageProblem(error)
-          }
+        const explicit = config.explicitDirectories?.find((item) => item.id === id && item.category === category)
+        if (explicit) {
+          directories.push(await this.resolveReference(explicit, locations))
+          continue
         }
-        directories.push({ category, locationId: id, label: location.label, path, state, readOnly: location.readOnly, availableBytes: location.availableBytes, problem })
+        const location = byId.get(id)
+        if (!location) continue
+        const relativePath = location.kind === 'internal' ? categoryFolders[category] : `NOMAD-Shared/${categoryFolders[category]}`
+        const reference: DirectoryReference = { id, locationId: id, category, label: location.label, scope: 'category', relativePath }
+        directories.push(await this.resolveReference(reference, locations))
       }
     }
-    const romDirectories = await this.existingRomDirectories(locations)
-    return { locations, directories, romDirectories, assignments: Object.fromEntries(STORAGE_CATEGORIES.map((category) => [category, config.assignments[category] ?? ['internal-shared']])) }
+    const authorizedRoots: AuthorizedStorageRoot[] = []
+    for (const root of config.authorizedRoots ?? []) {
+      const resolved = await this.resolveReference(root, locations)
+      authorizedRoots.push({ ...resolved, id: root.fileManagerId, fileManagerId: root.fileManagerId })
+    }
+    const assignedRomIds = new Set(config.assignments.roms ?? ['internal-shared'])
+    const allExplicitRoms = await Promise.all((config.explicitDirectories ?? []).filter((item) => item.category === 'roms').map((item) => this.resolveReference(item, locations).then((directory) => ({ ...directory, assigned: assignedRomIds.has(item.id) }))))
+    const romDirectories = allExplicitRoms
+    return { volumes: this.physicalVolumes(locations), locations, directories, romDirectories, authorizedRoots, assignments: Object.fromEntries(STORAGE_CATEGORIES.map((category) => [category, config.assignments[category] ?? ['internal-shared']])) }
   }
 
   async setAssignments(input: unknown) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Choose one or more storage locations for each content category.')
     const values = input as Record<string, unknown>
     const discovered = await this.roots()
-    const current = await this.config()
+    let current = await this.config()
+    const knownBeforeUpdate = new Map([...current.knownLocations.filter((location) => this.validStoredLocation(location)), ...discovered].map((location) => [location.id, location]))
+    current = await this.migrate(current, await Promise.all([...knownBeforeUpdate.values()].map((location) => this.inspect(location))))
     const valid = new Map([...discovered, ...current.knownLocations.filter((location) => this.validStoredLocation(location))].map((location) => [location.id, location]))
+    const explicit = current.explicitDirectories ?? []
     const assignments: StorageConfig['assignments'] = {}
-    const selected = new Set<string>()
     for (const category of STORAGE_CATEGORIES) {
       const raw = values[category]
-      if (!Array.isArray(raw) || raw.length < 1 || raw.length > 8 || raw.some((id) => typeof id !== 'string' || !valid.has(id))) {
+      if (!Array.isArray(raw) || raw.length < 1 || raw.length > 16 || raw.some((id) => typeof id !== 'string' || (!valid.has(id) && !explicit.some((directory) => directory.id === id && directory.category === category)))) {
         throw new Error(`Select at least one currently detected storage location for ${category}.`)
       }
       const ids = [...new Set(raw as string[])]
       assignments[category] = ids
-      for (const id of ids) selected.add(id)
     }
-    const knownLocations = [...valid.values()].filter((location) => selected.has(location.id))
+    const knownLocations = [...new Map([...current.knownLocations, ...valid.values()].map((location) => [location.id, location])).values()]
     // Only create category-specific directories after confirming their selected volume is mounted and writable.
+    const canonicalAssignments = new Map<StorageCategory, Set<string>>()
     for (const category of STORAGE_CATEGORIES) for (const id of assignments[category] ?? []) {
+      const explicitDirectory = explicit.find((item) => item.id === id && item.category === category)
+      if (explicitDirectory) {
+        const resolvedLocations = await Promise.all([...knownLocations].map((item) => this.inspect(item)))
+        const resolved = await this.resolveReference(explicitDirectory, resolvedLocations)
+        if (resolved.state === 'available') {
+          const canonical = await realpath(resolved.path)
+          const seen = canonicalAssignments.get(category) ?? new Set<string>()
+          if (seen.has(canonical)) throw new Error(`The same ${categoryFolders[category]} directory is selected more than once.`)
+          seen.add(canonical); canonicalAssignments.set(category, seen)
+        }
+        continue // explicit existing directories are never moved or recreated
+      }
       const location = valid.get(id)!
       const info = await this.inspect(location)
-      if (info.state !== 'available') throw new Error(`${info.label} is not currently available. No files were moved.`)
+      if (info.state !== 'available') continue // preserve disconnected assignments; never redirect them
       const root = await realpath(location.path)
       const directory = location.kind === 'internal' ? join(root, categoryFolders[category]) : join(root, 'NOMAD-Shared', categoryFolders[category])
       if (info.readOnly) {
@@ -245,8 +364,61 @@ export class StorageLocationsService {
       } else await mkdir(directory, { recursive: true, mode: 0o700 })
       const canonical = await realpath(directory)
       if (!inside(root, canonical)) throw new Error('Storage directory resolves outside its approved location.')
+      const seen = canonicalAssignments.get(category) ?? new Set<string>()
+      if (seen.has(canonical)) throw new Error(`The same ${categoryFolders[category]} directory is selected more than once.`)
+      seen.add(canonical); canonicalAssignments.set(category, seen)
     }
-    await this.save({ assignments, knownLocations })
+    await this.save({ ...current, assignments, knownLocations })
+    return this.snapshot()
+  }
+
+  /** Add a browsable root only after an explicit user authorization action. */
+  async authorizeDirectory(input: { locationId: string; relativePath: string; label: string; category?: StorageCategory }) {
+    if (!input || typeof input.locationId !== 'string' || typeof input.relativePath !== 'string' || typeof input.label !== 'string' || input.label.length < 1 || input.label.length > 100) throw new Error('Choose a valid shared directory.')
+    let current = await this.config()
+    const known = [...current.knownLocations.filter((item) => this.validStoredLocation(item)), ...await this.roots()]
+    const location = known.find((item) => item.id === input.locationId)
+    if (!location) throw new Error('Choose a detected storage location.')
+    current = await this.migrate(current, await Promise.all([...new Map(known.map((item) => [item.id, item])).values()].map((item) => this.inspect(item))))
+    const parts = input.relativePath.split('/')
+    if (!parts.length || parts.some((part) => !part || part === '.' || part === '..' || part.startsWith('.nomad-') || part.includes('\\') || part.includes('\0'))) throw new Error('Choose a directory inside the selected storage location.')
+    const category = input.category ?? 'documents'
+    const reference: DirectoryReference = { id: `authorized-${createHash('sha256').update(`${location.id}\0${input.relativePath}`).digest('hex').slice(0, 24)}`, locationId: location.id, category, label: input.label, scope: 'category', relativePath: input.relativePath }
+    const inspected = await this.inspect(location)
+    const resolved = await this.resolveReference(reference, [inspected])
+    if (resolved.state !== 'available') throw new Error(`${input.label} is not readable and cannot be authorized.`)
+    const authorizedRoots = current.authorizedRoots ?? []
+    const canonical = await realpath(resolved.path)
+    for (const existing of authorizedRoots) {
+      const other = await this.resolveReference(existing, [...await Promise.all([...known].map((item) => this.inspect(item)))])
+      if (other.state === 'available' && await realpath(other.path) === canonical) return this.snapshot()
+    }
+    if (!authorizedRoots.some((item) => item.fileManagerId === `shared:${reference.id}`)) authorizedRoots.push({ ...reference, fileManagerId: `shared:${reference.id}` })
+    await this.save({ ...current, knownLocations: [...new Map([...current.knownLocations, location].map((item) => [item.id, item])).values()], authorizedRoots })
+    return this.snapshot()
+  }
+
+  /** Persist a service content root without copying it into the category folder. */
+  async assignContentDirectory(input: { category: StorageCategory; locationId: string; relativePath: string; label: string }) {
+    if (!input || !STORAGE_CATEGORIES.includes(input.category) || typeof input.locationId !== 'string' || typeof input.relativePath !== 'string' || typeof input.label !== 'string' || input.label.length < 1 || input.label.length > 100) throw new Error('Choose a valid content directory.')
+    let current = await this.config()
+    const known = [...current.knownLocations.filter((item) => this.validStoredLocation(item)), ...await this.roots()]
+    const location = known.find((item) => item.id === input.locationId)
+    if (!location) throw new Error('Choose a detected storage location.')
+    current = await this.migrate(current, await Promise.all([...new Map(known.map((item) => [item.id, item])).values()].map((item) => this.inspect(item))))
+    const parts = input.relativePath.split('/')
+    if (!parts.length || parts.some((part) => !part || part === '.' || part === '..' || part.startsWith('.nomad-') || part.includes('\\') || part.includes('\0'))) throw new Error('Choose a directory inside the selected storage location.')
+    const reference: DirectoryReference = { id: `directory-${createHash('sha256').update(`${input.category}\0${location.id}\0${input.relativePath}`).digest('hex').slice(0, 24)}`, locationId: location.id, category: input.category, label: input.label, scope: 'category', relativePath: input.relativePath }
+    const resolved = await this.resolveReference(reference, [await this.inspect(location)])
+    if (resolved.state !== 'available') throw new Error(`${input.label} is not readable and cannot be assigned.`)
+    const currentDirs = (await this.snapshot()).directories.filter((item) => item.category === input.category && item.state === 'available')
+    const canonical = await realpath(resolved.path)
+    for (const existing of currentDirs) if (await realpath(existing.path) === canonical) return this.snapshot()
+    const explicitDirectories = current.explicitDirectories ?? []
+    if (!explicitDirectories.some((item) => item.id === reference.id)) explicitDirectories.push(reference)
+    const assignments = { ...current.assignments, [input.category]: [...new Set([...(current.assignments[input.category] ?? ['internal-shared']), reference.id])] }
+    const knownLocations = [...new Map([...current.knownLocations, location].map((item) => [item.id, item])).values()]
+    await this.save({ ...current, assignments, explicitDirectories, knownLocations })
     return this.snapshot()
   }
 

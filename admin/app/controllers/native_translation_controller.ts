@@ -113,6 +113,8 @@ export default class NativeTranslationController {
   }
 
   async storage() {
-    return storageLocations.snapshot()
+    const snapshot = await storageLocations.snapshot()
+    snapshot.authorizedRoots = []
+    return snapshot
   }
 }

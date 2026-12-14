@@ -10,10 +10,13 @@ test('storage registry discovers removable volumes, persists category assignment
   const home = join(root, 'home')
   const storage = join(home, 'storage')
   const card = join(storage, 'external-1')
+  const sharedAlias = join(storage, 'shared')
+  const androidShared = join(root, 'android-shared')
   const cardFiles = join(root, 'storage-mounts', 'A1B2-C3D4', 'Android', 'data', 'com.termux', 'files')
   const config = join(root, 'config', 'storage-locations.json')
-  await Promise.all([mkdir(internal, { recursive: true }), mkdir(storage, { recursive: true }), mkdir(cardFiles, { recursive: true })])
+  await Promise.all([mkdir(internal, { recursive: true }), mkdir(storage, { recursive: true }), mkdir(cardFiles, { recursive: true }), mkdir(androidShared, { recursive: true })])
   await symlink(cardFiles, card)
+  await symlink(androidShared, sharedAlias)
   const service = new StorageLocationsService(internal, config, home)
   try {
     const initial = await service.snapshot()
@@ -22,13 +25,15 @@ test('storage registry discovers removable volumes, persists category assignment
     assert.equal(removable!.state, 'available')
     assert.isAbove(removable!.totalBytes ?? 0, 0)
     assert.isAbove(removable!.availableBytes ?? 0, 0)
+    assert.equal(initial.volumes.filter((volume) => volume.id === 'android-internal-volume').length, 1)
+    assert.deepEqual(initial.volumes.find((volume) => volume.id === 'android-internal-volume')?.locationIds, ['internal-shared', 'android-shared'])
 
     const assignments = Object.fromEntries(STORAGE_CATEGORIES.map((category) => [category, category === 'roms' ? ['internal-shared', removable!.id] : ['internal-shared']]))
     const updated = await service.setAssignments(assignments)
     assert.deepEqual(updated.assignments.roms, ['internal-shared', removable!.id])
     assert.equal(updated.directories.filter((directory) => directory.category === 'roms').length, 2)
     const externalRomPath = join(card, 'NOMAD-Shared', 'ROMs')
-    assert.equal(updated.directories.find((directory) => directory.locationId === removable!.id)?.path, externalRomPath)
+    assert.equal(updated.directories.find((directory) => directory.locationId === removable!.id)?.path, await realpath(externalRomPath))
     assert.deepEqual(JSON.parse(await readFile(config, 'utf8')).assignments.roms, ['internal-shared', removable!.id])
 
     const outside = join(root, 'outside')
@@ -66,7 +71,7 @@ test('disconnected removable storage is reported without redirecting category pa
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 
-test('discovers an existing removable ROMS folder case-insensitively without changing saved category assignments', async ({ assert }) => {
+test('migrates a legacy removable ROMS folder to an explicit persistent assignment without changing its identity', async ({ assert }) => {
   const root = await mkdtemp(join(tmpdir(), 'nomad-storage-existing-roms-'))
   const internal = join(root, 'internal')
   const home = join(root, 'home')
@@ -80,12 +85,70 @@ test('discovers an existing removable ROMS folder case-insensitively without cha
   const service = new StorageLocationsService(internal, join(root, 'config', 'storage-locations.json'), home)
   try {
     const state = await service.snapshot()
-    assert.deepEqual(state.assignments.roms, ['internal-shared'])
+    assert.deepEqual(state.assignments.roms, ['internal-shared', 'removable-A1B2-C3D4-existing-roms-1a92d2b8'])
     assert.equal(state.romDirectories.length, 1)
     assert.equal(state.romDirectories[0].path, await realpath(existingRoms))
-    assert.include(state.romDirectories[0].label, 'existing /ROMS')
+    assert.include(state.romDirectories[0].label, '/ROMS')
     assert.equal(state.romDirectories[0].state, 'available')
-    assert.isFalse(state.directories.some((directory) => directory.path === existingRoms))
-    assert.deepEqual(JSON.parse(await readFile(join(root, 'config', 'storage-locations.json'), 'utf8').catch(() => '{}')), {})
+    const canonicalExistingRoms = await realpath(existingRoms)
+    assert.equal(state.directories.find((directory) => directory.path === canonicalExistingRoms)?.source, 'explicit-directory')
+    assert.equal(state.volumes.filter((volume) => volume.id === 'android-internal-volume').length, 1)
+    assert.isTrue(state.authorizedRoots.some((directory) => directory.path === canonicalExistingRoms && directory.fileManagerId === 'roms:removable-A1B2-C3D4-existing-roms-1a92d2b8'))
+    const firstConfig = JSON.parse(await readFile(join(root, 'config', 'storage-locations.json'), 'utf8'))
+    assert.equal(firstConfig.explicitDirectories.length, 1)
+    assert.isTrue(firstConfig.legacyRomMigrationComplete)
+    const again = await service.snapshot()
+    assert.deepEqual(again.assignments.roms, state.assignments.roms)
+    assert.equal(JSON.parse(await readFile(join(root, 'config', 'storage-locations.json'), 'utf8')).explicitDirectories.length, 1)
+
+    const removed = { ...again.assignments, roms: ['internal-shared'] }
+    const afterRemoval = await service.setAssignments(removed)
+    assert.isFalse(afterRemoval.directories.some((directory) => directory.path === existingRoms), 'unassigned ROMS root is not silently scanned')
+    assert.equal(afterRemoval.romDirectories[0].assigned, false, 'saved directory remains available to explicitly reassign')
+    assert.isTrue(afterRemoval.authorizedRoots.some((directory) => directory.path === canonicalExistingRoms), 'File Manager authorization is independent of service assignment')
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+test('supports multiple content directories on one volume without granting File Manager access automatically', async ({ assert }) => {
+  const root = await mkdtemp(join(tmpdir(), 'nomad-storage-multiple-roots-'))
+  const internal = join(root, 'internal')
+  const home = join(root, 'home')
+  const storage = join(home, 'storage')
+  const alias = join(storage, 'external-1')
+  const volumeRoot = join(root, 'mounts', 'A1B2-C3D4')
+  const cardFiles = join(volumeRoot, 'Android', 'data', 'com.termux', 'files')
+  await Promise.all([mkdir(internal, { recursive: true }), mkdir(cardFiles, { recursive: true }), mkdir(storage, { recursive: true })])
+  await symlink(cardFiles, alias)
+  const extra = join(cardFiles, 'NOMAD-Shared', 'ROMs', 'Indie')
+  await mkdir(extra, { recursive: true })
+  const service = new StorageLocationsService(internal, join(root, 'config', 'storage-locations.json'), home)
+  try {
+    const initial = await service.snapshot()
+    const updated = await service.assignContentDirectory({ category: 'roms', locationId: 'removable-A1B2-C3D4', relativePath: 'NOMAD-Shared/ROMs/Indie', label: 'Indie ROMs' })
+    const indie = updated.directories.find((directory) => directory.label === 'Indie ROMs')
+    assert.equal(indie?.volumeId, 'removable-A1B2-C3D4')
+    assert.equal(indie?.path, await realpath(extra))
+    assert.isTrue(updated.assignments.roms.includes(indie!.locationId))
+    assert.isFalse(updated.authorizedRoots.some((directory) => directory.path === indie?.path), 'service assignments do not implicitly authorize File Manager exposure')
+    assert.equal(updated.volumes.find((volume) => volume.id === 'android-internal-volume')?.locationIds.length, 1)
+    assert.equal(initial.assignments.roms.includes(indie!.locationId), false)
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+test('an explicitly authorized shared root remains browsable independently of its service assignment', async ({ assert }) => {
+  const root = await mkdtemp(join(tmpdir(), 'nomad-storage-authorized-root-'))
+  const internal = join(root, 'internal')
+  const home = join(root, 'home')
+  await mkdir(join(internal, 'Personal'), { recursive: true })
+  const service = new StorageLocationsService(internal, join(root, 'config', 'storage-locations.json'), home)
+  try {
+    const state = await service.authorizeDirectory({ locationId: 'internal-shared', relativePath: 'Personal', label: 'Personal files' })
+    const personal = state.authorizedRoots.find((directory) => directory.label === 'Personal files')
+    assert.isDefined(personal)
+    assert.equal(personal?.path, await realpath(join(internal, 'Personal')))
+    assert.isFalse(state.directories.some((directory) => directory.path === personal?.path))
+    await assert.rejects(() => service.authorizeDirectory({ locationId: 'internal-shared', relativePath: '../outside', label: 'Escape' }), /inside the selected storage location/)
+    const repeated = await service.authorizeDirectory({ locationId: 'internal-shared', relativePath: 'Personal', label: 'Personal files' })
+    assert.equal(repeated.authorizedRoots.filter((directory) => directory.label === 'Personal files').length, 1)
   } finally { await rm(root, { recursive: true, force: true }) }
 })

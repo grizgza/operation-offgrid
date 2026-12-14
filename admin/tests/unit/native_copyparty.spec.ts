@@ -40,6 +40,7 @@ test('Copyparty gives multi-location categories unique mounts and reports discon
     assignments.books = ['internal-shared', 'android-shared', 'removable-FF72-BBDE']
     assignments.roms = ['internal-shared', 'removable-ABCD-1234']
     const snapshot: StorageSnapshot = {
+      volumes: [],
       locations: [
         location('internal-shared', 'internal', shared, 'available'),
         location('android-shared', 'shared', android, 'available'),
@@ -54,8 +55,11 @@ test('Copyparty gives multi-location categories unique mounts and reports discon
         { category: 'roms', locationId: 'removable-ABCD-1234', label: 'disconnected microSD', path: join(root, 'disconnected-sd', 'NOMAD-Shared', 'ROMs'), state: 'disconnected', readOnly: true, availableBytes: null },
       ],
       romDirectories: [],
+      authorizedRoots: [],
       assignments,
     }
+    snapshot.directories.push({ category: 'roms', locationId: 'removable-FF72-BBDE-existing-roms-1a92d2b8', volumeId: 'removable-FF72-BBDE', label: 'Legacy ROMs', path: join(sd, 'ROMS'), state: 'available', readOnly: false, availableBytes: null, source: 'explicit-directory', externalVolumeChild: true })
+    snapshot.assignments.roms.push('removable-FF72-BBDE-existing-roms-1a92d2b8')
     const savedAssignments = JSON.stringify(snapshot.assignments)
     const plan = await planCopypartyExternalVolumes(snapshot, shared)
     const volumes = plan.args.flatMap((arg, index) => plan.args[index - 1] === '-v' ? [arg] : [])
@@ -63,6 +67,7 @@ test('Copyparty gives multi-location categories unique mounts and reports discon
       `${await realpath(androidBooks)}:/External/books-android-shared:rwmd`,
       `${await realpath(sdBooks)}:/External/books-removable-ff72-bbde:r`,
     ])
+    assert.isFalse(volumes.some((entry) => entry.includes('/ROMS')), 'explicit service assignments do not grant Copyparty access')
     assert.deepEqual(plan.unavailableVolumes.map(({ category, locationId, state }) => ({ category, locationId, state })), [
       { category: 'roms', locationId: 'removable-ABCD-1234', state: 'disconnected' },
     ])

@@ -57,7 +57,9 @@ export default class SettingsController {
   }
 
   async storage({ inertia }: HttpContext) {
-    return inertia.render('settings/storage', await storageLocations.snapshot())
+    const view = await storageLocations.snapshot()
+    view.authorizedRoots = []
+    return inertia.render('settings/storage', view)
   }
 
   async updateStorage({ request, response }: HttpContext) {
@@ -65,6 +67,7 @@ export default class SettingsController {
       const state = await storageLocations.setAssignments(request.input('assignments'))
       const status = await nativeCopyparty.status()
       if (status.enabled && status.installed) await nativeCopyparty.restart()
+      state.authorizedRoots = []
       return { ...state, fileSharingRestarted: status.enabled && status.installed }
     } catch (cause) {
       return response.badRequest({ error: cause instanceof Error ? cause.message : 'Storage configuration could not be saved.' })

@@ -5,14 +5,15 @@ import SettingsLayout from '~/layouts/SettingsLayout'
 import StyledButton from '~/components/StyledButton'
 
 type Location = { id: string; label: string; path: string; kind: string; state: string; readOnly: boolean; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
-type RomDirectory = { locationId: string; label: string; path: string; state: string; readOnly: boolean; availableBytes: number | null }
+type Volume = { id: string; label: string; kind: string; locationIds: string[]; state: string; readOnly: boolean; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
+type RomDirectory = { locationId: string; volumeId?: string; label: string; path: string; state: string; readOnly: boolean; availableBytes: number | null; assigned?: boolean }
 type Category = 'roms' | 'music' | 'videos' | 'books' | 'photos' | 'documents' | 'downloads' | 'software' | 'translation_models' | 'notes'
 const categories: Array<{ id: Category; name: string }> = [
   { id: 'roms', name: 'ROMs' }, { id: 'music', name: 'Music' }, { id: 'videos', name: 'Videos' }, { id: 'books', name: 'Books' },
   { id: 'photos', name: 'Photos' }, { id: 'documents', name: 'Documents' }, { id: 'downloads', name: 'Downloads' }, { id: 'software', name: 'Software' },
   { id: 'translation_models', name: 'Translation Models' }, { id: 'notes', name: 'Notes' },
 ]
-type Props = { locations: Location[]; romDirectories: RomDirectory[]; assignments: Record<Category, string[]> }
+type Props = { volumes: Volume[]; locations: Location[]; romDirectories: RomDirectory[]; assignments: Record<Category, string[]> }
 
 function formatBytes(value: number | null) {
   if (value === null) return 'Unavailable'
@@ -23,9 +24,10 @@ function formatBytes(value: number | null) {
   return `${size.toFixed(unit > 1 ? 1 : 0)} ${units[unit]}`
 }
 
-export default function StorageSettings({ locations, romDirectories, assignments: initialAssignments }: Props) {
+export default function StorageSettings({ volumes: initialVolumes, locations, romDirectories, assignments: initialAssignments }: Props) {
   const [selected, setSelected] = useState<Record<Category, string[]>>(initialAssignments)
   const [detected, setDetected] = useState(locations)
+  const [volumes, setVolumes] = useState(initialVolumes)
   const [working, setWorking] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -43,6 +45,7 @@ export default function StorageSettings({ locations, romDirectories, assignments
       const result = await axios.post('/api/storage', { assignments: selected })
       setSelected(result.data.assignments)
       setDetected(result.data.locations)
+      setVolumes(result.data.volumes)
       setMessage(result.data.fileSharingRestarted ? 'Storage settings saved. File Sharing restarted with the configured folders.' : 'Storage settings saved.')
     } catch (cause) {
       setError(axios.isAxiosError(cause) ? cause.response?.data?.error ?? 'Storage settings could not be saved.' : 'Storage settings could not be saved.')
@@ -57,23 +60,35 @@ export default function StorageSettings({ locations, romDirectories, assignments
       <p>Configure independent content locations. Files stay where they are; changing a selection does not move or copy files. Application databases, credentials and runtime configuration remain in Operation OFFGRID's private internal storage.</p>
 
       <section className="space-y-3 rounded-lg border border-border-primary p-4">
-        <h2 className="text-lg font-semibold">Detected storage locations</h2>
+        <h2 className="text-lg font-semibold">Physical storage</h2>
+        <p className="text-sm text-text-muted">Capacity is reported once per physical volume, even when multiple logical directories share it.</p>
+        {volumes.map((volume) => <article key={volume.id} className="rounded border border-border-primary p-3">
+          <h3 className="font-medium">{volume.label}</h3>
+          <p className="text-sm">{volume.state}{volume.readOnly ? ' · read-only' : ' · read/write'}{volume.filesystem ? ` · ${volume.filesystem}` : ''}</p>
+          <p className="text-sm">Total {formatBytes(volume.totalBytes)} · Used {formatBytes(volume.usedBytes)} · Available {formatBytes(volume.availableBytes)}</p>
+          {volume.availableBytes !== null && volume.availableBytes < 5 * 1024 ** 3 && <p className="text-sm text-amber-600">Low free space: less than 5 GiB available.</p>}
+        </article>)}
+      </section>
+
+      <section className="space-y-3 rounded-lg border border-border-primary p-4">
+        <h2 className="text-lg font-semibold">Logical storage locations</h2>
         {detected.map((location) => <article key={location.id} className="rounded border border-border-primary p-3">
           <h3 className="font-medium">{location.label}</h3>
           <p className="break-all text-sm text-text-muted">{location.path}</p>
           <p className="text-sm">{location.state}{location.readOnly ? ' · read-only' : ' · read/write'}{location.filesystem ? ` · ${location.filesystem}` : ''}</p>
-          <p className="text-sm">Total {formatBytes(location.totalBytes)} · Used {formatBytes(location.usedBytes)} · Available {formatBytes(location.availableBytes)}</p>
-          {location.availableBytes !== null && location.availableBytes < 5 * 1024 ** 3 && <p className="text-sm text-amber-600">Low free space: less than 5 GiB available.</p>}
+          <p className="text-xs text-text-muted">Part of {volumes.find((volume) => volume.locationIds.includes(location.id))?.label ?? 'an unavailable physical volume'}</p>
         </article>)}
       </section>
 
       {romDirectories.length > 0 && <section className="space-y-3 rounded-lg border border-border-primary p-4">
-        <h2 className="text-lg font-semibold">Existing ROM folders</h2>
-        <p className="text-sm text-text-muted">Existing folders named ROMs at the root of a detected removable card are included in the Retro Gaming library without moving or copying files. Discovery is limited to those named folders; the card root is not shared by File Sharing.</p>
+        <h2 className="text-lg font-semibold">Existing ROM directories</h2>
+        <p className="text-sm text-text-muted">These existing directories are now explicit ROM assignments. Selecting or clearing a directory changes discovery only; files remain in place. File Sharing access remains separately authorized.</p>
         {romDirectories.map((directory) => <article key={directory.locationId} className="rounded border border-border-primary p-3">
-          <h3 className="font-medium">{directory.label}</h3>
-          <p className="break-all text-sm text-text-muted">{directory.path}</p>
-          <p className="text-sm">{directory.state}{directory.readOnly ? ' · read-only' : ' · read/write'}</p>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={(selected.roms ?? []).includes(directory.locationId)} disabled={working} onChange={() => toggle('roms', directory.locationId)} />
+            <span><strong>{directory.label}</strong><br />{directory.state}{directory.readOnly ? ' · read-only' : ' · read/write'}{directory.assigned === false ? ' · not assigned' : ''}</span>
+          </label>
+          <p className="break-all pl-6 text-xs text-text-muted">{directory.path}</p>
         </article>)}
       </section>}
 
