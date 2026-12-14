@@ -2,7 +2,7 @@
 
 Audit date: 2026-12-08. Fork baseline: `d64f511`. Scope: Milestone 1. Implementation begins after approval.
 
-## Current execution status — 2026-12-12
+## Current execution status — 2026-12-14
 
 Milestone 4D is complete through user acceptance testing. Milestones 4E Performance and Resource Optimization, 4F Document Intelligence and RAG, and 4G Final Android AI Verification are deferred. Preserve the outstanding physical Android force-kill/crash-recovery check for 4G and the uninduced low-storage device condition noted in the 4C verification record. No working AI feature has been removed or disabled.
 
@@ -15,6 +15,16 @@ Milestone 5B.2 native Copyparty integration is complete on macOS and physical An
 Milestone 5C.1 assessment is approved and complete; see [MILESTONE_5C1_EMULATORJS.md](MILESTONE_5C1_EMULATORJS.md). Offline Android NES playback and Mac empty-cache/external-request-blocked NES, Genesis and GBA launches passed. The pinned release catalog contains only the `snes9x` SNES core; the tested homebrew ROM remained black, and SNES gameplay is not claimed. WAN-isolated LAN verification was assigned to 5C.5 and is now deferred by the user.
 
 Milestone 5B.3 External SD Card and Multi-Storage Support is complete. The Moto's removable exFAT volume at `/storage/FF72-BBDE` is available to Termux through its app-specific external alias (461.2 GiB total; about 55.6 GiB free). Settings assigns ROMs independently to internal and removable storage; Copyparty exposes only the configured SD category, and EmulatorJS reads and range-streams the original SD ROM without copying it. A 64 MiB gateway transfer matched SHA-256, offline Android gameplay from the SD ROM passed, and a browser-initiated restart retained the setting and service. Mac build/typecheck and focused storage, Copyparty and EmulatorJS tests passed. Physical reboot/eject tests remain deferred; details are in [MILESTONE_5B3_STORAGE.md](MILESTONE_5B3_STORAGE.md).
+
+Milestone 5B.4A — Simplified Native OFFGRID File Manager Assessment is complete on macOS. The recommended architecture is a native React/Inertia page backed by a small AdonisJS API that reuses the centralized storage assignments and existing auth/CSRF/origin middleware. A self-cleaning 32 MiB local stream/filesystem exercise produced matching SHA-256 through upload-style streaming, copy and move operations. No HTTP endpoint, Android device, production destination, Copyparty installation or user data was changed. Copyparty and its current dashboard route remain in place until implementation approval. 5B.4B native implementation and 5B.4C physical Android/offline verification are pending. See [the 5B.4A assessment](docs/MILESTONE_5B4A_NATIVE_FILE_MANAGER.md).
+
+### Simplified native file manager track
+
+| Milestone | State | Gate |
+| --- | --- | --- |
+| 5B.4A — Architecture and feasibility | Complete; native React/Inertia plus a scoped AdonisJS streaming API is recommended. | Architecture review before production implementation. |
+| 5B.4B — Native file manager implementation | Pending review. | Implement ordinary streaming transfers and core file operations using existing storage assignments and OFFGRID components; retain the Copyparty destination until rollout is accepted. |
+| 5B.4C — Physical Android and offline verification | Pending 5B.4B. | Deploy only after implementation review; verify scoped internal/SD access, offline transfers, integrity, security and responsive operation. |
 
 Milestone 5C.2 native EmulatorJS integration is implemented and targeted physical verification is complete on the Moto G Power (2026), commit `135f114`. The official 4.2.3 archive hash was verified during installation, and the installation persisted across the normal lifecycle restart. The local Copyparty ROM player rendered NES, SNES, Genesis, GBA, GB and GBC fixtures; real offline Android game scenes were confirmed for NES, SNES, Genesis and GBA. Genesis and SNES black screens were traced to the clipped in-player Start Game overlay and fixed in `135f114`; no alternative core or version change was required. Mac Chrome loaded the LAN ROM share and rendered a Genesis title/menu. Audio gesture, muted/volume state and the ROM sound indicator were verified, but audible output was not independently listened to. See [MILESTONE_5C2_EMULATORJS.md](MILESTONE_5C2_EMULATORJS.md) for measured results, build/typecheck/targeted test outcomes and limitations. Broader Kiwix, maps, CyberChef, Copyparty and native AI checks, plus separate browser-restart regression, are deferred to final service verification in Milestone 5J. WAN-isolated LAN verification is deferred with 5C.5; audible-output acceptance remains unverified.
 
