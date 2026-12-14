@@ -1,26 +1,26 @@
 :root {
   color-scheme: light;
-  --page: #f7eedc;
-  --surface: #ffffff;
-  --surface-secondary: #f9fafb;
-  --text: #111827;
-  --muted: #6b7280;
-  --border: #d1d5db;
-  --accent: #424420;
-  --accent-hover: #353518;
-  --focus: #858a55;
+  --page: #f0ede4;
+  --surface: #faf8f1;
+  --surface-secondary: #e5e1d4;
+  --text: #292d23;
+  --muted: #626855;
+  --border: #d2cebf;
+  --accent: #58633d;
+  --accent-hover: #4a5432;
+  --focus: #58633d;
 }
 [data-theme="dark"] {
   color-scheme: dark;
-  --page: var(--color-desert-sand, #1c1b16);
-  --surface: var(--color-surface-primary, #2a2918);
-  --surface-secondary: var(--color-surface-secondary, #353420);
-  --text: var(--color-text-primary, #f7eedc);
-  --muted: var(--color-text-secondary, #afafa5);
-  --border: var(--color-border-default, #424420);
-  --accent: var(--color-desert-green, #525530);
-  --accent-hover: var(--color-btn-green-hover, #424420);
-  --focus: var(--color-desert-olive-lighter, #a5ab7d);
+  --page: #1c2019;
+  --surface: #292d23;
+  --surface-secondary: #343b2c;
+  --text: #e8e2d3;
+  --muted: #b5b8a5;
+  --border: #444c39;
+  --accent: #a4aa72;
+  --accent-hover: #b5bb83;
+  --focus: #a4aa72;
 }
 * { box-sizing: border-box; }
 html, body { width: 100%; min-width: 0; max-width: 100%; }
@@ -36,17 +36,19 @@ select, button { min-height: 2.6rem; max-width: 100%; min-width: 0; border: 1px 
 button { width: max-content; font-weight: 600; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
 button:hover:not(:disabled) { background: var(--surface-secondary); }
 button:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-#start { border-color: var(--accent); background: var(--accent); color: #fff; }
+#start { border-color: var(--accent); background: var(--accent); color: var(--page); }
 #start:hover:not(:disabled) { border-color: var(--accent-hover); background: var(--accent-hover); }
 button:disabled { opacity: .55; cursor: not-allowed; }
 #message { min-height: 1.5rem; margin: .5rem 0; color: var(--muted); overflow-wrap: anywhere; }
-#message[data-error="true"] { color: #b42318; }
-[data-theme="dark"] #message[data-error="true"] { color: #f0988b; }
+#message[data-error="true"] { color: var(--danger, #a63d32); }
+[data-theme="dark"] { --danger: #d77c70; }
+#license a { color: var(--accent); }
 #emulator-shell { width: 100%; min-width: 0; max-width: 100%; padding: .75rem; border: 1px solid var(--border); border-radius: .9rem; background: var(--surface); }
 #player-toolbar { display: flex; width: 100%; min-width: 0; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 .65rem; }
 #back-library { min-width: 0; overflow-wrap: anywhere; }
-#player-toolbar button { display: inline-flex; width: max-content; min-width: 0; min-height: 2.4rem; flex: 0 0 auto; align-items: center; justify-content: center; gap: .45rem; padding: .4rem .7rem; border-color: var(--accent); background: var(--accent); color: #fff; white-space: nowrap; }
+#player-toolbar button { display: inline-flex; width: max-content; min-width: 0; min-height: 2.4rem; flex: 0 0 auto; align-items: center; justify-content: center; gap: .45rem; padding: .4rem .7rem; border-color: var(--accent); background: var(--accent); color: var(--page); white-space: nowrap; }
 #player-toolbar button:hover:not(:disabled) { border-color: var(--accent-hover); background: var(--accent-hover); }
+#player-toolbar button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 #player-toolbar button svg { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; }
 #player-toolbar button[hidden] { display: none; }
 #game .ejs_virtualGamepad_open { display: none !important; pointer-events: none !important; }

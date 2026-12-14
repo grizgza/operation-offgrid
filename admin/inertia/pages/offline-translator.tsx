@@ -1,6 +1,8 @@
 import { Head } from '@inertiajs/react'
 import AppLayout from '~/layouts/AppLayout'
 import StyledButton from '~/components/StyledButton'
+import ServicePageHeader from '~/components/ServicePageHeader'
+import ServiceStatusBadge from '~/components/ServiceStatusBadge'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { IconArrowsExchange, IconCheck, IconCopy, IconEraser, IconLanguage } from '@tabler/icons-react'
 import { listTranslationLanguages, planTranslationRoute, type TranslationDirection } from '~/lib/translation_route_planner'
@@ -182,23 +184,17 @@ export default function OfflineTranslator({ engineInstalled, engineVersion, dire
 
   const chosenDirection = languages.find((language) => language.code === destinationLanguage)?.label ?? destinationLanguage
   const readiness = !engineInstalled ? 'Engine required' : route.kind === 'same-language' ? 'Choose languages' : route.missingIds.length ? 'Language pack required' : 'Offline ready'
-  const readinessClass = readiness === 'Offline ready' ? 'border-green-600 text-green-700' : 'border-amber-600 text-amber-800'
+  const readinessTone = readiness === 'Offline ready' ? 'success' : 'warning'
 
   return <AppLayout>
     <Head title="Offline Translator" />
-    <main className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-4 text-text-primary sm:p-6">
-      <header className="flex min-w-0 flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2"><IconLanguage aria-hidden="true" className="size-7 text-desert-green" /><h1 className="text-2xl font-semibold">Offline Translator</h1></div>
-          <p className="mt-1 text-sm text-text-muted">Translation runs in this browser. Your text is not saved or sent to a translation service.</p>
-        </div>
-        <span className={`rounded-full border px-3 py-1 text-sm font-medium ${readinessClass}`} role="status">{readiness}</span>
-      </header>
+    <main className="service-page mx-auto w-full min-w-0 max-w-6xl space-y-5 p-3 text-text-primary sm:p-5 lg:p-7">
+      <ServicePageHeader title="Offline Translator" eyebrow="Language tools" icon={<IconLanguage />} description="Translation runs in this browser. Your text is not saved or sent to a translation service." actions={<ServiceStatusBadge tone={readinessTone}>{readiness}</ServiceStatusBadge>} />
 
-      {error && <div role="alert" className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500 p-3 text-red-800"><p className="min-w-0 break-words">{error}</p><a href="/settings/translation" target="_blank" rel="noreferrer" className="shrink-0 underline">Manage language packs</a></div>}
+      {error && <div role="alert" className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-card border border-state-error bg-state-error-light p-3 text-state-error"><p className="min-w-0 break-words">{error}</p><a href="/settings/translation" target="_blank" rel="noreferrer" className="shrink-0 underline">Manage language packs</a></div>}
 
       <section aria-label="Translation panels" className="grid min-w-0 grid-cols-1 items-stretch gap-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-3">
-        <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border-primary bg-surface-primary">
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-card border border-border-subtle bg-surface-primary shadow-sm">
           <div className="flex min-w-0 flex-wrap items-center gap-3 border-b border-border-primary p-3 sm:p-4">
             <label className="sr-only" htmlFor="translation-source-language">Source language</label>
             <select id="translation-source-language" value={sourceLanguage} disabled={working} onChange={(event) => { setSourceLanguage(event.target.value); setTranslated(''); setError('') }} className="min-w-0 max-w-full rounded-lg border border-border-primary bg-surface-primary px-3 py-2 font-medium">
@@ -218,7 +214,7 @@ export default function OfflineTranslator({ engineInstalled, engineVersion, dire
           <button type="button" onClick={swapLanguages} disabled={working} aria-label="Swap languages" title="Swap languages" className="rounded-full border border-border-primary bg-surface-primary p-2.5 hover:bg-surface-secondary disabled:opacity-40"><IconArrowsExchange size={20} aria-hidden="true" /></button>
         </div>
 
-        <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border-primary bg-surface-secondary/40">
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-card border border-border-subtle bg-surface-secondary shadow-sm">
           <div className="flex min-w-0 flex-wrap items-center gap-3 border-b border-border-primary p-3 sm:p-4">
             <label className="sr-only" htmlFor="translation-destination-language">Destination language</label>
             <select id="translation-destination-language" value={destinationLanguage} disabled={working} onChange={(event) => { setDestinationLanguage(event.target.value); setTranslated(''); setError('') }} className="min-w-0 max-w-full rounded-lg border border-border-primary bg-surface-primary px-3 py-2 font-medium">
@@ -243,14 +239,14 @@ export default function OfflineTranslator({ engineInstalled, engineVersion, dire
       </div>
       {working && <progress aria-label="Translation progress" max={100} value={route.steps.length > 1 ? progress ?? 0 : undefined} className="h-2 w-full accent-desert-green" />}
 
-      {route.kind === 'via-english' && <p className="rounded-lg border border-blue-500/40 bg-blue-50 p-3 text-sm text-blue-900">This translation uses English as an intermediate language: {languages.find((language) => language.code === sourceLanguage)?.label ?? sourceLanguage} → English → {languages.find((language) => language.code === destinationLanguage)?.label ?? destinationLanguage}. Meaning may shift slightly across the two steps.</p>}
-      {route.missingIds.length > 0 && <section className="rounded-lg border border-amber-500/60 bg-amber-50 p-4 text-amber-950"><h2 className="font-semibold">Install a language pack to translate</h2><p className="mt-1 text-sm">Required directions: {missingDirections.map((direction) => direction.label).join(', ') || route.missingIds.join(', ')}.</p><a href="/settings/translation" target="_blank" rel="noreferrer" className="mt-2 inline-block font-medium underline">Open language pack management in a new tab</a><button type="button" onClick={() => void refreshAvailability()} className="ml-4 underline">Refresh availability</button></section>}
-      {!engineInstalled && <section className="rounded-lg border border-amber-500/60 bg-amber-50 p-4 text-amber-950"><h2 className="font-semibold">Translation engine not installed</h2><p className="mt-1 text-sm">Install Bergamot and a language pack before using the translator.</p><a href="/settings/translation" target="_blank" rel="noreferrer" className="mt-2 inline-block font-medium underline">Open translation management</a></section>}
+      {route.kind === 'via-english' && <p className="rounded-card border border-state-info/40 bg-state-info-light p-3 text-sm text-on-info">This translation uses English as an intermediate language: {languages.find((language) => language.code === sourceLanguage)?.label ?? sourceLanguage} → English → {languages.find((language) => language.code === destinationLanguage)?.label ?? destinationLanguage}. Meaning may shift slightly across the two steps.</p>}
+      {route.missingIds.length > 0 && <section className="rounded-card border border-state-warning/60 bg-state-warning-light p-4 text-text-primary"><h2 className="font-semibold">Install a language pack to translate</h2><p className="mt-1 text-sm">Required directions: {missingDirections.map((direction) => direction.label).join(', ') || route.missingIds.join(', ')}.</p><a href="/settings/translation" target="_blank" rel="noreferrer" className="mt-2 inline-block font-medium underline">Open language pack management in a new tab</a><button type="button" onClick={() => void refreshAvailability()} className="ml-4 underline">Refresh availability</button></section>}
+      {!engineInstalled && <section className="rounded-card border border-state-warning/60 bg-state-warning-light p-4 text-text-primary"><h2 className="font-semibold">Translation engine not installed</h2><p className="mt-1 text-sm">Install Bergamot and a language pack before using the translator.</p><a href="/settings/translation" target="_blank" rel="noreferrer" className="mt-2 inline-block font-medium underline">Open translation management</a></section>}
 
       <section className="space-y-2 rounded-xl border border-border-primary p-4">
         <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">Language pack availability</h2><button type="button" onClick={() => void refreshAvailability()} className="text-sm underline">Refresh</button></div>
         <ul className="flex flex-wrap gap-2" aria-label="Available translation directions">
-          {directions.map((direction) => <li key={direction.id} className={`rounded-full border px-3 py-1 text-sm ${direction.installed ? 'border-green-600 text-green-800' : 'border-border-primary text-text-muted'}`} title={direction.installed ? `Installed on ${direction.locationLabel ?? 'configured storage'}` : direction.recorded ? 'Recorded but currently unavailable from storage' : 'Not installed'}>{direction.label} · {direction.installed ? 'Installed' : direction.recorded ? 'Unavailable' : 'Not installed'}</li>)}
+          {directions.map((direction) => <li key={direction.id} className={`rounded-full border px-3 py-1 text-sm ${direction.installed ? 'border-state-success bg-state-success-light text-state-success' : direction.recorded ? 'border-state-warning bg-state-warning-light text-text-primary' : 'border-border-primary text-text-muted'}`} title={direction.installed ? `Installed on ${direction.locationLabel ?? 'configured storage'}` : direction.recorded ? 'Recorded but currently unavailable from storage' : 'Not installed'}>{direction.label} · {direction.installed ? 'Installed' : direction.recorded ? 'Unavailable' : 'Not installed'}</li>)}
         </ul>
         <p className="text-xs text-text-muted">Bergamot {engineVersion} · MPL-2.0 · Models load only when a direction is used and stay in this browser's worker. Text is kept only in the current page.</p>
       </section>

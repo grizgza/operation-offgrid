@@ -6,6 +6,9 @@ import { MDXEditor, BlockTypeSelect, BoldItalicUnderlineToggles, CreateLink, Lis
 import '@mdxeditor/editor/style.css'
 import './notes.css'
 import AppLayout from '~/layouts/AppLayout'
+import ServicePageHeader from '~/components/ServicePageHeader'
+import ServiceToolbar from '~/components/ServiceToolbar'
+import ServiceStatusBadge from '~/components/ServiceStatusBadge'
 import StyledButton from '~/components/StyledButton'
 import { useThemeContext } from '~/providers/ThemeProvider'
 
@@ -262,36 +265,33 @@ export default function NotesPage(props: Props) {
 
   return <AppLayout>
     <Head title="Notes" />
-    <main className="mx-auto flex min-h-[70vh] w-full min-w-0 max-w-7xl flex-1 flex-col p-3 text-text-primary sm:p-5">
-      <header className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0"><h1 className="text-2xl font-semibold">Notes</h1><p className="mt-1 text-sm text-text-muted">Stored locally as Markdown. Anyone who can access this Command Center can read and edit these notes.</p></div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={`rounded-full border px-2.5 py-1 text-xs ${storage.available ? storage.writable ? 'border-green-700 text-green-800' : 'border-amber-700 text-amber-800' : 'border-red-700 text-red-800'}`} role="status">
+    <main className="service-page mx-auto flex min-h-[70vh] w-full min-w-0 max-w-7xl flex-1 flex-col gap-4 p-3 text-text-primary sm:p-5">
+      <ServicePageHeader title="Notes" eyebrow="Workspace" icon={<IconLink />} description="Stored locally as Markdown. Anyone who can access this Command Center can read and edit these notes." actions={<>
+          <ServiceStatusBadge tone={storage.available ? storage.writable ? 'success' : 'warning' : 'error'}>
             {storage.available ? storage.writable ? 'Notes storage ready' : 'Read-only Notes storage' : 'Notes storage unavailable'}
-          </span>
+          </ServiceStatusBadge>
           <button type="button" onClick={() => void rescan(false)} disabled={scanning} className="inline-flex items-center gap-1 rounded border border-border-primary px-3 py-2 text-sm hover:bg-surface-secondary disabled:opacity-50"><IconRefresh size={16}/>{scanning ? 'Scanning…' : 'Rescan'}</button>
           <button type="button" onClick={() => void rescan(true)} disabled={scanning} className="rounded border border-border-primary px-3 py-2 text-sm hover:bg-surface-secondary disabled:opacity-50">Rebuild search</button>
-        </div>
-      </header>
-      {(error || storage.unavailable.length > 0) && <div role="alert" className="mb-3 space-y-1 rounded-lg border border-amber-600 p-3 text-sm text-text-primary">
+      </>} />
+      {(error || storage.unavailable.length > 0) && <div role="alert" className="mb-3 space-y-1 rounded-card border border-state-warning bg-state-warning-light p-3 text-sm text-text-primary">
         {error && <p>{error}</p>}{storage.unavailable.map((item) => <p key={item.locationId}>{item.label}: {item.reason}</p>)}
       </div>}
       {notice && <p role="status" className="mb-3 text-sm text-text-muted">{notice}</p>}
       {scanSummary && <p className="mb-3 text-xs text-text-muted" role="status">Last scan: {scanSummary.discovered} discovered · {scanSummary.skipped} skipped{scanSummary.inaccessible.length ? ` · ${scanSummary.inaccessible.length} unavailable locations` : ''}</p>}
       <div className="grid min-h-[62vh] min-w-0 flex-1 grid-cols-1 gap-3 md:grid-cols-[minmax(220px,280px)_minmax(0,1fr)]">
         <aside className={`min-w-0 rounded-lg border border-border-primary bg-surface-primary p-3 ${view === 'editor' ? 'hidden md:block' : 'block'}`} aria-label="Notes list">
-          <div className="mb-3 flex min-w-0 gap-2">
+          <ServiceToolbar label="Search and create notes" className="mb-3 !grid-cols-[minmax(0,1fr)_auto] !gap-2 !p-2">
             <label className="flex min-w-0 flex-1 items-center gap-2 rounded border border-border-primary px-2"><IconSearch size={16}/><input aria-label="Search notes" value={search} onChange={(event) => { setSearch(event.target.value); setOffset(0) }} className="min-w-0 w-full bg-transparent py-2 text-sm outline-none" placeholder="Search notes" /></label>
             <StyledButton variant="primary" size="sm" icon="IconPlus" onClick={() => void createNote()} aria-label="New note">New</StyledButton>
-          </div>
+          </ServiceToolbar>
           <label className="mb-3 flex items-center gap-2 text-sm">Create in
             <select aria-label="New note storage location" value={newLocation} onChange={(event) => setNewLocation(event.target.value)} className="min-w-0 flex-1 rounded border border-border-primary bg-surface-primary p-2">
               {storage.directories.map((directory) => <option key={directory.locationId} value={directory.locationId} disabled={directory.state !== 'available' || directory.readOnly}>{directory.label}{directory.readOnly ? ' · read-only' : directory.state !== 'available' ? ' · unavailable' : ''}</option>)}
             </select>
           </label>
           {tagOptions.length > 0 && <div className="mb-3 flex flex-wrap gap-1.5" aria-label="Filter by tag">
-            <button type="button" onClick={() => setSelectedTag('')} className={`rounded-full border px-2 py-1 text-xs ${selectedTag ? 'border-border-primary' : 'border-desert-green text-desert-green'}`}>All tags</button>
-            {tagOptions.map(({tag,count}) => <button type="button" key={tag} onClick={() => setSelectedTag(selectedTag === tag ? '' : tag)} className={`rounded-full border px-2 py-1 text-xs ${selectedTag === tag ? 'border-desert-green text-desert-green' : 'border-border-primary'}`}>{tag} · {count}</button>)}
+              <button type="button" onClick={() => setSelectedTag('')} aria-pressed={!selectedTag} className={`rounded-full border px-2 py-1 text-xs ${selectedTag ? 'border-border-primary' : 'border-brand-primary bg-interactive-selected text-text-primary'}`}>All tags</button>
+            {tagOptions.map(({tag,count}) => <button type="button" key={tag} aria-pressed={selectedTag === tag} onClick={() => setSelectedTag(selectedTag === tag ? '' : tag)} className={`rounded-full border px-2 py-1 text-xs ${selectedTag === tag ? 'border-brand-primary bg-interactive-selected text-text-primary' : 'border-border-primary'}`}>{tag} · {count}</button>)}
           </div>}
           <label className="mb-2 flex items-center justify-between gap-2 text-xs text-text-muted">Sort
             <select aria-label="Sort notes" value={sort} onChange={(event) => setSort(event.target.value as 'title'|'updated')} className="rounded border border-border-primary bg-surface-primary p-1.5 text-text-primary"><option value="updated">Last modified</option><option value="title">Title</option></select>
@@ -300,10 +300,10 @@ export default function NotesPage(props: Props) {
             {loading && <p role="status" className="px-3 py-2 text-sm text-text-muted">Loading notes…</p>}
             {items.map((item) => <button type="button" key={item.id} onClick={() => void selectNote(item.id)} className={`block w-full min-w-0 rounded-md p-3 text-left hover:bg-surface-secondary ${active?.id === item.id ? 'border-l-2 border-desert-green bg-surface-secondary' : ''}`}>
               <span className="block truncate font-medium">{item.title}</span><span className="mt-1 block text-xs text-text-muted">{sortDate(item.updatedAt)} · {item.locationLabel}</span>
-              {!item.available && <span className="text-xs text-amber-800">Storage unavailable</span>}
+              {!item.available && <span className="text-xs text-state-warning">Storage unavailable</span>}
               <span className="mt-1 flex flex-wrap gap-1">{item.tags.map((tag) => <span key={tag} className="rounded bg-surface-secondary px-1.5 py-0.5 text-xs">{tag}</span>)}</span>
             </button>)}
-            {!items.length && <p className="p-4 text-sm text-text-muted">{search || selectedTag ? 'No matching notes.' : 'No notes yet. Create your first note.'}</p>}
+            {!items.length && <div className="service-empty-state rounded-control border border-dashed border-border-default p-4 text-center text-sm text-text-secondary">{search || selectedTag ? 'No matching notes.' : 'No notes yet. Create your first note.'}</div>}
           </div>
           {items.length < total && <button type="button" disabled={loading} onClick={() => void loadList(true)} className="mt-2 w-full rounded border border-border-primary p-2 text-sm disabled:opacity-50">{loading ? 'Loading…' : `Load more (${items.length} of ${total})`}</button>}
         </aside>
@@ -315,24 +315,24 @@ export default function NotesPage(props: Props) {
                 <button type="button" className="rounded border border-border-primary p-2 md:hidden" onClick={() => { if (saveState !== 'Save failed' && saveState !== 'Editing conflict') setView('list') }} aria-label="Back to Notes"><IconArrowLeft size={18}/></button>
               <input aria-label="Note title" value={draft.title} onChange={(event) => setCurrentDraft({ ...draft, title: event.target.value })} maxLength={200} disabled={active.readOnly} className="min-w-0 flex-1 border-0 border-b border-border-primary bg-transparent px-1 py-2 text-xl font-semibold outline-none focus:border-desert-green disabled:opacity-70" />
               </div>
-              <button type="button" onClick={() => void deleteNote()} className="inline-flex items-center gap-1 rounded border border-red-700 px-3 py-2 text-sm text-red-800 hover:bg-red-50" disabled={active.readOnly} aria-label="Delete note"><IconTrash size={16}/>Delete</button>
+              <button type="button" onClick={() => void deleteNote()} className="inline-flex items-center gap-1 rounded-control border border-state-error px-3 py-2 text-sm text-state-error hover:bg-state-error-light" disabled={active.readOnly} aria-label="Delete note"><IconTrash size={16}/>Delete</button>
             </div>
             <div className="mb-3 flex min-w-0 flex-wrap items-center gap-2">
               <label className="text-sm text-text-muted" htmlFor="note-tags">Tags</label><input id="note-tags" value={currentTags} onChange={(event) => setCurrentDraft({ ...draft, tags: parseTags(event.target.value) })} placeholder="personal, ideas" className="min-w-0 flex-1 rounded border border-border-primary bg-transparent px-2 py-1.5 text-sm" disabled={active.readOnly}/>
               <span className="text-xs text-text-muted">{active.locationLabel}{active.readOnly ? ' · read-only' : ''}</span>
             </div>
-            {active.readOnly ? <p className="mb-3 rounded border border-amber-600 p-2 text-sm">This note is on a read-only volume. You can read it, but changes cannot be saved there.</p> : null}
+            {active.readOnly ? <p className="mb-3 rounded-control border border-state-warning bg-state-warning-light p-2 text-sm">This note is on a read-only volume. You can read it, but changes cannot be saved there.</p> : null}
             <div className="notes-editor min-w-0 overflow-hidden rounded-lg border border-border-primary" onClick={(event) => void handleEditorClick(event)}>
               <MDXEditor key={active.id} ref={editorRef} markdown={draft.content ?? ''} onChange={(content, initial) => { if (!initial) setCurrentDraft((current) => current ? { ...current, content: typeof content === 'string' ? content : '' } : current) }} suppressHtmlProcessing spellCheck contentEditableClassName="notes-editor-content" className={theme === 'dark' ? 'dark-theme' : 'light-theme'} readOnly={active.readOnly} plugins={editorPlugins}/>
             </div>
             <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm">
-              <span role="status" aria-live="polite" className={saveState === 'Save failed' || saveState === 'Editing conflict' || saveState === 'Storage unavailable' ? 'text-red-700' : 'text-text-muted'}>{saveState}</span>
+              <span role="status" aria-live="polite" className={saveState === 'Save failed' || saveState === 'Editing conflict' || saveState === 'Storage unavailable' ? 'text-state-error' : 'text-text-muted'}>{saveState}</span>
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={active.readOnly || total < 2} onClick={() => { setLinkSearch(''); setLinkTarget(items.find((item) => item.id !== active.id)?.id ?? ''); setLinkPicker(true) }} className="inline-flex items-center gap-1 rounded border border-border-primary px-2 py-1 text-xs disabled:opacity-40"><IconLink size={15}/>Link note</button>
                 {saveState === 'Save failed' && <button type="button" onClick={() => void saveNow()} className="rounded border border-border-primary px-2 py-1 text-xs">Retry save</button>}
               </div>
             </div>
-            {conflict && <div role="alert" className="mt-3 space-y-2 rounded-lg border border-amber-600 p-3 text-sm">
+            {conflict && <div role="alert" className="mt-3 space-y-2 rounded-card border border-state-warning bg-state-warning-light p-3 text-sm">
               <p>This note changed in another browser or in its Markdown file. Your unsaved text is preserved.</p>
               <div className="flex flex-wrap gap-2"><button type="button" className="rounded border border-border-primary px-2 py-1" onClick={() => { const latest: Note = { ...active, ...conflict }; setCurrentNote(latest); setCurrentDraft({ title: conflict.title, content: conflict.content, tags: conflict.tags }); setConflict(null); setSaveState('Saved') }}>Load latest</button><button type="button" className="rounded border border-border-primary px-2 py-1" onClick={async () => {
                 try { const response = await axios.post<Note>('/api/notes', { title: `${draft.title} (conflict copy)`, content: draft.content, tags: draft.tags, locationId: active.locationId }); setCurrentNote(response.data); setCurrentDraft({ title: response.data.title, content: response.data.content, tags: response.data.tags }); setConflict(null); setSaveState('Saved'); setItems((current) => [response.data, ...current]); setTotal((current) => current + 1); setError('') }

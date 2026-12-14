@@ -27,6 +27,10 @@
   --color-state-warning: var(--state-warning);
   --color-state-error: var(--state-error);
   --color-state-info: var(--state-info);
+  --color-state-success-light: var(--state-success-light);
+  --color-state-warning-light: var(--state-warning-light);
+  --color-state-error-light: var(--state-error-light);
+  --color-state-info-light: var(--state-info-light);
   --color-interactive-hover: var(--interactive-hover);
   --color-interactive-selected: var(--interactive-selected);
   --color-interactive-disabled: var(--interactive-disabled);
@@ -115,6 +119,7 @@
   --state-error-light: #f3dfdb;
   --state-error-disabled: #eadbd8;
   --state-info: #416b7d;
+  --state-info-light: #dce8ec;
   --action-orange: #a65d20;
   --action-orange-dark: #854716;
   --action-orange-light: #c07635;
@@ -163,6 +168,7 @@
   --state-error-light: #4b302b;
   --state-error-disabled: #3e302c;
   --state-info: #8ca9b5;
+  --state-info-light: #35434a;
   --action-orange: #d08a3b;
   --action-orange-dark: #bd7629;
   --action-orange-light: #dda052;
