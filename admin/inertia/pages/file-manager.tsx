@@ -6,18 +6,27 @@ import {
   IconArrowRight,
   IconArrowUp,
   IconArrowsExchange,
+  IconBook2,
+  IconCloudDownload,
   IconCopy,
   IconChevronDown,
+  IconDeviceDesktop,
+  IconDeviceGamepad2,
+  IconDeviceSdCard,
   IconDownload,
   IconFile,
+  IconFileText,
   IconFolder,
   IconLayoutGrid,
   IconList,
+  IconMusic,
+  IconPhoto,
   IconPencil,
   IconRefresh,
   IconSearch,
   IconTrash,
   IconUpload,
+  IconVideo,
   IconX,
 } from '@tabler/icons-react'
 import {
@@ -45,6 +54,7 @@ type Root = {
   volumeLabel: string
   locationLabel: string
   locationKind: 'internal' | 'shared' | 'removable'
+  relativePath: string
   state: string
   readOnly: boolean
   problem?: 'missing' | 'permission-denied' | 'unavailable' | 'invalid-assignment'
@@ -69,7 +79,8 @@ type Listing = {
   pageSize: number
   truncated: boolean
 }
-type Props = { roots: Root[] }
+type PhysicalVolume = { id: string; label: string; kind: string; locationIds: string[]; state: string; readOnly: boolean; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
+type Props = { roots: Root[]; volumes: PhysicalVolume[]; locations: Array<{ id: string; label: string; kind: string; state: string; readOnly: boolean }> }
 type UploadItem = {
   file: File
   relativePath: string
@@ -77,16 +88,7 @@ type UploadItem = {
   state: 'queued' | 'uploading' | 'done' | 'failed' | 'cancelled'
   error?: string
 }
-const byteLabel = (value: number | null) =>
-  value === null
-    ? 'Capacity unavailable'
-    : value >= 1024 ** 3
-      ? `${(value / 1024 ** 3).toFixed(1)} GB free`
-      : `${(value / 1024 ** 2).toFixed(0)} MB free`
-const capacityLabel = (root: Root) =>
-  root.totalBytes === null || root.usedBytes === null || root.availableBytes === null
-    ? 'Capacity unavailable'
-    : `${byteLabel(root.availableBytes)} · ${(root.usedBytes / 1024 ** 3).toFixed(1)} GB used of ${(root.totalBytes / 1024 ** 3).toFixed(1)} GB`
+const capacityValue = (value: number | null) => value === null ? 'Unavailable' : value >= 1024 ** 3 ? `${(value / 1024 ** 3).toFixed(1)} GB` : value >= 1024 ** 2 ? `${(value / 1024 ** 2).toFixed(0)} MB` : `${(value / 1024).toFixed(0)} KB`
 const sizeLabel = (value: number | null) =>
   value === null
     ? '—'
@@ -126,9 +128,14 @@ function storageProblemLabel(root: Root) {
     default: return `Storage ${root.state}`
   }
 }
+const quickAccessIcons: Record<string, typeof IconFolder> = {
+  books: IconBook2, documents: IconFileText, downloads: IconCloudDownload, music: IconMusic,
+  photos: IconPhoto, roms: IconDeviceGamepad2, software: IconFolder, videos: IconVideo,
+}
 
-export default function FileManagerPage({ roots: initialRoots }: Props) {
+export default function FileManagerPage({ roots: initialRoots, volumes: initialVolumes }: Props) {
   const [roots, setRoots] = useState(initialRoots)
+  const [volumes] = useState(initialVolumes)
   const [activeId, setActiveId] = useState(
     () => initialRoots.find((root) => root.state === 'available')?.id ?? initialRoots[0]?.id ?? ''
   )
@@ -265,30 +272,19 @@ export default function FileManagerPage({ roots: initialRoots }: Props) {
   }, [view])
 
   const volumeGroups = useMemo(
-    () => {
-      const groups = new Map<string, { key: string; label: string; physicalVolumeKey: string; roots: Root[] }>()
-      for (const root of roots) {
-        let group = groups.get(root.volumeKey)
-        if (!group) {
-          group = { key: root.volumeKey, label: root.volumeLabel, physicalVolumeKey: root.physicalVolumeKey, roots: [] }
-          groups.set(root.volumeKey, group)
-        }
-        group.roots.push(root)
-      }
-      return [...groups.values()]
-    },
-    [roots]
-  )
-  const capacityOwners = useMemo(
-    () => {
-      const owners = new Map<string, string>()
-      for (const group of volumeGroups) {
-        if (!owners.has(group.physicalVolumeKey))
-          owners.set(group.physicalVolumeKey, group.key)
-      }
-      return owners
-    },
-    [volumeGroups]
+    () => volumes.map((volume) => ({
+      key: volume.id,
+      label: volume.kind === 'removable' ? 'microSD Card' : 'Internal Storage',
+      physicalVolumeKey: volume.id,
+      totalBytes: volume.totalBytes,
+      usedBytes: volume.usedBytes,
+      availableBytes: volume.availableBytes,
+      state: volume.state,
+      readOnly: volume.readOnly,
+      filesystem: volume.filesystem,
+      roots: roots.filter((root) => volume.locationIds.includes(root.locationId)),
+    })),
+    [roots, volumes]
   )
   useEffect(() => {
     if (activeRoot) setExpandedVolumes((current) => ({ ...current, [activeRoot.volumeKey]: true }))
@@ -608,7 +604,7 @@ export default function FileManagerPage({ roots: initialRoots }: Props) {
           <aside className="min-w-0 rounded-card border border-border-subtle bg-surface-primary p-3 shadow-sm sm:p-4">
             <div className="flex items-center justify-between gap-2 px-2 pb-2">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-text-muted">
-                Storage
+                Physical Storage
               </h2>
               <button
                 type="button"
@@ -621,18 +617,14 @@ export default function FileManagerPage({ roots: initialRoots }: Props) {
             </div>
             <div className={`${showStorageNav ? 'block' : 'hidden'} lg:block`}>
               <nav
-                aria-label="Configured storage locations"
+                aria-label="Physical storage volumes"
                 className="max-h-[65vh] space-y-2 overflow-y-auto"
               >
                 {volumeGroups.map((volume) => {
                   const expanded = expandedVolumes[volume.key] ?? volume.roots.some((root) => root.id === activeId)
-                  const ownerKey = capacityOwners.get(volume.physicalVolumeKey)
-                  const isCapacityOwner = ownerKey === volume.key
-                  const capacityRoot = volume.roots.find((root) => root.state === 'available') ?? volume.roots[0]
-                  const usedPercent = capacityRoot.totalBytes && capacityRoot.usedBytes !== null
-                    ? Math.max(0, Math.min(100, (capacityRoot.usedBytes / capacityRoot.totalBytes) * 100))
+                  const usedPercent = volume.totalBytes && volume.usedBytes !== null
+                    ? Math.max(0, Math.min(100, (volume.usedBytes / volume.totalBytes) * 100))
                     : null
-                  const sharedWith = volumeGroups.find((candidate) => candidate.key === ownerKey)
                   return (
                     <section key={volume.key} className="overflow-hidden rounded-control border border-border-subtle bg-surface-secondary">
                       <button
@@ -641,16 +633,18 @@ export default function FileManagerPage({ roots: initialRoots }: Props) {
                         onClick={() => setExpandedVolumes((current) => ({ ...current, [volume.key]: !expanded }))}
                         className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold text-text-primary hover:bg-surface-primary"
                       >
-                        <IconChevronDown size={16} className={`shrink-0 transition-transform ${expanded ? '' : '-rotate-90'}`} />
+                        {volume.label === 'microSD Card' ? <IconDeviceSdCard size={18} className="shrink-0 text-brand-primary" /> : <IconDeviceDesktop size={18} className="shrink-0 text-brand-primary" />}
+                        <IconChevronDown size={14} className={`shrink-0 transition-transform ${expanded ? '' : '-rotate-90'}`} />
                         <span className="min-w-0 flex-1 truncate">{volume.label}</span>
                         {volume.roots.some((root) => root.id === activeId) && <span className="text-xs text-brand-primary">Active</span>}
                       </button>
                       <div className="px-3 pb-2">
-                        {isCapacityOwner && capacityRoot ? (
+                        {volume.totalBytes !== null || volume.availableBytes !== null ? (
                           <>
                             <p className="text-xs text-text-muted">
-                              {capacityRoot.state === 'available' ? capacityLabel(capacityRoot) : `${capacityRoot.state} · capacity unavailable`}
-                              {capacityRoot.readOnly ? ' · read-only' : ''}
+                              {volume.state === 'available' ? `${capacityValue(volume.availableBytes)} available · ${capacityValue(volume.usedBytes)} used of ${capacityValue(volume.totalBytes)}` : `${volume.state} · capacity unavailable`}
+                              {volume.readOnly ? ' · read-only' : ' · read/write'}
+                              {volume.filesystem ? ` · ${volume.filesystem}` : ''}
                             </p>
                             {usedPercent !== null && (
                               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-primary" role="img" aria-label={`${Math.round(usedPercent)} percent of ${volume.label} capacity used`}>
@@ -658,9 +652,7 @@ export default function FileManagerPage({ roots: initialRoots }: Props) {
                               </div>
                             )}
                           </>
-                        ) : sharedWith ? (
-                          <p className="text-xs text-text-muted">Shares capacity with {sharedWith.label}; shown once above.</p>
-                        ) : <p className="text-xs text-text-muted">Capacity unavailable</p>}
+                        ) : <p className="text-xs text-text-muted">{volume.state} · capacity unavailable</p>}
                       </div>
                       {expanded && (
                         <div className="space-y-1 border-t border-border-subtle p-2" aria-label={`${volume.label} folders`}>
@@ -678,16 +670,23 @@ export default function FileManagerPage({ roots: initialRoots }: Props) {
                               {root.state !== 'available' ? <span className="shrink-0 text-xs">{root.state}</span> : root.readOnly ? <span className="shrink-0 text-xs">Read only</span> : null}
                             </button>
                           ))}
-                          {!volume.roots.length && <p className="px-3 py-2 text-sm text-text-muted">No accessible configured folders.</p>}
+                          {!volume.roots.length && <p className="px-3 py-2 text-sm text-text-muted">No authorized folders on this volume.</p>}
                         </div>
                       )}
                     </section>
                   )
                 })}
+                <section className="pt-3" aria-label="Quick Access">
+                  <h3 className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Quick Access</h3>
+                  <div className="space-y-1">
+                    {roots.map((root) => { const ShortcutIcon = quickAccessIcons[root.category] ?? IconFolder; return <button key={`quick:${root.id}`} type="button" aria-current={activeId === root.id ? 'page' : undefined} onClick={() => selectRoot(root.id)} title={`${root.volumeLabel} / ${root.relativePath.replace(/^NOMAD-Shared(?=\/|$)/, 'OFFGRID Shared')}`} className={`flex min-h-10 w-full min-w-0 items-center gap-2 rounded-control px-3 py-2 text-left text-sm ${activeId === root.id ? 'bg-brand-primary text-on-primary' : 'text-text-primary hover:bg-surface-secondary'}`}><ShortcutIcon size={16} className="shrink-0"/><span className="min-w-0 flex-1 truncate">{root.folderLabel}</span><span className="max-w-24 shrink-0 truncate text-[11px] opacity-75">{root.volumeLabel}</span></button>})}
+                    {!roots.length && <p className="px-3 py-2 text-sm text-text-muted">Authorize a shared folder to add File Manager access.</p>}
+                  </div>
+                </section>
               </nav>
               {!roots.length && (
                 <p className="p-2 text-sm text-text-muted">
-                  No configured file categories were found. Configure storage in Settings.
+                  No authorized shared directories are available. Review Storage access in Settings; unavailable storage is not treated as empty.
                 </p>
               )}
             </div>
@@ -731,7 +730,7 @@ export default function FileManagerPage({ roots: initialRoots }: Props) {
                         onClick={() => navigateTo('')}
                         title={activeRoot.locationLabel}
                       >
-                        {activeRoot.folderLabel}
+                        {activeRoot.relativePath.replace(/^NOMAD-Shared(?=\/|$)/, 'OFFGRID Shared') || activeRoot.folderLabel}
                       </button>
                     </>
                   )}
@@ -752,9 +751,7 @@ export default function FileManagerPage({ roots: initialRoots }: Props) {
                 </div>
                 {activeRoot && (
                   <p className="mt-1 text-xs text-text-muted">
-                    {activeRoot.state === 'available'
-                      ? capacityLabel(activeRoot)
-                      : `Storage ${activeRoot.state}`}
+                    {activeRoot.state === 'available' ? 'Authorized folder' : `Storage ${activeRoot.state}`}
                     {activeRoot.readOnly ? ' · read-only' : ''}
                   </p>
                 )}

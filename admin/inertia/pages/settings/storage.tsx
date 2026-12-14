@@ -1,116 +1,168 @@
 import { Head, Link } from '@inertiajs/react'
 import axios from 'axios'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { IconBook2, IconCloudDownload, IconDeviceGamepad2, IconDeviceSdCard, IconFileText, IconFolder, IconLanguage, IconMusic, IconPhoto, IconVideo } from '@tabler/icons-react'
 import SettingsLayout from '~/layouts/SettingsLayout'
 import StyledButton from '~/components/StyledButton'
+import StorageDirectoryPicker, { type PickedDirectory, type PickerLocation, type PickerVolume } from '~/components/StorageDirectoryPicker'
 
-type Location = { id: string; label: string; path: string; kind: string; state: string; readOnly: boolean; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
-type Volume = { id: string; label: string; kind: string; locationIds: string[]; state: string; readOnly: boolean; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
-type RomDirectory = { locationId: string; volumeId?: string; label: string; path: string; state: string; readOnly: boolean; availableBytes: number | null; assigned?: boolean }
+type Location = PickerLocation & { label: string; kind: string; state: string; readOnly: boolean; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
+type Volume = PickerVolume & { kind: string; readOnly: boolean; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
 type Category = 'roms' | 'music' | 'videos' | 'books' | 'photos' | 'documents' | 'downloads' | 'software' | 'translation_models' | 'notes'
-const categories: Array<{ id: Category; name: string }> = [
-  { id: 'roms', name: 'ROMs' }, { id: 'music', name: 'Music' }, { id: 'videos', name: 'Videos' }, { id: 'books', name: 'Books' },
-  { id: 'photos', name: 'Photos' }, { id: 'documents', name: 'Documents' }, { id: 'downloads', name: 'Downloads' }, { id: 'software', name: 'Software' },
-  { id: 'translation_models', name: 'Translation Models' }, { id: 'notes', name: 'Notes' },
+type Directory = { category: Category; locationId: string; volumeId?: string; label: string; state: string; readOnly: boolean; availableBytes: number | null; problem?: string; source?: string; relativePath?: string; assigned?: boolean; externalVolumeChild?: boolean }
+type AuthorizedRoot = Directory & { id: string; fileManagerId: string }
+type State = { volumes: Volume[]; locations: Location[]; directories: Directory[]; romDirectories: Directory[]; authorizedRoots: AuthorizedRoot[]; assignments: Record<Category, string[]> }
+const categories: Array<{ id: Category; name: string; Icon: typeof IconFolder }> = [
+  { id: 'roms', name: 'ROMs', Icon: IconDeviceGamepad2 }, { id: 'music', name: 'Music', Icon: IconMusic },
+  { id: 'videos', name: 'Videos', Icon: IconVideo }, { id: 'books', name: 'Books', Icon: IconBook2 },
+  { id: 'photos', name: 'Photos', Icon: IconPhoto }, { id: 'documents', name: 'Documents', Icon: IconFileText },
+  { id: 'downloads', name: 'Downloads', Icon: IconCloudDownload }, { id: 'software', name: 'Software', Icon: IconFolder },
+  { id: 'translation_models', name: 'Translation Models', Icon: IconLanguage }, { id: 'notes', name: 'Notes', Icon: IconFileText },
 ]
-type Props = { volumes: Volume[]; locations: Location[]; romDirectories: RomDirectory[]; assignments: Record<Category, string[]> }
-
 function formatBytes(value: number | null) {
   if (value === null) return 'Unavailable'
-  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
-  let size = value
-  let unit = 0
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB']; let size = value; let unit = 0
   while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit++ }
   return `${size.toFixed(unit > 1 ? 1 : 0)} ${units[unit]}`
 }
+function physicalLabel(volume: Volume) { return volume.kind === 'removable' ? 'microSD Card' : 'Internal Storage' }
+function displayPath(directory: Directory, volumes: Volume[]) {
+  const volume = volumes.find((item) => item.id === directory.volumeId)
+  const relative = directory.relativePath?.replace(/^NOMAD-Shared(?=\/|$)/, 'OFFGRID Shared') ?? directory.label
+  return `${volume ? physicalLabel(volume) : 'Storage'} / ${relative}`
+}
+function errorText(cause: unknown, fallback: string) {
+  return axios.isAxiosError(cause) ? cause.response?.data?.error ?? fallback : fallback
+}
 
-export default function StorageSettings({ volumes: initialVolumes, locations, romDirectories, assignments: initialAssignments }: Props) {
-  const [selected, setSelected] = useState<Record<Category, string[]>>(initialAssignments)
-  const [detected, setDetected] = useState(locations)
-  const [volumes, setVolumes] = useState(initialVolumes)
+export default function StorageSettings(props: State & { lanEnabled: boolean | null; authEnabled: boolean }) {
+  const [state, setState] = useState<State>({ volumes: props.volumes, locations: props.locations, directories: props.directories, romDirectories: props.romDirectories, authorizedRoots: props.authorizedRoots, assignments: props.assignments })
+  const [picker, setPicker] = useState<{ kind: 'assignment'; category: Category } | { kind: 'authorization' } | null>(null)
+  const [pendingAuthorization, setPendingAuthorization] = useState<PickedDirectory | null>(null)
+  const [confirmed, setConfirmed] = useState(false)
   const [working, setWorking] = useState(false)
-  const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [savingCategory, setSavingCategory] = useState<Category | null>(null)
+  const grouped = useMemo(() => state.volumes.map((volume) => ({ ...volume, locations: state.locations.filter((location) => volume.locationIds.includes(location.id)) })), [state.volumes, state.locations])
+  const update = (next: State) => setState(next)
 
-  function toggle(category: Category, id: string) {
-    setSelected((current) => {
-      const values = current[category] ?? []
-      return { ...current, [category]: values.includes(id) ? values.length > 1 ? values.filter((value) => value !== id) : values : [...values, id] }
-    })
+  async function removeAssignment(category: Category, id: string) {
+    const current = state.assignments[category] ?? []
+    if (current.length <= 1) return
+    const assignments = { ...state.assignments, [category]: current.filter((value) => value !== id) }
+    setSavingCategory(category); setError(''); setMessage('')
+    try {
+      const response = await axios.post('/api/storage', { assignments })
+      update(response.data); setMessage(`${categories.find((item) => item.id === category)?.name} assignment removed. Files were left in place.`)
+    } catch (cause) { setError(errorText(cause, 'The assignment could not be removed.')) }
+    finally { setSavingCategory(null) }
   }
 
-  async function save() {
+  async function reassignSavedRom(id: string) {
+    const assignments = { ...state.assignments, roms: [...new Set([...(state.assignments.roms ?? []), id])] }
+    setSavingCategory('roms'); setError(''); setMessage('')
+    try {
+      const response = await axios.post('/api/storage', { assignments })
+      update(response.data); setMessage('Saved ROM folder reassigned. The original games remain in place.')
+    } catch (cause) { setError(errorText(cause, 'The saved ROM folder could not be reassigned.')) }
+    finally { setSavingCategory(null) }
+  }
+
+  async function chooseDirectory(directory: PickedDirectory) {
+    if (!picker) return
+    setPicker(null); setError(''); setMessage('')
+    if (picker.kind === 'assignment') {
+      setWorking(true)
+      try {
+        const response = await axios.post('/api/storage/assign-directory', { ...directory, category: picker.category })
+        update(response.data); setMessage(`${categories.find((item) => item.id === picker.category)?.name} folder assigned. Files were not moved or copied.`)
+      } catch (cause) { setError(errorText(cause, 'The content folder could not be assigned.')) }
+      finally { setWorking(false) }
+    } else { setPendingAuthorization(directory); setConfirmed(false) }
+  }
+
+  async function authorize() {
+    if (!pendingAuthorization || !confirmed) return
     setWorking(true); setError(''); setMessage('')
     try {
-      const result = await axios.post('/api/storage', { assignments: selected })
-      setSelected(result.data.assignments)
-      setDetected(result.data.locations)
-      setVolumes(result.data.volumes)
-      setMessage(result.data.fileSharingRestarted ? 'Storage settings saved. File Sharing restarted with the configured folders.' : 'Storage settings saved.')
-    } catch (cause) {
-      setError(axios.isAxiosError(cause) ? cause.response?.data?.error ?? 'Storage settings could not be saved.' : 'Storage settings could not be saved.')
-    } finally { setWorking(false) }
+      const response = await axios.post('/api/storage/authorize-directory', { ...pendingAuthorization, confirmed: true })
+      update(response.data); setPendingAuthorization(null); setMessage('Shared folder authorization added. It is now available in File Manager.')
+    } catch (cause) { setError(errorText(cause, 'The shared folder could not be authorized.')) }
+    finally { setWorking(false) }
+  }
+
+  async function revoke(root: AuthorizedRoot) {
+    if (!root.fileManagerId.startsWith('shared:')) return
+    if (!window.confirm(`Revoke File Manager access to ${root.label}? Files will remain unchanged.`)) return
+    setWorking(true); setError(''); setMessage('')
+    try {
+      const response = await axios.post('/api/storage/revoke-authorization', { fileManagerId: root.fileManagerId, confirmed: true })
+      update(response.data); setMessage('Additional File Manager access revoked. Files were left in place.')
+    } catch (cause) { setError(errorText(cause, 'The authorization could not be revoked.')) }
+    finally { setWorking(false) }
   }
 
   return <SettingsLayout>
     <Head title="Storage Management" />
-    <main className="w-full space-y-5 p-6 text-text-primary">
-      <Link href="/settings/apps" className="underline">Back to Apps</Link>
-      <h1 className="text-2xl font-semibold">Storage</h1>
-      <p>Configure independent content locations. Files stay where they are; changing a selection does not move or copy files. Application databases, credentials and runtime configuration remain in Operation OFFGRID's private internal storage.</p>
+    <main className="mx-auto w-full max-w-6xl min-w-0 space-y-5 p-4 text-text-primary sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3"><Link href="/settings/apps" className="text-sm font-semibold text-brand-primary underline">Back to Apps</Link><Link href="/files" className="text-sm font-semibold text-brand-primary underline">Open File Manager</Link></div>
+      <header><p className="text-xs font-bold uppercase tracking-[.16em] text-brand-primary">Storage management</p><h1 className="mt-1 text-2xl font-display font-bold">Storage</h1><p className="mt-2 max-w-3xl text-sm text-text-secondary">Choose which existing folders each OFFGRID service uses. Assignments never move, copy, rename, or delete files. Databases, credentials, runtime settings, and application files remain in private internal storage.</p></header>
 
-      <section className="space-y-3 rounded-lg border border-border-primary p-4">
-        <h2 className="text-lg font-semibold">Physical storage</h2>
-        <p className="text-sm text-text-muted">Capacity is reported once per physical volume, even when multiple logical directories share it.</p>
-        {volumes.map((volume) => <article key={volume.id} className="rounded border border-border-primary p-3">
-          <h3 className="font-medium">{volume.label}</h3>
-          <p className="text-sm">{volume.state}{volume.readOnly ? ' · read-only' : ' · read/write'}{volume.filesystem ? ` · ${volume.filesystem}` : ''}</p>
-          <p className="text-sm">Total {formatBytes(volume.totalBytes)} · Used {formatBytes(volume.usedBytes)} · Available {formatBytes(volume.availableBytes)}</p>
-          {volume.availableBytes !== null && volume.availableBytes < 5 * 1024 ** 3 && <p className="text-sm text-amber-600">Low free space: less than 5 GiB available.</p>}
-        </article>)}
+      <section className="space-y-3 rounded-card border border-border-subtle bg-surface-primary p-4 shadow-sm">
+        <div><h2 className="text-lg font-semibold">Physical storage</h2><p className="text-sm text-text-muted">Capacity is listed once per physical device; logical OFFGRID and Android shared folders remain navigable under the same device.</p></div>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          {grouped.map((volume) => {
+            const percent = volume.totalBytes && volume.usedBytes !== null ? Math.min(100, Math.max(0, volume.usedBytes / volume.totalBytes * 100)) : null
+            return <article key={volume.id} className="min-w-0 rounded-control border border-border-subtle bg-surface-secondary p-4">
+              <div className="flex items-start gap-3"><IconDeviceSdCard size={24} className="shrink-0 text-brand-primary"/><div className="min-w-0 flex-1"><h3 className="font-semibold">{physicalLabel(volume)}</h3><p className="text-xs text-text-muted">{volume.state}{volume.readOnly ? ' · read-only' : ' · read/write'}{volume.filesystem ? ` · ${volume.filesystem}` : ''}</p></div></div>
+              <p className="mt-3 text-sm">Available <strong>{formatBytes(volume.availableBytes)}</strong> · {formatBytes(volume.usedBytes)} used of {formatBytes(volume.totalBytes)}</p>
+              {percent !== null && <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-primary" role="img" aria-label={`${Math.round(percent)} percent of ${physicalLabel(volume)} capacity used`}><div className="h-full rounded-full bg-brand-primary" style={{ width: `${percent}%` }}/></div>}
+              <div className="mt-3 space-y-1 border-t border-border-subtle pt-2">{volume.locations.map((location) => <p key={location.id} className="break-words text-xs text-text-muted">Accessible area: {location.kind === 'internal' ? 'OFFGRID Shared' : location.kind === 'shared' ? 'Android Shared Storage' : 'OFFGRID Shared on microSD'} · {location.state}{location.readOnly ? ' · read-only' : ''}</p>)}</div>
+            </article>
+          })}
+          {!grouped.length && <p className="text-sm text-text-muted">No storage volumes are currently detected.</p>}
+        </div>
       </section>
 
-      <section className="space-y-3 rounded-lg border border-border-primary p-4">
-        <h2 className="text-lg font-semibold">Logical storage locations</h2>
-        {detected.map((location) => <article key={location.id} className="rounded border border-border-primary p-3">
-          <h3 className="font-medium">{location.label}</h3>
-          <p className="break-all text-sm text-text-muted">{location.path}</p>
-          <p className="text-sm">{location.state}{location.readOnly ? ' · read-only' : ' · read/write'}{location.filesystem ? ` · ${location.filesystem}` : ''}</p>
-          <p className="text-xs text-text-muted">Part of {volumes.find((volume) => volume.locationIds.includes(location.id))?.label ?? 'an unavailable physical volume'}</p>
-        </article>)}
+      <section className="space-y-4 rounded-card border border-border-subtle bg-surface-primary p-4 shadow-sm">
+        <div><h2 className="text-lg font-semibold">Service content folders</h2><p className="text-sm text-text-muted">Existing paths are shown explicitly. Removing an assignment stops that service from discovering the folder; it does not alter the folder or its files. Unavailable assignments stay saved and are never redirected to internal storage.</p></div>
+        <div className="grid min-w-0 gap-3 md:grid-cols-2">
+          {categories.map(({ id, name, Icon }) => {
+            const assignedIds = state.assignments[id] ?? []
+            const dirs = state.directories.filter((directory) => directory.category === id && assignedIds.includes(directory.locationId))
+            const savedExplicit = id === 'roms' ? state.romDirectories.filter((directory) => directory.assigned === false) : []
+            return <fieldset key={id} className="min-w-0 rounded-control border border-border-subtle p-3">
+              <legend className="px-1"><span className="inline-flex items-center gap-2 font-semibold"><Icon size={18} className="text-brand-primary"/>{name}</span></legend>
+              <div className="space-y-2">
+                {dirs.map((directory) => {
+                  const volume = state.volumes.find((item) => item.id === directory.volumeId)
+                  const removable = assignedIds.length > 1
+                  return <article key={`${directory.category}:${directory.locationId}`} className="flex min-w-0 items-start gap-2 rounded-control bg-surface-secondary p-3">
+                    <IconFolder size={18} className="mt-0.5 shrink-0 text-brand-primary"/>
+                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{displayPath(directory, state.volumes)}</p><p className="mt-1 text-xs text-text-muted">{directory.state}{directory.readOnly ? ' · read-only' : ' · read/write'}{directory.problem ? ` · ${directory.problem.replaceAll('-', ' ')}` : ''}{volume?.filesystem ? ` · ${volume.filesystem}` : ''}</p></div>
+                    {removable && <button type="button" disabled={working || savingCategory === id} onClick={() => void removeAssignment(id, directory.locationId)} className="shrink-0 rounded-control px-2 py-1 text-xs font-semibold text-state-error hover:bg-surface-primary">Remove</button>}
+                  </article>
+                })}
+                {!dirs.length && <p className="rounded-control bg-surface-secondary p-3 text-sm text-text-muted">No active folders assigned.</p>}
+                {savedExplicit.map((directory) => <div key={directory.locationId} className="flex min-w-0 items-center justify-between gap-2 rounded-control bg-surface-secondary p-3"><div className="min-w-0"><p className="break-words text-xs text-text-muted">Saved folder not assigned: {displayPath(directory, state.volumes)} · {directory.state}</p><p className="text-[11px] text-text-muted">Files remain in place.</p></div><button type="button" disabled={working || Boolean(savingCategory)} onClick={() => void reassignSavedRom(directory.locationId)} className="shrink-0 rounded-control px-2 py-1 text-xs font-semibold text-brand-primary hover:bg-surface-primary">Reassign</button></div>)}
+              </div>
+              <StyledButton className="mt-3" size="sm" variant="secondary" disabled={working || Boolean(savingCategory)} onClick={() => setPicker({ kind: 'assignment', category: id })}>Add Folder</StyledButton>
+            </fieldset>
+          })}
+        </div>
       </section>
 
-      {romDirectories.length > 0 && <section className="space-y-3 rounded-lg border border-border-primary p-4">
-        <h2 className="text-lg font-semibold">Existing ROM directories</h2>
-        <p className="text-sm text-text-muted">These existing directories are now explicit ROM assignments. Selecting or clearing a directory changes discovery only; files remain in place. File Sharing access remains separately authorized.</p>
-        {romDirectories.map((directory) => <article key={directory.locationId} className="rounded border border-border-primary p-3">
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" checked={(selected.roms ?? []).includes(directory.locationId)} disabled={working} onChange={() => toggle('roms', directory.locationId)} />
-            <span><strong>{directory.label}</strong><br />{directory.state}{directory.readOnly ? ' · read-only' : ' · read/write'}{directory.assigned === false ? ' · not assigned' : ''}</span>
-          </label>
-          <p className="break-all pl-6 text-xs text-text-muted">{directory.path}</p>
-        </article>)}
-      </section>}
+      <section className="space-y-3 rounded-card border border-border-subtle bg-surface-primary p-4 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">Manage File Manager access</h2><p className="max-w-3xl text-sm text-text-muted">File Manager authorization is separate from service assignments. Only listed folders are browsable; assigning a folder to a service does not grant File Manager access.</p></div><StyledButton variant="secondary" disabled={working} onClick={() => setPicker({ kind: 'authorization' })}>Authorize another folder</StyledButton></div>
+        <div className="space-y-2">{state.authorizedRoots.map((root) => <article key={root.fileManagerId} className="flex min-w-0 items-start gap-3 rounded-control border border-border-subtle p-3"><IconFolder size={19} className="mt-0.5 shrink-0 text-brand-primary"/><div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{root.label} · {displayPath(root, state.volumes)}</p><p className="text-xs text-text-muted">{root.state}{root.readOnly ? ' · read-only' : ' · writable'} · {root.fileManagerId.startsWith('shared:') ? 'Additional authorization' : 'Existing OFFGRID access'}</p></div>{root.fileManagerId.startsWith('shared:') && <button type="button" disabled={working} onClick={() => void revoke(root)} className="shrink-0 rounded-control px-2 py-1 text-xs font-semibold text-state-error hover:bg-surface-secondary">Revoke</button>}</article>)}{!state.authorizedRoots.length && <p className="text-sm text-text-muted">No File Manager folders are authorized.</p>}</div>
+        <p className="text-xs text-text-muted">Authorization grants access through OFFGRID's web interface. It never exposes the entire SD card or private app directories.</p>
+      </section>
 
-      <section className="space-y-4 rounded-lg border border-border-primary p-4">
-        <h2 className="text-lg font-semibold">Content locations</h2>
-        <p className="text-sm text-text-muted">Select one or more volumes for each category. Directories are created only inside the selected volume. Removable storage is served from its category folders only; the card root is never shared. Read-only locations can be used for browsing and playback.</p>
-        {categories.map((category) => <fieldset key={category.id} className="space-y-2 border-b border-border-primary pb-3">
-          <legend className="font-medium">{category.name}</legend>
-          {detected.map((location) => <label key={location.id} className="flex items-start gap-2 text-sm">
-            <input type="checkbox" checked={(selected[category.id] ?? []).includes(location.id)} disabled={working || location.state !== 'available'} onChange={() => toggle(category.id, location.id)} />
-            <span>{location.label}{location.readOnly ? ' (read-only)' : ''}</span>
-          </label>)}
-          <p className="break-all text-xs text-text-muted">{detected.filter((location) => (selected[category.id] ?? []).includes(location.id)).map((location) => location.kind === 'internal' ? `${location.path}/${category.name}` : `${location.path}/NOMAD-Shared/${category.name}`).join(' · ')}</p>
-        </fieldset>)}
-        {error && <p role="alert" className="text-red-600">{error}</p>}
-        {message && <p role="status">{message}</p>}
-        <StyledButton variant="primary" disabled={working} onClick={() => void save()}>{working ? 'Saving…' : 'Save storage locations'}</StyledButton>
-      </section>
-      <section className="rounded-lg border border-border-primary p-4 text-sm">
-        <h2 className="font-semibold">Future archive storage</h2>
-        <p>Kiwix archives, PMTiles maps and AI models remain in their current internal locations. Moving those libraries to removable storage is deferred; this settings page does not relocate existing content.</p>
-      </section>
+      <section className="rounded-card border border-border-subtle bg-surface-primary p-4 text-sm"><h2 className="font-semibold">Future archive storage</h2><p className="mt-1 text-text-muted">Kiwix archives, PMTiles maps, and AI models remain in their current locations. Moving those libraries to removable storage is deferred.</p></section>
+      {error && <p role="alert" className="rounded-control border border-state-error p-3 text-sm">{error}</p>}{message && <p role="status" className="rounded-control border border-state-success p-3 text-sm">{message}</p>}
+      {picker && <StorageDirectoryPicker title={picker.kind === 'assignment' ? `Choose ${categories.find((item) => item.id === picker.category)?.name} folder` : 'Choose a shared folder'} volumes={state.volumes} locations={state.locations} busy={working} onCancel={() => setPicker(null)} onSelect={(directory) => void chooseDirectory(directory)}/>}
+      {pendingAuthorization && <div role="dialog" aria-modal="true" aria-labelledby="storage-authorization-title" className="fixed inset-0 z-[110] grid place-items-center bg-black/55 p-4"><section className="w-full max-w-xl space-y-4 rounded-card border border-border-default bg-surface-primary p-5 text-text-primary shadow-xl"><div><p className="text-xs font-bold uppercase tracking-wider text-state-warning">Access confirmation</p><h2 id="storage-authorization-title" className="text-xl font-semibold">Authorize {pendingAuthorization.label}?</h2></div><p className="text-sm">This folder will become browsable through OFFGRID File Manager by clients who can access this application. In particular, {props.lanEnabled && !props.authEnabled ? 'LAN access is enabled without authentication, so anyone on the reachable local network may browse and modify writable files in this folder.' : 'any reachable client will be able to use the existing authentication and network controls when browsing this folder.'} Only this selected folder is added; no files are moved.</p><label className="flex items-start gap-3 rounded-control border border-border-subtle p-3 text-sm"><input className="mt-1" type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)}/><span>I understand this folder may be accessible to other devices through the OFFGRID web interface.</span></label>{error && <p role="alert" className="text-sm text-state-error">{error}</p>}<div className="flex flex-wrap justify-end gap-2"><StyledButton variant="secondary" disabled={working} onClick={() => { setPendingAuthorization(null); setError('') }}>Cancel</StyledButton><StyledButton variant="primary" disabled={!confirmed || working} onClick={() => void authorize()}>{working ? 'Authorizing…' : 'Authorize Folder'}</StyledButton></div></section></div>}
     </main>
   </SettingsLayout>
 }

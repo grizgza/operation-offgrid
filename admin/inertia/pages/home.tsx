@@ -191,7 +191,7 @@ export default function Home(props: {
           </div>
         )
       }
-      <section className="mx-4 mt-4 rounded-card border border-border-subtle bg-surface-primary bg-topographic-contours p-4 shadow-sm sm:mx-6 sm:p-5">
+      <section className="mx-4 mt-4 rounded-card border border-border-subtle bg-surface-primary p-4 shadow-sm sm:mx-6 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl font-display font-bold tracking-tight text-text-primary sm:text-3xl">Command Center</h1>

@@ -73,6 +73,7 @@ type Root = {
   volumeLabel: string
   locationLabel: string
   locationKind: 'internal' | 'shared' | 'removable'
+  relativePath: string
   path: string
   state: string
   readOnly: boolean
@@ -105,10 +106,8 @@ const categoryLabels: Record<FileCategory, string> = {
   videos: 'Videos',
 }
 function volumeDetails(kind: Root['locationKind'], locationId: string) {
-  if (kind === 'internal')
+  if (kind === 'internal' || kind === 'shared')
     return { volumeLabel: 'Internal Storage', physicalVolumeKey: 'android-internal-volume' }
-  if (kind === 'shared')
-    return { volumeLabel: 'Android Shared Storage', physicalVolumeKey: 'android-internal-volume' }
   return {
     volumeLabel: 'microSD Card',
     physicalVolumeKey: locationId.toLowerCase(),
@@ -195,16 +194,24 @@ export class NativeFileManagerService {
       const location = snapshot.locations.find((item) => item.id === locationId)
       if (!location) continue
       const details = volumeDetails(location.kind, location.id)
+      const folderLabel = directory.source === 'explicit-directory'
+        ? directory.label
+        : directory.externalVolumeChild
+          ? 'ROMs — microSD'
+          : directory.relativePath?.startsWith('NOMAD-Shared/')
+            ? `${categoryLabels[category]} — ${details.volumeLabel}`
+            : categoryLabels[category]
       roots.push({
         id: directory.fileManagerId,
         category,
         locationId: location.id,
-        label: directory.label,
-        folderLabel: directory.label,
-        volumeKey: location.id,
+        label: folderLabel,
+        folderLabel,
+        relativePath: directory.relativePath ?? '',
+        volumeKey: details.physicalVolumeKey,
         physicalVolumeKey: details.physicalVolumeKey,
         volumeLabel: details.volumeLabel,
-        locationLabel: location.label,
+        locationLabel: location.kind === 'removable' ? 'microSD Card' : location.kind === 'shared' ? 'Android Shared Storage' : 'OFFGRID Shared',
         locationKind: location.kind,
         path: directory.path,
         state: directory.state,
@@ -236,8 +243,7 @@ export class NativeFileManagerService {
       const existing = canonicalRoots.get(canonical)
       if (existing) {
         const labels = existing.folderLabel.split(' · ')
-        if (!labels.includes(categoryLabels[root.category]))
-          existing.folderLabel = `${existing.folderLabel} · ${categoryLabels[root.category]}`
+        if (!labels.includes(categoryLabels[root.category])) existing.folderLabel = `${existing.folderLabel} · ${categoryLabels[root.category]}`
         continue
       }
       canonicalRoots.set(canonical, root)

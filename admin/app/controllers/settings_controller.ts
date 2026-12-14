@@ -20,6 +20,16 @@ import { dashboardCardOrder, visibleDashboardCards } from '#services/dashboard_c
 import { nativeTranslation } from '#services/native_translation_service'
 import { nativeDocuments } from '#services/native_documents_service'
 
+function publicStorageState(state: Awaited<ReturnType<typeof storageLocations.snapshot>>) {
+  return {
+    ...state,
+    locations: state.locations.map(({ path: _path, ...item }) => item),
+    directories: state.directories.map(({ path: _path, ...item }) => item),
+    romDirectories: state.romDirectories.map(({ path: _path, ...item }) => item),
+    authorizedRoots: state.authorizedRoots.map(({ path: _path, ...item }) => item),
+  }
+}
+
 @inject()
 export default class SettingsController {
   constructor(
@@ -57,20 +67,61 @@ export default class SettingsController {
   }
 
   async storage({ inertia }: HttpContext) {
-    const view = await storageLocations.snapshot()
-    view.authorizedRoots = []
-    return inertia.render('settings/storage', view)
+    const [view, access] = await Promise.all([storageLocations.snapshot(), readAccessSettings()])
+    return inertia.render('settings/storage', { ...publicStorageState(view), lanEnabled: access.lanEnabled, authEnabled: access.authEnabled })
   }
 
   async updateStorage({ request, response }: HttpContext) {
     try {
-      const state = await storageLocations.setAssignments(request.input('assignments'))
+      const state = publicStorageState(await storageLocations.setAssignments(request.input('assignments')))
       const status = await nativeCopyparty.status()
       if (status.enabled && status.installed) await nativeCopyparty.restart()
-      state.authorizedRoots = []
       return { ...state, fileSharingRestarted: status.enabled && status.installed }
     } catch (cause) {
       return response.badRequest({ error: cause instanceof Error ? cause.message : 'Storage configuration could not be saved.' })
+    }
+  }
+
+  async browseStorageDirectories({ request, response }: HttpContext) {
+    try {
+      return await storageLocations.browseDirectories(request.input('locationId'), request.input('path', ''))
+    } catch (cause) {
+      return response.badRequest({ error: cause instanceof Error ? cause.message : 'This storage location could not be browsed.' })
+    }
+  }
+
+  async assignStorageDirectory({ request, response }: HttpContext) {
+    try {
+      const state = await storageLocations.assignContentDirectory({
+        category: request.input('category'), locationId: request.input('locationId'),
+        relativePath: request.input('relativePath'), label: request.input('label'),
+      })
+      return publicStorageState(state)
+    } catch (cause) {
+      return response.badRequest({ error: cause instanceof Error ? cause.message : 'The content folder could not be assigned.' })
+    }
+  }
+
+  async authorizeStorageDirectory({ request, response }: HttpContext) {
+    try {
+      const body = request.body()
+      if (body.confirmed !== true) return response.badRequest({ error: 'Confirm the shared-storage access warning before authorizing this folder.' })
+      const state = await storageLocations.authorizeDirectory({
+        locationId: body.locationId, relativePath: body.relativePath, label: body.label,
+      })
+      return publicStorageState(state)
+    } catch (cause) {
+      return response.badRequest({ error: cause instanceof Error ? cause.message : 'The shared folder could not be authorized.' })
+    }
+  }
+
+  async revokeStorageAuthorization({ request, response }: HttpContext) {
+    try {
+      const body = request.body()
+      if (body.confirmed !== true) return response.badRequest({ error: 'Confirm that you want to revoke this additional shared folder.' })
+      return publicStorageState(await storageLocations.revokeAdditionalAuthorization(body.fileManagerId, true))
+    } catch (cause) {
+      return response.badRequest({ error: cause instanceof Error ? cause.message : 'The shared folder authorization could not be revoked.' })
     }
   }
 

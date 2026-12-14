@@ -147,8 +147,55 @@ test('an explicitly authorized shared root remains browsable independently of it
     assert.isDefined(personal)
     assert.equal(personal?.path, await realpath(join(internal, 'Personal')))
     assert.isFalse(state.directories.some((directory) => directory.path === personal?.path))
-    await assert.rejects(() => service.authorizeDirectory({ locationId: 'internal-shared', relativePath: '../outside', label: 'Escape' }), /inside the selected storage location/)
+    await assert.rejects(() => service.authorizeDirectory({ locationId: 'internal-shared', relativePath: '../outside', label: 'Escape' }), /permitted shared user-content folder/)
     const repeated = await service.authorizeDirectory({ locationId: 'internal-shared', relativePath: 'Personal', label: 'Personal files' })
     assert.equal(repeated.authorizedRoots.filter((directory) => directory.label === 'Personal files').length, 1)
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+test('picker browses general shared folders without authorizing them and restricts removable storage to OFFGRID Shared', async ({ assert }) => {
+  const root = await mkdtemp(join(tmpdir(), 'nomad-storage-picker-'))
+  const internal = join(root, 'internal')
+  const home = join(root, 'home')
+  const storage = join(home, 'storage')
+  const alias = join(storage, 'external-1')
+  const volumeRoot = join(root, 'mounts', 'A1B2-C3D4')
+  const cardFiles = join(volumeRoot, 'Android', 'data', 'com.termux', 'files')
+  const outside = join(root, 'outside')
+  await Promise.all([mkdir(join(internal, 'Personal', 'Photos'), { recursive: true }), mkdir(outside, { recursive: true }), mkdir(join(cardFiles, 'NOMAD-Shared', 'Books'), { recursive: true }), mkdir(join(cardFiles, 'usr'), { recursive: true }), mkdir(storage, { recursive: true })])
+  await symlink(cardFiles, alias)
+  await symlink(outside, join(internal, 'Personal', 'Escape'))
+  const service = new StorageLocationsService(internal, join(root, 'config', 'storage-locations.json'), home)
+  try {
+    const initial = await service.browseDirectories('internal-shared')
+    assert.deepEqual(initial.directories.map((item) => item.name), ['Personal'])
+    assert.isFalse((await service.snapshot()).authorizedRoots.some((item) => item.relativePath === 'Personal'))
+    const nested = await service.browseDirectories('internal-shared', 'Personal')
+    assert.deepEqual(nested.directories.map((item) => item.name), ['Photos'])
+    assert.isTrue(nested.canSelect)
+
+    const card = await service.browseDirectories('removable-A1B2-C3D4')
+    assert.deepEqual(card.directories.map((item) => item.name), ['NOMAD-Shared'])
+    const sdBooks = await service.browseDirectories('removable-A1B2-C3D4', 'NOMAD-Shared')
+    assert.deepEqual(sdBooks.directories.map((item) => item.name), ['Books'])
+    await assert.rejects(() => service.browseDirectories('removable-A1B2-C3D4', 'usr'), /outside permitted/)
+    await assert.rejects(() => service.authorizeDirectory({ locationId: 'removable-A1B2-C3D4', relativePath: 'usr', label: 'Termux files' }), /private and system/)
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+test('additional File Manager authorization can be explicitly revoked without changing service assignments', async ({ assert }) => {
+  const root = await mkdtemp(join(tmpdir(), 'nomad-storage-revoke-'))
+  const internal = join(root, 'internal')
+  const home = join(root, 'home')
+  await mkdir(join(internal, 'Personal'), { recursive: true })
+  const service = new StorageLocationsService(internal, join(root, 'config', 'storage-locations.json'), home)
+  try {
+    const authorized = await service.authorizeDirectory({ locationId: 'internal-shared', relativePath: 'Personal', label: 'Personal' })
+    const additional = authorized.authorizedRoots.find((item) => item.fileManagerId.startsWith('shared:'))!
+    await assert.rejects(() => service.revokeAdditionalAuthorization(additional.fileManagerId, false), /Confirm/)
+    const revoked = await service.revokeAdditionalAuthorization(additional.fileManagerId, true)
+    assert.isFalse(revoked.authorizedRoots.some((item) => item.fileManagerId === additional.fileManagerId))
+    assert.deepEqual(revoked.assignments, authorized.assignments)
+    await assert.rejects(() => service.revokeAdditionalAuthorization('documents:internal-shared', true), /Built-in/)
   } finally { await rm(root, { recursive: true, force: true }) }
 })

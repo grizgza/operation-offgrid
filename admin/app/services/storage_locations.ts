@@ -49,6 +49,14 @@ function inside(parent: string, child: string) {
   const rel = relative(parent, child)
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
 }
+const blockedSharedSegments = new Set(['android', 'data', 'files', 'config', 'database', 'databases', 'runtime', 'services', 'usr', 'tmp', 'home', '.ssh', '.env', 'credentials', 'private-keys'])
+function safeSharedSegments(value: string, location: StoredLocation) {
+  const parts = value.split('/')
+  if (!value || value.length > 512 || parts.length > 32 || parts.some((part) => !part || part.length > 255 || part === '.' || part === '..' || part.startsWith('.nomad-') || part.includes('\\') || part.includes('\0'))) return false
+  if (location.kind === 'removable' && parts[0] !== 'NOMAD-Shared') return false
+  if (location.kind !== 'removable' && parts.some((part) => blockedSharedSegments.has(part.toLowerCase()))) return false
+  return true
+}
 function storageProblem(error: unknown): NonNullable<StorageLocation['problem']> {
   const code = (error as NodeJS.ErrnoException)?.code
   if (code === 'ENOENT' || code === 'ENOTDIR') return 'missing'
@@ -380,8 +388,7 @@ export class StorageLocationsService {
     const location = known.find((item) => item.id === input.locationId)
     if (!location) throw new Error('Choose a detected storage location.')
     current = await this.migrate(current, await Promise.all([...new Map(known.map((item) => [item.id, item])).values()].map((item) => this.inspect(item))))
-    const parts = input.relativePath.split('/')
-    if (!parts.length || parts.some((part) => !part || part === '.' || part === '..' || part.startsWith('.nomad-') || part.includes('\\') || part.includes('\0'))) throw new Error('Choose a directory inside the selected storage location.')
+    if (!safeSharedSegments(input.relativePath, location)) throw new Error('Choose a permitted shared user-content folder; private and system directories are excluded.')
     const category = input.category ?? 'documents'
     const reference: DirectoryReference = { id: `authorized-${createHash('sha256').update(`${location.id}\0${input.relativePath}`).digest('hex').slice(0, 24)}`, locationId: location.id, category, label: input.label, scope: 'category', relativePath: input.relativePath }
     const inspected = await this.inspect(location)
@@ -406,8 +413,7 @@ export class StorageLocationsService {
     const location = known.find((item) => item.id === input.locationId)
     if (!location) throw new Error('Choose a detected storage location.')
     current = await this.migrate(current, await Promise.all([...new Map(known.map((item) => [item.id, item])).values()].map((item) => this.inspect(item))))
-    const parts = input.relativePath.split('/')
-    if (!parts.length || parts.some((part) => !part || part === '.' || part === '..' || part.startsWith('.nomad-') || part.includes('\\') || part.includes('\0'))) throw new Error('Choose a directory inside the selected storage location.')
+    if (!safeSharedSegments(input.relativePath, location)) throw new Error('Choose a permitted content folder inside the selected storage location.')
     const reference: DirectoryReference = { id: `directory-${createHash('sha256').update(`${input.category}\0${location.id}\0${input.relativePath}`).digest('hex').slice(0, 24)}`, locationId: location.id, category: input.category, label: input.label, scope: 'category', relativePath: input.relativePath }
     const resolved = await this.resolveReference(reference, [await this.inspect(location)])
     if (resolved.state !== 'available') throw new Error(`${input.label} is not readable and cannot be assigned.`)
@@ -425,6 +431,65 @@ export class StorageLocationsService {
   async directories(category: StorageCategory) {
     const snapshot = await this.snapshot()
     return snapshot.directories.filter((item) => item.category === category && item.state === 'available')
+  }
+
+  /** Lists only selectable, user-content directories inside an approved logical storage root. */
+  async browseDirectories(locationId: string, relativePath = '') {
+    if (typeof locationId !== 'string' || typeof relativePath !== 'string') throw new Error('Choose a valid storage folder.')
+    const snapshot = await this.snapshot()
+    const location = snapshot.locations.find((item) => item.id === locationId)
+    if (!location) throw new Error('Choose a detected storage location.')
+    if (location.state !== 'available') throw new Error(`${location.label} is ${location.state}. Reconnect it; no other storage location was substituted.`)
+    const path = relativePath
+    if (path && !safeSharedSegments(path, location)) throw new Error('This folder is outside permitted shared user-content storage.')
+    const root = await realpath(location.path)
+    let current = root
+    if (path) {
+      for (const segment of path.split('/')) {
+        current = join(current, segment)
+        const info = await lstat(current).catch(() => null)
+        if (!info || info.isSymbolicLink() || !info.isDirectory()) throw new Error('This folder is unavailable or cannot be safely opened.')
+        const canonical = await realpath(current)
+        if (!inside(root, canonical)) throw new Error('This folder leaves the selected storage boundary.')
+        current = canonical
+      }
+    }
+    let entries
+    try { entries = await readdir(current, { withFileTypes: true }) }
+    catch (cause) {
+      const code = (cause as NodeJS.ErrnoException).code
+      if (code === 'EACCES' || code === 'EPERM') throw new Error(`${location.label} does not permit browsing this folder. Choose an authorized directory or review Android storage access.`)
+      throw new Error(`${location.label} could not be browsed. Check that the volume is available.`)
+    }
+    const directories: Array<{ name: string; relativePath: string }> = []
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.isSymbolicLink()) continue
+      const nextPath = path ? `${path}/${entry.name}` : entry.name
+      if (!safeSharedSegments(nextPath, location)) continue
+      const candidate = join(current, entry.name)
+      const info = await lstat(candidate).catch(() => null)
+      if (!info?.isDirectory() || info.isSymbolicLink()) continue
+      const canonical = await realpath(candidate).catch(() => null)
+      if (!canonical || !inside(root, canonical)) continue
+      directories.push({ name: entry.name, relativePath: nextPath })
+    }
+    directories.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }))
+    return {
+      location: { id: location.id, label: location.kind === 'removable' ? 'microSD Card' : location.kind === 'internal' ? 'Internal Storage' : 'Android Shared Storage', kind: location.kind, state: location.state, readOnly: location.readOnly, totalBytes: location.totalBytes, availableBytes: location.availableBytes },
+      path,
+      canSelect: Boolean(path),
+      directories,
+    }
+  }
+
+  async revokeAdditionalAuthorization(fileManagerId: string, confirmed: boolean) {
+    if (!confirmed) throw new Error('Confirm that you want to revoke this shared directory authorization.')
+    if (!fileManagerId.startsWith('shared:')) throw new Error('Built-in File Manager roots cannot be revoked here.')
+    const current = await this.config()
+    const authorizedRoots = (current.authorizedRoots ?? []).filter((root) => root.fileManagerId !== fileManagerId)
+    if (authorizedRoots.length === (current.authorizedRoots ?? []).length) throw new Error('This additional authorization was not found.')
+    await this.save({ ...current, authorizedRoots })
+    return this.snapshot()
   }
 }
 

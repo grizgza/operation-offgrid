@@ -1,7 +1,13 @@
 (() => {
-  try {
-    document.documentElement.dataset.theme = localStorage.getItem('nomad:theme') === 'dark' ? 'dark' : 'light'
-  } catch {}
+  function syncTheme() {
+    let theme = 'light'
+    try { theme = localStorage.getItem('nomad:theme') === 'dark' ? 'dark' : 'light' } catch {}
+    document.documentElement.dataset.theme = theme
+    const logo = document.querySelector('#retro-brand-logo')
+    if (logo) logo.src = theme === 'dark' ? '/branding/operation-offgrid-dark-transparent.png' : '/branding/operation-offgrid-light-transparent.png'
+  }
+  syncTheme()
+  window.addEventListener('storage', (event) => { if (event.key === 'nomad:theme') syncTheme() })
   const $ = (selector) => document.querySelector(selector)
   const status = $('#library-status')
   const games = $('#games')
@@ -160,6 +166,7 @@
       history.pushState({ nomadRetroPlayer: true }, '', destination.href)
       document.title = playerDocument.title
       document.querySelectorAll('link[rel="stylesheet"][href*="/emulatorjs/library.css"]').forEach((link) => link.remove())
+      document.querySelector('#offgrid-shared-styles')?.remove()
       const playerStyles = document.createElement('link')
       playerStyles.rel = 'stylesheet'
       playerStyles.href = '/emulatorjs/player.css'
@@ -560,6 +567,7 @@
   $('#cancel-artwork').addEventListener('click', async () => { try { await post('/api/emulatorjs/artwork', { action: 'cancel' }) } catch (error) { $('#artwork-status').textContent = error.message } })
   $('#retry-artwork').addEventListener('click', () => runArtwork('retry', '', '', $('#artwork-replace').checked, 'retry'))
   function onLibraryPageShow() {
+    syncTheme()
     try { sessionStorage.removeItem(returnFlagKey) } catch {}
     state.launchPending = false
     for (const link of document.querySelectorAll('.game-launch')) link.removeAttribute('aria-disabled')

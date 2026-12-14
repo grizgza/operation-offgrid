@@ -17,8 +17,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-page text-text-primary">
-      <header className="flex min-h-[76px] w-full items-center justify-between gap-3 border-b border-border-subtle bg-surface-primary/95 px-4 py-2 shadow-sm sm:px-6">
-        <BrandLogo className="h-11 max-w-[62vw] w-auto object-contain sm:h-14" />
+      <header className="flex min-h-[76px] w-full items-center justify-between gap-3 border-b border-border-subtle bg-surface-primary/95 px-4 py-2 shadow-sm sm:min-h-[96px] sm:px-6">
+        <BrandLogo className="h-[3.575rem] max-w-[62vw] w-auto object-contain sm:h-[4.55rem]" />
         {hasBackLink ? (
           <Link href="/home" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-control px-3 text-sm font-semibold text-text-secondary transition-colors hover:bg-surface-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary sm:text-base">
             <IconArrowLeft aria-hidden="true" size={20} />

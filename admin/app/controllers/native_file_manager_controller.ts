@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { nativeFileManager, FileManagerError } from '#services/native_file_manager_service'
+import { storageLocations } from '#services/storage_locations'
 
 const managerPolicy = [
   "default-src 'self'",
@@ -27,7 +28,12 @@ export default class NativeFileManagerController {
       .header('Cache-Control', 'private, no-store, max-age=0')
       .header('Referrer-Policy', 'no-referrer')
       .header('X-Content-Type-Options', 'nosniff')
-    return inertia.render('file-manager', { roots: await nativeFileManager.roots() })
+    const [roots, snapshot] = await Promise.all([nativeFileManager.roots(), storageLocations.snapshot()])
+    return inertia.render('file-manager', {
+      roots,
+      volumes: snapshot.volumes,
+      locations: snapshot.locations.map(({ path: _path, ...location }) => location),
+    })
   }
 
   async roots() {

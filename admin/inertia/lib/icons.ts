@@ -1,5 +1,6 @@
 import {
   IconArrowUp,
+  IconBolt,
   IconBooks,
   IconBrain,
   IconChefHat,
@@ -15,6 +16,7 @@ import {
   IconFolderShare,
   IconDownload,
   IconHome,
+  IconHelp,
   IconLogs,
   IconNotes,
   IconPlayerPlay,
@@ -47,6 +49,7 @@ import {
   IconPlant,
   IconCode,
   IconMap,
+  IconMapRoute,
 } from '@tabler/icons-react'
 
 /**
@@ -61,6 +64,7 @@ export const icons = {
   IconArrowLeft,
   IconArrowRight,
   IconArrowUp,
+  IconBolt,
   IconBooks,
   IconBrain,
   IconBug,
@@ -80,9 +84,11 @@ export const icons = {
   IconFolderShare,
   IconDownload,
   IconHome,
+  IconHelp,
   IconInfoCircle,
   IconLogs,
   IconMap,
+  IconMapRoute,
   IconMenu2,
   IconMoon,
   IconNotes,
