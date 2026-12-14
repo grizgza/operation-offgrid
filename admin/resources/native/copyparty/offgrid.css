@@ -195,4 +195,24 @@ audio, video { max-width: 100%; accent-color: var(--a-b); }
   #wrap { margin: .35rem .5rem 0; padding-bottom: 5rem; }
   #files { font-size: .95em; }
   #files td { max-width: 48vw; overflow-wrap: anywhere; }
+  /* Copyparty's desktop uploader gives its controls a 30em table and a
+     24em minimum-width tab row. On phones that intrinsic width leaks onto
+     the document. Keep the upload settings inside the viewport and let the
+     status tabs wrap so every control remains visible and tappable. */
+  #u2conf { width: 100%; max-width: 100%; table-layout: fixed; box-sizing: border-box; }
+  #u2conf.w, #u2conf.ww { width: 100%; }
+  #u2conf #u2btn { max-width: 100%; box-sizing: border-box; }
+  #u2c3t { width: 100%; max-width: 100%; box-sizing: border-box; overflow-x: auto; }
+  #u2cards {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .2rem;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    box-sizing: border-box;
+  }
+  #u2cards > a { flex: 0 0 auto; padding-inline: .55em; }
+  #u2etaw { max-width: 100%; box-sizing: border-box; }
 }
