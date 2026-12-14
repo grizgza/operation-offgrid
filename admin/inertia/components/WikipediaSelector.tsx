@@ -99,7 +99,7 @@ const WikipediaSelector: React.FC<WikipediaSelectorProps> = ({
               {/* Status badges */}
               <div className="absolute top-2 right-2 flex gap-1">
                 {isInstalled && (
-                  <span className="text-xs bg-desert-green text-white px-2 py-0.5 rounded-full flex items-center gap-1">
+                  <span className="text-xs bg-brand-primary text-on-primary px-2 py-0.5 rounded-full flex items-center gap-1">
                     <IconCheck size={12} />
                     Installed
                   </span>

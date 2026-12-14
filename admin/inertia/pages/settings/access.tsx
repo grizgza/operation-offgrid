@@ -120,7 +120,7 @@ export default function AccessPage({ access }: { access: Access }) {
             </div>
           )}
           {error && <p role="alert" className="text-red-600">{error}</p>}
-          <button type="submit" className="rounded bg-desert-green px-4 py-2 text-white"
+          <button type="submit" className="rounded bg-brand-primary px-4 py-2 text-on-primary"
             disabled={saving || (remove && authEnabled)}>
             {saving ? 'Saving…' : 'Save access settings'}
           </button>

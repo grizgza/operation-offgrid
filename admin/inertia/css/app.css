@@ -1,158 +1,282 @@
 @import 'tailwindcss';
 
+/* OFFGRID is the single semantic source for first-party application chrome.
+   Legacy desert-* utilities remain supported as aliases during migration. */
 @theme {
-  --color-desert-white: #f6f6f4;
-  --color-desert-sand: #f7eedc;
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-secondary: var(--brand-secondary);
+  --color-text-accent: var(--text-accent);
+  --color-on-primary: var(--on-primary);
+  --color-on-secondary: var(--on-secondary);
+  --color-on-danger: var(--on-danger);
+  --color-on-success: var(--on-success);
+  --color-on-warning: var(--on-warning);
+  --color-on-info: var(--on-info);
+  --color-on-action: var(--on-action);
+  --color-page: var(--page-background);
+  --color-surface-primary: var(--surface-card);
+  --color-surface-secondary: var(--surface-elevated);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-border-default: var(--border-default);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-primary: var(--border-default);
+  --color-state-success: var(--state-success);
+  --color-state-warning: var(--state-warning);
+  --color-state-error: var(--state-error);
+  --color-state-info: var(--state-info);
+  --color-interactive-hover: var(--interactive-hover);
+  --color-interactive-selected: var(--interactive-selected);
+  --color-interactive-disabled: var(--interactive-disabled);
+  --color-focus-ring: var(--focus-ring);
 
-  --color-desert-green-darker: #2a2a15;
-  --color-desert-green-dark: #353518;
-  --color-desert-green: #424420;
-  --color-desert-green-light: #babaaa;
-  --color-desert-green-lighter: #d4d4c8;
+  /* Compatibility aliases for existing Tailwind classes. */
+  --color-desert-white: var(--surface-card);
+  --color-desert-sand: var(--page-background);
+  --color-desert-green-darker: var(--text-primary);
+  --color-desert-green-dark: var(--text-secondary);
+  --color-desert-green: var(--brand-primary);
+  --color-desert-green-light: var(--interactive-hover);
+  --color-desert-green-lighter: var(--interactive-selected);
+  --color-desert-orange-dark: var(--action-orange-dark);
+  --color-desert-orange: var(--action-orange);
+  --color-desert-orange-light: var(--action-orange-light);
+  --color-desert-orange-lighter: var(--action-orange-disabled);
+  --color-desert-tan-dark: var(--action-secondary-dark);
+  --color-desert-tan: var(--action-secondary);
+  --color-desert-tan-light: var(--brand-secondary);
+  --color-desert-tan-lighter: var(--action-secondary-disabled);
+  --color-desert-red-dark: var(--state-error-dark);
+  --color-desert-red: var(--state-error);
+  --color-desert-red-light: var(--state-error-light);
+  --color-desert-red-lighter: var(--state-error-disabled);
+  --color-desert-olive-dark: var(--state-success-dark);
+  --color-desert-olive: var(--state-success);
+  --color-desert-olive-light: var(--state-success-light);
+  --color-desert-olive-lighter: var(--state-success-disabled);
+  --color-desert-stone-dark: var(--text-secondary);
+  --color-desert-stone: var(--text-muted);
+  --color-desert-stone-light: var(--border-default);
+  --color-desert-stone-lighter: var(--border-subtle);
+  --color-btn-green-hover: var(--brand-primary-hover);
+  --color-btn-green-active: var(--brand-primary-active);
 
-  --color-desert-orange-dark: #8a3d0f;
-  --color-desert-orange: #a84a12;
-  --color-desert-orange-light: #c85815;
-  --color-desert-orange-lighter: #e69556;
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Avenir Next", Montserrat, Inter, ui-sans-serif, system-ui, sans-serif;
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+  --shadow-panel: 0 8px 24px rgb(20 25 16 / 0.12);
+  --spacing-content: 1.5rem;
+  --spacing-control: 0.75rem;
+  --transition-ui: 160ms;
+}
 
-  --color-desert-tan-dark: #6b5d4f;
-  --color-desert-tan: #8b7355;
-  --color-desert-tan-light: #a8927a;
-  --color-desert-tan-lighter: #c9b99f;
+:root {
+  color-scheme: light;
+  --brand-primary: #58633d;
+  --brand-primary-hover: #4a5432;
+  --brand-primary-active: #3d472a;
+  --brand-secondary: #8b7854;
+  --text-accent: #71603f;
+  --on-primary: #ffffff;
+  --on-danger: #ffffff;
+  --on-success: #ffffff;
+  --on-warning: #ffffff;
+  --on-info: #ffffff;
+  /* A darker sandstone action surface keeps its white label above 4.5:1. */
+  --action-secondary: #71603f;
+  --action-secondary-dark: #5e5035;
+  --action-secondary-disabled: #d2cebf;
+  --on-secondary: #ffffff;
+  --page-background: #f0ede4;
+  --surface-card: #faf8f1;
+  --surface-elevated: #e5e1d4;
+  --text-primary: #292d23;
+  --text-secondary: #626855;
+  /* The guide's #73786B is 3.88:1 on the page. Use the tested secondary shade
+     for essential small text while keeping the muted role visually subdued. */
+  --text-muted: #626855;
+  --border-default: #d2cebf;
+  --border-subtle: #e1ddd1;
+  --interactive-hover: #e5e1d4;
+  --interactive-selected: #d9dccb;
+  --interactive-disabled: #e5e1d4;
+  --focus-ring: #58633d;
+  --state-success: #416d35;
+  --state-success-dark: #34572b;
+  --state-success-light: #dce9d4;
+  --state-success-disabled: #e5e1d4;
+  --state-warning: #76520b;
+  --state-warning-light: #f4e7c5;
+  --state-error: #a63d32;
+  --state-error-dark: #873126;
+  --state-error-light: #f3dfdb;
+  --state-error-disabled: #eadbd8;
+  --state-info: #416b7d;
+  --action-orange: #a65d20;
+  --action-orange-dark: #854716;
+  --action-orange-light: #c07635;
+  --action-orange-disabled: #eadbd0;
+  --on-action: #ffffff;
+  --brand-topographic-asset: url('/branding/topographic-contours.svg');
+}
 
-  --color-desert-red-dark: #7a2e2e;
-  --color-desert-red: #994444;
-  --color-desert-red-light: #b05555;
-  --color-desert-red-lighter: #d88989;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --brand-primary: #a4aa72;
+  --brand-primary-hover: #b5bb83;
+  --brand-primary-active: #929960;
+  --brand-secondary: #c5b89a;
+  --text-accent: #c5b89a;
+  --brand-topographic-asset: url('/branding/topographic-contours-dark.svg');
+  --on-primary: #1c2019;
+  --on-danger: #1c2019;
+  --on-success: #1c2019;
+  --on-warning: #1c2019;
+  --on-info: #1c2019;
+  --action-secondary: #c5b89a;
+  --action-secondary-dark: #b3a582;
+  --action-secondary-disabled: #444c39;
+  --on-secondary: #1c2019;
+  --page-background: #1c2019;
+  --surface-card: #292d23;
+  --surface-elevated: #343b2c;
+  --text-primary: #e8e2d3;
+  --text-secondary: #b5b8a5;
+  --text-muted: #b5b8a5;
+  --border-default: #444c39;
+  --border-subtle: #383f30;
+  --interactive-hover: #3d4632;
+  --interactive-selected: #424a35;
+  --interactive-disabled: #343b2c;
+  --focus-ring: #a4aa72;
+  --state-success: #91b47a;
+  --state-success-dark: #7fa666;
+  --state-success-light: #374632;
+  --state-success-disabled: #343b2c;
+  --state-warning: #d8b264;
+  --state-warning-light: #4c4029;
+  --state-error: #d77c70;
+  --state-error-dark: #c86b60;
+  --state-error-light: #4b302b;
+  --state-error-disabled: #3e302c;
+  --state-info: #8ca9b5;
+  --action-orange: #d08a3b;
+  --action-orange-dark: #bd7629;
+  --action-orange-light: #dda052;
+  --action-orange-disabled: #4d3d2a;
+  --on-action: #1c2019;
+}
 
-  --color-desert-olive-dark: #5a5c3a;
-  --color-desert-olive: #6d7042;
-  --color-desert-olive-light: #858a55;
-  --color-desert-olive-lighter: #a5ab7d;
-
-  --color-desert-stone-dark: #5c5c54;
-  --color-desert-stone: #75756a;
-  --color-desert-stone-light: #8f8f82;
-  --color-desert-stone-lighter: #afafa5;
-
-  /* Semantic surface/text tokens (for replacing generic gray/white Tailwind classes) */
-  --color-surface-primary: #ffffff;
-  --color-surface-secondary: #f9fafb;
-  --color-surface-elevated: #ffffff;
-  --color-text-primary: #111827;
-  --color-text-secondary: #6b7280;
-  --color-text-muted: #9ca3af;
-  --color-border-default: #d1d5db;
-  --color-border-subtle: #e5e7eb;
-
-  /* Button interactive states (green hover/active swap conflicts with text color inversion) */
-  --color-btn-green-hover: #353518;
-  --color-btn-green-active: #2a2a15;
+html {
+  min-height: 100%;
+  background: var(--page-background);
+  scroll-behavior: smooth;
 }
 
 body {
-  background-color: var(--color-desert-sand);
-  color: var(--color-text-primary);
-  transition: background-color 0.2s ease, color 0.2s ease;
+  min-height: 100vh;
+  background-color: var(--page-background);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  transition: background-color var(--transition-ui) ease, color var(--transition-ui) ease;
 }
 
-/* Night Ops — warm charcoal dark mode */
-[data-theme="dark"] {
-  /* Backgrounds: light sand → warm charcoal */
-  --color-desert-sand: #1c1b16;
-  --color-desert-white: #2a2918;
-
-  /* Text greens: dark text → light text for readability */
-  --color-desert-green-darker: #f7eedc;
-  --color-desert-green-dark: #e8dfc8;
-
-  /* Accent green: slightly brighter for dark bg visibility */
-  --color-desert-green: #525530;
-
-  /* Light variants → dark variants (hover bg, disabled states) */
-  --color-desert-green-light: #3a3c24;
-  --color-desert-green-lighter: #2d2e1c;
-
-  /* Orange: brighter for contrast on dark surfaces */
-  --color-desert-orange-dark: #c85815;
-  --color-desert-orange: #c85815;
-  --color-desert-orange-light: #e69556;
-  --color-desert-orange-lighter: #f0b87a;
-
-  /* Tan: lightened for readability */
-  --color-desert-tan-dark: #c9b99f;
-  --color-desert-tan: #a8927a;
-  --color-desert-tan-light: #8b7355;
-  --color-desert-tan-lighter: #6b5d4f;
-
-  /* Red: lightened for dark bg */
-  --color-desert-red-dark: #d88989;
-  --color-desert-red: #b05555;
-  --color-desert-red-light: #994444;
-  --color-desert-red-lighter: #7a2e2e;
-
-  /* Olive: lightened */
-  --color-desert-olive-dark: #a5ab7d;
-  --color-desert-olive: #858a55;
-  --color-desert-olive-light: #6d7042;
-  --color-desert-olive-lighter: #5a5c3a;
-
-  /* Stone: lightened */
-  --color-desert-stone-dark: #afafa5;
-  --color-desert-stone: #8f8f82;
-  --color-desert-stone-light: #75756a;
-  --color-desert-stone-lighter: #5c5c54;
-
-  /* Semantic surface overrides */
-  --color-surface-primary: #2a2918;
-  --color-surface-secondary: #353420;
-  --color-surface-elevated: #3d3c2a;
-  --color-text-primary: #f7eedc;
-  --color-text-secondary: #afafa5;
-  --color-text-muted: #8f8f82;
-  --color-border-default: #424420;
-  --color-border-subtle: #353420;
-
-  /* Button interactive states: darker green for hover/active on dark bg */
-  --color-btn-green-hover: #474a28;
-  --color-btn-green-active: #3a3c24;
-
-  color-scheme: dark;
+::selection {
+  color: var(--text-primary);
+  background: var(--interactive-selected);
 }
 
-/* MapLibre popup styling for dark mode */
+/* Optional shared contour treatment. Use for shell/hero surfaces, not every
+   card or reader; image is local and never changes layout or content contrast. */
+.bg-topographic-contours {
+  background-image: var(--brand-topographic-asset);
+  background-repeat: repeat;
+  background-size: 30rem 20rem;
+}
+
+@layer base {
+  :where(input, textarea, select) {
+    color: var(--text-primary);
+    background-color: var(--surface-card);
+    border-color: var(--border-default);
+    accent-color: var(--brand-primary);
+  }
+
+  :where(input, textarea, select)::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
+  }
+
+  :where(input, textarea, select, button, a, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  :where(button, input, select, textarea) {
+    font: inherit;
+  }
+}
+
+#app :where(button, input, textarea, select, [role="tab"], [role="switch"]) {
+  transition-duration: var(--transition-ui);
+}
+
+#app :where(button, input, textarea, select):disabled {
+  cursor: not-allowed;
+}
+
+#app :where(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--brand-primary);
+}
+
+/* Third-party pages use separate documents; these rules are scoped to the
+   first-party Inertia map popup and do not target embedded service controls. */
 [data-theme="dark"] .maplibregl-popup-content {
-  background: #2a2918;
-  color: #f7eedc;
+  background: var(--surface-card);
+  color: var(--text-primary);
 }
 
 [data-theme="dark"] .maplibregl-popup-content input {
-  background: #353420;
-  color: #f7eedc;
-  border-color: #424420;
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  border-color: var(--border-default);
 }
 
 [data-theme="dark"] .maplibregl-popup-content input::placeholder {
-  color: #8f8f82;
+  color: var(--text-muted);
 }
 
 [data-theme="dark"] .maplibregl-popup-tip {
-  border-top-color: #2a2918;
+  border-top-color: var(--surface-card);
 }
 
 [data-theme="dark"] .maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
-  border-top-color: #2a2918;
+  border-top-color: var(--surface-card);
 }
 
 [data-theme="dark"] .maplibregl-popup-anchor-top .maplibregl-popup-tip {
-  border-bottom-color: #2a2918;
+  border-bottom-color: var(--surface-card);
 }
 
 [data-theme="dark"] .maplibregl-popup-close-button {
-  color: #afafa5;
+  color: var(--text-secondary);
 }
 
 [data-theme="dark"] .maplibregl-popup-close-button:hover {
-  color: #f7eedc;
-  background: #353420;
+  color: var(--text-primary);
+  background: var(--surface-elevated);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

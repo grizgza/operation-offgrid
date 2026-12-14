@@ -12,7 +12,7 @@ export default function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
     <div
       className={classNames(
         'max-w-[70%] rounded-lg px-4 py-3',
-        message.role === 'user' ? 'bg-desert-green text-white' : 'bg-surface-secondary text-text-primary'
+        message.role === 'user' ? 'bg-brand-primary text-on-primary' : 'bg-surface-secondary text-text-primary'
       )}
     >
       {message.isThinking && message.thinking && (
@@ -105,7 +105,7 @@ export default function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
       <div
         className={classNames(
           'text-xs mt-2',
-          message.role === 'user' ? 'text-white/70' : 'text-text-muted'
+          message.role === 'user' ? 'text-on-primary/80' : 'text-text-muted'
         )}
       >
         {message.timestamp.toLocaleTimeString([], {

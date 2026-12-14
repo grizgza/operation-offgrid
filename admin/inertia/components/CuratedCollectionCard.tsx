@@ -18,7 +18,7 @@ const CuratedCollectionCard: React.FC<CuratedCollectionCardProps> = ({ collectio
   return (
     <div
       className={classNames(
-        'flex flex-col bg-desert-green rounded-lg p-6 text-white border border-b-desert-green shadow-sm hover:shadow-lg transition-shadow cursor-pointer',
+        'flex flex-col rounded-card border border-brand-primary bg-brand-primary p-6 text-on-primary shadow-panel transition-shadow hover:shadow-lg',
         { 'opacity-65 cursor-not-allowed !hover:shadow-sm': collection.all_installed },
         { 'h-56': size === 'small', 'h-80': size === 'large' }
       )}

@@ -538,7 +538,7 @@ export default function SystemUpdatePage(props: { system: Props }) {
               </h3>
               <div className="space-y-3">
                 <div className="flex items-start gap-3">
-                  <div className="flex-shrink-0 w-6 h-6 rounded-full bg-desert-green text-white flex items-center justify-center text-sm font-bold">
+                  <div className="flex-shrink-0 w-6 h-6 rounded-full bg-brand-primary text-on-primary flex items-center justify-center text-sm font-bold">
                     1
                   </div>
                   <div>
@@ -549,7 +549,7 @@ export default function SystemUpdatePage(props: { system: Props }) {
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
-                  <div className="flex-shrink-0 w-6 h-6 rounded-full bg-desert-green text-white flex items-center justify-center text-sm font-bold">
+                  <div className="flex-shrink-0 w-6 h-6 rounded-full bg-brand-primary text-on-primary flex items-center justify-center text-sm font-bold">
                     2
                   </div>
                   <div>
@@ -560,7 +560,7 @@ export default function SystemUpdatePage(props: { system: Props }) {
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
-                  <div className="flex-shrink-0 w-6 h-6 rounded-full bg-desert-green text-white flex items-center justify-center text-sm font-bold">
+                  <div className="flex-shrink-0 w-6 h-6 rounded-full bg-brand-primary text-on-primary flex items-center justify-center text-sm font-bold">
                     3
                   </div>
                   <div>

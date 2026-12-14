@@ -411,7 +411,7 @@ export default function ModelsPage(props: {
                 </div>
                 <p className="text-sm text-text-muted">Storage available: {formatBytes(nativeManagement.data?.availableStorageBytes || 0)} · Memory available: {formatBytes(nativeManagement.data?.availableMemoryBytes || 0)}. Model memory is an estimate and varies with context and runtime.</p>
                 <div className="flex flex-wrap items-center gap-3">
-                  <label className={`inline-flex cursor-pointer items-center rounded-md bg-desert-green px-4 py-2 text-sm font-semibold text-white ${importingModel ? 'opacity-50' : ''}`}>
+                  <label className={`inline-flex cursor-pointer items-center rounded-md bg-brand-primary px-4 py-2 text-sm font-semibold text-on-primary ${importingModel ? 'opacity-50' : ''}`}>
                     {importingModel ? 'Importing…' : 'Import local GGUF'}
                     <input className="sr-only" type="file" accept=".gguf,application/octet-stream" disabled={importingModel} onChange={(event) => { void handleImportNativeModel(event.target.files?.[0]); event.currentTarget.value = '' }} />
                   </label>

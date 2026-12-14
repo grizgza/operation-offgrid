@@ -184,7 +184,7 @@ export default function SettingsPage(props: {
             {restartError && <p role="alert" className="mb-4 rounded border border-red-400 bg-red-50 p-3 text-red-800">{restartError}</p>}
             {!props.system.controls.availability.supported && <p className="mb-4 text-sm text-desert-stone-dark">{props.system.controls.availability.reason}</p>}
             <div className="flex flex-wrap gap-3">
-              <button type="button" onClick={confirmRestart} disabled={!props.system.controls.availability.supported || restarting} className="rounded bg-desert-green px-4 py-2 font-semibold text-white disabled:opacity-50">Restart N.O.M.A.D.</button>
+              <button type="button" onClick={confirmRestart} disabled={!props.system.controls.availability.supported || restarting} className="rounded bg-brand-primary px-4 py-2 font-semibold text-on-primary disabled:opacity-50">Restart N.O.M.A.D.</button>
               <button type="button" onClick={confirmRestart} disabled={!props.system.controls.availability.supported || restarting || !props.system.controls.restartRequired} className="rounded border border-desert-green px-4 py-2 font-semibold text-desert-green disabled:opacity-50">Save &amp; Restart</button>
             </div>
           </section>

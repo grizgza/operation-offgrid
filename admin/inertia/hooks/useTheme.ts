@@ -5,12 +5,19 @@ export type Theme = 'light' | 'dark'
 
 const STORAGE_KEY = 'nomad:theme'
 
+export function normalizeThemePreference(value: string | null | undefined): Theme {
+  const preference = value?.trim().toLowerCase()
+  if (preference === 'light' || preference === 'day ops' || preference === 'day-ops') return 'light'
+  if (preference === 'dark' || preference === 'night ops' || preference === 'night-ops' || preference === 'night_ops') return 'dark'
+  return 'dark'
+}
+
 function getInitialTheme(): Theme {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored === 'dark' || stored === 'light') return stored
+    if (stored !== null) return normalizeThemePreference(stored)
   } catch {}
-  return 'light'
+  return 'dark'
 }
 
 export function useTheme() {
@@ -38,7 +45,7 @@ export function useTheme() {
     })
   }, [])
 
-  // Apply theme on mount
+  // Keep initial render in sync with the pre-hydration theme script.
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
   }, [])

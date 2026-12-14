@@ -449,7 +449,7 @@ export default function EasySetupWizard(props: {
                 <div className="group flex w-full items-center md:justify-center">
                   <span className="flex items-center px-6 py-2 text-sm font-medium">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-desert-green">
-                      <IconCheck aria-hidden="true" className="size-6 text-white" />
+                      <IconCheck aria-hidden="true" className="size-6 text-on-primary" />
                     </span>
                     <span className="ml-4 text-lg font-medium text-text-primary">{step.label}</span>
                   </span>
@@ -459,8 +459,8 @@ export default function EasySetupWizard(props: {
                   aria-current="step"
                   className="flex items-center px-6 py-2 text-sm font-medium md:justify-center"
                 >
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-desert-green border-2 border-desert-green">
-                    <span className="text-white">{step.number}</span>
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-brand-primary bg-brand-primary">
+                    <span className="text-on-primary">{step.number}</span>
                   </span>
                   <span className="ml-4 text-lg font-medium text-desert-green">{step.label}</span>
                 </div>
@@ -571,13 +571,13 @@ export default function EasySetupWizard(props: {
               <h3
                 className={classNames(
                   'text-xl font-bold',
-                  installed ? 'text-text-primary' : selected ? 'text-white' : 'text-text-primary'
+                  installed ? 'text-text-primary' : selected ? 'text-on-primary' : 'text-text-primary'
                 )}
               >
                 {capability.name}
               </h3>
               {installed && (
-                <span className="text-xs bg-desert-green text-white px-2 py-0.5 rounded-full">
+                <span className="text-xs bg-brand-primary text-on-primary px-2 py-0.5 rounded-full">
                   Installed
                 </span>
               )}
@@ -585,7 +585,7 @@ export default function EasySetupWizard(props: {
             <p
               className={classNames(
                 'text-sm mt-0.5',
-                installed ? 'text-text-muted' : selected ? 'text-green-100' : 'text-text-muted'
+                installed ? 'text-text-muted' : selected ? 'text-on-primary/80' : 'text-text-muted'
               )}
             >
               Powered by {capability.technicalName}
@@ -593,7 +593,7 @@ export default function EasySetupWizard(props: {
             <p
               className={classNames(
                 'text-sm mt-3',
-                installed ? 'text-text-secondary' : selected ? 'text-white' : 'text-text-secondary'
+                installed ? 'text-text-secondary' : selected ? 'text-on-primary' : 'text-text-secondary'
               )}
             >
               {capability.description}
@@ -602,7 +602,7 @@ export default function EasySetupWizard(props: {
               <ul
                 className={classNames(
                   'mt-3 space-y-1',
-                  installed ? 'text-text-secondary' : selected ? 'text-white' : 'text-text-secondary'
+                  installed ? 'text-text-secondary' : selected ? 'text-on-primary' : 'text-text-secondary'
                 )}
               >
                 {capability.features.map((feature, idx) => (
@@ -613,7 +613,7 @@ export default function EasySetupWizard(props: {
                         installed
                           ? 'text-desert-green'
                           : selected
-                            ? 'text-white'
+                            ? 'text-on-primary'
                             : 'text-desert-green'
                       )}
                     >
@@ -636,7 +636,7 @@ export default function EasySetupWizard(props: {
             )}
           >
             {isChecked && (
-              <IconCheck size={20} className={installed ? 'text-white' : 'text-desert-green'} />
+              <IconCheck size={20} className={installed ? 'text-on-primary' : 'text-desert-green'} />
             )}
           </div>
         </div>
@@ -795,8 +795,8 @@ export default function EasySetupWizard(props: {
             >
               <CuratedCollectionCard collection={collection} />
               {selectedMapCollections.includes(collection.slug) && (
-                <div className="absolute top-2 right-2 bg-desert-green rounded-full p-1">
-                  <IconCheck size={32} className="text-white" />
+                <div className="absolute right-2 top-2 rounded-full bg-brand-primary p-1">
+                  <IconCheck size={32} className="text-on-primary" />
                 </div>
               )}
             </div>
@@ -874,7 +874,7 @@ export default function EasySetupWizard(props: {
                         <h4
                           className={classNames(
                             'text-lg font-semibold mb-1',
-                            selectedAiModels.includes(model.name) ? 'text-white' : 'text-text-primary'
+                            selectedAiModels.includes(model.name) ? 'text-on-primary' : 'text-text-primary'
                           )}
                         >
                           {model.name}
@@ -882,7 +882,7 @@ export default function EasySetupWizard(props: {
                         <p
                           className={classNames(
                             'text-sm mb-2',
-                            selectedAiModels.includes(model.name) ? 'text-white' : 'text-text-secondary'
+                            selectedAiModels.includes(model.name) ? 'text-on-primary' : 'text-text-secondary'
                           )}
                         >
                           {model.description}

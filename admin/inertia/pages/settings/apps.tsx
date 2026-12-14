@@ -375,7 +375,7 @@ export default function SettingsPage(props: { system: { services: ServiceSlim[];
               <h2 className="text-lg font-semibold">Offline Translation</h2>
               <p className="text-sm text-text-muted">{props.system.translation?.engine.installed ? `Bergamot ${props.system.translation.engine.version} · ${props.system.translation.directions.filter((direction) => direction.installed).map((direction) => direction.label).join(', ') || 'No language packs installed'}` : 'Engine not installed'}{props.system.translation?.engine.updateAvailable ? ' · Update available' : ''}</p>
             </div>
-            <Link href="/settings/translation" className="rounded bg-desert-green px-3 py-2 text-sm font-semibold text-white hover:bg-btn-green-hover">Manage Translation</Link>
+            <Link href="/settings/translation" className="rounded bg-brand-primary px-3 py-2 text-sm font-semibold text-on-primary hover:bg-btn-green-hover">Manage Translation</Link>
           </section>
           <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border-primary bg-surface-primary p-4">
             <div>
@@ -384,7 +384,7 @@ export default function SettingsPage(props: { system: { services: ServiceSlim[];
               <p className="text-xs text-text-muted">Reader assets are stored locally ({((props.system.documents?.pdfBytes ?? 0) / (1024 * 1024)).toFixed(1)} MiB PDF.js and {((props.system.documents?.epubBytes ?? 0) / 1024).toFixed(0)} KiB EPUB reader). Configure Books and Documents folders in Settings → Storage.</p>
               {props.system.documents?.directories.map((directory) => <p key={`${directory.category}:${directory.label}`} className="text-xs text-text-muted">{directory.category}: {directory.label} · {directory.state}{directory.readOnly ? ' · read-only' : ''}</p>)}
             </div>
-            <Link href="/documents" className="rounded bg-desert-green px-3 py-2 text-sm font-semibold text-white hover:bg-btn-green-hover">Open Books &amp; Documents</Link>
+            <Link href="/documents" className="rounded bg-brand-primary px-3 py-2 text-sm font-semibold text-on-primary hover:bg-btn-green-hover">Open Books &amp; Documents</Link>
           </section>
           {loading && <LoadingSpinner fullscreen />}
           {!loading && (

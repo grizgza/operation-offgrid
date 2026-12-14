@@ -176,7 +176,7 @@ export default function ChatInterface({
               'p-3 rounded-lg transition-all duration-200 flex-shrink-0 mb-2',
               !input.trim() || isLoading
                 ? 'bg-border-default text-text-muted cursor-not-allowed'
-                : 'bg-desert-green text-white hover:bg-desert-green/90 hover:scale-105'
+                : 'bg-brand-primary text-on-primary hover:bg-brand-primary-hover hover:scale-105'
             )}
           >
             {isLoading ? (

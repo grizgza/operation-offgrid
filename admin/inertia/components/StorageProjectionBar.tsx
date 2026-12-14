@@ -22,10 +22,10 @@ export default function StorageProjectionBar({
 
   // Determine warning level based on projected total
   const getProjectedColor = () => {
-    if (willExceed) return 'bg-desert-red'
-    if (projectedTotalPercent >= 90) return 'bg-desert-orange'
-    if (projectedTotalPercent >= 75) return 'bg-desert-tan'
-    return 'bg-desert-olive'
+    if (willExceed) return 'bg-state-error'
+    if (projectedTotalPercent >= 90) return 'bg-action-orange'
+    if (projectedTotalPercent >= 75) return 'bg-action-secondary'
+    return 'bg-state-success'
   }
 
   const getProjectedGlow = () => {
@@ -81,7 +81,16 @@ export default function StorageProjectionBar({
           className={classNames(
             'absolute top-1/2 -translate-y-1/2 font-bold text-sm',
             projectedTotalPercent > 15
-              ? 'left-3 text-white drop-shadow-md'
+              ? classNames(
+                  'left-3 drop-shadow-md',
+                  willExceed
+                    ? 'text-on-danger'
+                    : projectedTotalPercent >= 90
+                      ? 'text-on-action'
+                      : projectedTotalPercent >= 75
+                        ? 'text-on-secondary'
+                        : 'text-on-success'
+                )
               : 'right-3 text-desert-green'
           )}
         >

@@ -12,8 +12,8 @@ export default function ThemeToggle({ compact = false }: ThemeToggleProps) {
   return (
     <button
       onClick={toggleTheme}
-      className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm transition-colors
-                 text-desert-stone hover:text-desert-green-darker cursor-pointer"
+      className="flex cursor-pointer items-center gap-1.5 rounded-control px-2 py-1 text-sm
+                 text-text-secondary transition-colors hover:bg-surface-secondary hover:text-text-primary"
       aria-label={isDark ? 'Switch to Day Ops' : 'Switch to Night Ops'}
       title={isDark ? 'Switch to Day Ops' : 'Switch to Night Ops'}
     >

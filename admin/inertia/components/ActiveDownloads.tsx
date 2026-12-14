@@ -216,7 +216,7 @@ const ActiveDownloads = ({ filetype, withHeader = false }: ActiveDownloadProps) 
                       <div
                         className={`absolute top-1/2 -translate-y-1/2 font-bold text-xs ${
                           download.progress > 15
-                            ? 'left-2 text-white drop-shadow-md'
+                            ? 'left-2 text-on-primary drop-shadow-md'
                             : 'right-2 text-desert-green'
                         }`}
                       >

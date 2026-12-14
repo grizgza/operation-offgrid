@@ -34,8 +34,8 @@ const StyledSidebar: React.FC<StyledSidebarProps> = ({ title, items }) => {
   const ListItem = (item: SidebarItem) => {
     const className = classNames(
       item.current
-        ? 'bg-desert-green text-white'
-        : 'text-text-primary hover:bg-desert-green-light hover:text-white',
+        ? 'bg-brand-primary text-on-primary'
+        : 'text-text-primary hover:bg-surface-secondary hover:text-text-primary',
       'group flex gap-x-3 rounded-md p-2 text-sm/6 font-semibold'
     )
     const content = (
@@ -61,7 +61,7 @@ const StyledSidebar: React.FC<StyledSidebarProps> = ({ title, items }) => {
 
   const Sidebar = () => {
     return (
-      <div className="flex grow flex-col gap-y-5 overflow-y-auto bg-desert-sand px-6 ring-1 ring-white/5 pt-4 shadow-md">
+      <div className="flex grow flex-col gap-y-5 overflow-y-auto bg-page px-6 pt-4 shadow-panel ring-1 ring-border-subtle">
         <div className="flex h-16 shrink-0 items-center">
           <img src="/project_nomad_logo.webp" alt="Project Nomad Logo" className="h-16 w-16" />
           <h1 className="ml-3 text-xl font-semibold text-text-primary">{title}</h1>
@@ -76,7 +76,7 @@ const StyledSidebar: React.FC<StyledSidebarProps> = ({ title, items }) => {
                 <li className="ml-2 mt-4">
                   <Link
                     href="/home"
-                    className="flex flex-row items-center gap-x-3 text-desert-green text-sm font-semibold"
+                    className="flex flex-row items-center gap-x-3 text-brand-primary text-sm font-semibold hover:underline"
                   >
                     <IconArrowLeft aria-hidden="true" className="size-6 shrink-0" />
                     Back to Home
@@ -90,7 +90,7 @@ const StyledSidebar: React.FC<StyledSidebarProps> = ({ title, items }) => {
           <p>Project N.O.M.A.D. Command Center v{appVersion}</p>
           <button
             onClick={() => setDebugModalOpen(true)}
-            className="text-gray-500 hover:text-desert-green inline-flex items-center gap-1 cursor-pointer"
+            className="inline-flex cursor-pointer items-center gap-1 text-text-muted hover:text-brand-primary"
           >
             <IconBug className="size-3.5" />
             Debug Info

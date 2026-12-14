@@ -15,10 +15,10 @@ export default function Footer() {
         <p className="text-sm/6 text-text-secondary">
           Project N.O.M.A.D. Command Center v{appVersion}
         </p>
-        <span className="text-gray-300">|</span>
+        <span aria-hidden="true" className="text-border-default">|</span>
         <button
           onClick={() => setDebugModalOpen(true)}
-          className="text-sm/6 text-gray-500 hover:text-desert-green flex items-center gap-1 cursor-pointer"
+          className="flex cursor-pointer items-center gap-1 text-sm/6 text-text-muted hover:text-brand-primary"
         >
           <IconBug className="size-3.5" />
           Debug Info

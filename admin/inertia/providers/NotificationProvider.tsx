@@ -37,13 +37,13 @@ const NotificationsProvider = ({ children }: { children: React.ReactNode }) => {
   const Icon = ({ type }: { type: string }) => {
     switch (type) {
       case 'error':
-        return <IconExclamationCircle className="h-5 w-5 text-red-500" />
+        return <IconExclamationCircle aria-hidden="true" className="h-5 w-5 text-state-error" />
       case 'success':
-        return <IconCircleCheck className="h-5 w-5 text-green-500" />
+        return <IconCircleCheck aria-hidden="true" className="h-5 w-5 text-state-success" />
       case 'info':
-        return <IconInfoCircle className="h-5 w-5 text-blue-500" />
+        return <IconInfoCircle aria-hidden="true" className="h-5 w-5 text-state-info" />
       default:
-        return <IconInfoCircle className="h-5 w-5 text-blue-500" />
+        return <IconInfoCircle aria-hidden="true" className="h-5 w-5 text-state-info" />
     }
   }
 

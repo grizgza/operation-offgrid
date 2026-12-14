@@ -165,7 +165,7 @@ export default function Home(props: {
     <AppLayout>
       <Head title="Command Center" />
       <div className="flex justify-end px-4 pt-4">
-        <Link href="/settings/service-cards" className="rounded bg-desert-green px-3 py-2 text-sm font-semibold text-white hover:bg-btn-green-hover">
+        <Link href="/settings/service-cards" className="rounded bg-brand-primary px-3 py-2 text-sm font-semibold text-on-primary hover:bg-btn-green-hover">
           Manage service cards
         </Link>
       </div>
@@ -193,7 +193,7 @@ export default function Home(props: {
           const shouldHighlight = isEasySetup && shouldHighlightEasySetup
 
           const tileContent = (
-            <div className="relative rounded border-desert-green border-2 bg-desert-green hover:bg-transparent hover:text-text-primary text-white transition-colors shadow-sm h-48 flex flex-col items-center justify-center cursor-pointer text-center px-4"
+            <div className="relative rounded border-desert-green border-2 bg-brand-primary hover:bg-transparent hover:text-text-primary text-on-primary transition-colors shadow-sm h-48 flex flex-col items-center justify-center cursor-pointer text-center px-4"
               style={item.accentColor ? { borderColor: item.accentColor } : undefined}>
               {shouldHighlight && (
                 <span className="absolute top-2 right-2 flex items-center justify-center">
@@ -201,7 +201,7 @@ export default function Home(props: {
                     className="animate-ping absolute inline-flex w-16 h-6 rounded-full bg-desert-orange-light opacity-75"
                     style={{ animationDuration: '1.5s' }}
                   ></span>
-                  <span className="relative inline-flex items-center rounded-full px-2.5 py-1 bg-desert-orange-light text-xs font-semibold text-white shadow-sm">
+                  <span className="relative inline-flex items-center rounded-full px-2.5 py-1 bg-action-orange text-xs font-semibold text-on-action shadow-sm">
                     Start here!
                   </span>
                 </span>

@@ -12,11 +12,11 @@ const StyledSectionHeader = ({ title, level = 2, className }: StyledSectionHeade
   return (
     <Heading
       className={classNames(
-        'text-2xl font-bold text-desert-green mb-6 flex items-center gap-2',
+        'mb-6 flex items-center gap-2 text-2xl font-bold text-brand-primary',
         className
       )}
     >
-      <div className="w-1 h-6 bg-desert-green" />
+      <div aria-hidden="true" className="h-6 w-1 rounded-full bg-brand-primary" />
       {title}
     </Heading>
   )

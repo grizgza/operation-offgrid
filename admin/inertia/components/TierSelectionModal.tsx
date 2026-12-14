@@ -89,25 +89,25 @@ const TierSelectionModal: React.FC<TierSelectionModalProps> = ({
               leaveFrom="opacity-100 scale-100"
               leaveTo="opacity-0 scale-95"
             >
-              <Dialog.Panel className="w-full max-w-4xl transform overflow-hidden rounded-lg bg-surface-primary shadow-xl transition-all">
+              <Dialog.Panel className="w-full max-w-4xl transform overflow-hidden rounded-card border border-border-default bg-surface-primary text-text-primary shadow-panel transition-all">
                 {/* Header */}
-                <div className="bg-desert-green px-6 py-4">
+                <div className="bg-brand-primary px-6 py-4 text-on-primary">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center">
                       <DynamicIcon
                         icon={category.icon as DynamicIconName}
-                        className="w-8 h-8 text-white mr-3"
+                        className="mr-3 h-8 w-8"
                       />
                       <div>
-                        <Dialog.Title className="text-xl font-semibold text-white">
+                        <Dialog.Title className="text-xl font-semibold">
                           {category.name}
                         </Dialog.Title>
-                        <p className="text-sm text-text-muted">{category.description}</p>
+                        <p className="text-sm opacity-85">{category.description}</p>
                       </div>
                     </div>
                     <button
                       onClick={onClose}
-                      className="text-white/70 hover:text-white transition-colors"
+                      className="opacity-75 transition-colors hover:opacity-100"
                     >
                       <IconX size={24} />
                     </button>
@@ -191,10 +191,10 @@ const TierSelectionModal: React.FC<TierSelectionModalProps> = ({
                               <div className={classNames(
                                 'w-6 h-6 rounded-full border-2 flex items-center justify-center mt-2 ml-auto',
                                 isSelected
-                                  ? 'border-desert-green bg-desert-green'
+                                  ? 'border-brand-primary bg-brand-primary text-on-primary'
                                   : 'border-border-default'
                               )}>
-                                {isSelected && <IconCheck size={16} className="text-white" />}
+                                {isSelected && <IconCheck size={16} className="text-on-primary" />}
                               </div>
                             </div>
                           </div>

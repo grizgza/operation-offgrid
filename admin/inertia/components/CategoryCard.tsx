@@ -35,8 +35,8 @@ const CategoryCard: React.FC<CategoryCardProps> = ({ category, selectedTier, onC
   return (
     <div
       className={classNames(
-        'flex flex-col bg-desert-green rounded-lg p-6 text-white border shadow-sm hover:shadow-lg transition-shadow cursor-pointer h-80',
-        selectedTier ? 'border-lime-400 border-2' : 'border-desert-green'
+        'flex h-80 cursor-pointer flex-col rounded-card border bg-brand-primary p-6 text-on-primary shadow-panel transition-shadow hover:shadow-lg',
+        selectedTier ? 'border-brand-secondary border-2' : 'border-brand-primary'
       )}
       onClick={() => onClick?.(category)}
     >
@@ -52,7 +52,7 @@ const CategoryCard: React.FC<CategoryCardProps> = ({ category, selectedTier, onC
               <span className="text-lime-400 text-sm ml-1">{selectedTier.name}</span>
             </div>
           ) : (
-            <IconChevronRight className="w-5 h-5 text-white opacity-70" />
+            <IconChevronRight className="h-5 w-5 text-on-primary opacity-70" />
           )}
         </div>
       </div>

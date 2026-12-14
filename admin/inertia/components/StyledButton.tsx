@@ -56,69 +56,69 @@ const StyledButton: React.FC<StyledButtonProps> = ({
     switch (variant) {
       case 'primary':
         return clsx(
-          'bg-desert-green text-white',
-          'hover:bg-btn-green-hover hover:shadow-lg',
-          'active:bg-btn-green-active',
-          'disabled:bg-desert-green-light disabled:text-desert-stone-light',
+          'bg-brand-primary text-on-primary',
+          'hover:bg-brand-primary-hover hover:shadow-lg',
+          'active:bg-brand-primary-active',
+          'disabled:bg-interactive-disabled disabled:text-text-muted',
           baseTransition,
           baseHover
         )
 
       case 'secondary':
         return clsx(
-          'bg-desert-tan text-white',
+          'bg-desert-tan text-on-secondary',
           'hover:bg-desert-tan-dark hover:shadow-lg',
           'active:bg-desert-tan-dark',
-          'disabled:bg-desert-tan-lighter disabled:text-desert-stone-light',
+          'disabled:bg-interactive-disabled disabled:text-text-muted',
           baseTransition,
           baseHover
         )
 
       case 'danger':
         return clsx(
-          'bg-desert-red text-white',
+          'bg-state-error text-on-danger',
           'hover:bg-desert-red-dark hover:shadow-lg',
           'active:bg-desert-red-dark',
-          'disabled:bg-desert-red-lighter disabled:text-desert-stone-light',
+          'disabled:bg-interactive-disabled disabled:text-text-muted',
           baseTransition,
           baseHover
         )
 
       case 'action':
         return clsx(
-          'bg-desert-orange text-white',
+          'bg-desert-orange text-on-action',
           'hover:bg-desert-orange-light hover:shadow-lg',
           'active:bg-desert-orange-dark',
-          'disabled:bg-desert-orange-lighter disabled:text-desert-stone-light',
+          'disabled:bg-interactive-disabled disabled:text-text-muted',
           baseTransition,
           baseHover
         )
 
       case 'success':
         return clsx(
-          'bg-desert-olive text-white',
+          'bg-state-success text-on-success',
           'hover:bg-desert-olive-dark hover:shadow-lg',
           'active:bg-desert-olive-dark',
-          'disabled:bg-desert-olive-lighter disabled:text-desert-stone-light',
+          'disabled:bg-interactive-disabled disabled:text-text-muted',
           baseTransition,
           baseHover
         )
 
       case 'ghost':
         return clsx(
-          'bg-transparent text-desert-green',
-          'hover:bg-desert-sand hover:text-desert-green-dark',
-          'active:bg-desert-green-lighter',
-          'disabled:text-desert-stone-light',
+          'bg-transparent text-brand-primary',
+          'hover:bg-surface-secondary hover:text-text-primary',
+          'active:bg-interactive-selected',
+          'disabled:text-text-muted',
           baseTransition
         )
 
       case 'outline':
         return clsx(
-          'bg-transparent border-2 border-desert-green text-desert-green',
-          'hover:bg-desert-green hover:text-white hover:border-btn-green-hover',
-          'active:bg-btn-green-hover active:border-btn-green-active',
-          'disabled:border-desert-green-lighter disabled:text-desert-stone-light',
+          'bg-transparent border-2 border-brand-primary text-brand-primary',
+          'hover:bg-brand-primary hover:text-on-primary hover:border-brand-primary-hover',
+          'active:bg-brand-primary-hover active:border-brand-primary-active',
+          'disabled:border-border-default disabled:text-text-muted',
           baseTransition,
           baseHover
         )
@@ -153,7 +153,7 @@ const StyledButton: React.FC<StyledButtonProps> = ({
         getSizeClasses(),
         getVariantClasses(),
         isDisabled ? 'pointer-events-none opacity-60' : 'cursor-pointer',
-        'items-center justify-center rounded-md font-semibold focus:outline-none focus:ring-2 focus:ring-desert-green-light focus:ring-offset-2 focus:ring-offset-desert-sand disabled:cursor-not-allowed disabled:shadow-none',
+        'items-center justify-center rounded-control font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-page disabled:cursor-not-allowed disabled:shadow-none',
         className
       )}
       {...props}

@@ -42,18 +42,24 @@ export default function Alert({
   }
 
   const getIconColor = () => {
-    if (variant === 'solid') return 'text-white'
+    if (variant === 'solid') {
+      if (type === 'warning') return 'text-on-warning'
+      if (type === 'error') return 'text-on-danger'
+      if (type === 'success') return 'text-on-success'
+      if (type === 'info') return 'text-on-info'
+      return 'text-on-secondary'
+    }
     switch (type) {
       case 'warning':
-        return 'text-desert-orange'
+        return 'text-state-warning'
       case 'error':
-        return 'text-desert-red'
+        return 'text-state-error'
       case 'success':
-        return 'text-desert-olive'
+        return 'text-state-success'
       case 'info':
-        return 'text-desert-stone'
+        return 'text-state-info'
       default:
-        return 'text-desert-stone'
+      return 'text-text-accent'
     }
   }
 
@@ -65,45 +71,45 @@ export default function Alert({
       case 'bordered':
         variantStyles.push(
           type === 'warning'
-            ? 'border-desert-orange'
+            ? 'border-state-warning'
             : type === 'error'
-              ? 'border-desert-red'
+              ? 'border-state-error'
               : type === 'success'
-                ? 'border-desert-olive'
+                ? 'border-state-success'
                 : type === 'info'
-                  ? 'border-desert-stone'
+                  ? 'border-state-info'
                   : type === 'info-inverted'
-                    ? 'border-desert-tan'
+                    ? 'border-brand-secondary'
                   : ''
         )
-        return classNames(baseStyles, 'border-2 bg-desert-white shadow-md', ...variantStyles)
+        return classNames(baseStyles, 'border-2 bg-surface-primary text-text-primary shadow-panel', ...variantStyles)
       case 'solid':
         variantStyles.push(
           type === 'warning'
-            ? 'bg-desert-orange text-white border border-desert-orange-dark'
+            ? 'bg-state-warning text-on-warning border border-desert-orange-dark'
             : type === 'error'
-              ? 'bg-desert-red text-white border border-desert-red-dark'
+              ? 'bg-state-error text-on-danger border border-desert-red-dark'
               : type === 'success'
-                ? 'bg-desert-olive text-white border border-desert-olive-dark'
+                ? 'bg-state-success text-on-success border border-desert-olive-dark'
                 : type === 'info'
-                  ? 'bg-desert-green text-white border border-desert-green-dark'
+                  ? 'bg-state-info text-on-info border border-state-info'
                   : type === 'info-inverted'
-                    ? 'bg-desert-tan text-white border border-desert-tan-dark'
+                    ? 'bg-desert-tan text-on-secondary border border-desert-tan-dark'
                   : ''
         )
         return classNames(baseStyles, 'shadow-lg', ...variantStyles)
       default:
         variantStyles.push(
           type === 'warning'
-            ? 'bg-desert-orange-lighter bg-opacity-20 border-desert-orange-light'
+            ? 'bg-state-warning/10 border-state-warning'
             : type === 'error'
-              ? 'bg-desert-red-lighter bg-opacity-20 border-desert-red-light'
+              ? 'bg-state-error/10 border-state-error'
               : type === 'success'
-                ? 'bg-desert-olive-lighter bg-opacity-20 border-desert-olive-light'
+                ? 'bg-state-success/10 border-state-success'
                 : type === 'info'
-                  ? 'bg-desert-green bg-opacity-20 border-desert-green-light'
+                  ? 'bg-state-info/10 border-state-info'
                   : type === 'info-inverted'
-                  ? 'bg-desert-tan bg-opacity-20 border-desert-tan-light'
+                  ? 'bg-brand-secondary/10 border-brand-secondary'
                   : ''
         )
         return classNames(baseStyles, 'border-l-4 border-y border-r shadow-sm', ...variantStyles)
@@ -111,57 +117,57 @@ export default function Alert({
   }
 
   const getTitleColor = () => {
-    if (variant === 'solid') return 'text-white'
+    if (variant === 'solid') return getIconColor()
 
     switch (type) {
       case 'warning':
-        return 'text-desert-orange-dark'
+        return 'text-state-warning'
       case 'error':
-        return 'text-desert-red-dark'
+        return 'text-state-error'
       case 'success':
-        return 'text-desert-olive-dark'
+        return 'text-state-success'
       case 'info':
-        return 'text-desert-stone-dark'
+        return 'text-state-info'
       case 'info-inverted':
-        return 'text-desert-tan-dark'
+        return 'text-text-accent'
       default:
-        return 'text-desert-stone-dark'
+        return 'text-text-secondary'
     }
   }
 
   const getMessageColor = () => {
-    if (variant === 'solid') return 'text-white text-opacity-90'
+    if (variant === 'solid') return classNames(getIconColor(), 'opacity-90')
 
     switch (type) {
       case 'warning':
-        return 'text-desert-orange-dark text-opacity-80'
+        return 'text-state-warning'
       case 'error':
-        return 'text-desert-red-dark text-opacity-80'
+        return 'text-state-error'
       case 'success':
-        return 'text-desert-olive-dark text-opacity-80'
+        return 'text-state-success'
       case 'info':
-        return 'text-desert-stone-dark text-opacity-80'
+        return 'text-state-info'
       default:
-        return 'text-desert-stone-dark text-opacity-80'
+        return 'text-text-secondary'
     }
   }
 
   const getCloseButtonStyles = () => {
     if (variant === 'solid') {
-      return 'text-white hover:text-white hover:bg-black hover:bg-opacity-20'
+      return classNames(getIconColor(), 'hover:bg-black/20')
     }
 
     switch (type) {
       case 'warning':
-        return 'text-desert-orange hover:text-desert-orange-dark hover:bg-desert-orange-lighter hover:bg-opacity-30'
+        return 'text-state-warning hover:bg-state-warning/10'
       case 'error':
-        return 'text-desert-red hover:text-desert-red-dark hover:bg-desert-red-lighter hover:bg-opacity-30'
+        return 'text-state-error hover:bg-state-error/10'
       case 'success':
-        return 'text-desert-olive hover:text-desert-olive-dark hover:bg-desert-olive-lighter hover:bg-opacity-30'
+        return 'text-state-success hover:bg-state-success/10'
       case 'info':
-        return 'text-desert-stone hover:text-desert-stone-dark hover:bg-desert-stone-lighter hover:bg-opacity-30'
+        return 'text-state-info hover:bg-state-info/10'
       default:
-        return 'text-desert-stone hover:text-desert-stone-dark hover:bg-desert-stone-lighter hover:bg-opacity-30'
+        return 'text-text-accent hover:bg-brand-secondary/10'
     }
   }
 
@@ -195,11 +201,7 @@ export default function Alert({
             className={classNames(
               'flex-shrink-0 rounded-lg p-1.5 transition-all duration-200',
               getCloseButtonStyles(),
-              'focus:outline-none focus:ring-2 focus:ring-offset-1',
-              type === 'warning' ? 'focus:ring-desert-orange' : '',
-              type === 'error' ? 'focus:ring-desert-red' : '',
-              type === 'success' ? 'focus:ring-desert-olive' : '',
-              type === 'info' ? 'focus:ring-desert-stone' : ''
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-page'
             )}
             aria-label="Dismiss alert"
           >

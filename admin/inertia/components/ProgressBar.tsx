@@ -9,9 +9,15 @@ const ProgressBar = ({ progress, speed }: { progress: number; speed?: string }) 
 
   return (
     <div className="flex flex-col">
-      <div className="relative w-full h-2 bg-border-subtle rounded">
+      <div
+        className="relative h-2 w-full overflow-hidden rounded-full bg-border-subtle"
+        role="progressbar"
+        aria-valuenow={Math.min(100, Math.max(0, progress))}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
         <div
-          className="absolute top-0 left-0 h-full bg-desert-green rounded"
+          className="absolute left-0 top-0 h-full rounded-full bg-brand-primary transition-[width]"
           style={{ width: `${progress}%` }}
         />
       </div>

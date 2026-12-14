@@ -74,7 +74,7 @@ export default function DebugInfoModal({ open, onClose }: DebugInfoModalProps) {
         <button
           onClick={handleCopy}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-md bg-desert-green px-3 py-1.5 text-sm font-semibold text-white hover:bg-desert-green-dark transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-control bg-brand-primary px-3 py-1.5 text-sm font-semibold text-on-primary transition-colors hover:bg-brand-primary-hover disabled:opacity-50"
         >
           {copied ? (
             <>

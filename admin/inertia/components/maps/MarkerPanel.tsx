@@ -30,7 +30,7 @@ export default function MarkerPanel({
         <IconMapPin size={18} className="text-desert-orange" />
         <span className="text-sm font-medium text-text-primary">Pins</span>
         {markers.length > 0 && (
-          <span className="ml-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-desert-orange text-[11px] font-bold text-white px-1">
+          <span className="ml-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-action-orange text-[11px] font-bold text-on-action px-1">
             {markers.length}
           </span>
         )}
@@ -48,7 +48,7 @@ export default function MarkerPanel({
             Saved Locations
           </span>
           {markers.length > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-desert-orange text-[11px] font-bold text-white px-1">
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-action-orange text-[11px] font-bold text-on-action px-1">
               {markers.length}
             </span>
           )}

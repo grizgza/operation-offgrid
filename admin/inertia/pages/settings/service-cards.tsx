@@ -218,7 +218,7 @@ export default function ServiceCardsPage({ cards: initialCards, detectedLanIp, s
         <section className="rounded border border-border-subtle bg-surface-primary p-4" aria-labelledby="reorder-dashboard-heading">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><h2 id="reorder-dashboard-heading" className="text-lg font-semibold">Reorder Dashboard Cards</h2><p className="text-sm text-text-secondary">Drag cards on desktop or touchscreen, or use the accessible up/down controls. Saved order is shared across browsers.{orderIsDirty && <span className="ml-1 font-semibold">Unsaved changes.</span>}</p></div>
-            <div className="flex flex-wrap gap-2"><button type="button" disabled={savingOrder} onClick={() => void resetOrder()} className="rounded border border-border-subtle px-3 py-2 text-sm disabled:opacity-50">Reset to Default Order</button><button type="button" disabled={savingOrder} onClick={() => void saveOrder()} className="rounded bg-desert-green px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{savingOrder ? 'Saving…' : 'Save Order'}</button></div>
+            <div className="flex flex-wrap gap-2"><button type="button" disabled={savingOrder} onClick={() => void resetOrder()} className="rounded border border-border-subtle px-3 py-2 text-sm disabled:opacity-50">Reset to Default Order</button><button type="button" disabled={savingOrder} onClick={() => void saveOrder()} className="rounded bg-brand-primary px-3 py-2 text-sm font-semibold text-on-primary disabled:opacity-50">{savingOrder ? 'Saving…' : 'Save Order'}</button></div>
           </div>
           <ol className="mt-4 space-y-2" aria-label="Dashboard card order">
             {orderedCards.map((card, index) => <li key={card.key} data-dashboard-card-key={card.key} className={`flex min-w-0 flex-wrap items-center gap-3 rounded border border-border-subtle p-3 ${draggingKey === card.key ? 'opacity-60' : ''}`}>
@@ -234,7 +234,7 @@ export default function ServiceCardsPage({ cards: initialCards, detectedLanIp, s
         <section className="rounded border border-border-subtle bg-surface-primary p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><h2 className="text-lg font-semibold">Plex</h2><p className="text-sm text-text-secondary">Add a shortcut to an existing local Plex Media Server. N.O.M.A.D. does not install or sign in to Plex.</p></div>
-            <button type="button" onClick={() => startNew('plex')} className="rounded bg-desert-green px-3 py-2 text-sm font-semibold text-white hover:bg-btn-green-hover">
+            <button type="button" onClick={() => startNew('plex')} className="rounded bg-brand-primary px-3 py-2 text-sm font-semibold text-on-primary hover:bg-btn-green-hover">
               <IconDeviceTv className="mr-2 inline size-4" />{cards.some((card) => card.name.toLowerCase() === 'plex') ? 'Edit Plex card' : 'Add Plex card'}
             </button>
           </div>
@@ -276,7 +276,7 @@ export default function ServiceCardsPage({ cards: initialCards, detectedLanIp, s
           </div>
           <p className="text-xs text-text-secondary">Availability is checked only when you press the card's Check button. Plex uses the protected N.O.M.A.D. API to check the local `/identity` endpoint without a Plex token; other custom links are checked by your browser and may be limited by browser security. N.O.M.A.D. does not poll in the background.</p>
           <div className="flex gap-2">
-            <button type="submit" disabled={saving} className="rounded bg-desert-green px-4 py-2 font-semibold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save card'}</button>
+            <button type="submit" disabled={saving} className="rounded bg-brand-primary px-4 py-2 font-semibold text-on-primary disabled:opacity-50">{saving ? 'Saving…' : 'Save card'}</button>
             <button type="button" onClick={() => setDraft(null)} className="rounded border border-border-subtle px-4 py-2">Cancel</button>
           </div>
         </form>}
