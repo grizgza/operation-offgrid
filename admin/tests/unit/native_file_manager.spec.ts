@@ -1,0 +1,312 @@
+import { test } from '@japa/runner'
+import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Readable } from 'node:stream'
+import { createHash } from 'node:crypto'
+import { NativeFileManagerService } from '#services/native_file_manager_service'
+
+async function fixture() {
+  const base = await mkdtemp(join(tmpdir(), 'nomad-files-'))
+  const internal = join(base, 'internal')
+  const removable = join(base, 'removable')
+  const outside = join(base, 'outside')
+  await Promise.all([mkdir(internal), mkdir(removable), mkdir(outside)])
+  const directories = [
+    {
+      category: 'books',
+      locationId: 'internal-shared',
+      label: 'Internal',
+      path: join(internal, 'Books'),
+      state: 'available',
+      readOnly: false,
+      availableBytes: 10_000_000,
+    },
+    {
+      category: 'downloads',
+      locationId: 'removable-A1B2-C3D4',
+      label: 'SD Card',
+      path: join(removable, 'Downloads'),
+      state: 'available',
+      readOnly: false,
+      availableBytes: 10_000_000,
+    },
+  ]
+  await Promise.all(directories.map((directory) => mkdir(directory.path, { recursive: true })))
+  const locations = [
+    {
+      id: 'internal-shared',
+      label: 'Internal',
+      path: internal,
+      kind: 'internal',
+      state: 'available',
+      readOnly: false,
+      totalBytes: 100,
+      usedBytes: 20,
+      availableBytes: 80,
+      filesystem: null,
+    },
+    {
+      id: 'removable-A1B2-C3D4',
+      label: 'SD Card',
+      path: removable,
+      kind: 'removable',
+      state: 'available',
+      readOnly: false,
+      totalBytes: 100,
+      usedBytes: 20,
+      availableBytes: 80,
+      filesystem: 'exfat',
+    },
+  ]
+  let mode: 'available' | 'disconnected' | 'read-only' = 'available'
+  const storage = {
+    snapshot: async () => ({
+      directories: directories.map((item) => ({
+        ...item,
+        state:
+          mode === 'disconnected' && item.locationId.includes('removable')
+            ? 'disconnected'
+            : item.state,
+        readOnly: mode === 'read-only' && item.locationId.includes('removable'),
+      })),
+      locations: locations.map((item) => ({
+        ...item,
+        state:
+          mode === 'disconnected' && item.id.includes('removable') ? 'disconnected' : 'available',
+        readOnly: mode === 'read-only' && item.id.includes('removable'),
+      })),
+    }),
+  }
+  return {
+    base,
+    internal,
+    removable,
+    outside,
+    directories,
+    storage,
+    service: new NativeFileManagerService(storage as never),
+    setMode: (value: typeof mode) => {
+      mode = value
+    },
+  }
+}
+
+test('native File Manager streams multi-megabyte uploads and verifies cross-volume copies before moves', async ({
+  assert,
+}) => {
+  const state = await fixture()
+  try {
+    const roots = await state.service.roots()
+    assert.equal(roots.length, 2)
+    assert.isFalse('path' in roots[0], 'server filesystem paths are not sent to the browser')
+    const payload = Buffer.alloc(4 * 1024 * 1024, 0x4e)
+    const digest = createHash('sha256').update(payload).digest('hex')
+    await state.service.upload(
+      'books:internal-shared',
+      '',
+      'field guide.bin',
+      Readable.from(payload),
+      payload.length
+    )
+    assert.equal(
+      createHash('sha256')
+        .update(await readFile(join(state.internal, 'Books', 'field guide.bin')))
+        .digest('hex'),
+      digest
+    )
+
+    await state.service.transfer({
+      rootId: 'books:internal-shared',
+      sourcePath: 'field guide.bin',
+      destinationRootId: 'downloads:removable-A1B2-C3D4',
+      destinationPath: '',
+      mode: 'copy',
+    })
+    assert.equal(
+      createHash('sha256')
+        .update(await readFile(join(state.removable, 'Downloads', 'field guide.bin')))
+        .digest('hex'),
+      digest
+    )
+    assert.equal(
+      await readFile(join(state.internal, 'Books', 'field guide.bin')).then(
+        (value) => value.length
+      ),
+      payload.length
+    )
+
+    await state.service
+      .transfer({
+        rootId: 'books:internal-shared',
+        sourcePath: 'field guide.bin',
+        destinationRootId: 'downloads:removable-A1B2-C3D4',
+        destinationPath: '',
+        mode: 'move',
+      })
+      .then(
+        () => assert.fail('collision should be rejected'),
+        (error) => assert.match(error.message, /already contains/)
+      )
+    await rm(join(state.removable, 'Downloads', 'field guide.bin'))
+    await state.service.transfer({
+      rootId: 'books:internal-shared',
+      sourcePath: 'field guide.bin',
+      destinationRootId: 'downloads:removable-A1B2-C3D4',
+      destinationPath: '',
+      mode: 'move',
+    })
+    let originalMissing = false
+    try {
+      await readFile(join(state.internal, 'Books', 'field guide.bin'))
+    } catch {
+      originalMissing = true
+    }
+    assert.isTrue(originalMissing)
+    assert.equal(
+      createHash('sha256')
+        .update(await readFile(join(state.removable, 'Downloads', 'field guide.bin')))
+        .digest('hex'),
+      digest
+    )
+  } finally {
+    await rm(state.base, { recursive: true, force: true })
+  }
+})
+
+test('native File Manager rejects traversal and symlink escapes, preserves unavailable assignments and requires confirmed deletion', async ({
+  assert,
+}) => {
+  const state = await fixture()
+  try {
+    await writeFile(join(state.outside, 'secret.txt'), 'private')
+    await symlink(join(state.outside, 'secret.txt'), join(state.internal, 'Books', 'escape.txt'))
+    const listing = await state.service.list({ rootId: 'books:internal-shared' })
+    assert.equal(listing.entries.find((entry) => entry.name === 'escape.txt')?.type, 'link')
+    await assert.rejects(
+      () => state.service.download('books:internal-shared', 'escape.txt'),
+      /Symbolic links/
+    )
+    await assert.rejects(
+      () => state.service.list({ rootId: 'books:internal-shared', path: '../outside' }),
+      /not valid/
+    )
+    await state.service.createFolder('books:internal-shared', '', 'Temporary')
+    await assert.rejects(
+      () => state.service.remove('books:internal-shared', 'Temporary', false),
+      /Confirm permanent deletion/
+    )
+    await state.service.remove('books:internal-shared', 'Temporary', true)
+    state.setMode('disconnected')
+    await assert.rejects(
+      () => state.service.list({ rootId: 'downloads:removable-A1B2-C3D4' }),
+      /disconnected/
+    )
+    const roots = await state.service.roots()
+    assert.equal(
+      roots.find((root) => root.id === 'downloads:removable-A1B2-C3D4')?.state,
+      'disconnected'
+    )
+  } finally {
+    await rm(state.base, { recursive: true, force: true })
+  }
+})
+
+test('native File Manager sorts, searches and bounds directory pagination', async ({ assert }) => {
+  const state = await fixture()
+  try {
+    for (let index = 0; index < 235; index++)
+      await writeFile(
+        join(state.internal, 'Books', `Book ${String(index).padStart(3, '0')}.txt`),
+        'x'.repeat((index % 80) + 1)
+      )
+    const first = await state.service.list({
+      rootId: 'books:internal-shared',
+      page: 1,
+      sort: 'name',
+    })
+    const second = await state.service.list({
+      rootId: 'books:internal-shared',
+      page: 2,
+      sort: 'name',
+    })
+    assert.equal(first.entries.length, 100)
+    assert.equal(first.total, 235)
+    assert.equal(second.entries.length, 100)
+    const filtered = await state.service.list({
+      rootId: 'books:internal-shared',
+      search: 'Book 234',
+    })
+    assert.equal(filtered.entries.length, 1)
+    assert.equal(filtered.entries[0].name, 'Book 234.txt')
+  } finally {
+    await rm(state.base, { recursive: true, force: true })
+  }
+})
+
+test('native File Manager renames files and folders and copies folder trees between configured roots', async ({
+  assert,
+}) => {
+  const state = await fixture()
+  try {
+    await state.service.createFolder('books:internal-shared', '', 'Field Notes')
+    await writeFile(join(state.internal, 'Books', 'Field Notes', 'entry.txt'), 'camp notes')
+    await state.service.rename('books:internal-shared', 'Field Notes/entry.txt', 'day-one.txt')
+    await state.service.rename('books:internal-shared', 'Field Notes', 'Trip Notes')
+    await state.service.transfer({
+      rootId: 'books:internal-shared',
+      sourcePath: 'Trip Notes',
+      destinationRootId: 'downloads:removable-A1B2-C3D4',
+      destinationPath: '',
+      mode: 'copy',
+    })
+
+    assert.equal(
+      await readFile(join(state.removable, 'Downloads', 'Trip Notes', 'day-one.txt'), 'utf8'),
+      'camp notes'
+    )
+    assert.equal(
+      await readFile(join(state.internal, 'Books', 'Trip Notes', 'day-one.txt'), 'utf8'),
+      'camp notes'
+    )
+  } finally {
+    await rm(state.base, { recursive: true, force: true })
+  }
+})
+
+test('native File Manager serializes concurrent same-name uploads without replacing the first completed file', async ({
+  assert,
+}) => {
+  const state = await fixture()
+  try {
+    const first = Buffer.alloc(256 * 1024, 0x41)
+    const second = Buffer.alloc(256 * 1024, 0x42)
+    const results = await Promise.allSettled([
+      state.service.upload(
+        'books:internal-shared',
+        '',
+        'collision.bin',
+        Readable.from(first),
+        first.length
+      ),
+      state.service.upload(
+        'books:internal-shared',
+        '',
+        'collision.bin',
+        Readable.from(second),
+        second.length
+      ),
+    ])
+    assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1)
+    assert.equal(results.filter((result) => result.status === 'rejected').length, 1)
+    const saved = await readFile(join(state.internal, 'Books', 'collision.bin'))
+    assert.ok(saved.equals(first) || saved.equals(second))
+    const names = await readdir(join(state.internal, 'Books'))
+    assert.deepEqual(
+      names.filter((name) => name.startsWith('.nomad-')),
+      []
+    )
+  } finally {
+    await rm(state.base, { recursive: true, force: true })
+  }
+})

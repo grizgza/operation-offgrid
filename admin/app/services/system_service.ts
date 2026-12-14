@@ -292,7 +292,7 @@ export class SystemService {
         ui_location: isNativeCyberChef ? (cyberChefVersion ? '/cyberchef' : '/settings/cyberchef')
           : isNativeEmulatorJS ? (emulatorJSVersion ? '/retro-gaming' : '/settings/emulatorjs')
           : isNativeInference ? '/settings/models'
-          : isNativeFileSharing ? (fileSharingStatus!.installed ? '/file-manager/' : '/settings/apps')
+          : isNativeFileSharing ? '/files'
           : !isDocker && status ? '/settings/kiwix' : service.ui_location || '',
         powered_by: service.powered_by,
         display_order: service.display_order,

@@ -1,0 +1,564 @@
+import { constants, createWriteStream } from 'node:fs'
+import {
+  access,
+  lstat,
+  mkdir,
+  opendir,
+  realpath,
+  rename,
+  rm,
+  stat,
+  open,
+  readdir,
+} from 'node:fs/promises'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { pipeline } from 'node:stream/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { storageLocations, type StorageLocationsService } from '#services/storage_locations'
+
+export const FILE_MANAGER_CATEGORIES = [
+  'books',
+  'documents',
+  'downloads',
+  'music',
+  'photos',
+  'roms',
+  'software',
+  'videos',
+] as const
+export type FileCategory = (typeof FILE_MANAGER_CATEGORIES)[number]
+const visibleCategories = new Set<string>(FILE_MANAGER_CATEGORIES)
+const maxEntries = 5000
+const pageSize = 100
+const pathLocks = new Map<string, Promise<void>>()
+
+async function withPathLocks<T>(paths: string[], action: () => Promise<T>): Promise<T> {
+  const held: Array<{ key: string; current: Promise<void>; release: () => void }> = []
+  for (const key of [...new Set(paths)].sort()) {
+    const previous = pathLocks.get(key) ?? Promise.resolve()
+    let release = () => {}
+    const current = new Promise<void>((resolveLock) => {
+      release = resolveLock
+    })
+    pathLocks.set(key, current)
+    await previous
+    held.push({ key, current, release })
+  }
+  try {
+    return await action()
+  } finally {
+    for (const item of held.reverse()) {
+      if (pathLocks.get(item.key) === item.current) pathLocks.delete(item.key)
+      item.release()
+    }
+  }
+}
+
+export class FileManagerError extends Error {
+  constructor(
+    message: string,
+    readonly status = 400
+  ) {
+    super(message)
+  }
+}
+type Root = {
+  id: string
+  category: FileCategory
+  locationId: string
+  label: string
+  path: string
+  state: string
+  readOnly: boolean
+  availableBytes: number | null
+  totalBytes: number | null
+  usedBytes: number | null
+}
+type Entry = {
+  name: string
+  path: string
+  type: 'directory' | 'file' | 'link' | 'other'
+  size: number | null
+  modifiedAt: string | null
+  extension: string
+}
+const contained = (parent: string, child: string) => {
+  const rel = relative(parent, child)
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+}
+
+function validName(value: unknown) {
+  if (
+    typeof value !== 'string' ||
+    !value ||
+    value === '.' ||
+    value === '..' ||
+    /[\\/]/.test(value) ||
+    Array.from(value).some((character) => {
+      const code = character.charCodeAt(0)
+      return code <= 31 || code === 127
+    }) ||
+    Buffer.byteLength(value, 'utf8') > 255 ||
+    value.startsWith('.nomad-')
+  )
+    throw new FileManagerError(
+      'Use a file or folder name without path separators or reserved temporary names.'
+    )
+  return value
+}
+function relativeParts(value: unknown) {
+  if (value === null || value === undefined) return [] as string[]
+  if (typeof value !== 'string')
+    throw new FileManagerError('Choose a folder inside the selected storage location.')
+  if (!value || value === '/') return [] as string[]
+  if (value.startsWith('/') || value.includes('\\') || value.includes('\0'))
+    throw new FileManagerError('The requested path is not valid.')
+  const parts = value.split('/')
+  if (parts.some((part) => !part || part === '.' || part === '..' || part.startsWith('.nomad-')))
+    throw new FileManagerError('The requested path is not valid.')
+  return parts
+}
+
+/** Safe, configured-root-only filesystem operations for the native File Manager. */
+export class NativeFileManagerService {
+  constructor(
+    private readonly storage: Pick<StorageLocationsService, 'snapshot'> = storageLocations
+  ) {}
+
+  private async configuredRoots(): Promise<Root[]> {
+    const snapshot = await this.storage.snapshot()
+    const dirs = snapshot.directories.filter((directory) =>
+      visibleCategories.has(directory.category)
+    )
+    return dirs.map((directory) => {
+      const location = snapshot.locations.find((item) => item.id === directory.locationId)
+      return {
+        id: `${directory.category}:${directory.locationId}`,
+        category: directory.category as FileCategory,
+        locationId: directory.locationId,
+        label: `${directory.category[0].toUpperCase()}${directory.category.slice(1)} · ${directory.label}`,
+        path: directory.path,
+        state: directory.state,
+        readOnly: directory.readOnly,
+        availableBytes: directory.availableBytes,
+        totalBytes: location?.totalBytes ?? null,
+        usedBytes: location?.usedBytes ?? null,
+      }
+    })
+  }
+
+  async roots() {
+    const roots = await this.configuredRoots()
+    return roots.map(({ path: _path, ...root }) => root)
+  }
+
+  private async root(id: unknown, write = false): Promise<Root> {
+    if (typeof id !== 'string' || !id.includes(':'))
+      throw new FileManagerError('Choose a configured storage folder.', 404)
+    const roots = await this.configuredRoots()
+    const root = roots.find((item) => item.id === id)
+    if (!root)
+      throw new FileManagerError(
+        'This folder is not assigned to an authorized storage location.',
+        404
+      )
+    const snapshot = await this.storage.snapshot()
+    const location = snapshot.locations.find((item) => item.id === root.locationId)
+    if (!location || location.state !== 'available' || root.state !== 'available')
+      throw new FileManagerError(
+        `${root.label} is ${root.state === 'disconnected' ? 'disconnected' : 'unavailable'}. Restore access; no files were redirected.`,
+        410
+      )
+    if (write && (root.readOnly || location.readOnly))
+      throw new FileManagerError(`${root.label} is read-only.`, 403)
+    const rel = relative(resolve(location.path), resolve(root.path))
+    if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel))
+      throw new FileManagerError(
+        'The configured category folder is outside its authorized storage location.',
+        403
+      )
+    let canonical = await realpath(location.path)
+    for (const segment of rel.split(sep)) {
+      canonical = join(canonical, segment)
+      const info = await lstat(canonical).catch(() => null)
+      if (!info)
+        throw new FileManagerError(
+          `${root.label} is unavailable. Restore access; no files were redirected.`,
+          410
+        )
+      if (info.isSymbolicLink())
+        throw new FileManagerError(
+          'The configured category folder contains a symbolic link and cannot be opened.',
+          403
+        )
+    }
+    root.path = canonical
+    return root
+  }
+
+  private async resolvePath(root: Root, value: unknown, write = false, allowMissingLeaf = false) {
+    const parts = relativeParts(value)
+    let canonicalRoot: string
+    try {
+      canonicalRoot = await realpath(root.path)
+    } catch {
+      throw new FileManagerError(
+        `${root.label} is unavailable. Reconnect its storage; no files were redirected.`,
+        410
+      )
+    }
+    let current = canonicalRoot
+    for (let index = 0; index < parts.length; index++) {
+      current = join(current, parts[index])
+      try {
+        const info = await lstat(current)
+        if (info.isSymbolicLink())
+          throw new FileManagerError(
+            'Symbolic links cannot be opened or changed in the File Manager.',
+            403
+          )
+        const target = await realpath(current)
+        if (!contained(canonicalRoot, target))
+          throw new FileManagerError('The requested path leaves its assigned storage folder.', 403)
+        current = target
+      } catch (cause) {
+        if (
+          (cause as NodeJS.ErrnoException).code === 'ENOENT' &&
+          allowMissingLeaf &&
+          index === parts.length - 1
+        )
+          break
+        if (cause instanceof FileManagerError) throw cause
+        if ((cause as NodeJS.ErrnoException).code === 'ENOENT')
+          throw new FileManagerError('That file or folder no longer exists.', 404)
+        throw cause
+      }
+    }
+    if (!contained(canonicalRoot, current))
+      throw new FileManagerError('The requested path leaves its assigned storage folder.', 403)
+    if (write)
+      await access(dirname(current)).catch(() => {
+        throw new FileManagerError('The destination folder is unavailable or read-only.', 409)
+      })
+    return { canonicalRoot, path: current, parts }
+  }
+
+  async list(input: {
+    rootId: unknown
+    path?: unknown
+    search?: unknown
+    sort?: unknown
+    direction?: unknown
+    page?: unknown
+  }) {
+    const root = await this.root(input.rootId)
+    const resolved = await this.resolvePath(root, input.path ?? '')
+    const directoryInfo = await lstat(resolved.path)
+    if (!directoryInfo.isDirectory()) throw new FileManagerError('Choose a folder to browse.')
+    const entries: Entry[] = []
+    const directory = await opendir(resolved.path)
+    for await (const dirent of directory) {
+      if (dirent.name.startsWith('.nomad-')) continue
+      const full = join(resolved.path, dirent.name)
+      const info = await lstat(full)
+      const type = info.isSymbolicLink()
+        ? 'link'
+        : info.isDirectory()
+          ? 'directory'
+          : info.isFile()
+            ? 'file'
+            : 'other'
+      entries.push({
+        name: dirent.name,
+        path: [...resolved.parts, dirent.name].join('/'),
+        type,
+        size: type === 'file' ? info.size : null,
+        modifiedAt: info.mtime.toISOString(),
+        extension: type === 'file' ? extname(dirent.name).slice(1).toLowerCase() : '',
+      })
+      if (entries.length >= maxEntries) break
+    }
+    const query = typeof input.search === 'string' ? input.search.trim().toLocaleLowerCase() : ''
+    const filtered = entries.filter(
+      (entry) => !query || entry.name.toLocaleLowerCase().includes(query)
+    )
+    const sort = ['name', 'size', 'type', 'modifiedAt'].includes(String(input.sort))
+      ? (String(input.sort) as 'name' | 'size' | 'type' | 'modifiedAt')
+      : 'name'
+    const direction = input.direction === 'desc' ? -1 : 1
+    filtered.sort(
+      (a, b) =>
+        (a.type === 'directory' ? -1 : b.type === 'directory' ? 1 : 0) ||
+        (sort === 'name'
+          ? a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+          : sort === 'size'
+            ? (a.size ?? -1) - (b.size ?? -1)
+            : sort === 'type'
+              ? a.extension.localeCompare(b.extension) || a.name.localeCompare(b.name)
+              : (a.modifiedAt ?? '').localeCompare(b.modifiedAt ?? '')) * direction
+    )
+    const page = Math.max(1, Math.min(100000, Number(input.page) || 1))
+    const start = (page - 1) * pageSize
+    return {
+      root: {
+        id: root.id,
+        category: root.category,
+        label: root.label,
+        state: root.state,
+        readOnly: root.readOnly,
+        availableBytes: root.availableBytes,
+      },
+      path: resolved.parts.join('/'),
+      entries: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      page,
+      pageSize,
+      truncated: entries.length >= maxEntries,
+    }
+  }
+
+  async createFolder(rootId: unknown, path: unknown, name: unknown) {
+    const root = await this.root(rootId, true)
+    const parent = await this.resolvePath(root, path)
+    validName(name)
+    const parentInfo = await stat(parent.path)
+    if (!parentInfo.isDirectory()) throw new FileManagerError('Choose a folder as the destination.')
+    const destination = join(parent.path, name as string)
+    await withPathLocks([destination], async () =>
+      mkdir(destination, { recursive: false, mode: 0o700 }).catch((cause) => {
+        if ((cause as NodeJS.ErrnoException).code === 'EEXIST')
+          throw new FileManagerError('A file or folder with that name already exists.', 409)
+        throw cause
+      })
+    )
+    return { success: true }
+  }
+
+  async rename(rootId: unknown, path: unknown, name: unknown) {
+    const root = await this.root(rootId, true)
+    const source = await this.resolvePath(root, path)
+    const safe = validName(name)
+    if (!source.parts.length) throw new FileManagerError('The storage folder cannot be renamed.')
+    const destination = join(dirname(source.path), safe)
+    await withPathLocks([source.path, destination], async () => {
+      const freshSource = await lstat(source.path)
+      if (freshSource.isSymbolicLink())
+        throw new FileManagerError('Symbolic links cannot be renamed.', 403)
+      try {
+        await lstat(destination)
+        throw new FileManagerError('A file or folder with that name already exists.', 409)
+      } catch (cause) {
+        if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') throw cause
+      }
+      await rename(source.path, destination)
+    })
+    return { success: true }
+  }
+
+  async remove(rootId: unknown, path: unknown, confirmed: unknown) {
+    if (confirmed !== true) throw new FileManagerError('Confirm permanent deletion first.')
+    const root = await this.root(rootId, true)
+    const source = await this.resolvePath(root, path)
+    if (!source.parts.length) throw new FileManagerError('The storage folder cannot be deleted.')
+    await withPathLocks([source.path], async () => {
+      const fresh = await lstat(source.path)
+      if (fresh.isSymbolicLink())
+        throw new FileManagerError(
+          'Symbolic links cannot be deleted through the File Manager.',
+          403
+        )
+      await rm(source.path, { recursive: true, force: false })
+    })
+    return { success: true }
+  }
+
+  async transfer(input: {
+    rootId: unknown
+    sourcePath: unknown
+    destinationRootId: unknown
+    destinationPath: unknown
+    mode: unknown
+  }) {
+    if (input.mode !== 'copy' && input.mode !== 'move')
+      throw new FileManagerError('Choose copy or move.')
+    const sourceRoot = await this.root(input.rootId, input.mode === 'move')
+    const destinationRoot = await this.root(input.destinationRootId, true)
+    const source = await this.resolvePath(sourceRoot, input.sourcePath)
+    const destinationDir = await this.resolvePath(destinationRoot, input.destinationPath)
+    const destinationInfo = await stat(destinationDir.path)
+    if (!destinationInfo.isDirectory()) throw new FileManagerError('Choose a destination folder.')
+    const name = basename(source.path)
+    const destination = join(destinationDir.path, name)
+    try {
+      await lstat(destination)
+      throw new FileManagerError(
+        'The destination already contains an item with that name. Rename it or choose another folder.',
+        409
+      )
+    } catch (cause) {
+      if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') throw cause
+    }
+    if (
+      sourceRoot.id === destinationRoot.id &&
+      (destination === source.path || contained(source.path, destination))
+    )
+      throw new FileManagerError('A folder cannot be copied or moved into itself.')
+    const info = await lstat(source.path)
+    if (info.isSymbolicLink())
+      throw new FileManagerError('Symbolic links cannot be copied or moved.', 403)
+    return withPathLocks([source.path, destination], async () => {
+      const freshSource = await lstat(source.path)
+      if (freshSource.isSymbolicLink())
+        throw new FileManagerError('Symbolic links cannot be copied or moved.', 403)
+      try {
+        await lstat(destination)
+        throw new FileManagerError(
+          'The destination already contains an item with that name. Rename it or choose another folder.',
+          409
+        )
+      } catch (cause) {
+        if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') throw cause
+      }
+      if (input.mode === 'move' && sourceRoot.id === destinationRoot.id) {
+        await rename(source.path, destination)
+        return { success: true, verified: true }
+      }
+      const temp = join(destinationDir.path, `.nomad-${randomUUID()}.part`)
+      try {
+        if (freshSource.isDirectory()) await copyTree(source.path, temp)
+        else {
+          const handle = await open(source.path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+          await pipeline(
+            handle.createReadStream(),
+            createWriteStream(temp, { flags: 'wx', mode: 0o600 })
+          )
+        }
+        const verified = await digestPath(source.path)
+        const copied = await digestPath(temp)
+        if (verified !== copied)
+          throw new FileManagerError(
+            'The copy could not be verified; the original was preserved.',
+            500
+          )
+        try {
+          await lstat(destination)
+          throw new FileManagerError(
+            'The destination already contains an item with that name. Rename it or choose another folder.',
+            409
+          )
+        } catch (cause) {
+          if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') throw cause
+        }
+        await rename(temp, destination)
+        if (input.mode === 'move') await rm(source.path, { recursive: true, force: false })
+        return { success: true, verified: true }
+      } catch (cause) {
+        await rm(temp, { recursive: true, force: true }).catch(() => {})
+        throw cause
+      }
+    })
+  }
+
+  async upload(
+    rootId: unknown,
+    path: unknown,
+    name: unknown,
+    source: NodeJS.ReadableStream,
+    contentLength?: number
+  ) {
+    const root = await this.root(rootId, true)
+    const parent = await this.resolvePath(root, path)
+    const safe = validName(name)
+    const parentInfo = await stat(parent.path)
+    if (!parentInfo.isDirectory())
+      throw new FileManagerError('The upload destination is not a folder.')
+    if (
+      contentLength !== undefined &&
+      root.availableBytes !== null &&
+      contentLength > root.availableBytes
+    )
+      throw new FileManagerError(
+        'There is not enough free space on the selected storage location.',
+        413
+      )
+    const destination = join(parent.path, safe)
+    const temp = join(parent.path, `.nomad-${randomUUID()}.part`)
+    try {
+      await pipeline(source, createWriteStream(temp, { flags: 'wx', mode: 0o600 }))
+      await withPathLocks([destination], async () => {
+        try {
+          await lstat(destination)
+          throw new FileManagerError(
+            'A file with that name already exists. Rename the upload or choose another folder.',
+            409
+          )
+        } catch (cause) {
+          if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') throw cause
+        }
+        await rename(temp, destination)
+      })
+      return { success: true }
+    } catch (cause) {
+      await rm(temp, { force: true }).catch(() => {})
+      throw cause
+    }
+  }
+
+  async download(rootId: unknown, path: unknown) {
+    const root = await this.root(rootId)
+    const resolved = await this.resolvePath(root, path)
+    const info = await lstat(resolved.path)
+    if (!info.isFile() || info.isSymbolicLink())
+      throw new FileManagerError('Choose a regular file to download.', 400)
+    const handle = await open(resolved.path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+    return {
+      stream: handle.createReadStream(),
+      size: info.size,
+      name: basename(resolved.path),
+      modifiedAt: info.mtime,
+    }
+  }
+}
+
+async function digestPath(path: string): Promise<string> {
+  const info = await lstat(path)
+  if (info.isSymbolicLink()) throw new FileManagerError('Symbolic links are not supported.', 403)
+  if (info.isFile()) {
+    const handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+    return new Promise((resolveDigest, reject) => {
+      const hash = createHash('sha256')
+      const stream = handle.createReadStream()
+      stream.on('data', (chunk) => hash.update(chunk))
+      stream.on('error', reject)
+      stream.on('end', () => resolveDigest(hash.digest('hex')))
+      stream.on('close', () => void handle.close().catch(() => {}))
+    })
+  }
+  if (!info.isDirectory())
+    throw new FileManagerError('Only regular files and folders can be copied.')
+  const hash = createHash('sha256')
+  const children = await readdir(path)
+  for (const name of children.sort()) {
+    hash.update(name)
+    hash.update(await digestPath(join(path, name)))
+  }
+  return hash.digest('hex')
+}
+async function copyTree(source: string, destination: string) {
+  const info = await lstat(source)
+  if (info.isSymbolicLink())
+    throw new FileManagerError('Folders containing symbolic links cannot be copied or moved.', 403)
+  if (info.isFile()) {
+    const handle = await open(source, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+    await pipeline(
+      handle.createReadStream(),
+      createWriteStream(destination, { flags: 'wx', mode: info.mode & 0o666 })
+    )
+    return
+  }
+  await mkdir(destination, { mode: info.mode & 0o777 })
+  for (const name of await readdir(source))
+    await copyTree(join(source, name), join(destination, name))
+}
+
+export const nativeFileManager = new NativeFileManagerService()

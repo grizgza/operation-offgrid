@@ -6,6 +6,7 @@ import NativeFileSharingController from '#controllers/native_file_sharing_contro
 import NativeTranslationController from '#controllers/native_translation_controller'
 import NativeDocumentsController from '#controllers/native_documents_controller'
 import NativeNotesController from '#controllers/native_notes_controller'
+import NativeFileManagerController from '#controllers/native_file_manager_controller'
 import CustomServiceCardsController from '#controllers/custom_service_cards_controller'
 import DashboardCardOrderController from '#controllers/dashboard_card_order_controller'
 import db from '@adonisjs/lucid/services/db'
@@ -45,6 +46,15 @@ router.get('/settings/translation', [NativeTranslationController, 'page'])
 router.get('/offline-translator', [NativeTranslationController, 'translator'])
 router.get('/api/translation/status', [NativeTranslationController, 'status'])
 router.get('/documents', [NativeDocumentsController, 'page'])
+router.get('/files', [NativeFileManagerController, 'page'])
+router.get('/api/file-manager/roots', [NativeFileManagerController, 'roots'])
+router.get('/api/file-manager/list', [NativeFileManagerController, 'list'])
+router.get('/api/file-manager/download', [NativeFileManagerController, 'download'])
+router.post('/api/file-manager/folders', [NativeFileManagerController, 'createFolder'])
+router.patch('/api/file-manager/rename', [NativeFileManagerController, 'rename'])
+router.post('/api/file-manager/transfer', [NativeFileManagerController, 'transfer'])
+router.delete('/api/file-manager/remove', [NativeFileManagerController, 'remove'])
+router.put('/api/file-manager/upload', [NativeFileManagerController, 'upload'])
 router.get('/notes', [NativeNotesController, 'page'])
 router.get('/api/notes', [NativeNotesController, 'list'])
 router.post('/api/notes/rescan', [NativeNotesController, 'rescan'])
