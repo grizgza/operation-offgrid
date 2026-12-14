@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
-import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -20,7 +19,6 @@ const reserved = []
 let redis
 let web
 let worker
-let fakeKiwix
 
 async function freePort() {
   const server = createServer()
@@ -60,28 +58,14 @@ after(async () => {
       await Promise.race([once(child, 'exit'), delay(1000)])
     }
   }
-  if (fakeKiwix?.listening) await new Promise((resolve) => fakeKiwix.close(resolve))
   await rm(scratch, { recursive: true, force: true })
 })
 
-test('compiled Information Library starts and routes both root spellings without a duplicate route or loop', async () => {
+test('compiled native service boots, reports healthy, serves Kiwix settings and SQLite stays valid', async () => {
   await stat(join(packageRoot, 'build/bin/server.js'))
   await Promise.all([data, config, logs, localFiles, redisDir].map((path) => mkdir(path, { recursive: true })))
   const port = await freePort()
   const redisPort = await freePort()
-  const kiwixPort = await freePort()
-  fakeKiwix = createHttpServer((request, response) => {
-    if (request.url?.startsWith('/information-library/catalog/v2/entries')) {
-      response.writeHead(200, { 'Content-Type': 'application/json' })
-      if (request.method !== 'HEAD') response.end(JSON.stringify({ entries: [{ id: 'fixture', title: 'Disposable fixture archive' }] }))
-      else response.end()
-      return
-    }
-    response.writeHead(200, { 'Content-Type': 'text/html' })
-    if (request.method !== 'HEAD') response.end('<article>Disposable fixture article</article>')
-    else response.end()
-  })
-  await new Promise((resolve, reject) => fakeKiwix.listen(kiwixPort, '127.0.0.1', resolve).once('error', reject))
   const env = {
     ...process.env,
     NODE_ENV: 'production',
@@ -89,7 +73,6 @@ test('compiled Information Library starts and routes both root spellings without
     PORT: String(port),
     REDIS_HOST: '127.0.0.1',
     REDIS_PORT: String(redisPort),
-    NOMAD_KIWIX_PORT: String(kiwixPort),
     NOMAD_HOME: scratch,
     NOMAD_STORAGE_PATH: data,
     NOMAD_CONFIG_PATH: config,
@@ -119,34 +102,21 @@ test('compiled Information Library starts and routes both root spellings without
   worker = launch(process.execPath, ['build/ace.js', 'queue:work', '--queue=downloads'], env)
   await waitFor(() => worker.output().includes('Workers ready: downloads'), `Download worker did not become ready. ${worker.output()}`)
 
-  const bare = await fetch(`${origin}/information-library?source=smoke&keep=1`, { redirect: 'manual' })
-  assert.equal(bare.status, 302)
-  assert.equal(bare.headers.get('location'), '/information-library/?source=smoke&keep=1')
-  const bareHead = await fetch(`${origin}/information-library?source=head`, { method: 'HEAD', redirect: 'manual' })
-  assert.equal(bareHead.status, 302)
-  assert.equal(bareHead.headers.get('location'), '/information-library/?source=head')
-
-  const canonical = await fetch(`${origin}/information-library/?source=canonical`, { redirect: 'manual' })
-  assert.equal(canonical.status, 302)
-  assert.match(canonical.headers.get('location'), /^\/settings\/kiwix\?reason=(?:unavailable|no-archives)$/)
-  assert.equal((await fetch(new URL(canonical.headers.get('location'), origin))).status, 200,
-    'empty or unavailable guidance resolves instead of looping to the player root')
-  const canonicalHead = await fetch(`${origin}/information-library/?source=head`, { method: 'HEAD', redirect: 'manual' })
-  assert.equal(canonicalHead.status, 302)
-  assert.match(canonicalHead.headers.get('location'), /^\/settings\/kiwix\?reason=(?:unavailable|no-archives)$/)
-
-  const nested = await fetch(`${origin}/information-library/catalog/v2/entries?search=fixture`, { redirect: 'manual' })
-  const nativeKiwix = process.platform === 'android' && process.arch === 'arm64' && Boolean(env.PREFIX)
-  if (nativeKiwix) {
-    assert.equal(nested.status, 200)
-    assert.deepEqual(await nested.json(), { entries: [{ id: 'fixture', title: 'Disposable fixture archive' }] })
-    assert.equal((await fetch(`${origin}/information-library/fixture/article`, { redirect: 'manual' })).status, 200)
-    assert.equal((await fetch(`${origin}/information-library/catalog/v2/entries`, { method: 'HEAD' })).status, 200)
+  const health = await fetch(`${origin}/api/health`)
+  assert.equal(health.status, 200)
+  assert.equal((await health.json()).status, 'ok')
+  assert.equal((await fetch(`${origin}/settings/kiwix`)).status, 200, 'Kiwix lifecycle and diagnostics remain accessible')
+  assert.equal((await fetch(`${origin}/information-library`)).status, 404, 'no additional Kiwix catalog route is registered')
+  const kiwixInfo = await fetch(`${origin}/api/kiwix`)
+  if (process.platform === 'android' && process.arch === 'arm64' && env.PREFIX) {
+    assert.equal(kiwixInfo.status, 200)
+    assert.ok(['stopped', 'running', 'not-installed'].includes((await kiwixInfo.json()).status))
+    const services = await (await fetch(`${origin}/api/system/services`)).json()
+    const card = services.find((service) => service.service_name === 'nomad_kiwix_server')
+    assert.equal(card?.ui_location, '/settings/kiwix', 'native Information Library card retains the established Settings destination')
   } else {
-    assert.equal(nested.status, 503, 'non-Android builds do not expose the native Kiwix proxy')
-    assert.equal((await fetch(`${origin}/information-library/catalog/v2/entries`, { method: 'HEAD' })).status, 503)
+    assert.equal(kiwixInfo.status, 503, 'unsupported hosts report native Kiwix unavailable')
   }
-  assert.equal((await fetch(`${origin}/settings/kiwix`)).status, 200, 'Kiwix diagnostics remain accessible')
 
   const integrity = spawnSync(process.execPath, ['--input-type=module', '-e', `
     import Database from 'better-sqlite3'

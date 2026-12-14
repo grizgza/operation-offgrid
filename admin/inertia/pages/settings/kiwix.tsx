@@ -42,8 +42,7 @@ export default function KiwixSettings() {
   }
   const installed = ['running', 'stopped', 'failed'].includes(info?.status ?? '')
   const running = info?.status === 'running'
-  const noArchives = running && (info?.content?.files.length ?? 0) === 0
-  const reason = new URLSearchParams(window.location.search).get('reason')
+  const local = ['127.0.0.1', 'localhost', '[::1]'].includes(window.location.hostname)
   const buttons = info?.status === 'not-installed' ? ['install']
     : installed ? (running ? ['stop', 'restart', 'refresh', 'update'] : ['start', 'refresh', 'update']) : []
   return (
@@ -51,16 +50,14 @@ export default function KiwixSettings() {
       <main className="w-full space-y-4 p-6 text-text-primary">
         <h1 className="text-2xl font-semibold">Kiwix</h1>
         <p>Status: {working ? `${working} in progress` : info?.status ?? 'Checking'}</p>
-        {noArchives && <p role="status" className="rounded border border-border-subtle p-3">No ZIM archives are installed yet. Browse downloadable ZIMs or import an archive below; the Information Library card will open the library when content is available.</p>}
-        {reason === 'unavailable' && <p role="alert" className="text-amber-700">The Information Library is unavailable. Start or restart Kiwix here, then try the dashboard card again.</p>}
-        {reason === 'no-archives' && <p role="status" className="text-amber-700">No ZIM archives are installed yet. Browse downloadable ZIMs or import an archive below.</p>}
         {error && <p role="alert" className="text-red-600">{error}</p>}
         <div className="flex flex-wrap gap-4">
           {buttons.map((action) => (
             <button className="rounded border border-border-subtle px-3 py-1 capitalize" key={action}
               disabled={Boolean(working)} onClick={() => void change(action)}>{action}</button>
           ))}
-          {running && !noArchives && <a href="/information-library/" target="_blank" rel="noopener noreferrer">Open library</a>}
+          {running && local && <a href={`http://127.0.0.1:${info?.port}/`} target="_blank" rel="noopener noreferrer">Open library</a>}
+          {running && !local && info?.lanPort && <a href={`http://${window.location.hostname}:${info.lanPort}/`} target="_blank" rel="noopener noreferrer">Open library</a>}
           <a href="/settings/zim/remote-explorer">Browse downloadable ZIMs</a>
         </div>
         {info?.version && <pre className="whitespace-pre-wrap text-sm">{info.version}</pre>}

@@ -270,7 +270,6 @@ export class SystemService {
       const status = statuses.find((s) => s.service_name === service.service_name)
       const isNativeCyberChef = !isDocker && service.service_name === SERVICE_NAMES.CYBERCHEF
       const isNativeInference = !isDocker && service.service_name === SERVICE_NAMES.OLLAMA
-      const isNativeKiwix = !isDocker && service.service_name === SERVICE_NAMES.KIWIX
       const isNativeFileSharing = !isDocker && service.service_name === SERVICE_NAMES.FILE_SHARING
       const isNativeEmulatorJS = !isDocker && service.service_name === SERVICE_NAMES.EMULATORJS
       const cyberChefVersion = isNativeCyberChef ? nativeCyberChef.installation()?.version : undefined
@@ -293,7 +292,6 @@ export class SystemService {
         ui_location: isNativeCyberChef ? (cyberChefVersion ? '/cyberchef' : '/settings/cyberchef')
           : isNativeEmulatorJS ? (emulatorJSVersion ? '/retro-gaming' : '/settings/emulatorjs')
           : isNativeInference ? '/settings/models'
-          : isNativeKiwix ? '/information-library'
           : isNativeFileSharing ? (fileSharingStatus!.installed ? '/file-manager/' : '/settings/apps')
           : !isDocker && status ? '/settings/kiwix' : service.ui_location || '',
         powered_by: service.powered_by,

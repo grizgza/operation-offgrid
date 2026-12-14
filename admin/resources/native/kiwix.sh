@@ -29,8 +29,7 @@ running() {
   [[ $expected == "$current" && $(readlink "/proc/$pid/exe" 2>/dev/null) == "$serve" ]]
 }
 
-healthy() { running && curl -fsS --max-time 1 "http://127.0.0.1:$port/information-library/catalog/v2/entries" >/dev/null 2>&1; }
-legacy_healthy() { running && curl -fsS --max-time 1 "http://127.0.0.1:$port/catalog/v2/entries" >/dev/null 2>&1; }
+healthy() { running && curl -fsS --max-time 1 "http://127.0.0.1:$port/catalog/v2/entries" >/dev/null 2>&1; }
 
 refresh() {
   local stage="$state/library.next.xml" file
@@ -63,16 +62,15 @@ stop() {
 
 start() {
   if running; then
-    if healthy; then return; fi
-    if legacy_healthy; then stop
-    else fail 'Kiwix process is running but its catalog is unhealthy'; fi
+    healthy || fail 'Kiwix process is running but its catalog is unhealthy'
+    return
   fi
   if curl -s --max-time 1 "http://127.0.0.1:$port/" >/dev/null; then
     fail 'Kiwix port is occupied by another HTTP service'
   fi
   refresh
   if [[ -f $log ]] && (( $(wc -c < "$log") > 1048576 )); then mv -f -- "$log" "$log.previous"; fi
-  nohup "$serve" --address=127.0.0.1 --port="$port" --threads=2 --blockexternal --urlRootLocation=/information-library \
+  nohup "$serve" --address=127.0.0.1 --port="$port" --threads=2 --blockexternal \
     --library "$library" --monitorLibrary < /dev/null >> "$log" 2>&1 &
   pid=$!
   local stamp

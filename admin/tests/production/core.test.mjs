@@ -33,14 +33,12 @@ async function freePort(exclude = []) {
 const webPort = await freePort()
 const redisPort = await freePort([webPort])
 const copypartyPort = await freePort([webPort, redisPort])
-const kiwixPort = await freePort([webPort, redisPort, copypartyPort])
 const local = `http://127.0.0.1:${webPort}`
 const env = {
   ...process.env, NODE_ENV: 'production', HOST: '', PORT: String(webPort),
   PATH: `${fakeRuntimeBin}:${process.env.PATH || ''}`,
   REDIS_PORT: String(redisPort), REDIS_HOST: '127.0.0.1',
   NOMAD_COPYPARTY_PORT: String(copypartyPort),
-  NOMAD_KIWIX_PORT: String(kiwixPort),
   NOMAD_HOME: root, NOMAD_STORAGE_PATH: join(root, 'data'), NOMAD_CONFIG_PATH: join(root, 'config'),
   NOMAD_SHARED_FILES_PATH: sharedPath,
   NOMAD_LOG_PATH: join(root, 'logs'), DB_FILENAME: dbPath,
@@ -433,22 +431,6 @@ server.listen(port, host)
   assert.equal((await initialHealth.json()).status, 'ok')
   assert.match(initialHealth.headers.get('X-Nomad-Instance'), /^[0-9a-f-]{36}$/)
 
-  const informationLibraryBare = await request('/information-library?source=smoke&keep=1')
-  assert.equal(informationLibraryBare.status, 302)
-  assert.equal(informationLibraryBare.headers.get('Location'), '/information-library/?source=smoke&keep=1')
-  const informationLibraryHead = await request('/information-library?source=head', { method: 'HEAD' })
-  assert.equal(informationLibraryHead.status, 302)
-  assert.equal(informationLibraryHead.headers.get('Location'), '/information-library/?source=head')
-  const informationLibraryCanonical = await request('/information-library/?source=canonical')
-  assert.equal(informationLibraryCanonical.status, 302)
-  assert.match(informationLibraryCanonical.headers.get('Location'), /^\/settings\/kiwix\?reason=(?:unavailable|no-archives)$/)
-  assert.notEqual(informationLibraryCanonical.headers.get('Location'), '/information-library/?source=canonical')
-  const informationLibraryCanonicalHead = await request('/information-library/?source=head-canonical', { method: 'HEAD' })
-  assert.equal(informationLibraryCanonicalHead.status, 302)
-  assert.match(informationLibraryCanonicalHead.headers.get('Location'), /^\/settings\/kiwix\?reason=(?:unavailable|no-archives)$/)
-  const informationLibraryNested = await request('/information-library/catalog/v2/entries?search=fixture')
-  assert.equal(informationLibraryNested.status, 503)
-  assert.equal((await request('/information-library/catalog/v2/entries', { method: 'HEAD' })).status, 503)
 
   const badHost = await new Promise((resolve, reject) => {
     httpRequest(local + '/api/health', { headers: { Host: 'nomad.invalid' } }, (response) => {
