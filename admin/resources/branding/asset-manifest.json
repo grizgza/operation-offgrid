@@ -1,0 +1,38 @@
+{
+  "identity": "Operation OFFGRID — Digital Basecamp",
+  "masterLogoVersion": "1.0",
+  "tagline": "Always Operational.",
+  "assets": [
+    {
+      "variant": "dark-full",
+      "sourceName": "Offgrid Digital Basecamp Compass.png",
+      "sourcePath": "admin/resources/branding/source/operation-offgrid-master-logo-dark.png",
+      "publicPath": "admin/public/branding/operation-offgrid-dark-full.png",
+      "width": 2172,
+      "height": 724,
+      "colorMode": "RGB",
+      "alpha": false,
+      "sourceSha256": "e5af313f2fc3cb8e9ee68450a0f766a4cc962b9e7a5fa9f81707427687dbf413",
+      "publicSha256": "e5af313f2fc3cb8e9ee68450a0f766a4cc962b9e7a5fa9f81707427687dbf413",
+      "derivation": "Byte-for-byte copy; no transformation",
+      "reviewStatus": "User-supplied approved master lockup"
+    },
+    {
+      "variant": "light-full",
+      "sourceName": "Light Offgrid Digital Basecamp Logo.png",
+      "sourcePath": "admin/resources/branding/source/operation-offgrid-master-logo-light.png",
+      "publicPath": "admin/public/branding/operation-offgrid-light-full.png",
+      "width": 2172,
+      "height": 724,
+      "colorMode": "RGB",
+      "alpha": false,
+      "sourceSha256": "163b6c4f0526d0dcc3f85400583f78a89b5295efe96723c2c6e6339f53921b45",
+      "publicSha256": "163b6c4f0526d0dcc3f85400583f78a89b5295efe96723c2c6e6339f53921b45",
+      "derivation": "Byte-for-byte copy; no transformation",
+      "reviewStatus": "User-supplied approved master lockup"
+    }
+  ],
+  "pending": [
+    "Faithful transparent/vector compass emblem for compact header, favicon, Apple touch, and square web app icons"
+  ]
+}
