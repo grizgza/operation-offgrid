@@ -82,6 +82,22 @@ Keep AdonisJS, Inertia/React and Lucid initially. Introduce a service interface 
 
 Estimates assume one engineer and access to representative ARM64 devices. Native Rust/Python compatibility and conversion of existing databases are the largest schedule variables. Run tests throughout each change and update PROJECT_STATUS.md at each milestone.
 
+## Approved Operation OFFGRID rebranding track — 2026-12-13
+
+The project identity is now **Operation OFFGRID**, descriptor **Digital Basecamp**, tagline **Always Operational.** The approved source mark is Master Logo v1.0; preserve its `OPERATION` / `OFFGRID` / `DIGITAL BASECAMP` stack and exact supplied details. Rebranding is a presentation-only track. Keep runtime paths, Termux identifiers, APIs, services, schemas, storage assignments, local/offline behavior and user content unchanged.
+
+| Milestone | Status | Scope / gate |
+| --- | --- | --- |
+| RB.1 Branding audit and asset preparation | Complete; dark/light full-logo assets prepared | Inventory brand, theme, layouts, integrations and identifiers; preserve notices. User-supplied 2172 × 724 dark/light PNGs and exact public copies are recorded. Transparent emblem and app-icon derivatives await a faithful vector/transparent source. |
+| RB.2 Global design system and dark/light themes | Not started | Apply the approved semantic palettes through existing `app.css` tokens and `light`/`dark` preference storage; retain Night Ops compatibility and verify contrast. |
+| RB.3 Command Center, navigation and service cards | Not started | Integrate supplied local marks into existing shared shell/card components without changing card behavior/order. |
+| RB.4 Individual service interface consistency | Not started | Theme first-party wrappers and supported upstream customization surfaces without unnecessary forks. |
+| RB.5 Project identity, documentation and attribution | Not started | Update visible metadata/docs and complete license/notice audit; clearly identify the fork and preserve upstream attribution. |
+| RB.6 Android deployment and visual verification | Not started | Use rollback-safe deployment and test local/offline/responsive behavior while preserving installed data and settings. |
+| RB.7 Repository and public release identity | Deferred | Consider repository/release branding separately; do not rename compatibility-sensitive internal identifiers. |
+
+RB.1 findings and execution details: [brand guide](docs/OPERATION_OFFGRID_BRAND_GUIDE.md), [plan](docs/REBRANDING_PLAN.md) and [milestone report](docs/MILESTONE_RB1_BRANDING.md). No visual changes or Android deployment have occurred.
+
 ## Test strategy
 
 Use isolated fixtures for migrations, state upgrades, concurrent lifecycle changes and failing downloads. On host CI run lockfile install, build, typecheck, lint, app HTTP smoke tests, shell checks and dependency audit. Add Linux coverage separately. On Android verify original paths and service isolation, screen-off/Doze, restart after reboot, disconnected browser resources, another device over LAN and recovery under constrained storage. Run backups against a live fixture and restore to a clean profile, checking media hashes, settings and DB integrity. See [device checkpoints](ANDROID_COMPATIBILITY.md).
