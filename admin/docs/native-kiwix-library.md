@@ -1,59 +1,35 @@
-# Native Information Library routing
+# Native Information Library routing and Moto deployment
 
-## Cause
+## User-confirmed behavior and routing decision
 
-The Termux native-service mapper sent the Information Library dashboard card to `/settings/kiwix`, which is the Kiwix lifecycle and diagnostics page. Native `kiwix-serve` itself was healthy on loopback, but the dashboard did not have a protected path to its catalog. Docker mode already opens the Kiwix web library directly, and the upstream getting-started guide describes the card as opening the collection browser, where people can search and browse offline content.
+After downloading a ZIM archive, the user confirmed that the existing Information Library dashboard card opens Kiwix correctly. The established native flow is acceptable: the card opens **Settings → Kiwix**, where lifecycle and archive details are available alongside the existing **Open library** link. A new same-origin catalog proxy and dashboard route were unnecessary.
 
-## Correction
+Commit `db39caf` removes only that proxy implementation: its route/controller, special card destination, and Kiwix URL-prefix configuration. Native Information Library cards again use `/settings/kiwix`; the Settings page retains its existing library link. Kiwix continues to bind to `127.0.0.1`. The deployment log diagnostics from `3135664`, the functional startup test, and Retro Gaming refinements from `22a4b36` remain in the release.
 
-Native dashboard cards now open `/information-library`. N.O.M.A.D. streams GET and HEAD requests through that authenticated, same-origin gateway to the loopback-only Kiwix process. Kiwix serves its existing catalog and reader under the `/information-library` URL prefix, so its own archive titles, descriptions, illustrations, search and reading interface remain in use. The proxy rejects paths outside that prefix, restricts request methods, fixes the upstream host and port to loopback, and streams responses without buffering archive content.
+## Earlier Android startup failure and retained correction
 
-Kiwix lifecycle details, logs, storage reporting and archive import/removal remain in Settings → Kiwix. If Kiwix is unavailable or there are no installed ZIM archives, the dashboard link leads to Settings with a clear next step. Existing ZIM archives are not modified by this routing change.
+The first proxy release (`4dd5716`) failed before the HTTP listener opened because Adonis normalizes trailing slashes when registering routes. Its `GET /information-library` and `GET /information-library/` registrations collided with `Duplicate route found. "GET: /information-library" route already exists`. This was an application route-registration error, not a missing Termux `@mdxeditor/editor` dependency or an Android Node/runtime incompatibility. Route and test changes in `3135664` corrected that earlier startup error.
 
-## Verification
+`install/termux_core.sh` retains the startup diagnostics added in `3135664`: each start/restart records the current web-log offset and emits a short, redacted error excerpt for that attempt while preserving the existing automatic rollback behavior.
 
-The production build and TypeScript compilation pass. The focused Retro Gaming unit suites pass (18/18), the production integration suite passes (14/14), and the isolated Information Library production startup test passes (1/1).
+The production startup regression test now boots the compiled app in isolated storage and ports, verifies HTTP health, queue-worker readiness, Kiwix Settings, expected absence of `/information-library`, SQLite integrity, and (on native Android) that the Information Library card maps to `/settings/kiwix`.
 
-### Moto deployment diagnosis
+## Verification and deployment
 
-Two update attempts failed their startup health check and rolled back automatically. The first partial overlay and a later checksummed, complete production build both failed. A subsequent controlled Android investigation established the cause: Adonis normalizes trailing slashes when committing routes, so these two definitions in commit `4dd5716` collided:
+The focused startup regression test passed on the Moto's Termux Node runtime using an isolated app build, temporary database, Redis instance, ports, and scratch directory. It reported one test passed and no failures. The Mac production build and TypeScript typecheck were already passing for the `db39caf` release.
 
-```text
-GET /information-library
-GET /information-library/
-```
+Release `db39caf` (including Retro Gaming refinements from `22a4b36`) was deployed through the existing Termux rollback-aware procedure. The release archive SHA-256 was `462eb135911d6f7fd817b1a2c7671a22e0f405f7de1b133c96caf304a4c4dd02`. The final device marker is `commit=db39caf includes=22a4b36,db39caf`.
 
-The route table failed to commit with `Duplicate route found. "GET: /information-library" route already exists` before the HTTP listener opened. The two complete release archives contained the same duplicate registrations. In the append-only `web.log`, this multiline route error was missed by the earlier line-oriented filter; it surfaced an older `app.booted` logger error instead. That historical logger error is not the cause of these rollbacks. The missing `@mdxeditor/editor` Termux package and Android Node/runtime compatibility were ruled out by controlled isolated experiments.
+Physical checks after deployment:
 
-The correction registers one normalized GET/HEAD root route plus a GET/HEAD descendant wildcard. The handler redirects only the bare path to `/information-library/`, preserving the query string; at the canonical root it renders the proxied catalog, or redirects to Settings for unavailable/empty-library guidance. It does not redirect a populated canonical URL back to itself. The proxy remains same-origin and loopback-only.
-
-The production integration test now boots the compiled HTTP app and checks both root spellings, GET/HEAD, canonical redirect, query preservation, no redirect loop, nested proxy behavior, and Kiwix Settings availability. A focused isolated startup test also verifies app health, worker readiness, fixture catalog/article proxy responses, and SQLite integrity. The test passed on macOS and on the Moto's Termux Node runtime using an isolated build, database, Redis instance, ports, and disposable HTTP fixtures.
-
-`install/termux_core.sh` now records the web log byte offset for each start/restart and prints only a short, redacted excerpt from that attempt when startup fails. It preserves historical logs and the existing updater rollback behavior. The isolated test and shell syntax check pass.
-
-The previous automatic rollback restored the prior build. The Moto's LAN `/api/health` endpoint returned HTTP 200 afterward; the managed Node and loopback Kiwix processes remained present. Before the corrected deployment, `/information-library` was absent from that restored build. The actual configured Kiwix library contains zero ZIM archives, so archive listing, article reading and search cannot be physically tested unless an archive is present. No ZIM was downloaded or modified.
-
-### Corrected Moto deployment
-
-The replacement build failure was the duplicate normalized route described above, not the Kiwix proxy, a missing module, or Android build compatibility. The corrected release passed the isolated Termux production startup and proxy test before deployment.
-
-The first live update retry encountered a separate lifecycle issue: the managed Node server closed its listener after `SIGTERM` but remained alive past the core stop timeout. The deployment was not changed until the exact managed PID, start-time stamp, command line, and failed health probe were checked; that one stopped server process was then cleared and the existing core manager stopped the remaining services. A following deployment validation attempt rolled back because the script expected `ss`, which is not installed in Termux. The check was changed to use the managed Kiwix process arguments and a localhost catalog probe, without installing any package. Neither issue was an application build or Kiwix route failure.
-
-Release `efa49fb` was then successfully deployed. Its verified archive SHA-256 is `cd65d9fde5e17579e85189d7f5485beb2212a0cbbaaae32f4dbcfeb520313eb2`. The deployed release includes Information Library fix `4dd5716`, Retro Gaming refinements `22a4b36`, and route/test/lifecycle changes `3135664` and `efa49fb`.
-
-Physical verification after deployment:
-
-- The managed core reports Redis, web, and download worker running; the health endpoint returned HTTP 200. Process checks found one web process, one worker, and one Redis process.
+- Managed Redis, web, download worker, and Kiwix all reported running; process inspection found exactly one of each. Redis returned `PONG`.
+- Android localhost and Mac LAN health probes returned HTTP 200. Kiwix Settings returned HTTP 200, and the Information Library card API returned `/settings/kiwix`.
+- `/information-library` returned HTTP 404, confirming the unnecessary proxy route is absent.
+- Kiwix remained healthy on its loopback listener; its catalog endpoint returned HTTP 200 XML with one record. The Kiwix port was unreachable directly over the phone's LAN address.
+- `/api/kiwix` reported one installed archive (331,421,691 bytes). A read-only before/after inventory fingerprint matched exactly: one file, 331,421,691 bytes, SHA-256 manifest `68561712f3a9c53fd478c563140ea1bdea5e0d21ebc04b2ab06ef52649e880c4`.
 - SQLite `integrity_check` returned `ok`.
-- From Mac Chrome over LAN, the user-facing Information Library card opened the expected empty-library guidance in Settings, not a diagnostic error page. The page showed Kiwix running and explicitly stated that no ZIM archives are installed. Read-only LAN probes returned 200 for health, the proxied catalog, Kiwix diagnostics, Retro Gaming, and its library stylesheet. `/information-library?probe=lan` redirected to the canonical slash URL while preserving the query string.
-- The canonical Information Library route correctly redirected to Settings guidance because the installed archive count is zero. `/api/kiwix` reports Kiwix `running` and zero ZIM archives.
-- Kiwix's managed process records `--address=127.0.0.1` and the configured port. Its catalog answered on localhost; a direct request to the phone's LAN address on the Kiwix port was unreachable. LAN access therefore goes through N.O.M.A.D.'s same-origin gateway.
-- Settings diagnostics remain available. The native catalog proxy and local HTTP checks require no external service, but no real archive exists to test title listings, article reading/search, or offline article content. Those checks remain pending until a ZIM is installed.
-- The deployed Retro Gaming library page and stylesheet returned HTTP 200. This confirms the included refinement assets are available; no new gameplay acceptance was performed for this Kiwix deployment.
+- The device remained healthy after deployment, and only one managed web, worker, Redis, and Kiwix process remained.
 
-No ZIMs, ROMs, artwork, storage assignments, credentials, or access settings were changed. The deployment marker on the Moto identifies `commit=efa49fb` and includes `4dd5716,22a4b36,3135664,efa49fb`.
+Two updater attempts stopped before modifying the production release because of errors in the temporary deployment script (an absent optional environment file was sourced unconditionally, then the core manager was invoked without `bash`). A later attempt reached and passed app and Kiwix health checks, but its temporary assertion incorrectly parsed Kiwix's XML catalog as JSON; the established rollback restored the previous release. The corrected run used the optional-env-file behavior of `termux_core.sh`, invoked that manager through Bash, and validated the catalog as XML. The successful run completed all checks and did not require rollback.
 
-## References
-
-- [Project N.O.M.A.D. getting started guide](https://github.com/Crosstalk-Solutions/project-nomad/blob/main/admin/docs/getting-started.md) describes opening Information Library from the Command Center and searching or browsing a collection.
-- [Kiwix `kiwix-serve` documentation](https://github.com/kiwix/kiwix-tools/blob/main/docs/kiwix-serve.rst) documents `--urlRootLocation` for serving the catalog and content under a URL prefix.
+The user's successful Kiwix open-after-download confirmation is retained as acceptance of the existing flow. No ZIM archive, ROM, artwork, database content, credential, storage assignment, or runtime setting was moved or removed by the release.
