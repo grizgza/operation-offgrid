@@ -4,9 +4,9 @@ import ChatButton from '~/components/chat/ChatButton'
 import ChatModal from '~/components/chat/ChatModal'
 import useServiceInstalledStatus from '~/hooks/useServiceInstalledStatus'
 import { SERVICE_NAMES } from '../../constants/service_names'
-import { Link, router } from '@inertiajs/react'
+import { Link } from '@inertiajs/react'
 import { IconArrowLeft } from '@tabler/icons-react'
-import classNames from 'classnames'
+import BrandLogo from '~/components/BrandLogo'
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [isChatOpen, setIsChatOpen] = useState(false)
@@ -16,28 +16,21 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const hasBackLink = window.location.pathname !== '/home'
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <div
-        className={classNames(
-          'relative p-2 flex gap-2 flex-col items-center justify-center cursor-pointer',
-          hasBackLink ? 'pt-14 md:pt-2' : 'pt-2'
-        )}
-        onClick={() => router.visit('/home')}
-      >
-        {hasBackLink && (
-          <Link href="/home" className="absolute top-2 md:top-1/2 md:-translate-y-1/2 left-4 z-10 flex items-center">
-            <IconArrowLeft className="mr-2" size={24} />
-            <p className="text-lg text-text-secondary">Back to Home</p>
+    <div className="flex min-h-screen flex-col bg-page text-text-primary">
+      <header className="flex min-h-[76px] w-full items-center justify-between gap-3 border-b border-border-subtle bg-surface-primary/95 px-4 py-2 shadow-sm sm:px-6">
+        <BrandLogo className="h-11 max-w-[62vw] w-auto object-contain sm:h-14" />
+        {hasBackLink ? (
+          <Link href="/home" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-control px-3 text-sm font-semibold text-text-secondary transition-colors hover:bg-surface-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary sm:text-base">
+            <IconArrowLeft aria-hidden="true" size={20} />
+            <span className="hidden sm:inline">Back to Command Center</span>
+            <span className="sm:hidden">Command Center</span>
           </Link>
-        )}
-        <img src="/project_nomad_logo.webp" alt="Project Nomad Logo" className="h-40 w-40" />
-        <h1 className="text-5xl font-bold text-desert-green">Command Center</h1>
-      </div>
-      <hr className="text-desert-green font-semibold h-[1.5px] bg-desert-green border-none" />
-      <div className="flex-1 w-full bg-desert">
+        ) : null}
+      </header>
+      <main className="min-w-0 flex-1 w-full bg-page">
         {children}
         {aiAssistantInstalled && useInlineChatButton && <ChatButton floating={false} onClick={() => setIsChatOpen(true)} />}
-      </div>
+      </main>
       <Footer />
 
       {aiAssistantInstalled && (

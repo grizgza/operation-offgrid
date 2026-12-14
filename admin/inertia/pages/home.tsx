@@ -1,7 +1,6 @@
 import {
   IconWifiOff,
   IconCheck,
-  IconExternalLink,
 } from '@tabler/icons-react'
 import axios from 'axios'
 import { Head, Link, router, usePage } from '@inertiajs/react'
@@ -15,6 +14,7 @@ import { useSystemSetting } from '~/hooks/useSystemSetting'
 import Alert from '~/components/Alert'
 import { SERVICE_NAMES } from '../../constants/service_names'
 import { STATIC_DASHBOARD_CARDS } from '~/lib/dashboard_card_registry'
+import DashboardServiceCard from '~/components/DashboardServiceCard'
 
 interface DashboardItem {
   key: string
@@ -30,6 +30,7 @@ interface DashboardItem {
   availabilityIndicator?: boolean
   customIconUrl?: string | null
   availabilityStatus?: string
+  serviceStatus?: string
 }
 
 type CustomCard = {
@@ -84,13 +85,14 @@ export default function Home(props: {
           service.description ||
           `Access the ${service.friendly_name || service.service_name} application`,
         icon: service.icon ? (
-          <DynamicIcon icon={service.icon as DynamicIconName} className="!size-12" />
+          <DynamicIcon icon={service.icon as DynamicIconName} className="!size-7" />
         ) : (
-          <IconWifiOff size={48} />
+          <IconWifiOff size={28} />
         ),
         installed: service.installed,
         displayOrder: service.display_order ?? 100,
         poweredBy: service.powered_by ?? null,
+        serviceStatus: service.status ?? 'unknown',
       })
     })
 
@@ -100,12 +102,19 @@ export default function Home(props: {
       ...card,
       to: translatorMissing ? '/settings/translation' : card.to,
       description: translatorMissing ? 'Install the local engine and a language pack to begin translating.' : card.description,
-      icon: <DynamicIcon icon={card.icon as DynamicIconName} className="!size-12" />,
+      icon: <DynamicIcon icon={card.icon as DynamicIconName} className="!size-7" />,
       installed: true,
       poweredBy: null,
       availabilityStatus: card.key === 'system:notes'
         ? props.system.notes?.writable ? 'Storage ready' : props.system.notes?.available ? 'Read-only storage' : 'Storage unavailable'
+        : card.key === 'system:translator'
+          ? translatorMissing ? 'Setup required' : 'Offline engine ready'
         : undefined,
+      serviceStatus: card.key === 'system:notes'
+        ? props.system.notes?.writable ? 'ready' : props.system.notes?.available ? 'read-only' : 'storage-unavailable'
+        : card.key === 'system:translator'
+          ? translatorMissing ? 'setup-required' : 'available-offline'
+          : undefined,
     }
   }))
 
@@ -118,7 +127,7 @@ export default function Home(props: {
     icon: card.customIconUrl ? (
       <img src={card.customIconUrl} alt="" className="size-12 object-contain" />
     ) : (
-      <DynamicIcon icon={card.icon as DynamicIconName} className="!size-12" />
+      <DynamicIcon icon={card.icon as DynamicIconName} className="!size-7" />
     ),
     installed: true,
     displayOrder: 60 + card.displayOrder,
@@ -164,16 +173,11 @@ export default function Home(props: {
   return (
     <AppLayout>
       <Head title="Command Center" />
-      <div className="flex justify-end px-4 pt-4">
-        <Link href="/settings/service-cards" className="rounded bg-brand-primary px-3 py-2 text-sm font-semibold text-on-primary hover:bg-btn-green-hover">
-          Manage service cards
-        </Link>
-      </div>
       {
         updateInfo?.updateAvailable && (
-          <div className='flex justify-center items-center p-4 w-full'>
+          <div className='flex justify-center items-center px-4 pt-4 w-full'>
             <Alert
-              title="An update is available for Project N.O.M.A.D.!"
+              title="An Operation OFFGRID update is available."
               type="info-inverted"
               variant="solid"
               className="w-full"
@@ -187,59 +191,50 @@ export default function Home(props: {
           </div>
         )
       }
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4">
+      <section className="mx-4 mt-4 rounded-card border border-border-subtle bg-surface-primary bg-topographic-contours p-4 shadow-sm sm:mx-6 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-display font-bold tracking-tight text-text-primary sm:text-3xl">Command Center</h1>
+            <p className="mt-1 text-sm text-text-secondary">Digital Basecamp <span aria-hidden="true">·</span> <span className="font-medium text-text-accent">Always Operational.</span></p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-border-default bg-surface-card/90 px-3 py-1 text-sm text-text-secondary">{items.length} service shortcuts</span>
+            <Link href="/settings/service-cards" className="inline-flex min-h-10 items-center rounded-control bg-brand-primary px-3 py-2 text-sm font-semibold text-on-primary transition-colors hover:bg-brand-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-page">
+              Manage service cards
+            </Link>
+          </div>
+        </div>
+      </section>
+      <div className="grid grid-cols-1 gap-4 px-4 py-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-3 2xl:grid-cols-4">
         {items.map((item) => {
-          const isEasySetup = item.label === 'Easy Setup'
-          const shouldHighlight = isEasySetup && shouldHighlightEasySetup
-
-          const tileContent = (
-            <div className="relative rounded border-desert-green border-2 bg-brand-primary hover:bg-transparent hover:text-text-primary text-on-primary transition-colors shadow-sm h-48 flex flex-col items-center justify-center cursor-pointer text-center px-4"
-              style={item.accentColor ? { borderColor: item.accentColor } : undefined}>
-              {shouldHighlight && (
-                <span className="absolute top-2 right-2 flex items-center justify-center">
-                  <span
-                    className="animate-ping absolute inline-flex w-16 h-6 rounded-full bg-desert-orange-light opacity-75"
-                    style={{ animationDuration: '1.5s' }}
-                  ></span>
-                  <span className="relative inline-flex items-center rounded-full px-2.5 py-1 bg-action-orange text-xs font-semibold text-on-action shadow-sm">
-                    Start here!
-                  </span>
-                </span>
-              )}
-              <div className="flex items-center justify-center mb-2">{item.icon}</div>
-              <h3 className="font-bold text-2xl">{item.label}</h3>
-              {item.target === '_blank' && <IconExternalLink aria-label="Opens in a new tab" className="absolute right-3 top-3 size-4 opacity-80" />}
-              {item.poweredBy && <p className="text-sm opacity-80">Powered by {item.poweredBy}</p>}
-              <p className="xl:text-lg mt-2">{item.description}</p>
-              {item.availabilityStatus && <p className="mt-2 text-xs opacity-90" role="status">{item.availabilityStatus}</p>}
-              {item.availabilityIndicator && <p className="mt-2 text-xs opacity-90" role="status">
-                {availability[Number(item.key.slice(7))]?.status === 'checking' ? 'Checking availability…'
-                  : availability[Number(item.key.slice(7))]?.status === 'online' ? 'Online'
-                    : availability[Number(item.key.slice(7))]?.status === 'authentication_required' ? 'Authentication required'
-                      : availability[Number(item.key.slice(7))]?.status === 'offline' ? 'Offline'
-                        : availability[Number(item.key.slice(7))]?.status === 'error' ? 'Could not check' : 'Not checked'}
-              </p>}
-            </div>
-          )
-
           const cardId = item.key.startsWith('custom:') ? Number(item.key.slice(7)) : null
           const customCard = cardId === null ? null : props.system.customCards.find((card) => card.id === cardId)
-          return <div key={item.key}>
-            {item.key.startsWith('custom:') ? (item.target === '_blank' ? (
-              <a href={item.to} target="_blank" rel="noopener noreferrer">{tileContent}</a>
-            ) : <a href={item.to}>{tileContent}</a>) : item.target === '_blank' ? (
-              <a href={item.to} target="_blank" rel="noopener noreferrer">{tileContent}</a>
-            ) : (
-              <Link href={item.to}>{tileContent}</Link>
-            )}
+          const liveAvailability = cardId === null ? undefined : availability[cardId]
+          const reportedStatus = item.serviceStatus ?? liveAvailability?.status ?? (item.availabilityIndicator ? 'not-checked' : undefined)
+          const note = item.availabilityStatus
+          const isEasySetup = item.label === 'Easy Setup'
+          return <div key={item.key} className="min-w-0">
+            <DashboardServiceCard
+              label={item.label}
+              description={item.description}
+              href={item.to}
+              target={item.target}
+              externalLink={item.key.startsWith('custom:')}
+              icon={item.customIconUrl ? <img src={item.customIconUrl} alt="" className="size-8 object-contain" /> : item.icon}
+              serviceStatus={reportedStatus}
+              poweredBy={item.poweredBy}
+              note={isEasySetup && shouldHighlightEasySetup ? 'Recommended first step' : note}
+              customAccent={item.accentColor}
+            >
             {customCard?.availabilityIndicator && <div>
               <button type="button" onClick={() => void checkAvailability(customCard)}
                 disabled={availability[customCard.id]?.status === 'checking'}
-                className="mt-1 inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary disabled:opacity-50">
+                className="min-h-10 w-full rounded-b-card border-x border-b border-border-subtle bg-surface-secondary px-4 py-2 text-left text-sm font-medium text-text-secondary hover:bg-interactive-hover hover:text-text-primary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">
                 <IconCheck className="size-3" /> Check availability
               </button>
-              {availability[customCard.id]?.message && <p className="mt-1 max-w-sm break-words text-xs text-text-secondary" role="status">{availability[customCard.id]?.message}</p>}
+              {availability[customCard.id]?.message && <p className="rounded-b-card border-x border-b border-border-subtle bg-surface-primary px-4 py-2 text-xs text-text-secondary" role="status">{availability[customCard.id]?.message}</p>}
             </div>}
+            </DashboardServiceCard>
           </div>
         })}
       </div>

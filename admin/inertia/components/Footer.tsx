@@ -11,19 +11,18 @@ export default function Footer() {
 
   return (
     <footer>
-      <div className="flex items-center justify-center gap-3 border-t border-border-subtle py-4">
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-t border-border-subtle bg-surface-primary px-4 py-3 text-center">
         <p className="text-sm/6 text-text-secondary">
-          Project N.O.M.A.D. Command Center v{appVersion}
+          Operation OFFGRID <span aria-hidden="true">·</span> Digital Basecamp <span aria-hidden="true">·</span> Always Operational. <span className="text-text-muted">v{appVersion}</span>
         </p>
-        <span aria-hidden="true" className="text-border-default">|</span>
         <button
           onClick={() => setDebugModalOpen(true)}
-          className="flex cursor-pointer items-center gap-1 text-sm/6 text-text-muted hover:text-brand-primary"
+          className="flex min-h-10 cursor-pointer items-center gap-1 rounded-control px-2 text-sm/6 text-text-muted transition-colors hover:bg-surface-secondary hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
           <IconBug className="size-3.5" />
           Debug Info
         </button>
-        {authenticationEnabled && <a href="/logout" className="text-sm text-text-secondary">Sign out</a>}
+        {authenticationEnabled && <a href="/logout" className="inline-flex min-h-10 items-center rounded-control px-2 text-sm text-text-secondary hover:bg-surface-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">Sign out</a>}
         <ThemeToggle />
       </div>
       <DebugInfoModal open={debugModalOpen} onClose={() => setDebugModalOpen(false)} />

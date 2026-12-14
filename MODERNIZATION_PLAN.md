@@ -90,13 +90,13 @@ The project identity is now **Operation OFFGRID**, descriptor **Digital Basecamp
 | --- | --- | --- |
 | RB.1 Branding audit and asset preparation | Complete; dark/light full-logo assets prepared | Inventory brand, theme, layouts, integrations and identifiers; preserve notices. User-supplied 2172 × 724 dark/light PNGs and exact public copies are recorded. Transparent emblem and app-icon derivatives await a faithful vector/transparent source. |
 | RB.2 Global design system and dark/light themes | Complete on macOS; Android deployment deferred to RB.6 | Existing `app.css` now provides semantic light/dark palettes, contrast-safe actions/status/focus, pre-hydration preference handling, reduced motion and optional local contours. Focused tests/build/typecheck and Chrome review at six widths passed. See [RB.2 report](docs/MILESTONE_RB2_DESIGN_SYSTEM.md). |
-| RB.3 Command Center, navigation and service cards | Not started | Integrate supplied local marks into existing shared shell/card components without changing card behavior/order. |
+| RB.3 Command Center, navigation and service cards | Complete on macOS; Android deployment deferred to RB.6 | Theme-aware supplied lockups, responsive dashboard intro, shared service card surfaces/status presentation, and navigation/footer/loading/error branding. Existing global order, URLs, custom colors/icons, lifecycle and availability actions remain. See [RB.3 report](docs/MILESTONE_RB3_COMMAND_CENTER.md). |
 | RB.4 Individual service interface consistency | Not started | Theme first-party wrappers and supported upstream customization surfaces without unnecessary forks. |
 | RB.5 Project identity, documentation and attribution | Not started | Update visible metadata/docs and complete license/notice audit; clearly identify the fork and preserve upstream attribution. |
 | RB.6 Android deployment and visual verification | Not started | Use rollback-safe deployment and test local/offline/responsive behavior while preserving installed data and settings. |
 | RB.7 Repository and public release identity | Deferred | Consider repository/release branding separately; do not rename compatibility-sensitive internal identifiers. |
 
-RB.1/RB.2 findings and execution details: [brand guide](docs/OPERATION_OFFGRID_BRAND_GUIDE.md), [plan](docs/REBRANDING_PLAN.md), [RB.1 report](docs/MILESTONE_RB1_BRANDING.md) and [RB.2 report](docs/MILESTONE_RB2_DESIGN_SYSTEM.md). RB.2 has not been deployed to Android; that remains in RB.6.
+RB.1–RB.3 findings and execution details: [brand guide](docs/OPERATION_OFFGRID_BRAND_GUIDE.md), [plan](docs/REBRANDING_PLAN.md), [RB.1 report](docs/MILESTONE_RB1_BRANDING.md), [RB.2 report](docs/MILESTONE_RB2_DESIGN_SYSTEM.md) and [RB.3 report](docs/MILESTONE_RB3_COMMAND_CENTER.md). RB.2/RB.3 have not been deployed to Android; that remains in RB.6.
 
 ## Test strategy
 

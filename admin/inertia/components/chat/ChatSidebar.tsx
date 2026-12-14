@@ -5,6 +5,7 @@ import { ChatSession } from '../../../types/chat'
 import { IconMessage } from '@tabler/icons-react'
 import { useState } from 'react'
 import KnowledgeBaseModal from './KnowledgeBaseModal'
+import BrandLogo from '~/components/BrandLogo'
 
 interface ChatSidebarProps {
   sessions: ChatSession[]
@@ -89,7 +90,7 @@ export default function ChatSidebar({
         )}
       </div>
       <div className="p-4 flex flex-col items-center justify-center gap-y-2">
-        <img src="/project_nomad_logo.webp" alt="Project Nomad Logo" className="h-28 w-28 mb-6" />
+        <BrandLogo className="mb-6 h-auto w-40 max-w-full object-contain" />
         <StyledButton
           onClick={() => {
             if (isInModal) {

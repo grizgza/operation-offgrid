@@ -14,11 +14,11 @@ export default function ThemeToggle({ compact = false }: ThemeToggleProps) {
       onClick={toggleTheme}
       className="flex cursor-pointer items-center gap-1.5 rounded-control px-2 py-1 text-sm
                  text-text-secondary transition-colors hover:bg-surface-secondary hover:text-text-primary"
-      aria-label={isDark ? 'Switch to Day Ops' : 'Switch to Night Ops'}
-      title={isDark ? 'Switch to Day Ops' : 'Switch to Night Ops'}
+      aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+      title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
     >
       {isDark ? <IconSun className="size-4" /> : <IconMoon className="size-4" />}
-      {!compact && <span>{isDark ? 'Day Ops' : 'Night Ops'}</span>}
+      {!compact && <span>{isDark ? 'Light theme' : 'Dark theme'}</span>}
     </button>
   )
 }

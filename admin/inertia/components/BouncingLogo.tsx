@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import BrandLogo from './BrandLogo'
 
 // Fading Image Component
 const FadingImage = ({  alt = "Fading image", className = "" }) => {
@@ -30,11 +31,7 @@ const FadingImage = ({  alt = "Fading image", className = "" }) => {
     <div className={`fixed inset-0 flex justify-center items-center bg-desert-sand z-50 pointer-events-none transition-opacity duration-1000 ${
       isVisible ? 'opacity-100' : 'opacity-0'
     }`}>
-      <img
-        src={`/project_nomad_logo.webp`}
-        alt={alt}
-        className={`w-64 h-64 ${className}`}
-      />
+      <BrandLogo linkToHome={false} alt={alt} className={`h-auto w-64 max-w-[80vw] object-contain ${className}`} />
     </div>
   );
 };

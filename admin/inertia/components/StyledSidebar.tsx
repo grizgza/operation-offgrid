@@ -7,6 +7,7 @@ import { UsePageProps } from '../../types/system'
 import { IconMenu2, IconX } from '@tabler/icons-react'
 import ThemeToggle from '~/components/ThemeToggle'
 import DebugInfoModal from './DebugInfoModal'
+import BrandLogo from './BrandLogo'
 
 type SidebarItem = {
   name: string
@@ -51,7 +52,7 @@ const StyledSidebar: React.FC<StyledSidebarProps> = ({ title, items }) => {
             {content}
           </a>
         ) : (
-          <Link href={item.href} className={className}>
+          <Link href={item.href} className={className} aria-current={item.current ? 'page' : undefined}>
             {content}
           </Link>
         )}
@@ -62,9 +63,9 @@ const StyledSidebar: React.FC<StyledSidebarProps> = ({ title, items }) => {
   const Sidebar = () => {
     return (
       <div className="flex grow flex-col gap-y-5 overflow-y-auto bg-page px-6 pt-4 shadow-panel ring-1 ring-border-subtle">
-        <div className="flex h-16 shrink-0 items-center">
-          <img src="/project_nomad_logo.webp" alt="Project Nomad Logo" className="h-16 w-16" />
-          <h1 className="ml-3 text-xl font-semibold text-text-primary">{title}</h1>
+        <div className="flex shrink-0 flex-col items-start gap-2 border-b border-border-subtle pb-4">
+          <BrandLogo className="h-14 max-w-full w-auto object-contain" />
+          <h1 className="text-lg font-semibold text-text-primary">{title}</h1>
         </div>
         <nav className="flex flex-1 flex-col">
           <ul role="list" className="flex flex-1 flex-col gap-y-7">
@@ -87,7 +88,7 @@ const StyledSidebar: React.FC<StyledSidebarProps> = ({ title, items }) => {
           </ul>
         </nav>
         <div className="mb-4 flex flex-col items-center gap-1 text-sm text-text-secondary text-center">
-          <p>Project N.O.M.A.D. Command Center v{appVersion}</p>
+          <p>Operation OFFGRID v{appVersion}</p>
           <button
             onClick={() => setDebugModalOpen(true)}
             className="inline-flex cursor-pointer items-center gap-1 text-text-muted hover:text-brand-primary"
@@ -105,10 +106,12 @@ const StyledSidebar: React.FC<StyledSidebarProps> = ({ title, items }) => {
     <>
       <button
         type="button"
-        className="absolute left-4 top-4 z-50 xl:hidden"
+        aria-label="Open navigation"
+        aria-expanded={sidebarOpen}
+        className="absolute left-4 top-4 z-50 inline-flex size-10 items-center justify-center rounded-control text-text-primary transition-colors hover:bg-surface-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring xl:hidden"
         onClick={() => setSidebarOpen(true)}
       >
-        <IconMenu2 aria-hidden="true" className="size-8" />
+        <IconMenu2 aria-hidden="true" className="size-6" />
       </button>
       {/* Mobile sidebar */}
       <Dialog open={sidebarOpen} onClose={setSidebarOpen} className="relative z-50 xl:hidden">
