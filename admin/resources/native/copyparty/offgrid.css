@@ -1,6 +1,6 @@
 /* Operation OFFGRID skin for the supported Copyparty --css-browser hook.
    Copyparty owns markup and behavior; these variables are its public theme API. */
-:root {
+:root, html[data-nomad-theme='dark'], html.y[data-nomad-theme='dark'] {
   color-scheme: dark;
   --fg: #e8e2d3;
   --fg-max: #faf7ef;
@@ -30,9 +30,26 @@
   --btn-1-bg: #a4aa72;
   --btn-1h-bg: #c0c78a;
   --tree-bg: #2a2f23;
+  --u2-btn-b1: #92995e;
+  --u2-sbtn-b1: #92995e;
+  --u2-tab-b1: #505840;
+  --u2-tab-1-fg: #faf7ef;
+  --u2-tab-1-bg: #303627;
+  --u2-tab-1-b1: #a4aa72;
+  --u2-tab-1-b2: #505840;
+  --u2-tab-1-sh: #171a14;
+  --u2-b-fg: #e8e2d3;
+  --u2-b1-bg: #414834;
+  --u2-b2-bg: #373d2d;
+  --u2-inf-bg: #263c43;
+  --u2-inf-b1: #8ca9b5;
+  --u2-ok-bg: #374632;
+  --u2-ok-b1: #91b47a;
+  --u2-err-bg: #4b302b;
+  --u2-err-b1: #d77c70;
 }
 
-html.y {
+html.y, html[data-nomad-theme='light'] {
   color-scheme: light;
   --fg: #292d23;
   --fg-max: #171a13;
@@ -62,4 +79,120 @@ html.y {
   --btn-1-bg: #536039;
   --btn-1h-bg: #66744a;
   --tree-bg: #fffdf7;
+  --u2-btn-b1: #66744a;
+  --u2-sbtn-b1: #66744a;
+  --u2-tab-b1: #d6d2c4;
+  --u2-tab-1-fg: #292d23;
+  --u2-tab-1-bg: #f1eee3;
+  --u2-tab-1-b1: #66744a;
+  --u2-tab-1-b2: #d6d2c4;
+  --u2-tab-1-sh: #e1ddd1;
+  --u2-b-fg: #292d23;
+  --u2-b1-bg: #e1dfcb;
+  --u2-b2-bg: #f6f3e9;
+  --u2-inf-bg: #dce8ec;
+  --u2-inf-b1: #416b7d;
+  --u2-ok-bg: #dce9d4;
+  --u2-ok-b1: #416d35;
+  --u2-err-bg: #f3dfdb;
+  --u2-err-b1: #a63d32;
+}
+
+/* The Copyparty template's breadcrumb heading is the natural place to brand
+   the app without replacing its root/folder navigation or product identity. */
+#path {
+  display: block;
+  width: fit-content;
+  max-width: calc(100% - 1rem);
+  margin: .9rem 0 .6rem;
+  padding: .65rem .85rem;
+  border: 1px solid var(--bg-u5);
+  border-radius: .65rem;
+  background: var(--bg-u1);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+  overflow-wrap: anywhere;
+  text-shadow: none;
+}
+
+#path::before {
+  display: block;
+  margin: 0 0 .3rem .65rem;
+  color: var(--a);
+  content: 'OPERATION OFFGRID  /  FILE SHARING';
+  font-size: .62rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+#path a { color: var(--a); text-decoration-thickness: .08em; text-underline-offset: .15em; }
+#path #entree { color: var(--a-hil); }
+#wrap { margin-top: .4rem; }
+
+#ops { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem; white-space: normal; }
+#ops a {
+  display: inline-flex;
+  min-height: 2.4rem;
+  align-items: center;
+  border-radius: .45rem;
+  text-shadow: none;
+  transition: background-color .15s ease, color .15s ease;
+}
+#ops a:hover { background: var(--bg-u2); }
+#ops a.act { color: var(--fg-max); background: var(--bg-u3); border-bottom-color: var(--a); }
+
+#files { width: 100%; }
+#files thead th {
+  color: var(--fg-max);
+  background: var(--bg-u2);
+  border-bottom: 2px solid var(--a-b);
+  font-weight: 650;
+}
+#files tbody td { border-bottom: 1px solid var(--bg-u3); }
+#files tbody tr:hover td { background: var(--bg-d1); }
+#files tbody tr.sel td, #files tbody tr.sel span { color: var(--g-sel-fg); background: var(--g-sel-bg); }
+#files a { color: var(--a); }
+
+#rcm, #tempname, .opview select, .opview input[type='text'], .opview input[type='search'],
+.opview textarea, .opview button, .opview input[type='button'], .opview input[type='submit'] {
+  color: var(--fg);
+  background-color: var(--bg-u1);
+  border-color: var(--bg-u5);
+}
+#rcm > a:hover, .opview button:hover, .opview input[type='button']:hover, .opview input[type='submit']:hover {
+  color: var(--fg-max);
+  background-color: var(--bg-u3);
+}
+#rcm { border-radius: .55rem; box-shadow: 0 8px 24px rgb(0 0 0 / 28%); }
+#rcm > a { padding: .45rem .65rem; }
+.opview, .opbox { border-color: var(--bg-u4); border-radius: .65rem; }
+.opbox { background: var(--bg-u1); }
+#u2err, #pro, #epi, #srv_info { color: var(--fg); }
+#drops.vis, .dropzone { background: color-mix(in srgb, var(--bg-d3) 86%, transparent); }
+.dropdesc { color: var(--fg-max); background: var(--bg-u2); border-color: var(--a-b); text-shadow: none; }
+#u2btn {
+  color: var(--fg-max);
+  background: var(--bg-u1);
+  border: 1px solid var(--u2-btn-b1);
+  border-radius: .6rem;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 18%);
+}
+#u2btn:hover { background: var(--bg-u2); border-color: var(--a); }
+#u2bm sup { color: var(--fg-weak); }
+#u2conf { color: var(--fg); }
+#u2conf label { color: var(--fg); }
+#u2conf .txtbox, #u2conf .txtbox:focus { color: var(--fg-max); background: var(--bg-d1); border-color: var(--a-b); }
+#u2cards a { color: var(--fg-weak); }
+#u2cards a.act { color: var(--u2-tab-1-fg); }
+#u2tab td { border-color: var(--bg-u4); }
+#u2notbtn { color: var(--fg); background: var(--bg-u1); }
+progress, input[type='checkbox'], input[type='radio'] { accent-color: var(--a-b); }
+audio, video { max-width: 100%; accent-color: var(--a-b); }
+
+@media (max-width: 45em) {
+  #ops { gap: .15rem; padding-inline: .4rem; }
+  #ops a { min-height: 2.65rem; padding-inline: .45rem; font-size: 1.15em; }
+  #path { max-width: calc(100% - .5rem); margin-top: .45rem; }
+  #wrap { margin: .35rem .5rem 0; padding-bottom: 5rem; }
+  #files { font-size: .95em; }
+  #files td { max-width: 48vw; overflow-wrap: anywhere; }
 }

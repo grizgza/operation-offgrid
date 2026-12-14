@@ -105,6 +105,9 @@ test('Copyparty verifies its pinned artifact and manages an isolated local servi
 
     const rootResponse = await fetch(`http://127.0.0.1:${status.port}/file-manager/`)
     assert.equal(rootResponse.status, 200)
+    const browserHtml = await rootResponse.text()
+    assert.include(browserHtml, '/file-manager/.nomad-offgrid.css', 'pinned Copyparty includes the N.O.M.A.D. custom stylesheet')
+    assert.include(browserHtml, '/file-manager/.nomad-offgrid.js', 'pinned Copyparty includes theme synchronization script')
     const payload = Buffer.from('copyparty file transfer regression')
     const uploaded = await fetch(`http://127.0.0.1:${status.port}/file-manager/Downloads/test.txt`, { method: 'PUT', body: payload })
     assert.ok(uploaded.status === 200 || uploaded.status === 201)

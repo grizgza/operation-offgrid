@@ -71,14 +71,19 @@ export default class NativeFileSharingController {
     // hook. It shares the normal gateway access checks above and is never
     // served from a user-managed volume.
     const requestedPath = new URL(request.request.url || '/file-manager/', 'http://nomad.invalid').pathname
-    if (requestedPath === '/file-manager/.nomad-offgrid.css') {
+    const skinAssets: Record<string, { file: string; contentType: string }> = {
+      '/file-manager/.nomad-offgrid.css': { file: 'offgrid.css', contentType: 'text/css; charset=utf-8' },
+      '/file-manager/.nomad-offgrid.js': { file: 'offgrid-theme.js', contentType: 'text/javascript; charset=utf-8' },
+    }
+    const skinAsset = skinAssets[requestedPath]
+    if (skinAsset) {
       if (!['GET', 'HEAD'].includes(request.method())) return response.status(405).send('Method Not Allowed')
-      const css = await readFile(join(applicationRoot, 'resources/native/copyparty/offgrid.css'))
-      response.header('Content-Type', 'text/css; charset=utf-8')
+      const asset = await readFile(join(applicationRoot, 'resources/native/copyparty', skinAsset.file))
+      response.header('Content-Type', skinAsset.contentType)
         .header('Cache-Control', 'private, no-store, max-age=0')
         .header('X-Content-Type-Options', 'nosniff')
-        .header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'")
-      return response.send(request.method() === 'HEAD' ? '' : css)
+        .header('Content-Security-Policy', "default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'")
+      return response.send(request.method() === 'HEAD' ? '' : asset)
     }
 
     const incoming = request.request

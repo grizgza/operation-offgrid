@@ -4,6 +4,26 @@
   --accentBase: #58633d;
   --accentBgSubtle: #e5e1d4;
   --accentText: #292d23;
+  --baseBase: var(--surface-card);
+  --basePageBg: var(--page-background);
+  --baseBg: var(--surface-elevated);
+  --baseBgSubtle: var(--interactive-hover);
+  --baseBgHover: var(--interactive-hover);
+  --baseBgActive: var(--interactive-selected);
+  --baseText: var(--text-primary);
+  --baseTextContrast: var(--text-primary);
+  --baseBorder: var(--border-default);
+  --baseBorderHover: var(--focus-ring);
+  --baseSolid: var(--brand-primary);
+  --baseSolidHover: var(--brand-primary-hover);
+  --accentBg: var(--interactive-selected);
+  --accentBgActive: var(--interactive-selected);
+  --accentBorder: var(--border-default);
+  --accentLine: var(--brand-primary);
+  --accentSolid: var(--brand-primary);
+  --accentSolidHover: var(--brand-primary-hover);
+  --font-body: var(--font-sans);
+  --error-color: var(--state-error);
   background: var(--surface-card);
   color: var(--text-primary);
   border-color: var(--border-default);
@@ -46,6 +66,105 @@
   --accentBase: #a4aa72;
   --accentBgSubtle: #343b2c;
   --accentText: #e8e2d3;
+}
+
+.notes-editor .light-theme {
+  --baseBase: #faf8f1; --basePageBg: #f0ede4; --baseBg: #e5e1d4; --baseBgSubtle: #f6f3e9;
+  --baseBgHover: #e5e1d4; --baseBgActive: #d9dccb; --baseText: #292d23; --baseTextContrast: #171a13;
+  --baseBorder: #d2cebf; --baseBorderHover: #58633d; --baseSolid: #58633d; --baseSolidHover: #4a5432;
+  --accentBg: #d9dccb; --accentBgActive: #c8ceb2; --accentBorder: #92996b; --accentLine: #58633d;
+  --accentSolid: #58633d; --accentSolidHover: #4a5432;
+  --blue-1: #faf8f1; --blue-2: #f6f3e9; --blue-3: #e5e1d4; --blue-4: #d9dccb;
+  --blue-5: #c8ceb2; --blue-6: #b4bc92; --blue-7: #a4aa72; --blue-8: #899354;
+  --blue-9: #58633d; --blue-10: #4a5432; --blue-11: #39442b; --blue-12: #292d23;
+  --slate-1: #faf8f1; --slate-2: #f6f3e9; --slate-3: #f0ede4; --slate-4: #e5e1d4;
+  --slate-5: #d2cebf; --slate-6: #c2beaf; --slate-7: #aaa895; --slate-8: #858675;
+  --slate-9: #716f60; --slate-10: #626855; --slate-11: #414734; --slate-12: #292d23;
+}
+
+.notes-editor .dark-theme {
+  --baseBase: #292d23; --basePageBg: #1c2019; --baseBg: #343b2c; --baseBgSubtle: #2f3628;
+  --baseBgHover: #3d4632; --baseBgActive: #424a35; --baseText: #e8e2d3; --baseTextContrast: #faf7ef;
+  --baseBorder: #444c39; --baseBorderHover: #a4aa72; --baseSolid: #a4aa72; --baseSolidHover: #b5bb83;
+  --accentBg: #424a35; --accentBgActive: #505840; --accentBorder: #8f9864; --accentLine: #a4aa72;
+  --accentSolid: #a4aa72; --accentSolidHover: #b5bb83;
+  --blue-1: #1c2019; --blue-2: #292d23; --blue-3: #343b2c; --blue-4: #3d4632;
+  --blue-5: #424a35; --blue-6: #505840; --blue-7: #626b4a; --blue-8: #7f8958;
+  --blue-9: #a4aa72; --blue-10: #b5bb83; --blue-11: #d0d6a1; --blue-12: #f0eddc;
+  --slate-1: #1c2019; --slate-2: #23271e; --slate-3: #292d23; --slate-4: #303627;
+  --slate-5: #343b2c; --slate-6: #444c39; --slate-7: #555e45; --slate-8: #707957;
+  --slate-9: #90996a; --slate-10: #a4aa72; --slate-11: #c0c6a0; --slate-12: #e8e2d3;
+}
+
+/* MDXEditor renders Radix popovers/dialogs in a body-level portal, outside
+   .notes-editor. Map the public editor palette at the document root too so
+   menus and link dialogs follow theme changes without remounting the editor. */
+:root[data-theme='light'] {
+  --baseBase: #faf8f1;
+  --basePageBg: #f0ede4;
+  --baseBg: #e5e1d4;
+  --baseBgSubtle: #f6f3e9;
+  --baseBgHover: #e5e1d4;
+  --baseBgActive: #d9dccb;
+  --baseText: #292d23;
+  --baseTextContrast: #171a13;
+  --baseBorder: #d2cebf;
+  --baseBorderHover: #58633d;
+  --baseSolid: #58633d;
+  --baseSolidHover: #4a5432;
+  --accentBg: #d9dccb;
+  --accentBgActive: #c8ceb2;
+  --accentBorder: #92996b;
+  --accentLine: #58633d;
+  --accentSolid: #58633d;
+  --accentSolidHover: #4a5432;
+  --error-color: #a63d32;
+  --blue-1: #faf8f1; --blue-2: #f6f3e9; --blue-3: #e5e1d4; --blue-4: #d9dccb;
+  --blue-5: #c8ceb2; --blue-6: #b4bc92; --blue-7: #a4aa72; --blue-8: #899354;
+  --blue-9: #58633d; --blue-10: #4a5432; --blue-11: #39442b; --blue-12: #292d23;
+  --slate-1: #faf8f1; --slate-2: #f6f3e9; --slate-3: #f0ede4; --slate-4: #e5e1d4;
+  --slate-5: #d2cebf; --slate-6: #c2beaf; --slate-7: #aaa895; --slate-8: #858675;
+  --slate-9: #716f60; --slate-10: #626855; --slate-11: #414734; --slate-12: #292d23;
+}
+
+:root[data-theme='dark'] {
+  --baseBase: #292d23;
+  --basePageBg: #1c2019;
+  --baseBg: #343b2c;
+  --baseBgSubtle: #2f3628;
+  --baseBgHover: #3d4632;
+  --baseBgActive: #424a35;
+  --baseText: #e8e2d3;
+  --baseTextContrast: #faf7ef;
+  --baseBorder: #444c39;
+  --baseBorderHover: #a4aa72;
+  --baseSolid: #a4aa72;
+  --baseSolidHover: #b5bb83;
+  --accentBg: #424a35;
+  --accentBgActive: #505840;
+  --accentBorder: #8f9864;
+  --accentLine: #a4aa72;
+  --accentSolid: #a4aa72;
+  --accentSolidHover: #b5bb83;
+  --error-color: #d77c70;
+  --blue-1: #1c2019; --blue-2: #292d23; --blue-3: #343b2c; --blue-4: #3d4632;
+  --blue-5: #424a35; --blue-6: #505840; --blue-7: #626b4a; --blue-8: #7f8958;
+  --blue-9: #a4aa72; --blue-10: #b5bb83; --blue-11: #d0d6a1; --blue-12: #f0eddc;
+  --slate-1: #1c2019; --slate-2: #23271e; --slate-3: #292d23; --slate-4: #303627;
+  --slate-5: #343b2c; --slate-6: #444c39; --slate-7: #555e45; --slate-8: #707957;
+  --slate-9: #90996a; --slate-10: #a4aa72; --slate-11: #c0c6a0; --slate-12: #e8e2d3;
+}
+
+.notes-editor .mdxeditor { color: var(--baseText); }
+.notes-editor .mdxeditor-toolbar button[aria-pressed='true'],
+.notes-editor .mdxeditor-toolbar [data-state='on'],
+.notes-editor [role='option'][aria-selected='true'] {
+  color: var(--text-primary);
+  background-color: var(--interactive-selected);
+}
+.notes-editor :where(button, [role='button'], input, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .notes-editor .mdxeditor-toolbar { border-bottom: 1px solid var(--border-default); background: var(--surface-elevated); }
