@@ -121,6 +121,45 @@ web_ready() {
   done
   return 1
 }
+startup_excerpt() {
+  local log_file=$1 offset=$2
+  python - "$log_file" "$offset" <<'PY'
+import os, re, sys
+log_path, offset = sys.argv[1], int(sys.argv[2])
+error = re.compile(r'duplicate route|route already exists|error|exception|failed|failure|TypeError|ReferenceError|SyntaxError|EADDRINUSE|EACCES|ENOENT|MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND', re.I)
+continuation = re.compile(r'^\s+(at |Caused by:|\.{3}|[A-Za-z_$][\w.$]*:)')
+secret = re.compile(r'(authorization|cookie|password|passwd|token|secret|credential|api[_-]?key)(\s*[=:]\s*)([^\s,;]+)', re.I)
+query = re.compile(r'(https?://[^\s?]+)\?[^\s]+', re.I)
+try:
+    with open(log_path, 'r', encoding='utf-8', errors='replace') as stream:
+        stream.seek(min(offset, os.path.getsize(log_path)))
+        lines = stream.read().splitlines()
+except OSError:
+    print('No filtered startup excerpt is available for this attempt.')
+    raise SystemExit(0)
+def clean(line):
+    line = secret.sub(r'\1\2<redacted>', line)
+    line = query.sub(r'\1?<redacted>', line)
+    return line[:240]
+matches = []
+i = 0
+while i < len(lines) and len(matches) < 2:
+    if error.search(lines[i]):
+        matches.append(clean(lines[i]))
+        j = i + 1
+        while j < len(lines) and j <= i + 7 and continuation.search(lines[j]):
+            matches.append(clean(lines[j]))
+            j += 1
+        i = j
+    else:
+        i += 1
+if matches:
+    print('Filtered startup excerpt (current attempt):')
+    print('\n'.join(matches[:10]))
+else:
+    print('No matching error lines were logged during this startup attempt.')
+PY
+}
 case "$HOST" in
   0.0.0.0|localhost) probe_url="http://127.0.0.1:$PORT" ;;
   ::|::1) probe_url="http://[::1]:$PORT" ;;
@@ -176,13 +215,22 @@ case "$action" in
         fi
       done
     fi
+    web_log="$NOMAD_LOG_PATH/web.log"
+    touch "$web_log"
+    web_offset=$(wc -c < "$web_log")
     launch web node build/bin/server.js
     for ((attempt=0; attempt<12; attempt++)); do
-      running web || fail "Web startup failed. Check $NOMAD_LOG_PATH/web.log."
+      if ! running web; then
+        startup_excerpt "$web_log" "$web_offset"
+        fail 'Web process exited during startup.'
+      fi
       web_ready && break
       sleep 1
     done
-    web_ready || fail "No healthy HTTP response. Check $NOMAD_LOG_PATH/web.log and admin.log."
+    if ! web_ready; then
+      startup_excerpt "$web_log" "$web_offset"
+      fail 'Web startup did not return a healthy HTTP response.'
+    fi
     if [[ ${NOMAD_START_WORKER:-true} == true ]] && ! running worker; then
       worker_log="$NOMAD_LOG_PATH/worker.log"
       touch "$worker_log"
@@ -226,13 +274,22 @@ case "$action" in
       redis_ready || fail 'Redis did not return PONG after restart.'
     fi
     if [[ $had_web == true ]]; then
+      web_log="$NOMAD_LOG_PATH/web.log"
+      touch "$web_log"
+      web_offset=$(wc -c < "$web_log")
       launch web node build/bin/server.js
       for ((attempt=0; attempt<30; attempt++)); do
-        running web || fail 'Web startup failed after restart; see web.log.'
+        if ! running web; then
+          startup_excerpt "$web_log" "$web_offset"
+          fail 'Web process exited during restart.'
+        fi
         web_ready && break
         sleep 1
       done
-      web_ready || fail 'Web health check failed after restart.'
+      if ! web_ready; then
+        startup_excerpt "$web_log" "$web_offset"
+        fail 'Web health check failed after restart.'
+      fi
     fi
     if [[ $had_worker == true ]]; then
       worker_log="$NOMAD_LOG_PATH/worker.log"

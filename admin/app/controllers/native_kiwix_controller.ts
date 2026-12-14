@@ -32,7 +32,11 @@ export default class NativeKiwixController {
     return { status, port: kiwixPort, lanPort: await kiwixLanAllowed() ? kiwixLanPort : null, content, version, resources, logs }
   }
 
-  async open({ response }: HttpContext) {
+  async open({ request, response }: HttpContext) {
+    const incomingUrl = new URL(request.request.url || serviceRoot, 'http://nomad.invalid')
+    if (incomingUrl.pathname === serviceRoot) {
+      return response.redirect(`${serviceRoot}/${incomingUrl.search}`)
+    }
     if (isDocker || !supportsNativeKiwix) return response.redirect('/settings/kiwix?reason=unavailable')
     const status = await kiwixStatus()
     if (status !== 'running') return response.redirect('/settings/kiwix?reason=unavailable')
@@ -41,10 +45,10 @@ export default class NativeKiwixController {
     } catch {
       return response.redirect('/settings/kiwix?reason=unavailable')
     }
-    return response.redirect(`${serviceRoot}/`)
+    return this.proxy({ request, response })
   }
 
-  async proxy({ request, response }: HttpContext) {
+  async proxy({ request, response }: Pick<HttpContext, 'request' | 'response'>) {
     if (isDocker || !supportsNativeKiwix) return response.status(503).send('Native Kiwix is unavailable.')
     const method = request.method()
     if (method !== 'GET' && method !== 'HEAD') return response.status(405).header('Allow', 'GET, HEAD').send('Method not allowed.')
