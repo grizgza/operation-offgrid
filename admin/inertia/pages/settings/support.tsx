@@ -5,21 +5,19 @@ import SettingsLayout from '~/layouts/SettingsLayout'
 export default function SupportPage() {
   return (
     <SettingsLayout>
-      <Head title="Support the Project | Project N.O.M.A.D." />
+      <Head title="Support Upstream | Operation OFFGRID" />
       <div className="w-full">
         <main className="px-12 py-6 max-w-4xl">
-          <h1 className="text-4xl font-semibold mb-4">Support the Project</h1>
+          <h1 className="text-4xl font-semibold mb-4">Support the Original Project</h1>
           <p className="text-text-muted mb-10 text-lg">
-            Project NOMAD is 100% free and open source — no subscriptions, no paywalls, no catch.
-            If you'd like to help keep the project going, here are a few ways to show your support.
+            These links support Crosstalk Solutions and the original Project N.O.M.A.D. community. They do not fund or represent Operation OFFGRID.
           </p>
 
           {/* Ko-fi */}
           <section className="mb-12">
             <h2 className="text-2xl font-semibold mb-3">Buy Us a Coffee</h2>
             <p className="text-text-muted mb-4">
-              Every contribution helps fund development, server costs, and new content packs for NOMAD.
-              Even a small donation goes a long way.
+              Contributions support the upstream Project N.O.M.A.D. project and its maintainers.
             </p>
             <a
               href="https://ko-fi.com/crosstalk"
@@ -75,7 +73,7 @@ export default function SupportPage() {
                 >
                   Star the project on GitHub
                 </a>
-                {' '}— it helps more people discover NOMAD
+                {' '}— it helps people discover the original Project N.O.M.A.D.
               </li>
               <li>
                 <a
@@ -86,9 +84,9 @@ export default function SupportPage() {
                 >
                   Report bugs and suggest features
                 </a>
-                {' '}— every report makes NOMAD better
+                {' '}— reports go to the original Project N.O.M.A.D. maintainers
               </li>
-              <li>Share NOMAD with someone who'd use it — word of mouth is the best marketing</li>
+              <li>Share the original Project N.O.M.A.D. with someone who may use it</li>
               <li>
                 <a
                   href="https://discord.com/invite/crosstalksolutions"
@@ -98,7 +96,7 @@ export default function SupportPage() {
                 >
                   Join the Discord community
                 </a>
-                {' '}— hang out, share your build, help other users
+                {' '}— join the original Project N.O.M.A.D. community
               </li>
             </ul>
           </section>

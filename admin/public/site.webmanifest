@@ -1,13 +1,14 @@
 {
-  "name": "Project N.O.M.A.D.",
-  "short_name": "N.O.M.A.D.",
+  "name": "Operation OFFGRID — Digital Basecamp",
+  "short_name": "OFFGRID",
+  "description": "Operation OFFGRID — Digital Basecamp. Always Operational.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f7eedc",
-  "theme_color": "#f7eedc",
+  "background_color": "#1c2019",
+  "theme_color": "#1c2019",
   "icons": [
-    { "src": "/favicon-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/favicon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "/branding/operation-offgrid-icon-light.png", "sizes": "486x467", "type": "image/png", "purpose": "any", "media": "(prefers-color-scheme: light)" },
+    { "src": "/branding/operation-offgrid-icon-dark.png", "sizes": "529x527", "type": "image/png", "purpose": "any", "media": "(prefers-color-scheme: dark)" }
   ]
 }

@@ -75,6 +75,29 @@ test('theme selection defaults to dark, preserves saved values, and keeps Night 
   assert.match(layout, /savedTheme = \(localStorage\.getItem\('nomad:theme'\)/)
 })
 
+test('OFFGRID identity metadata uses the supplied transparent assets and preserves the Apache license', async ({ assert }) => {
+  const logo = await readFile(new URL('../../inertia/components/BrandLogo.tsx', import.meta.url), 'utf8')
+  const layout = await readFile(new URL('../../resources/views/inertia_layout.edge', import.meta.url), 'utf8')
+  const manifest = JSON.parse(await readFile(new URL('../../public/site.webmanifest', import.meta.url), 'utf8'))
+  const sourceLight = await readFile(new URL('../../resources/branding/source/operation-offgrid-transparent-light.png', import.meta.url))
+  const publicLight = await readFile(new URL('../../public/branding/operation-offgrid-light-transparent.png', import.meta.url))
+  const sourceIcon = await readFile(new URL('../../resources/branding/source/operation-offgrid-icon-dark.png', import.meta.url))
+  const publicIcon = await readFile(new URL('../../public/branding/operation-offgrid-icon-dark.png', import.meta.url))
+  const license = await readFile(new URL('../../../LICENSE', import.meta.url))
+  const publicLicense = await readFile(new URL('../../public/licenses/apache-2.0.txt', import.meta.url))
+
+  assert.match(logo, /operation-offgrid-dark-transparent\.png/)
+  assert.match(logo, /operation-offgrid-light-transparent\.png/)
+  assert.match(layout, /operation-offgrid-icon-light\.png/)
+  assert.match(layout, /operation-offgrid-icon-dark\.png/)
+  assert.equal(manifest.name, 'Operation OFFGRID — Digital Basecamp')
+  assert.equal(manifest.short_name, 'OFFGRID')
+  assert.equal(manifest.display, 'standalone')
+  assert.deepEqual(publicLight, sourceLight)
+  assert.deepEqual(publicIcon, sourceIcon)
+  assert.deepEqual(publicLicense, license)
+})
+
 test('shared styles expose optional local contours, reduced motion, focus, and scoped control defaults', async ({ assert }) => {
   const css = await readFile(new URL('../../inertia/css/app.css', import.meta.url), 'utf8')
   const contour = await readFile(new URL('../../public/branding/topographic-contours.svg', import.meta.url), 'utf8')

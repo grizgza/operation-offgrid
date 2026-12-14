@@ -266,7 +266,7 @@ export default function ZimRemoteExplorer() {
 
   return (
     <SettingsLayout>
-      <Head title="Content Explorer | Project N.O.M.A.D." />
+      <Head title="Content Explorer | Operation OFFGRID" />
       <div className="w-full">
         <main className="px-12 py-6">
           <div className="flex justify-between items-center">

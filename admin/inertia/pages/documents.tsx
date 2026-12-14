@@ -395,7 +395,7 @@ export default function DocumentsPage(props: PageProps) {
         {visibleUnavailable.length > 0 && <p role="status" className="text-sm text-amber-700">{visibleUnavailable.length} listed document(s) are unavailable. Their library records and reading positions are retained while storage is disconnected.</p>}
 
         {recent.length > 0 && <section aria-labelledby="continue-reading" className="space-y-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 id="continue-reading" className="text-xl font-semibold">Continue Reading</h2><p className="text-xs text-text-muted">Reading position is shared by browsers that access this N.O.M.A.D. profile.</p></div>
+          <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 id="continue-reading" className="text-xl font-semibold">Continue Reading</h2><p className="text-xs text-text-muted">Reading position is shared by browsers that access this Operation OFFGRID profile.</p></div>
           <div className="flex gap-3 overflow-x-auto pb-2">
             {recent.map((item) => <article key={`recent:${item.id}`} className="flex w-72 min-w-64 items-center gap-3 rounded-xl border border-border-primary bg-surface-primary p-3">
               <DocumentCover item={item} compact />

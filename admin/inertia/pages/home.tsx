@@ -150,7 +150,7 @@ export default function Home(props: {
       } catch (error) {
         const message = axios.isAxiosError(error) && typeof error.response?.data?.error === 'string'
           ? error.response.data.error
-          : 'N.O.M.A.D. could not check Plex. Confirm access and try again.'
+          : 'Operation OFFGRID could not check Plex. Confirm access and try again.'
         setAvailability((current) => ({ ...current, [card.id]: { status: 'error', message } }))
       }
       return

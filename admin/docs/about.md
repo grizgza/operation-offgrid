@@ -1,17 +1,9 @@
-# About Project N.O.M.A.D.
+# About Operation OFFGRID
 
-Project N.O.M.A.D. (Node for Offline Media, Archives, and Data; "Nomad" for short) is a project started in 2025 by Chris Sherwood of [Crosstalk Solutions, LLC](https://crosstalksolutions.com). The goal of the project is not to create just another utility for storing offline resources, but rather to allow users to run their own ultimate "survival computer".
+**Operation OFFGRID — Digital Basecamp** is an independently maintained, offline-first platform for locally accessible information, tools and entertainment. Its approved tagline is **Always Operational.**
 
-While many similar offline survival computers are designed to be run on bare-minimum, lightweight hardware, Project N.O.M.A.D. is quite the opposite. To install and run the available AI tools, we highly encourage the use of a beefy, GPU-backed device to make the most of your install. See the [Hardware Guide](https://www.projectnomad.us/hardware) for detailed build recommendations at three price points.
+This repository adapts and extends the open-source [Project N.O.M.A.D.](https://github.com/Crosstalk-Solutions/project-nomad) for native Android and Termux operation. It is not an official upstream release and is not affiliated with, sponsored or endorsed by the upstream maintainers. Original copyright, license and third-party notices remain in the repository.
 
-Since its initial release, NOMAD has grown to include built-in AI chat with a Knowledge Base for document-aware responses, a System Benchmark with a community leaderboard, curated content collections with tiered options, and an Easy Setup Wizard to get new users up and running quickly.
+Operation OFFGRID uses a browser-based Command Center with a native Termux service architecture. Installed capabilities include Kiwix libraries, MapLibre/PMTiles maps, a llama.cpp local AI runtime, Copyparty file sharing, EmulatorJS gaming, Bergamot translation, PDF/EPUB readers, Notes and CyberChef. Availability depends on installed services, content, models, language packs, device support and Android storage permissions. See [project status](/PROJECT_STATUS.md) for verification boundaries.
 
-Project N.O.M.A.D. is open source, released under the [Apache License 2.0](https://github.com/Crosstalk-Solutions/project-nomad/blob/main/LICENSE).
-
-## Links
-
-- **Website:** [www.projectnomad.us](https://www.projectnomad.us)
-- **Hardware Guide:** [www.projectnomad.us/hardware](https://www.projectnomad.us/hardware)
-- **Discord:** [Join the Community](https://discord.com/invite/crosstalksolutions)
-- **GitHub:** [Crosstalk-Solutions/project-nomad](https://github.com/Crosstalk-Solutions/project-nomad)
-- **Benchmark Leaderboard:** [benchmark.projectnomad.us](https://benchmark.projectnomad.us)
+Network access is needed for setup, updates and optional downloads. Configured external integrations may make network requests. Local features work offline when their required assets and content are present.

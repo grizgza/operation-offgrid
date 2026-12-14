@@ -7,12 +7,12 @@ interface BrandLogoProps {
   alt?: string
 }
 
-/** Uses the supplied opaque master lockups without cropping or recreating them. */
+/** Uses the supplied transparent master lockups without cropping or recreating them. */
 export default function BrandLogo({ className = 'h-14 w-auto', linkToHome = true, alt = 'Operation OFFGRID — Digital Basecamp' }: BrandLogoProps) {
   const { theme } = useThemeContext()
   const src = theme === 'dark'
-    ? '/branding/operation-offgrid-dark-full.png'
-    : '/branding/operation-offgrid-light-full.png'
+    ? '/branding/operation-offgrid-dark-transparent.png'
+    : '/branding/operation-offgrid-light-transparent.png'
   const image = <img src={src} alt={alt} className={className} />
 
   return linkToHome ? (

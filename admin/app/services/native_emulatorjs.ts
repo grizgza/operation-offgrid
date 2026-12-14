@@ -521,7 +521,7 @@ export class NativeEmulatorJS {
       const directory = `release-${createHash('sha256').update(`${this.release.version}:${this.release.sha256}`).digest('hex').slice(0, 6)}`
       const pending = join(stage, 'current.json')
       const licenseDir = join(tree, 'data')
-      await writeSmallFile(join(licenseDir, 'NOMAD-LICENSE-AND-VERSION.txt'), `EmulatorJS ${this.release.version}\nOfficial archive SHA-256: ${this.release.sha256}\nUpstream license and notices are in ../LICENSE and the bundled core metadata.\nThe N.O.M.A.D. release suppresses the upstream CDN version-check call in data/emulator.min.js.\n`)
+      await writeSmallFile(join(licenseDir, 'NOMAD-LICENSE-AND-VERSION.txt'), `EmulatorJS ${this.release.version}\nOfficial archive SHA-256: ${this.release.sha256}\nUpstream license and notices are in ../LICENSE and the bundled core metadata.\nThe Operation OFFGRID integration suppresses the upstream CDN version-check call in data/emulator.min.js.\n`)
       const record: Installation = { version: this.release.version, directory, archiveSha256: this.release.sha256 }
       await writeSmallFile(pending, `${JSON.stringify(record)}\n`)
       this.operation = { phase: 'activating verified runtime', downloadedBytes: info.size, totalBytes: info.size }

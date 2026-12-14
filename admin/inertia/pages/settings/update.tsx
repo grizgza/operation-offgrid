@@ -400,8 +400,7 @@ export default function SystemUpdatePage(props: { system: Props }) {
           <div className="mb-8">
             <h1 className="text-4xl font-bold text-desert-green mb-2">System Update</h1>
             <p className="text-desert-stone-dark">
-              Keep your Project N.O.M.A.D. instance up to date with the latest features and
-              improvements.
+              Check for releases from the upstream Project N.O.M.A.D. repository. This native OFFGRID adaptation may not be compatible with every upstream release; review compatibility before applying an update.
             </p>
           </div>
 
@@ -448,7 +447,7 @@ export default function SystemUpdatePage(props: { system: Props }) {
                   </h2>
                   <p className="text-desert-stone-dark mb-6">
                     {props.system.updateAvailable
-                      ? `A new version (${props.system.latestVersion}) is available for your Project N.O.M.A.D. instance.`
+                      ? `Upstream Project N.O.M.A.D. release ${props.system.latestVersion} is available. Review its compatibility before updating this Operation OFFGRID installation.`
                       : 'Your system is running the latest version!'}
                   </p>
                 </>
@@ -618,8 +617,7 @@ export default function SystemUpdatePage(props: { system: Props }) {
             <div className="flex flex-col md:flex-row justify-between items-center p-8 gap-y-8 md:gap-y-0 gap-x-8">
               <div>
                 <h2 className="max-w-xl text-lg font-bold text-desert-green sm:text-xl lg:col-span-7">
-                  Want to stay updated with the latest from Project N.O.M.A.D.? Subscribe to receive
-                  release notes directly to your inbox. Unsubscribe anytime.
+                  Subscribe to the original Project N.O.M.A.D. release-notes mailing list. This sends your email address to the upstream mailing-list service; it is not an Operation OFFGRID update list. Unsubscribe using the email service's instructions.
                 </h2>
               </div>
               <div className="flex flex-col">
@@ -645,8 +643,7 @@ export default function SystemUpdatePage(props: { system: Props }) {
                   </StyledButton>
                 </div>
                 <p className="mt-2 text-sm text-desert-stone-dark">
-                  We care about your privacy. Project N.O.M.A.D. will never share your email with
-                  third parties or send you spam.
+                  Your address is submitted to the original Project N.O.M.A.D. mailing list through its upstream API. Review that project's privacy terms before subscribing.
                 </p>
               </div>
             </div>

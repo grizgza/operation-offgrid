@@ -18,7 +18,7 @@ export default class AdminController {
     response.header('Content-Security-Policy', "default-src 'none'; form-action 'self'; frame-ancestors 'none'")
     return response.header('Content-Type', 'text/html; charset=utf-8').send(`<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>N.O.M.A.D. administrator</title><h1>N.O.M.A.D. administrator</h1>
+<title>Operation OFFGRID administrator</title><h1>Operation OFFGRID administrator</h1>
 <form method="post" action="/login">
 <input type="hidden" name="_csrf" value="${request.csrfToken}">
 <label>Password <input type="password" name="password" autocomplete="current-password" required></label>

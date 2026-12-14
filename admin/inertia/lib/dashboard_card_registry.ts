@@ -18,7 +18,7 @@ export const STATIC_DASHBOARD_CARDS = [
   },
   {
     key: 'system:setup', label: 'Easy Setup', to: '/easy-setup', target: '',
-    description: 'Not sure where to start? Use the setup wizard to quickly configure your N.O.M.A.D.!',
+    description: 'Not sure where to start? Use the setup wizard to configure Operation OFFGRID.',
     icon: 'IconBolt', displayOrder: 50,
   },
   {
@@ -27,11 +27,11 @@ export const STATIC_DASHBOARD_CARDS = [
   },
   {
     key: 'system:docs', label: 'Docs', to: '/docs/home', target: '',
-    description: 'Read Project N.O.M.A.D. manuals and guides', icon: 'IconHelp', displayOrder: 52,
+    description: 'Read Operation OFFGRID guides', icon: 'IconHelp', displayOrder: 52,
   },
   {
     key: 'system:settings', label: 'Settings', to: '/settings/system', target: '',
-    description: 'Configure your N.O.M.A.D. settings', icon: 'IconSettings', displayOrder: 53,
+    description: 'Configure Operation OFFGRID settings', icon: 'IconSettings', displayOrder: 53,
   },
 ] as const
 

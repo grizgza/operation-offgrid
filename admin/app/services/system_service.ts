@@ -354,7 +354,7 @@ export class SystemService {
         const totalUsed = (filesystem.blocks - filesystem.bfree) * filesystem.bsize
         const percentUsed = totalSize ? (totalUsed / totalSize) * 100 : 0
         disk = [{
-          name: 'N.O.M.A.D. data', model: '', vendor: '', rota: false, tran: '',
+          name: 'Operation OFFGRID data', model: '', vendor: '', rota: false, tran: '',
           size: String(totalSize), totalUsed, totalSize, percentUsed,
           filesystems: [{ fs: paths.data, mount: paths.data, used: totalUsed, size: totalSize, percentUsed }],
         }]
@@ -588,7 +588,7 @@ export class SystemService {
     ])
 
     const lines: string[] = [
-      'Project NOMAD Debug Info',
+      'Operation OFFGRID Debug Info',
       '========================',
       `App Version: ${appVersion}`,
       `Environment: ${environment}`,

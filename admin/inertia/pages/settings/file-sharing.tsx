@@ -74,14 +74,14 @@ export default function FileSharingSettings({ fileSharing, folders }: { fileShar
 
         <section className="rounded-lg border border-border-primary p-4 space-y-3">
           <h2 className="text-lg font-semibold">Shared storage</h2>
-          <p>Choose a Termux-accessible directory. Android shared storage and removable SD card paths work only when Android has already granted Termux access. N.O.M.A.D. will not request permissions, move existing files, or expose your device filesystem. Copyparty is limited to this directory and rejects symlink escapes.</p>
+          <p>Choose a Termux-accessible directory. Android shared storage and removable SD card paths work only when Android has already granted Termux access. Operation OFFGRID will not request permissions, move existing files, or expose your device filesystem. Copyparty is limited to this directory and rejects symlink escapes.</p>
           <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void change('storage', { storagePath }) }}>
             <label className="block">Shared directory
               <input className="mt-1 block w-full rounded border border-border-primary bg-transparent p-2" value={storagePath} onChange={(event) => setStoragePath(event.currentTarget.value)} disabled={working || info.status === 'running'} />
             </label>
             <StyledButton type="submit" disabled={working || info.status === 'running'}>Save folder and create defaults</StyledButton>
           </form>
-          <p className="text-sm text-text-muted">Initial folders: {folders.join(', ')}. Other folders can be created in the Copyparty interface. The default shared root is separate from private N.O.M.A.D. data.</p>
+          <p className="text-sm text-text-muted">Initial folders: {folders.join(', ')}. Other folders can be created in the Copyparty interface. The default shared root is separate from private application data.</p>
         </section>
 
         {error && <p role="alert" className="text-red-600">{error}</p>}

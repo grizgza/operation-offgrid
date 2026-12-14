@@ -1,4 +1,4 @@
-# N.O.M.A.D. modernization plan
+# Operation OFFGRID modernization plan
 
 Audit date: 2026-12-08. Fork baseline: `d64f511`. Scope: Milestone 1. Implementation begins after approval.
 
@@ -88,13 +88,13 @@ The project identity is now **Operation OFFGRID**, descriptor **Digital Basecamp
 
 | Milestone | Status | Scope / gate |
 | --- | --- | --- |
-| RB.1 Branding audit and asset preparation | Complete; dark/light full-logo assets prepared | Inventory brand, theme, layouts, integrations and identifiers; preserve notices. User-supplied 2172 × 724 dark/light PNGs and exact public copies are recorded. Transparent emblem and app-icon derivatives await a faithful vector/transparent source. |
+| RB.1 Branding audit and asset preparation | Complete | Audit recorded. User-supplied opaque and transparent dark/light lockups plus transparent compass icons are preserved byte-for-byte with hashes. |
 | RB.2 Global design system and dark/light themes | Complete on macOS; Android deployment deferred to RB.6 | Existing `app.css` now provides semantic light/dark palettes, contrast-safe actions/status/focus, pre-hydration preference handling, reduced motion and optional local contours. Focused tests/build/typecheck and Chrome review at six widths passed. See [RB.2 report](docs/MILESTONE_RB2_DESIGN_SYSTEM.md). |
 | RB.3 Command Center, navigation and service cards | Complete on macOS; Android deployment deferred to RB.6 | Theme-aware supplied lockups, responsive dashboard intro, shared service card surfaces/status presentation, and navigation/footer/loading/error branding. Existing global order, URLs, custom colors/icons, lifecycle and availability actions remain. See [RB.3 report](docs/MILESTONE_RB3_COMMAND_CENTER.md). |
 | RB.4A First-party service interfaces | Complete on macOS; Android deferred to RB.6 | Shared service page components and OFFGRID semantic styling applied to Retro Gaming, Books & Documents, Notes, and Offline Translator. Focused tests, typecheck, production build and visual review completed; existing service behavior and upstream integration boundaries preserved. See [RB.4A report](docs/MILESTONE_RB4A_SERVICE_INTERFACES.md). |
 | RB.4B AI, maps, settings and documentation interfaces | Complete on macOS; Android deferred to RB.6 | OFFGRID styling and responsive shared shells applied to AI chat, maps, Settings and Documentation. Focused tests, typecheck, production build, and six-width/two-theme static responsive review passed. Live integrated-app review remains outstanding because the local app server was unavailable. See [RB.4B report](docs/MILESTONE_RB4B_SYSTEM_INTERFACES.md). |
 | RB.4C Third-party interface integration | Complete on macOS; Android deferred to RB.6 | Remaining checklist review extended Copyparty's protected CSS/JS browser skin with dark/light sync and file/upload controls, and completed MDXEditor editor/portal palettes. PDF.js same-origin viewer sync and other native/scoped integrations remain. The pinned Copyparty SFX UI was launched locally; integrated visual checks remain RB.6. Focused tests, typecheck and production build passed. See [RB.4C report](docs/MILESTONE_RB4C_THIRD_PARTY_INTERFACES.md). |
-| RB.5 Project identity, documentation and attribution | Not started | Update visible metadata/docs and complete license/notice audit; clearly identify the fork and preserve upstream attribution. |
+| RB.5 Project identity, documentation and attribution | Complete on macOS; Android rollout remains RB.6 | Public and in-app copy, About/Legal, contribution and core docs, display titles and manifest were updated. Apache-2.0 and Crosstalk copyright remain. Supplied transparent lockups/icons now replace the legacy badge in first-party app metadata. Internal identifiers and historical records remain. See [RB.5 report](docs/MILESTONE_RB5_IDENTITY.md). |
 | RB.6 Android deployment and visual verification | Not started | Use rollback-safe deployment and test local/offline/responsive behavior while preserving installed data and settings. |
 | RB.7 Repository and public release identity | Deferred | Consider repository/release branding separately; do not rename compatibility-sensitive internal identifiers. |
 

@@ -365,7 +365,7 @@ export class MapService implements IMapService {
       }
     } else {
       const localStyle = await getFile(join(this.baseDirPath, this.baseStylesFile), 'string')
-      if (!localStyle) throw new Error('Local N.O.M.A.D. map style is missing')
+      if (!localStyle) throw new Error('Local Operation OFFGRID map style is missing')
       let legacyLayers = (JSON.parse(localStyle) as StyleSpecification).layers
       // Some versions of the N.O.M.A.D. assets bundle ship a v4 template.
       // Retain local legacy templates and use the pinned v3 layers for these bundles.

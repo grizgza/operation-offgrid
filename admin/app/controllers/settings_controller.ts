@@ -72,7 +72,7 @@ export default class SettingsController {
   }
 
   async legal({ inertia }: HttpContext) {
-    return inertia.render('settings/legal')
+    return inertia.render('settings/legal', { appVersion: SystemService.getAppVersion() })
   }
 
   async support({ inertia }: HttpContext) {

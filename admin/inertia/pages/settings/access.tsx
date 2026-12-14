@@ -54,7 +54,7 @@ export default function AccessPage({ access }: { access: Access }) {
         }
         setRestarting(false)
         setRestartOnSave(false)
-        setRestartError(`N.O.M.A.D. did not reconnect within two minutes. Check ${access.restartLogPath}, then start it with: bash install/termux_core.sh start. On the phone, open ${access.localAccessAddress}.`)
+        setRestartError(`Operation OFFGRID did not reconnect within two minutes. Check ${access.restartLogPath}, then start it with: bash install/termux_core.sh start. On the phone, open ${access.localAccessAddress}.`)
         return
       }
       window.location.assign(authEnabled ? '/login' : '/settings/access')
@@ -106,7 +106,7 @@ export default function AccessPage({ access }: { access: Access }) {
             Enable LAN access
           </label>
           {lanEnabled && !access.activeLan &&
-            <p className="text-sm text-text-secondary">Restart N.O.M.A.D. after saving to open the network listener.</p>}
+            <p className="text-sm text-text-secondary">Restart Operation OFFGRID after saving to open the network listener.</p>}
           {warn && (
             <div className="space-y-2 rounded border border-amber-500 p-3">
               <p>Anyone who can reach this server can use the Command Center and change its settings without a password. Use this only on a network you trust.</p>
@@ -131,7 +131,7 @@ export default function AccessPage({ access }: { access: Access }) {
               const remote = !['localhost', '127.0.0.1', '::1'].includes(window.location.hostname)
               const warning = !lanEnabled && access.activeLan && remote
                 ? `LAN access will be disabled and this browser will disconnect. Continue? Open ${access.localAccessAddress} on the phone after restart.`
-                : 'Save these settings and restart N.O.M.A.D.?'
+                : 'Save these settings and restart Operation OFFGRID?'
               if (!window.confirm(warning)) return
               setRestartOnSave(true)
               setTimeout(() => formRef.current?.requestSubmit(), 0)
@@ -139,7 +139,7 @@ export default function AccessPage({ access }: { access: Access }) {
             Save &amp; Restart
           </button>
         </form>
-        {restarting && <div role="alert" aria-live="assertive" className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950 p-8 text-center text-white"><div><div className="mx-auto mb-5 h-12 w-12 animate-spin rounded-full border-4 border-white/30 border-t-white" /><h2 className="text-3xl font-bold">N.O.M.A.D. is restarting</h2><p className="mt-3">This page will reconnect automatically. If LAN access was disabled, open {access.localAccessAddress} on the phone after restart.</p></div></div>}
+        {restarting && <div role="alert" aria-live="assertive" className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950 p-8 text-center text-white"><div><div className="mx-auto mb-5 h-12 w-12 animate-spin rounded-full border-4 border-white/30 border-t-white" /><h2 className="text-3xl font-bold">Operation OFFGRID is restarting</h2><p className="mt-3">This page will reconnect automatically. If LAN access was disabled, open {access.localAccessAddress} on the phone after restart.</p></div></div>}
       </main>
     </SettingsLayout>
   )

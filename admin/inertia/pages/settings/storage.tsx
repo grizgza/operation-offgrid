@@ -54,7 +54,7 @@ export default function StorageSettings({ locations, romDirectories, assignments
     <main className="w-full space-y-5 p-6 text-text-primary">
       <Link href="/settings/apps" className="underline">Back to Apps</Link>
       <h1 className="text-2xl font-semibold">Storage</h1>
-      <p>Configure independent content locations. Files stay where they are; changing a selection does not move or copy files. Application databases, credentials and runtime configuration remain in internal N.O.M.A.D. storage.</p>
+      <p>Configure independent content locations. Files stay where they are; changing a selection does not move or copy files. Application databases, credentials and runtime configuration remain in Operation OFFGRID's private internal storage.</p>
 
       <section className="space-y-3 rounded-lg border border-border-primary p-4">
         <h2 className="text-lg font-semibold">Detected storage locations</h2>

@@ -25,7 +25,7 @@ export class CollectionUpdateService {
       return {
         updates: [],
         checked_at: new Date().toISOString(),
-        error: 'Nomad API is not configured. Set the NOMAD_API_URL environment variable.',
+        error: 'The content update API is not configured. Set the compatible NOMAD_API_URL environment variable.',
       }
     }
 

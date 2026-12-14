@@ -203,7 +203,7 @@ export class NativeCopypartyService {
       ? [resolve(this.root), resolve(paths.data), resolve(paths.config), resolve(paths.logs)]
       : [resolve(this.root), resolve(this.root, 'data'), resolve(this.root, 'config'), resolve(this.root, 'logs')]
     if (privatePaths.some((privatePath) => inside(privatePath, requested) || inside(requested, privatePath))) {
-      throw new Error('The shared directory cannot overlap N.O.M.A.D. runtime, database, credential, or log files.')
+      throw new Error('The shared directory cannot overlap Operation OFFGRID runtime, database, credential, or log files.')
     }
     if (create) await mkdir(requested, { recursive: true, mode: 0o700 })
     const canonical = await realpath(requested)
@@ -215,7 +215,7 @@ export class NativeCopypartyService {
     for (const privatePath of privatePaths) {
       const privateCanonical = await realpath(privatePath).catch(() => privatePath)
       if (inside(privateCanonical, canonical) || inside(canonical, privateCanonical)) {
-        throw new Error('The shared directory cannot overlap N.O.M.A.D. private application files.')
+        throw new Error('The shared directory cannot overlap private Operation OFFGRID application files.')
       }
     }
     return canonical

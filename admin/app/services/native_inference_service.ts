@@ -183,7 +183,7 @@ export class NativeInferenceService {
         let lease: { parentPid?: number; childPid?: number | null } | null = null
         try { lease = JSON.parse(await readFile(this.leasePath, 'utf8')) } catch {}
         if (lease?.parentPid && lease.parentPid !== process.pid && this.pidAlive(lease.parentPid)) {
-          throw new NativeInferenceError('Another N.O.M.A.D. process owns the native inference runtime. Stop it before starting a second instance.', 409)
+          throw new NativeInferenceError('Another Operation OFFGRID process owns the native inference runtime. Stop it before starting a second instance.', 409)
         }
         if (lease?.childPid && this.pidAlive(lease.childPid)) await this.stopOrphan(lease.childPid)
         await rm(this.leasePath, { force: true })

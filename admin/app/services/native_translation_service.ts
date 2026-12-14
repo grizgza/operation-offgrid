@@ -398,7 +398,7 @@ export class NativeTranslationService {
     const archive = await JSZip.loadAsync(await readFile(uploadedPath), { checkCRC32: true })
     const manifestName = 'nomad-translation-pack.json'
     const entry = archive.file(manifestName)
-    if (!entry) throw new NativeTranslationError('This ZIP does not contain a N.O.M.A.D. translation package manifest.')
+    if (!entry) throw new NativeTranslationError('This ZIP does not contain an Operation OFFGRID translation package manifest.')
     const manifest = JSON.parse(await entry.async('string')) as { format: string; direction: string; version: string; artifacts: Array<{ type: PackType; name: string; sizeBytes: number; sha256: string }> }
     const direction = directions.get(manifest.direction)
     if (manifest.format !== 'nomad-bergamot-pack-v1' || !direction || manifest.version !== direction.version || manifest.artifacts.length !== 3) throw new NativeTranslationError('The translation package is not a supported, pinned language pack.')

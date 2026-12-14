@@ -55,7 +55,7 @@ export class StorageLocationsService {
   }
 
   private async roots(): Promise<StoredLocation[]> {
-    const found: StoredLocation[] = [{ id: 'internal-shared', label: 'N.O.M.A.D. Internal Shared Storage', path: this.internalRoot, kind: 'internal' }]
+    const found: StoredLocation[] = [{ id: 'internal-shared', label: 'OFFGRID Internal Shared Storage', path: this.internalRoot, kind: 'internal' }]
     const shared = process.env.HOME ? join(process.env.HOME, 'storage', 'shared') : join(this.home, 'storage', 'shared')
     const sharedTarget = await realpath(shared).catch(() => null)
     const internalTarget = await realpath(this.internalRoot).catch(() => resolve(this.internalRoot))

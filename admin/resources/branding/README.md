@@ -1,10 +1,9 @@
-# Operation OFFGRID branding source assets
+# Operation OFFGRID branding assets
 
-This directory is the repository-local source/derivative staging area for the user-approved Master Logo v1.0. Keep the approved originals unchanged and record provenance and hashes for every source and web asset.
+This directory stores source copies, provenance and the asset manifest for user-approved Master Logo v1.0 artwork.
 
-Expected layout:
+- `source/` contains the original opaque and transparent full lockups plus transparent compass icons, copied byte-for-byte from user-supplied PNGs.
+- `derived/` records usage boundaries. No image has been cropped, resized, traced, recolored or re-encoded.
+- `asset-manifest.json` records source/public paths, dimensions, alpha state, hashes and intended usage.
 
-- `source/` — user-provided dark and light Master Logo v1.0 PNG files, copied byte-for-byte.
-- `derived/` — derivation notes. The full local web images in `admin/public/branding/` are byte-for-byte copies; no redraw or alternate concept is present.
-
-The sources were provided after the initial RB.1 audit. They are 2172 × 724 RGB PNGs with opaque topographic backgrounds. Full dark/light logo images are available locally. Transparent, compass-only and square app-icon crops are not generated because removing or cropping the supplied textured composition would change the approved artwork and cannot be faithfully validated from these flattened images alone. Do not replace them with the current Project N.O.M.A.D. badge or generate substitute logo art. `asset-manifest.json` records the exact source and public-copy hashes and pending icon variant. See `docs/OPERATION_OFFGRID_BRAND_GUIDE.md` for variants and use rules.
+The transparent light variants use dark artwork for light surfaces; dark variants use cream artwork for dark surfaces. `BrandLogo`, the HTML icon links and PWA manifest select the supplied artwork directly. Keep old asset files for compatibility; don't replace them with the legacy Project N.O.M.A.D. badge.

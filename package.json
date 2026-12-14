@@ -1,11 +1,11 @@
 {
   "name": "project-nomad",
   "version": "1.31.1",
-  "description": "\"",
+  "description": "Operation OFFGRID — an offline-first digital basecamp for native Android and Termux",
   "main": "index.js",
   "scripts": {
     "test": "npm --prefix admin test"
   },
   "author": "Crosstalk Solutions, LLC",
-  "license": "ISC"
+  "license": "Apache-2.0"
 }

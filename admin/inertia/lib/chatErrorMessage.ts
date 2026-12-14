@@ -20,8 +20,8 @@ export function chatErrorMessage(error: unknown): string {
     return 'The AI request timed out. Check that the selected model is installed and that the local inference runtime is available, then retry.'
   }
   if (/failed to fetch|networkerror|network request failed|load failed|http error: [45]\d\d/i.test(value)) {
-    return 'The chat request could not reach N.O.M.A.D. Check the Command Center connection and retry.'
+    return 'The chat request could not reach Operation OFFGRID. Check the Command Center connection and retry.'
   }
   if (/cancelled|canceled|aborterror/i.test(value)) return 'The chat request was cancelled.'
-  return 'N.O.M.A.D. could not complete this AI request. Check the selected model and local runtime status, then retry.'
+  return 'Operation OFFGRID could not complete this AI request. Check the selected model and local runtime status, then retry.'
 }

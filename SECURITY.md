@@ -1,4 +1,6 @@
-# Security
+# Operation OFFGRID Security
+
+Operation OFFGRID is an independent native adaptation derived from Project N.O.M.A.D. This document describes the current native Command Center; optional service integrations and external providers have their own trust boundaries.
 
 The native Command Center defaults to loopback with authentication disabled for new installations. Existing administrator credentials remain usable and authentication stays enabled for previously enrolled installations. Use **Settings → Access** to set, change, or remove the administrator password and to enable authentication. A password may be retained when authentication is disabled. To remove a password, disable authentication and select removal before saving.
 

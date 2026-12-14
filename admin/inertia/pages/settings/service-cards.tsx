@@ -33,7 +33,7 @@ function errorMessage(error: unknown) {
     const detail = error.response?.data?.error
     if (typeof detail === 'string' && detail.trim()) return detail
     if (error.response) return `Could not save service cards (server returned ${error.response.status}). Check the values and try again.`
-    return 'Could not reach N.O.M.A.D. Check the connection and try again.'
+    return 'Could not reach Operation OFFGRID. Check the connection and try again.'
   }
   return 'Could not save service cards. Check the values and try again.'
 }
@@ -233,7 +233,7 @@ export default function ServiceCardsPage({ cards: initialCards, detectedLanIp, s
 
         <section className="rounded border border-border-subtle bg-surface-primary p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><h2 className="text-lg font-semibold">Plex</h2><p className="text-sm text-text-secondary">Add a shortcut to an existing local Plex Media Server. N.O.M.A.D. does not install or sign in to Plex.</p></div>
+            <div><h2 className="text-lg font-semibold">Plex</h2><p className="text-sm text-text-secondary">Add a shortcut to an existing local Plex Media Server. Operation OFFGRID does not install or sign in to Plex.</p></div>
             <button type="button" onClick={() => startNew('plex')} className="rounded bg-brand-primary px-3 py-2 text-sm font-semibold text-on-primary hover:bg-btn-green-hover">
               <IconDeviceTv className="mr-2 inline size-4" />{cards.some((card) => card.name.toLowerCase() === 'plex') ? 'Edit Plex card' : 'Add Plex card'}
             </button>
@@ -274,7 +274,7 @@ export default function ServiceCardsPage({ cards: initialCards, detectedLanIp, s
             <label className="flex items-center gap-2"><input type="checkbox" checked={draft.openInNewTab} onChange={(event) => update('openInNewTab', event.target.checked)} /> Open in a new browser tab</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={draft.availabilityIndicator} onChange={(event) => update('availabilityIndicator', event.target.checked)} /> Show an on-demand availability check</label>
           </div>
-          <p className="text-xs text-text-secondary">Availability is checked only when you press the card's Check button. Plex uses the protected N.O.M.A.D. API to check the local `/identity` endpoint without a Plex token; other custom links are checked by your browser and may be limited by browser security. N.O.M.A.D. does not poll in the background.</p>
+          <p className="text-xs text-text-secondary">Availability is checked only when you press the card's Check button. Plex uses the protected Operation OFFGRID API to check the local `/identity` endpoint without a Plex token; other custom links are checked by your browser and may be limited by browser security. Operation OFFGRID does not poll in the background.</p>
           <div className="flex gap-2">
             <button type="submit" disabled={saving} className="rounded bg-brand-primary px-4 py-2 font-semibold text-on-primary disabled:opacity-50">{saving ? 'Saving…' : 'Save card'}</button>
             <button type="button" onClick={() => setDraft(null)} className="rounded border border-border-subtle px-4 py-2">Cancel</button>

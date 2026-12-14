@@ -114,7 +114,7 @@ export default function SettingsPage(props: {
         } catch {}
       }
       setRestarting(false)
-      setRestartError(`N.O.M.A.D. did not reconnect within two minutes. Check ${props.system.controls.restartLogPath}, then start it with: bash install/termux_core.sh start. On the phone, open ${props.system.controls.localAccessAddress}.`)
+      setRestartError(`Operation OFFGRID did not reconnect within two minutes. Check ${props.system.controls.restartLogPath}, then start it with: bash install/termux_core.sh start. On the phone, open ${props.system.controls.localAccessAddress}.`)
     } catch (cause) {
       setRestarting(false)
       setRestartError(axios.isAxiosError(cause) ? cause.response?.data?.error || 'Could not request a restart.' : 'Could not request a restart.')
@@ -123,9 +123,9 @@ export default function SettingsPage(props: {
 
   function confirmRestart() {
     openModal(
-      <StyledModal title="Restart N.O.M.A.D.?" onConfirm={() => { closeAllModals(); void restartCore() }}
+      <StyledModal title="Restart Operation OFFGRID?" onConfirm={() => { closeAllModals(); void restartCore() }}
         onCancel={closeAllModals} open={true} confirmText="Restart" cancelText="Cancel">
-        <p className="text-text-primary">Managed N.O.M.A.D. processes will stop gracefully and start again. Your profile, credentials, database, maps and downloaded content will be preserved.</p>
+        <p className="text-text-primary">Managed Operation OFFGRID services will stop gracefully and start again. Your profile, credentials, database, maps and downloaded content will be preserved.</p>
         {props.system.controls.activeLan && !['localhost', '127.0.0.1', '::1'].includes(window.location.hostname) && (
           <p className="mt-3 text-amber-700">If the saved settings disable LAN access, this remote browser will disconnect. Use {props.system.controls.localAccessAddress} on the phone after restart.</p>
         )}
@@ -184,12 +184,12 @@ export default function SettingsPage(props: {
             {restartError && <p role="alert" className="mb-4 rounded border border-red-400 bg-red-50 p-3 text-red-800">{restartError}</p>}
             {!props.system.controls.availability.supported && <p className="mb-4 text-sm text-desert-stone-dark">{props.system.controls.availability.reason}</p>}
             <div className="flex flex-wrap gap-3">
-              <button type="button" onClick={confirmRestart} disabled={!props.system.controls.availability.supported || restarting} className="rounded bg-brand-primary px-4 py-2 font-semibold text-on-primary disabled:opacity-50">Restart N.O.M.A.D.</button>
+              <button type="button" onClick={confirmRestart} disabled={!props.system.controls.availability.supported || restarting} className="rounded bg-brand-primary px-4 py-2 font-semibold text-on-primary disabled:opacity-50">Restart Operation OFFGRID</button>
               <button type="button" onClick={confirmRestart} disabled={!props.system.controls.availability.supported || restarting || !props.system.controls.restartRequired} className="rounded border border-desert-green px-4 py-2 font-semibold text-desert-green disabled:opacity-50">Save &amp; Restart</button>
             </div>
           </section>
           {restarting && <div role="alert" aria-live="assertive" className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950 p-8 text-center text-white">
-            <div><div className="mx-auto mb-5 h-12 w-12 animate-spin rounded-full border-4 border-white/30 border-t-white" /><h2 className="text-3xl font-bold">N.O.M.A.D. is restarting</h2><p className="mt-3 text-lg">This page will reconnect automatically when the Command Center is ready.</p></div>
+            <div><div className="mx-auto mb-5 h-12 w-12 animate-spin rounded-full border-4 border-white/30 border-t-white" /><h2 className="text-3xl font-bold">Operation OFFGRID is restarting</h2><p className="mt-3 text-lg">This page will reconnect automatically when the Command Center is ready.</p></div>
           </div>}
           {Number(memoryUsagePercent) > 90 && (
             <div className="mb-6">

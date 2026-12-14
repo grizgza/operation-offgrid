@@ -160,7 +160,7 @@ export default class NativeDocumentsController {
   async file({ request, response }: HttpContext) {
     const located = await nativeDocuments.file(request.param('id'))
     if (!located) return response.notFound({ error: 'This document is not in the current library. Refresh the library and try again.' })
-    if ('unavailable' in located) return response.status(410).send({ error: 'The configured storage location is unavailable. Reconnect it in Settings → Storage; N.O.M.A.D. did not use another storage location.' })
+    if ('unavailable' in located) return response.status(410).send({ error: 'The configured storage location is unavailable. Reconnect it in Settings → Storage; Operation OFFGRID did not use another storage location.' })
     if ('changed' in located) return response.status(409).send({ error: 'This document changed after the last scan. Refresh the library before opening it.' })
     const { record, file } = located
     const size = record.size_bytes

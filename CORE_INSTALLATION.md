@@ -1,6 +1,6 @@
-# Install the N.O.M.A.D. core
+# Install the Operation OFFGRID core
 
-The core includes the Command Center, SQLite, Redis-backed downloads and administrative authentication. The native backend lists the existing service catalog with services marked unavailable pending their native adapters. Install and test on Termux using [Android testing](ANDROID_TESTING.md).
+Operation OFFGRID runs the Command Center, SQLite, Redis-backed downloads and administrative authentication in Termux. Optional native services are managed separately and may require their own assets, content or Android storage permissions. Use [Android testing](ANDROID_TESTING.md) for device procedures.
 
 ## macOS or Linux development host
 

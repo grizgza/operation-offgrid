@@ -4,7 +4,7 @@
   "tagline": "Always Operational.",
   "assets": [
     {
-      "variant": "dark-full",
+      "variant": "dark-full-opaque",
       "sourceName": "Offgrid Digital Basecamp Compass.png",
       "sourcePath": "admin/resources/branding/source/operation-offgrid-master-logo-dark.png",
       "publicPath": "admin/public/branding/operation-offgrid-dark-full.png",
@@ -12,13 +12,11 @@
       "height": 724,
       "colorMode": "RGB",
       "alpha": false,
-      "sourceSha256": "e5af313f2fc3cb8e9ee68450a0f766a4cc962b9e7a5fa9f81707427687dbf413",
-      "publicSha256": "e5af313f2fc3cb8e9ee68450a0f766a4cc962b9e7a5fa9f81707427687dbf413",
-      "derivation": "Byte-for-byte copy; no transformation",
-      "reviewStatus": "User-supplied approved master lockup"
+      "sha256": "e5af313f2fc3cb8e9ee68450a0f766a4cc962b9e7a5fa9f81707427687dbf413",
+      "usage": "Preserved approved original"
     },
     {
-      "variant": "light-full",
+      "variant": "light-full-opaque",
       "sourceName": "Light Offgrid Digital Basecamp Logo.png",
       "sourcePath": "admin/resources/branding/source/operation-offgrid-master-logo-light.png",
       "publicPath": "admin/public/branding/operation-offgrid-light-full.png",
@@ -26,13 +24,57 @@
       "height": 724,
       "colorMode": "RGB",
       "alpha": false,
-      "sourceSha256": "163b6c4f0526d0dcc3f85400583f78a89b5295efe96723c2c6e6339f53921b45",
-      "publicSha256": "163b6c4f0526d0dcc3f85400583f78a89b5295efe96723c2c6e6339f53921b45",
-      "derivation": "Byte-for-byte copy; no transformation",
-      "reviewStatus": "User-supplied approved master lockup"
+      "sha256": "163b6c4f0526d0dcc3f85400583f78a89b5295efe96723c2c6e6339f53921b45",
+      "usage": "Preserved approved original"
+    },
+    {
+      "variant": "light-transparent-full",
+      "sourceName": "Operation Offgrid Digital Basecamp Logo-2.png",
+      "sourcePath": "admin/resources/branding/source/operation-offgrid-transparent-light.png",
+      "publicPath": "admin/public/branding/operation-offgrid-light-transparent.png",
+      "width": 2172,
+      "height": 724,
+      "colorMode": "RGBA",
+      "alpha": true,
+      "sha256": "a9101eb9c1e1a4b23b29a24dbdde5d083da6ed7c2fa4f768947e580ab892f70c",
+      "usage": "Shared BrandLogo on light surfaces"
+    },
+    {
+      "variant": "dark-transparent-full",
+      "sourceName": "Operation Offgrid Digital Basecamp Logo-1.png",
+      "sourcePath": "admin/resources/branding/source/operation-offgrid-transparent-dark.png",
+      "publicPath": "admin/public/branding/operation-offgrid-dark-transparent.png",
+      "width": 2172,
+      "height": 724,
+      "colorMode": "RGBA",
+      "alpha": true,
+      "sha256": "196dd1b35662acf1209905eba4d9c27954d0135f4076debd445cb2538045af03",
+      "usage": "Shared BrandLogo on dark surfaces"
+    },
+    {
+      "variant": "light-transparent-compass",
+      "sourceName": "Operation Offgrid Digital Basecamp Icon Light.png",
+      "sourcePath": "admin/resources/branding/source/operation-offgrid-icon-light.png",
+      "publicPath": "admin/public/branding/operation-offgrid-icon-light.png",
+      "width": 486,
+      "height": 467,
+      "colorMode": "RGBA",
+      "alpha": true,
+      "sha256": "f49f9f3e111263d7d570d19c0966307ef226eebffddd18e7307312c3c68cd329",
+      "usage": "Browser, Apple touch and PWA icon on light surfaces"
+    },
+    {
+      "variant": "dark-transparent-compass",
+      "sourceName": "Operation Offgrid Digital Basecamp Icon Dark.png",
+      "sourcePath": "admin/resources/branding/source/operation-offgrid-icon-dark.png",
+      "publicPath": "admin/public/branding/operation-offgrid-icon-dark.png",
+      "width": 529,
+      "height": 527,
+      "colorMode": "RGBA",
+      "alpha": true,
+      "sha256": "8f48057cfb42a1b0609d0a3d0d03c7267f928569eba7c4f708e3a980d590a94e",
+      "usage": "Browser and PWA icon on dark surfaces"
     }
   ],
-  "pending": [
-    "Faithful transparent/vector compass emblem for compact header, favicon, Apple touch, and square web app icons"
-  ]
+  "pending": []
 }

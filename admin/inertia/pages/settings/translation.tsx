@@ -86,7 +86,7 @@ export default function TranslationSettings(initial: Status) {
     <main className="w-full min-w-0 space-y-5 p-6 text-text-primary">
       <Link href="/settings/apps" className="underline">Back to Apps</Link>
       <h1 className="text-2xl font-semibold">Offline Translation</h1>
-      <p>Translations run in a local browser Web Worker. Text stays in this browser; N.O.M.A.D. serves verified engine assets and language models from the selected storage volume. After installation, external internet access is not required.</p>
+      <p>Translations run in a local browser Web Worker. Text stays in this browser; Operation OFFGRID serves verified engine assets and language models from the selected storage volume. After installation, external internet access is not required.</p>
 
       {error && <p role="alert" className="rounded border border-red-500 p-3 text-red-700">{error}</p>}
       {message && <p role="status" className="rounded border border-green-600 p-3">{message}</p>}
@@ -135,7 +135,7 @@ export default function TranslationSettings(initial: Status) {
 
       <section className="space-y-3 rounded-lg border border-border-primary p-4">
         <h2 className="text-lg font-semibold">Import an offline language package</h2>
-        <p>Only N.O.M.A.D. translation ZIP packages are accepted. Each artifact is streamed to the selected volume and checked against the pinned manifest before it replaces an installed pack.</p>
+        <p>Only Operation OFFGRID translation ZIP packages are accepted. Each artifact is streamed to the selected volume and checked against the pinned manifest before it replaces an installed pack.</p>
         <form onSubmit={(event) => void importPackage(event)} className="flex flex-wrap items-end gap-3">
           <label className="block min-w-0">Language package (.zip)<input name="package" type="file" accept=".zip,application/zip" required disabled={working || Boolean(operation)} className="mt-1 block w-full min-w-0 max-w-full" /></label>
           <StyledButton type="submit" disabled={working || Boolean(operation) || !locationId} loading={working}>Verify and import</StyledButton>
