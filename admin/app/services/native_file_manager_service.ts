@@ -67,12 +67,20 @@ type Root = {
   category: FileCategory
   locationId: string
   label: string
+  folderLabel: string
+  volumeKey: string
+  physicalVolumeKey: string
+  volumeLabel: string
+  locationLabel: string
+  locationKind: 'internal' | 'shared' | 'removable'
   path: string
   state: string
   readOnly: boolean
   availableBytes: number | null
   totalBytes: number | null
   usedBytes: number | null
+  problem?: 'missing' | 'permission-denied' | 'unavailable' | 'invalid-assignment'
+  existingRomDirectory?: boolean
 }
 type Entry = {
   name: string
@@ -85,6 +93,58 @@ type Entry = {
 const contained = (parent: string, child: string) => {
   const rel = relative(parent, child)
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+}
+const categoryLabels: Record<FileCategory, string> = {
+  books: 'Books',
+  documents: 'Documents',
+  downloads: 'Downloads',
+  music: 'Music',
+  photos: 'Photos',
+  roms: 'ROMs',
+  software: 'Software',
+  videos: 'Videos',
+}
+function volumeDetails(kind: Root['locationKind'], locationId: string) {
+  if (kind === 'internal')
+    return { volumeLabel: 'Internal Storage', physicalVolumeKey: 'android-internal-volume' }
+  if (kind === 'shared')
+    return { volumeLabel: 'Android Shared Storage', physicalVolumeKey: 'android-internal-volume' }
+  return {
+    volumeLabel: 'microSD Card',
+    physicalVolumeKey: locationId.toLowerCase(),
+  }
+}
+
+function filesystemFailure(cause: unknown, root: Root, action: 'read' | 'list') {
+  const error = cause as NodeJS.ErrnoException
+  const code = error?.code
+  if (code === 'EACCES' || code === 'EPERM')
+    return new FileManagerError(
+      `Permission denied while trying to ${action} ${root.folderLabel}. Check its storage access in Settings → Storage.`,
+      403
+    )
+  if (code === 'ENOENT')
+    return new FileManagerError(
+      `${root.folderLabel} is missing from ${root.volumeLabel}. Check the configured folder or reconnect the storage.`,
+      404
+    )
+  if (code === 'ENODEV' || code === 'ENXIO' || code === 'EIO' || code === 'ESTALE')
+    return new FileManagerError(
+      `${root.volumeLabel} is unavailable. Reconnect it and retry; no files were redirected.`,
+      410
+    )
+  if (code === 'ENOTDIR')
+    return new FileManagerError(`${root.folderLabel} is not a folder.`, 400)
+  console.warn('Native File Manager filesystem operation failed', {
+    action,
+    rootId: root.id,
+    path: root.path,
+    code: code ?? 'unknown',
+  })
+  return new FileManagerError(
+    `Could not ${action} ${root.folderLabel}. Retry, or check the storage access in Settings → Storage.`,
+    500
+  )
 }
 
 function validName(value: unknown) {
@@ -130,26 +190,100 @@ export class NativeFileManagerService {
     const dirs = snapshot.directories.filter((directory) =>
       visibleCategories.has(directory.category)
     )
-    return dirs.map((directory) => {
+    const roots: Root[] = []
+    for (const directory of dirs) {
       const location = snapshot.locations.find((item) => item.id === directory.locationId)
-      return {
-        id: `${directory.category}:${directory.locationId}`,
-        category: directory.category as FileCategory,
+      if (!location) continue
+      const category = directory.category as FileCategory
+      const details = volumeDetails(location.kind, location.id)
+      const pathLabel = location.kind === 'removable' ? `${categoryLabels[category]} · N.O.M.A.D. Shared` : categoryLabels[category]
+      roots.push({
+        id: `${category}:${directory.locationId}`,
+        category,
         locationId: directory.locationId,
-        label: `${directory.category[0].toUpperCase()}${directory.category.slice(1)} · ${directory.label}`,
+        label: `${categoryLabels[category]} · ${location.label}`,
+        folderLabel: pathLabel,
+        volumeKey: location.id,
+        physicalVolumeKey: details.physicalVolumeKey,
+        volumeLabel: details.volumeLabel,
+        locationLabel: location.label,
+        locationKind: location.kind,
         path: directory.path,
         state: directory.state,
         readOnly: directory.readOnly,
+        problem: directory.problem,
         availableBytes: directory.availableBytes,
-        totalBytes: location?.totalBytes ?? null,
-        usedBytes: location?.usedBytes ?? null,
+        totalBytes: location.totalBytes,
+        usedBytes: location.usedBytes,
+      })
+    }
+
+    // Retro Gaming already uses this scoped resolver for ROMs stored in a
+    // user-created card-level ROMS folder. Expose only those verified folders,
+    // never the removable volume root itself.
+    for (const directory of snapshot.romDirectories ?? []) {
+      const match = /^removable-([a-f0-9]{4}-[a-f0-9]{4})-existing-roms-[a-f0-9]+$/i.exec(
+        directory.locationId
+      )
+      if (!match) continue
+      const locationId = `removable-${match[1].toUpperCase()}`
+      const location = snapshot.locations.find((item) => item.id === locationId)
+      if (!location || location.kind !== 'removable') continue
+      const details = volumeDetails(location.kind, location.id)
+      roots.push({
+        id: `roms:${directory.locationId}`,
+        category: 'roms',
+        locationId: location.id,
+        label: `ROMs · ${location.label}`,
+        folderLabel: `ROMs · existing /${basename(directory.path)}`,
+        volumeKey: location.id,
+        physicalVolumeKey: details.physicalVolumeKey,
+        volumeLabel: details.volumeLabel,
+        locationLabel: location.label,
+        locationKind: location.kind,
+        path: directory.path,
+        state: directory.state,
+        readOnly: directory.readOnly,
+        problem: directory.problem,
+        availableBytes: directory.availableBytes,
+        totalBytes: location.totalBytes,
+        usedBytes: location.usedBytes,
+        existingRomDirectory: true,
+      })
+    }
+
+    // Avoid redundant shortcuts if different saved assignments resolve to the
+    // exact same canonical directory. Unavailable assignments stay visible.
+    const unique: Root[] = []
+    const canonicalRoots = new Map<string, Root>()
+    for (const root of roots) {
+      if (root.state !== 'available') {
+        unique.push(root)
+        continue
       }
-    })
+      let canonical: string
+      try {
+        canonical = await realpath(root.path)
+      } catch {
+        unique.push(root)
+        continue
+      }
+      const existing = canonicalRoots.get(canonical)
+      if (existing) {
+        const labels = existing.folderLabel.split(' · ')
+        if (!labels.includes(categoryLabels[root.category]))
+          existing.folderLabel = `${existing.folderLabel} · ${categoryLabels[root.category]}`
+        continue
+      }
+      canonicalRoots.set(canonical, root)
+      unique.push(root)
+    }
+    return unique
   }
 
   async roots() {
     const roots = await this.configuredRoots()
-    return roots.map(({ path: _path, ...root }) => root)
+    return roots.map(({ path: _path, existingRomDirectory: _existingRomDirectory, ...root }) => root)
   }
 
   private async root(id: unknown, write = false): Promise<Root> {
@@ -164,13 +298,42 @@ export class NativeFileManagerService {
       )
     const snapshot = await this.storage.snapshot()
     const location = snapshot.locations.find((item) => item.id === root.locationId)
-    if (!location || location.state !== 'available' || root.state !== 'available')
+    if (!location || location.state !== 'available' || root.state !== 'available') {
+      if (root.problem === 'permission-denied' || location?.problem === 'permission-denied')
+        throw new FileManagerError(`Permission denied for ${root.folderLabel}. Check its access in Settings → Storage.`, 403)
+      if (root.problem === 'missing')
+        throw new FileManagerError(`${root.folderLabel} is missing from ${root.volumeLabel}. Check the configured folder or reconnect the storage.`, 404)
+      if (root.problem === 'invalid-assignment')
+        throw new FileManagerError('This storage assignment is invalid. Review it in Settings → Storage.', 403)
       throw new FileManagerError(
-        `${root.label} is ${root.state === 'disconnected' ? 'disconnected' : 'unavailable'}. Restore access; no files were redirected.`,
+        `${root.volumeLabel} is ${root.state === 'disconnected' ? 'disconnected' : 'unavailable'}. Restore access; no files were redirected.`,
         410
       )
+    }
     if (write && (root.readOnly || location.readOnly))
-      throw new FileManagerError(`${root.label} is read-only.`, 403)
+      throw new FileManagerError(`${root.folderLabel} is read-only.`, 403)
+    if (root.existingRomDirectory) {
+      const suffix = '/Android/data/com.termux/files'
+      const alias = await realpath(location.path).catch(() => null)
+      if (!alias?.endsWith(suffix))
+        throw new FileManagerError(`${root.volumeLabel} is unavailable. Reconnect it and retry.`, 410)
+      const volumeRoot = alias.slice(0, -suffix.length)
+      const volumeId = location.id.slice('removable-'.length)
+      if (basename(volumeRoot).toUpperCase() !== volumeId)
+        throw new FileManagerError('The configured removable storage assignment is invalid.', 403)
+      let canonical: string
+      try {
+        const link = await lstat(root.path)
+        canonical = await realpath(root.path)
+        if (link.isSymbolicLink() || dirname(canonical) !== volumeRoot || basename(canonical).toLowerCase() !== 'roms')
+          throw new FileManagerError('The configured ROM folder is outside its permitted storage location.', 403)
+      } catch (cause) {
+        if (cause instanceof FileManagerError) throw cause
+        throw filesystemFailure(cause, root, 'read')
+      }
+      root.path = canonical
+      return root
+    }
     const rel = relative(resolve(location.path), resolve(root.path))
     if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel))
       throw new FileManagerError(
@@ -181,11 +344,7 @@ export class NativeFileManagerService {
     for (const segment of rel.split(sep)) {
       canonical = join(canonical, segment)
       const info = await lstat(canonical).catch(() => null)
-      if (!info)
-        throw new FileManagerError(
-          `${root.label} is unavailable. Restore access; no files were redirected.`,
-          410
-        )
+      if (!info) throw filesystemFailure(Object.assign(new Error('missing'), { code: 'ENOENT' }), root, 'read')
       if (info.isSymbolicLink())
         throw new FileManagerError(
           'The configured category folder contains a symbolic link and cannot be opened.',
@@ -252,31 +411,37 @@ export class NativeFileManagerService {
     page?: unknown
   }) {
     const root = await this.root(input.rootId)
-    const resolved = await this.resolvePath(root, input.path ?? '')
-    const directoryInfo = await lstat(resolved.path)
-    if (!directoryInfo.isDirectory()) throw new FileManagerError('Choose a folder to browse.')
+    let resolved: Awaited<ReturnType<NativeFileManagerService['resolvePath']>>
     const entries: Entry[] = []
-    const directory = await opendir(resolved.path)
-    for await (const dirent of directory) {
-      if (dirent.name.startsWith('.nomad-')) continue
-      const full = join(resolved.path, dirent.name)
-      const info = await lstat(full)
-      const type = info.isSymbolicLink()
-        ? 'link'
-        : info.isDirectory()
-          ? 'directory'
-          : info.isFile()
-            ? 'file'
-            : 'other'
-      entries.push({
-        name: dirent.name,
-        path: [...resolved.parts, dirent.name].join('/'),
-        type,
-        size: type === 'file' ? info.size : null,
-        modifiedAt: info.mtime.toISOString(),
-        extension: type === 'file' ? extname(dirent.name).slice(1).toLowerCase() : '',
-      })
-      if (entries.length >= maxEntries) break
+    try {
+      resolved = await this.resolvePath(root, input.path ?? '')
+      const directoryInfo = await lstat(resolved.path)
+      if (!directoryInfo.isDirectory()) throw new FileManagerError('Choose a folder to browse.')
+      const directory = await opendir(resolved.path)
+      for await (const dirent of directory) {
+        if (dirent.name.startsWith('.nomad-')) continue
+        const full = join(resolved.path, dirent.name)
+        const info = await lstat(full)
+        const type = info.isSymbolicLink()
+          ? 'link'
+          : info.isDirectory()
+            ? 'directory'
+            : info.isFile()
+              ? 'file'
+              : 'other'
+        entries.push({
+          name: dirent.name,
+          path: [...resolved.parts, dirent.name].join('/'),
+          type,
+          size: type === 'file' ? info.size : null,
+          modifiedAt: info.mtime.toISOString(),
+          extension: type === 'file' ? extname(dirent.name).slice(1).toLowerCase() : '',
+        })
+        if (entries.length >= maxEntries) break
+      }
+    } catch (cause) {
+      if (cause instanceof FileManagerError) throw cause
+      throw filesystemFailure(cause, root, 'list')
     }
     const query = typeof input.search === 'string' ? input.search.trim().toLocaleLowerCase() : ''
     const filtered = entries.filter(
@@ -303,8 +468,16 @@ export class NativeFileManagerService {
       root: {
         id: root.id,
         category: root.category,
+        locationId: root.locationId,
         label: root.label,
+        folderLabel: root.folderLabel,
+        volumeKey: root.volumeKey,
+        physicalVolumeKey: root.physicalVolumeKey,
+        volumeLabel: root.volumeLabel,
+        locationLabel: root.locationLabel,
+        locationKind: root.locationKind,
         state: root.state,
+        problem: root.problem,
         readOnly: root.readOnly,
         availableBytes: root.availableBytes,
       },

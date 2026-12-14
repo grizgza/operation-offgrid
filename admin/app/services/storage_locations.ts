@@ -20,13 +20,21 @@ export type StorageLocation = StoredLocation & {
   usedBytes: number | null
   availableBytes: number | null
   filesystem: string | null
+  problem?: 'missing' | 'permission-denied' | 'unavailable' | 'invalid-assignment'
 }
-export type CategoryDirectory = { category: StorageCategory; locationId: string; label: string; path: string; state: 'available' | 'unavailable' | 'disconnected'; readOnly: boolean; availableBytes: number | null }
+export type CategoryDirectory = { category: StorageCategory; locationId: string; label: string; path: string; state: 'available' | 'unavailable' | 'disconnected'; readOnly: boolean; availableBytes: number | null; problem?: 'missing' | 'permission-denied' | 'unavailable' | 'invalid-assignment' }
 export type StorageSnapshot = { locations: StorageLocation[]; directories: CategoryDirectory[]; romDirectories: CategoryDirectory[]; assignments: Record<StorageCategory, string[]> }
 
 function inside(parent: string, child: string) {
   const rel = relative(parent, child)
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+}
+function storageProblem(error: unknown): NonNullable<StorageLocation['problem']> {
+  const code = (error as NodeJS.ErrnoException)?.code
+  if (code === 'ENOENT' || code === 'ENOTDIR') return 'missing'
+  if (code === 'EACCES' || code === 'EPERM') return 'permission-denied'
+  if (code === 'EINVAL') return 'invalid-assignment'
+  return 'unavailable'
 }
 
 export class StorageLocationsService {
@@ -109,8 +117,20 @@ export class StorageLocationsService {
         filesystem = match?.[2] ?? 'Android mounted volume'
       }
       return { ...location, state: canRead ? 'available' : 'unavailable', readOnly: !canWrite, totalBytes, availableBytes, usedBytes: Math.max(0, totalBytes - Number(space.bfree) * Number(space.bsize)), filesystem }
-    } catch {
-      return { ...location, state: location.kind === 'removable' ? 'disconnected' : 'unavailable', readOnly: true, totalBytes: null, usedBytes: null, availableBytes: null, filesystem: null }
+    } catch (error) {
+      const problem = storageProblem(error)
+      const disconnected =
+        location.kind === 'removable' && (problem === 'missing' || problem === 'unavailable')
+      return {
+        ...location,
+        state: disconnected ? 'disconnected' : 'unavailable',
+        problem: disconnected ? 'unavailable' : problem,
+        readOnly: true,
+        totalBytes: null,
+        usedBytes: null,
+        availableBytes: null,
+        filesystem: null,
+      }
     }
   }
 
@@ -170,11 +190,24 @@ export class StorageLocationsService {
         const path = location.kind === 'internal'
           ? join(location.path, categoryFolders[category])
           : join(location.path, 'NOMAD-Shared', categoryFolders[category])
-        const available = location.state === 'available' && await realpath(location.path).then(async (root) => {
-          const target = await realpath(path).catch(() => null)
-          return target !== null && inside(root, target)
-        }).catch(() => false)
-        directories.push({ category, locationId: id, label: location.label, path, state: location.state === 'disconnected' ? 'disconnected' : available ? 'available' : location.state === 'available' ? 'unavailable' : location.state, readOnly: location.readOnly, availableBytes: location.availableBytes })
+        let state: CategoryDirectory['state'] = location.state
+        let problem = location.problem
+        if (location.state === 'available') {
+          try {
+            const [rootPath, target] = await Promise.all([realpath(location.path), realpath(path)])
+            if (!inside(rootPath, target)) {
+              state = 'unavailable'
+              problem = 'invalid-assignment'
+            } else {
+              state = 'available'
+              problem = undefined
+            }
+          } catch (error) {
+            state = 'unavailable'
+            problem = storageProblem(error)
+          }
+        }
+        directories.push({ category, locationId: id, label: location.label, path, state, readOnly: location.readOnly, availableBytes: location.availableBytes, problem })
       }
     }
     const romDirectories = await this.existingRomDirectories(locations)

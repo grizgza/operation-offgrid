@@ -15,7 +15,9 @@ const managerPolicy = [
   "frame-ancestors 'self'",
 ].join('; ')
 function asMessage(cause: unknown) {
-  return cause instanceof Error ? cause.message : 'The file operation could not be completed.'
+  return cause instanceof FileManagerError
+    ? cause.message
+    : 'The file operation could not be completed. Retry, or check storage access in Settings → Storage.'
 }
 
 export default class NativeFileManagerController {
@@ -131,6 +133,7 @@ export default class NativeFileManagerController {
   }
 
   private fail(response: HttpContext['response'], cause: unknown) {
+    if (!(cause instanceof FileManagerError)) console.error('Native File Manager operation failed', cause)
     const status = cause instanceof FileManagerError ? cause.status : 500
     return response.status(status).send({ error: asMessage(cause) })
   }
