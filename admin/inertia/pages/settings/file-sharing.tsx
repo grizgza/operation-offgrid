@@ -13,6 +13,7 @@ type Info = {
   storagePath: string
   gatewayUrl: string
   error: string | null
+  unavailableVolumes?: { category: string; locationId: string; label: string; state: 'unavailable' | 'disconnected'; reason: string }[]
 }
 
 export default function FileSharingSettings({ fileSharing, folders }: { fileSharing: Info; folders: string[] }) {
@@ -59,6 +60,17 @@ export default function FileSharingSettings({ fileSharing, folders }: { fileShar
             </>}
           </div>
         </section>
+
+        {(info.unavailableVolumes?.length ?? 0) > 0 && <section role="status" className="rounded-lg border border-amber-500 p-4 space-y-2">
+          <h2 className="font-semibold">Some configured storage is unavailable</h2>
+          <p>Copyparty is serving the accessible locations below. These saved assignments were skipped without redirecting writes to internal storage.</p>
+          <ul className="list-disc space-y-1 pl-5">
+            {info.unavailableVolumes?.map((volume) => <li key={`${volume.category}:${volume.locationId}`}>
+              <strong>{volume.category}</strong> · {volume.label} · {volume.state}: {volume.reason}
+            </li>)}
+          </ul>
+          <Link href="/settings/storage" className="underline">Review storage locations</Link>
+        </section>}
 
         <section className="rounded-lg border border-border-primary p-4 space-y-3">
           <h2 className="text-lg font-semibold">Shared storage</h2>

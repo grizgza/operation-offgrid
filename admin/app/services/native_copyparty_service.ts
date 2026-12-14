@@ -7,7 +7,7 @@ import { createServer } from 'node:net'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { applicationRoot, isDocker, paths } from '#config/runtime'
-import { storageLocations, STORAGE_CATEGORIES } from '#services/storage_locations'
+import { storageLocations, STORAGE_CATEGORIES, type StorageCategory, type StorageSnapshot } from '#services/storage_locations'
 
 export const COPYPARTY_VERSION = '1.20.29'
 export const COPYPARTY_SHA256 = '2adc153759cd50f83e0a5ffb4d027122271aa2a52bc0e930a339821fd1cd17d2'
@@ -18,6 +18,13 @@ const artifact = join(applicationRoot, 'resources', 'native', 'copyparty', `copy
 const nativePython = process.env.PREFIX ? join(process.env.PREFIX, 'bin', 'python') : (process.env.PYTHON ?? 'python3')
 
 export type FileSharingConfig = { enabled: boolean; storagePath: string }
+export type UnavailableCopypartyVolume = {
+  category: StorageCategory
+  locationId: string
+  label: string
+  state: 'unavailable' | 'disconnected'
+  reason: string
+}
 export type FileSharingStatus = {
   supported: boolean
   installed: boolean
@@ -28,6 +35,7 @@ export type FileSharingStatus = {
   port: number
   gatewayUrl: string
   error: string | null
+  unavailableVolumes: UnavailableCopypartyVolume[]
 }
 
 export type FileSharingAccessPolicy = {
@@ -43,6 +51,67 @@ export function allowsRemoteFileSharing(access: FileSharingAccessPolicy) {
 function inside(parent: string, candidate: string) {
   const rel = relative(parent, candidate)
   return rel === '' || (!rel.startsWith(`..${sep}`) && rel !== '..' && !isAbsolute(rel))
+}
+
+export async function planCopypartyExternalVolumes(snapshot: StorageSnapshot, internalRoot: string) {
+  const root = await realpath(internalRoot).catch(() => resolve(internalRoot))
+  const args: string[] = []
+  const unavailableVolumes: UnavailableCopypartyVolume[] = []
+  const mountedSources = new Set([root])
+  const assignedExternalCount = new Map<StorageCategory, number>()
+  for (const category of STORAGE_CATEGORIES) {
+    const count = new Set((snapshot.assignments[category] ?? []).filter((id) =>
+      snapshot.locations.find((location) => location.id === id)?.kind !== 'internal'
+    )).size
+    assignedExternalCount.set(category, count)
+  }
+
+  for (const directory of snapshot.directories) {
+    const category = directory.category
+    const location = snapshot.locations.find((item) => item.id === directory.locationId)
+    // The shared root is already mounted as Copyparty's primary volume.
+    const locationRoot = location ? await realpath(location.path).catch(() => resolve(location.path)) : null
+    if (inside(root, resolve(directory.path)) || location?.kind === 'internal' && locationRoot && inside(root, locationRoot)) continue
+    const state = directory.state === 'disconnected' || location?.state === 'disconnected' ? 'disconnected' : 'unavailable'
+    const omit = (reason: string) => unavailableVolumes.push({
+      category, locationId: directory.locationId, label: directory.label, state, reason,
+    })
+    if (directory.state !== 'available' || !location || location.state !== 'available') {
+      omit(state === 'disconnected'
+        ? 'Storage is disconnected. Reconnect it to restore this share; the saved assignment is unchanged.'
+        : 'The configured directory is unavailable. Check its access in Settings → Storage; the saved assignment is unchanged.')
+      continue
+    }
+
+    try {
+      const [locationRoot, canonical] = await Promise.all([realpath(location.path), realpath(directory.path)])
+      if (!inside(locationRoot, canonical)) {
+        omit('The directory resolves outside its registered storage location and was skipped for filesystem isolation.')
+        continue
+      }
+      if (!(await stat(canonical)).isDirectory() || !(await access(canonical, constants.R_OK).then(() => true, () => false))) {
+        omit('The configured directory is not readable. Check its access in Settings → Storage; the saved assignment is unchanged.')
+        continue
+      }
+      if (mountedSources.has(canonical)) {
+        omit('This directory is already shared through another mount; the duplicate source was skipped.')
+        continue
+      }
+      if (!/^[a-zA-Z0-9_-]{1,96}$/.test(directory.locationId)) {
+        omit('The storage location identifier is invalid and was skipped.')
+        continue
+      }
+      mountedSources.add(canonical)
+      const locationSuffix = (assignedExternalCount.get(category) ?? 0) > 1
+        ? `-${directory.locationId.toLowerCase()}` : ''
+      const destination = `/External/${category}${locationSuffix}`
+      const writable = !directory.readOnly && await access(canonical, constants.W_OK).then(() => true, () => false)
+      args.push('-v', `${canonical}:${destination}:${writable ? 'rwmd' : 'r'}`)
+    } catch {
+      omit('The configured directory became inaccessible while starting. Reconnect or restore access; the saved assignment is unchanged.')
+    }
+  }
+  return { args, unavailableVolumes }
 }
 
 async function digestFile(path: string) {
@@ -74,6 +143,7 @@ export class NativeCopypartyService {
   private startTask: Promise<void> | null = null
   private operation: Promise<unknown> = Promise.resolve()
   private lastError: string | null = null
+  private unavailableVolumes: UnavailableCopypartyVolume[] = []
   private readonly supported = !isDocker
   private get installRoot() { return join(this.root, 'services', 'copyparty') }
   private get executable() { return join(this.installRoot, 'copyparty-sfx.py') }
@@ -275,33 +345,26 @@ export class NativeCopypartyService {
     const internalRoot = await realpath(storagePath)
     if (this.root === paths.root) {
       const storage = await storageLocations.snapshot()
-      for (const category of STORAGE_CATEGORIES) {
-        for (const directory of storage.directories.filter((item) => item.category === category && item.state === 'available')) {
-          if (inside(internalRoot, resolve(directory.path))) continue
-          const location = storage.locations.find((item) => item.id === directory.locationId && item.state === 'available')
-          if (!location) continue
-          try {
-            const [root, canonical] = await Promise.all([realpath(location.path), realpath(directory.path)])
-            if (!inside(root, canonical)) continue
-            args.push('-v', `${canonical}:/External/${category}:${directory.readOnly ? 'r' : 'rwmd'}`)
-          } catch {
-            // An ejected volume is omitted; writes never fall back to internal storage.
-          }
-        }
-      }
+      const volumePlan = await planCopypartyExternalVolumes(storage as StorageSnapshot, internalRoot)
+      this.unavailableVolumes = volumePlan.unavailableVolumes
+      args.push(...volumePlan.args)
     }
     const child = this.spawnProcess(this.python, args, {
       cwd: this.stateRoot,
       env: { ...process.env, PRTY_XD: join(this.stateRoot, 'tmp') },
-      stdio: ['ignore', 'ignore', 'pipe'],
+      stdio: ['ignore', 'pipe', 'pipe'],
     })
     this.child = child
-    let stderr = ''
-    child.stderr?.on('data', (chunk: Buffer) => { stderr = `${stderr}${chunk.toString()}`.slice(-8000) })
+    let output = ''
+    const captureOutput = (chunk: Buffer) => { output = `${output}${chunk.toString()}`.slice(-8000) }
+    // Copyparty writes configuration diagnostics (including duplicate volume
+    // destinations) to stdout; retain both streams so BAD_CFG is actionable.
+    child.stdout?.on('data', captureOutput)
+    child.stderr?.on('data', captureOutput)
     child.once('error', (error) => { this.lastError = error.message; this.child = null; void rm(this.lockFile, { force: true }) })
     child.once('exit', (code, signal) => {
       if (this.child === child) this.child = null
-      if (code && code !== 0 && signal !== 'SIGTERM') this.lastError = `Copyparty exited (${code ?? signal}): ${stderr.slice(-2000)}`
+      if (code && code !== 0 && signal !== 'SIGTERM') this.lastError = `Copyparty exited (${code ?? signal}): ${output.slice(-2000)}`
       void this.releaseOwnedLock()
     })
     this.startTask = (async () => {
@@ -310,7 +373,7 @@ export class NativeCopypartyService {
         if (await requestHealth(this.port)) { this.lastError = null; return }
         await new Promise((resolveDelay) => setTimeout(resolveDelay, 125))
       }
-      this.lastError = stderr.slice(-2000) || 'Copyparty did not answer its local health check. Check the service log and storage permissions.'
+      this.lastError = output.slice(-2000) || 'Copyparty did not answer its local health check. Check the service log and storage permissions.'
       await this.stopUnsafe()
       throw new Error(this.lastError)
     })()
@@ -366,6 +429,12 @@ export class NativeCopypartyService {
 
   async status(): Promise<FileSharingStatus> {
     const cfg = await this.config().catch(() => ({ enabled: false, storagePath: this.sharedRoot }))
+    if (this.root === paths.root) {
+      try {
+        const root = await realpath(cfg.storagePath)
+        this.unavailableVolumes = (await planCopypartyExternalVolumes(await storageLocations.snapshot() as StorageSnapshot, root)).unavailableVolumes
+      } catch { /* retain the last startup diagnostics when the primary shared root is unavailable */ }
+    }
     const installed = await this.installed()
     const running = Boolean(this.child && this.child.exitCode === null && await requestHealth(this.port))
     const state: FileSharingStatus['status'] = !this.supported ? 'unsupported'
@@ -377,6 +446,7 @@ export class NativeCopypartyService {
       supported: this.supported, installed, version: installed ? COPYPARTY_VERSION : null,
       status: state, enabled: cfg.enabled, storagePath: cfg.storagePath,
       port: this.port, gatewayUrl: '/file-manager/', error: this.lastError,
+      unavailableVolumes: this.unavailableVolumes,
     }
   }
 

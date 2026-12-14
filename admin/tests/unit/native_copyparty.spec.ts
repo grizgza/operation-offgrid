@@ -1,9 +1,10 @@
 import { test } from '@japa/runner'
-import { mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
-import { allowsRemoteFileSharing, NativeCopypartyService, COPYPARTY_SHA256 } from '#services/native_copyparty_service'
+import { allowsRemoteFileSharing, NativeCopypartyService, COPYPARTY_SHA256, planCopypartyExternalVolumes } from '#services/native_copyparty_service'
+import { STORAGE_CATEGORIES, type StorageCategory, type StorageLocation, type StorageSnapshot } from '#services/storage_locations'
 import { applicationRoot } from '#config/runtime'
 
 async function port() {
@@ -20,6 +21,53 @@ test('remote file sharing follows authentication or explicitly confirmed passwor
   assert.isFalse(allowsRemoteFileSharing({ authEnabled: false, lanEnabled: true, unauthenticatedLanConfirmed: false }))
   assert.isFalse(allowsRemoteFileSharing({ authEnabled: false, lanEnabled: false, unauthenticatedLanConfirmed: true }))
   assert.isFalse(allowsRemoteFileSharing({ authEnabled: false, lanEnabled: null, unauthenticatedLanConfirmed: false }))
+})
+
+test('Copyparty gives multi-location categories unique mounts and reports disconnected assignments without fallback', async ({ assert }) => {
+  const root = await mkdtemp(join(tmpdir(), 'nomad-copyparty-volumes-'))
+  const shared = join(root, 'shared')
+  const android = join(root, 'android')
+  const sd = join(root, 'sd')
+  const androidBooks = join(android, 'NOMAD-Shared', 'Books')
+  const sdBooks = join(sd, 'NOMAD-Shared', 'Books')
+  try {
+    await Promise.all([shared, androidBooks, sdBooks].map((path) => mkdir(path, { recursive: true })))
+    const location = (id: string, kind: StorageLocation['kind'], path: string, state: StorageLocation['state']): StorageLocation => ({
+      id, kind, path, label: id, state, readOnly: state !== 'available', totalBytes: null, usedBytes: null,
+      availableBytes: null, filesystem: null,
+    })
+    const assignments = Object.fromEntries(STORAGE_CATEGORIES.map((category) => [category, ['internal-shared']])) as Record<StorageCategory, string[]>
+    assignments.books = ['internal-shared', 'android-shared', 'removable-FF72-BBDE']
+    assignments.roms = ['internal-shared', 'removable-ABCD-1234']
+    const snapshot: StorageSnapshot = {
+      locations: [
+        location('internal-shared', 'internal', shared, 'available'),
+        location('android-shared', 'shared', android, 'available'),
+        location('removable-FF72-BBDE', 'removable', sd, 'available'),
+        location('removable-ABCD-1234', 'removable', join(root, 'disconnected-sd'), 'disconnected'),
+      ],
+      directories: [
+        { category: 'books', locationId: 'internal-shared', label: 'Internal', path: join(shared, 'Books'), state: 'available', readOnly: false, availableBytes: null },
+        { category: 'books', locationId: 'android-shared', label: 'Android shared', path: androidBooks, state: 'available', readOnly: false, availableBytes: null },
+        { category: 'books', locationId: 'removable-FF72-BBDE', label: 'microSD', path: sdBooks, state: 'available', readOnly: true, availableBytes: null },
+        { category: 'roms', locationId: 'internal-shared', label: 'Internal', path: join(shared, 'ROMs'), state: 'available', readOnly: false, availableBytes: null },
+        { category: 'roms', locationId: 'removable-ABCD-1234', label: 'disconnected microSD', path: join(root, 'disconnected-sd', 'NOMAD-Shared', 'ROMs'), state: 'disconnected', readOnly: true, availableBytes: null },
+      ],
+      romDirectories: [],
+      assignments,
+    }
+    const savedAssignments = JSON.stringify(snapshot.assignments)
+    const plan = await planCopypartyExternalVolumes(snapshot, shared)
+    const volumes = plan.args.flatMap((arg, index) => plan.args[index - 1] === '-v' ? [arg] : [])
+    assert.deepEqual(volumes, [
+      `${await realpath(androidBooks)}:/External/books-android-shared:rwmd`,
+      `${await realpath(sdBooks)}:/External/books-removable-ff72-bbde:r`,
+    ])
+    assert.deepEqual(plan.unavailableVolumes.map(({ category, locationId, state }) => ({ category, locationId, state })), [
+      { category: 'roms', locationId: 'removable-ABCD-1234', state: 'disconnected' },
+    ])
+    assert.equal(JSON.stringify(snapshot.assignments), savedAssignments, 'a disconnected assignment remains saved')
+  } finally { await rm(root, { recursive: true, force: true }) }
 })
 
 test('Copyparty verifies its pinned artifact and manages an isolated local service lifecycle', async ({ assert }) => {
