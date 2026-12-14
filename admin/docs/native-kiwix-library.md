@@ -12,11 +12,26 @@ Kiwix lifecycle details, logs, storage reporting and archive import/removal rema
 
 ## Verification
 
-The focused route/proxy tests pass (2/2); the production build and TypeScript compilation pass. The target Moto was online, and its existing N.O.M.A.D. health endpoint returned HTTP 200 before deployment.
+The focused route/proxy and Retro Gaming suites pass (20/20), and the production build and TypeScript compilation pass.
 
-The physical deployment did **not** complete. The staged update's checksum checks passed, but the replacement build did not accept connections on `127.0.0.1:8080` during both the normal and extended startup health windows. The updater restored the prior build after each attempt; the managed service and LAN health endpoint then returned HTTP 200. The old Kiwix process remains in place and the ZIM files were not changed. Therefore the new catalog route, proxy, and `/information-library` prefix are not yet verified on the phone. The observed failure is at app startup/readiness; its underlying exception remains undiagnosed, so no successful Android result is claimed.
+### Moto deployment diagnosis
 
-An attempted transfer of the complete private web/admin logs to shared Downloads was rejected by the automatic approval reviewer because the logs could contain sensitive operational information. Those logs have not been exported. A small, purpose-built diagnostic result or user-provided Termux error output is needed before another deployment attempt.
+Two update attempts failed their startup health check and rolled back automatically. The first partial overlay and a later checksummed, complete production build both failed; therefore, replacing only the partial overlay was not sufficient to correct the failure. The filtered startup excerpt from the latest attempt identifies the immediate failure in Adonis core logger initialization:
+
+```text
+await app.booted(async () => {
+TypeError: Cannot read properties of undefined (reading 'booted')
+```
+
+The failure occurs before the application serves HTTP routes. It is not an error returned by the Kiwix proxy, route handler, or Kiwix process. Termux reports ARM64 Node v24.23.0 and `@adonisjs/core` 6.21.0; the running checkout's dependency directory resolves to a single Adonis core package path. The previously reported missing `@mdxeditor/editor` package is absent in Termux, but the application references it from browser editor code, not the server startup path. The filtered evidence does not establish why Adonis' app singleton is undefined, so the underlying startup defect remains unresolved and no speculative code change was made.
+
+The automatic rollback restored the prior build. After rollback, the Moto's LAN `/api/health` endpoint returned HTTP 200 and the managed Node and loopback Kiwix processes were present. The new `/information-library` route is not installed; it returns 404 on the restored build. Kiwix was not restarted by the failed update because that step only runs after application health succeeds.
+
+### Physical content limitation
+
+Before this update, the integrated Kiwix status endpoint reported zero installed ZIM archives. No archive was downloaded, moved, or modified. Once startup is repaired and the new build is deployed, the empty-library guidance and catalog proxy can be verified, but archive titles, article reading, search, and offline article content cannot be physically verified until a ZIM archive is already installed. This report does not claim those checks passed.
+
+The latest local release bundle included Kiwix routing commit `4dd5716` and Retro Gaming refinements commit `22a4b36` (release documentation revision `f7ee13a`), but that bundle was **not successfully deployed**. The device is still running its prior build. No LAN/authentication settings or user data were changed.
 
 ## References
 
