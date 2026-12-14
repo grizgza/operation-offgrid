@@ -16,15 +16,15 @@ export default function Maps(props: {
   return (
     <MapsLayout>
       <Head title="Maps" />
-      <div className="relative w-full h-screen overflow-hidden">
+      <div className="offgrid-map-page relative h-screen w-full min-w-0 overflow-hidden bg-page text-text-primary">
         {/* Nav and alerts are overlayed */}
-        <div className="absolute top-0 left-0 right-0 z-50 flex justify-between p-4 bg-surface-secondary backdrop-blur-sm shadow-sm">
+        <div className="absolute left-0 right-0 top-0 z-50 flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-primary/95 p-3 shadow-sm backdrop-blur-sm sm:p-4">
           <Link href="/home" className="flex items-center">
             <IconArrowLeft className="mr-2" size={24} />
             <p className="text-lg text-text-secondary">Back to Home</p>
           </Link>
-          <Link href="/settings/maps" className='mr-4'>
-            <StyledButton variant="primary" icon="IconSettings">
+          <Link href="/settings/maps" className="shrink-0">
+            <StyledButton variant="primary" icon="IconSettings" size="sm">
               Manage Map Regions
             </StyledButton>
           </Link>

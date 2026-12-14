@@ -1,4 +1,4 @@
-import { IconSend, IconWand } from '@tabler/icons-react'
+import { IconPlayerStop, IconSend, IconWand } from '@tabler/icons-react'
 import { useState, useRef, useEffect } from 'react'
 import classNames from '~/lib/classNames'
 import { ChatMessage } from '../../../types/chat'
@@ -15,6 +15,8 @@ interface ChatInterfaceProps {
   messages: ChatMessage[]
   onSendMessage: (message: string) => void
   isLoading?: boolean
+  isCancelable?: boolean
+  onStop?: () => void
   chatSuggestions?: string[]
   chatSuggestionsEnabled?: boolean
   chatSuggestionsLoading?: boolean
@@ -25,6 +27,8 @@ export default function ChatInterface({
   messages,
   onSendMessage,
   isLoading = false,
+  isCancelable = false,
+  onStop,
   chatSuggestions = [],
   chatSuggestionsEnabled = false,
   chatSuggestionsLoading = false,
@@ -85,11 +89,11 @@ export default function ChatInterface({
   }
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-surface-primary shadow-sm">
-      <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface-primary shadow-sm">
+      <div className="flex-1 min-w-0 overflow-y-auto px-3 py-4 sm:px-6 space-y-6">
         {messages.length === 0 ? (
           <div className="h-full flex items-center justify-center">
-            <div className="text-center max-w-md">
+              <div className="mx-auto max-w-md text-center">
               <IconWand className="h-16 w-16 text-desert-green mx-auto mb-4 opacity-50" />
               <h3 className="text-lg font-medium text-text-primary mb-2">Start a conversation</h3>
               <p className="text-text-muted text-sm">
@@ -132,7 +136,7 @@ export default function ChatInterface({
               <div
                 key={message.id}
                 className={classNames(
-                  'flex gap-4',
+                'flex min-w-0 gap-3 sm:gap-4',
                   message.role === 'user' ? 'justify-end' : 'justify-start'
                 )}
               >
@@ -142,7 +146,7 @@ export default function ChatInterface({
             ))}
             {/* Loading/thinking indicator */}
             {isLoading && (
-              <div className="flex gap-4 justify-start">
+              <div className="flex min-w-0 gap-3 justify-start sm:gap-4">
                 <ChatAssistantAvatar />
                 <div className="max-w-[70%] rounded-lg px-4 py-3 bg-surface-secondary text-text-primary">
                   <BouncingDots text="Thinking" />
@@ -154,33 +158,40 @@ export default function ChatInterface({
           </>
         )}
       </div>
-      <div className="border-t border-border-subtle bg-surface-primary px-6 py-4 flex-shrink-0 min-h-[90px]">
-        <form onSubmit={handleSubmit} className="flex gap-3 items-end">
-          <div className="flex-1 relative">
+      <div className="min-h-[90px] shrink-0 border-t border-border-subtle bg-surface-primary px-3 py-3 sm:px-6 sm:py-4">
+        <form onSubmit={handleSubmit} className="flex min-w-0 items-end gap-2 sm:gap-3">
+          <div className="relative min-w-0 flex-1">
             <textarea
               ref={textareaRef}
               value={input}
               onChange={handleInput}
               onKeyDown={handleKeyDown}
               placeholder={`Type your message to ${aiAssistantName}... (Shift+Enter for new line)`}
-              className="w-full resize-none rounded-lg border border-border-default px-4 py-3 pr-12 focus:outline-none focus:ring-2 focus:ring-desert-green focus:border-transparent disabled:bg-surface-secondary disabled:text-text-muted"
+              className="w-full resize-none rounded-card border border-border-default bg-surface-primary px-4 py-3 pr-12 text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary disabled:bg-surface-secondary disabled:text-text-muted"
               rows={1}
               disabled={isLoading}
               style={{ maxHeight: '200px' }}
             />
           </div>
           <button
-            type="submit"
-            disabled={!input.trim() || isLoading}
+            type={isLoading ? 'button' : 'submit'}
+            onClick={isLoading && isCancelable ? onStop : undefined}
+            aria-label={isLoading && isCancelable ? 'Stop response' : 'Send message'}
+            title={isLoading && isCancelable ? 'Stop response' : 'Send message'}
+            disabled={isLoading ? !isCancelable : !input.trim()}
             className={classNames(
-              'p-3 rounded-lg transition-all duration-200 flex-shrink-0 mb-2',
-              !input.trim() || isLoading
-                ? 'bg-border-default text-text-muted cursor-not-allowed'
-                : 'bg-brand-primary text-on-primary hover:bg-brand-primary-hover hover:scale-105'
+              'mb-1 flex size-11 shrink-0 items-center justify-center rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary',
+              isLoading && isCancelable
+                ? 'bg-state-error text-on-danger hover:bg-state-error-dark'
+                : !input.trim() || isLoading
+                  ? 'cursor-not-allowed bg-interactive-disabled text-text-muted'
+                  : 'bg-brand-primary text-on-primary hover:bg-brand-primary-hover'
             )}
           >
-            {isLoading ? (
-              <div className="h-6 w-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            {isLoading && isCancelable ? (
+              <IconPlayerStop className="size-5" aria-hidden="true" />
+            ) : isLoading ? (
+              <div className="size-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
             ) : (
               <IconSend className="h-6 w-6" />
             )}

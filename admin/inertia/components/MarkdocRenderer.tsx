@@ -8,7 +8,7 @@ import { Table, TableHead, TableBody, TableRow, TableHeader, TableCell } from '.
 
 // Paragraph component
 const Paragraph = ({ children }: { children: React.ReactNode }) => {
-  return <p className="mb-4 leading-relaxed text-desert-green-darker/85">{children}</p>
+  return <p className="mb-4 leading-relaxed text-text-primary">{children}</p>
 }
 
 // Link component
@@ -26,7 +26,7 @@ const Link = ({
     <a
       href={href}
       title={title}
-      className="text-desert-orange font-medium hover:text-desert-orange-dark underline decoration-desert-orange-lighter/50 underline-offset-2 hover:decoration-desert-orange transition-colors"
+      className="text-brand-primary font-medium underline decoration-brand-primary/50 underline-offset-2 hover:text-text-accent hover:decoration-text-accent transition-colors"
       {...(isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
     >
       {children}
@@ -37,7 +37,7 @@ const Link = ({
 // Inline code component
 const InlineCode = ({ content, children }: { content?: string; children?: React.ReactNode }) => {
   return (
-    <code className="bg-desert-green-lighter/30 text-desert-green-darker border border-desert-green-lighter/50 px-1.5 py-0.5 rounded text-[0.875em] font-mono">
+    <code className="rounded bg-interactive-selected px-1.5 py-0.5 font-mono text-[0.875em] text-text-primary">
       {content || children}
     </code>
   )
@@ -55,14 +55,14 @@ const CodeBlock = ({
 }) => {
   const code = content || (typeof children === 'string' ? children : '')
   return (
-    <div className="my-6 overflow-hidden rounded-lg border border-desert-green-dark/20">
+    <div className="my-6 overflow-hidden rounded-card border border-border-subtle">
       {language && (
-        <div className="bg-desert-green-dark px-4 py-1.5 text-xs font-mono text-desert-green-lighter uppercase tracking-wider">
+        <div className="bg-surface-elevated px-4 py-1.5 text-xs font-mono uppercase tracking-wider text-text-secondary">
           {language}
         </div>
       )}
-      <pre className="bg-desert-green-darker overflow-x-auto p-4">
-        <code className="text-sm font-mono text-desert-green-lighter leading-relaxed whitespace-pre">
+      <pre className="overflow-x-auto bg-code-surface p-4 text-code-foreground">
+        <code className="whitespace-pre font-mono text-sm leading-relaxed text-code-foreground">
           {code}
         </code>
       </pre>
@@ -73,7 +73,7 @@ const CodeBlock = ({
 // Horizontal rule component
 const HorizontalRule = () => {
   return (
-    <hr className="my-10 border-0 h-px bg-gradient-to-r from-transparent via-desert-tan-lighter to-transparent" />
+    <hr className="my-10 h-px border-0 bg-border-subtle" />
   )
 }
 
@@ -88,10 +88,10 @@ const Callout = ({
   children: React.ReactNode
 }) => {
   const styles: Record<string, string> = {
-    info: 'bg-desert-sand/60 border-desert-olive text-desert-green-darker',
-    warning: 'bg-desert-orange-lighter/15 border-desert-orange text-desert-green-darker',
-    error: 'bg-desert-red-lighter/15 border-desert-red text-desert-green-darker',
-    success: 'bg-desert-olive-lighter/15 border-desert-olive text-desert-green-darker',
+    info: 'bg-state-info-light border-state-info text-text-primary',
+    warning: 'bg-state-warning-light border-state-warning text-text-primary',
+    error: 'bg-state-error-light border-state-error text-text-primary',
+    success: 'bg-state-success-light border-state-success text-text-primary',
   }
 
   return (

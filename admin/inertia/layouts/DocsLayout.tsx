@@ -22,9 +22,9 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
   }, [data, isLoading])
 
   return (
-    <div className="min-h-screen flex flex-row bg-desert-white">
+    <div className="docs-layout min-h-screen flex flex-row bg-surface-primary text-text-primary">
       <StyledSidebar title="Documentation" items={items} />
-      <div className="min-w-0 flex-1 xl:ml-72">{children}</div>
+      <div className="docs-content min-w-0 flex-1 pt-14 xl:ml-72 xl:pt-0">{children}</div>
     </div>
   )
 }

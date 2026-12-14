@@ -53,9 +53,9 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   ]
 
   return (
-    <div className="min-h-screen flex flex-row bg-surface-secondary/90">
+    <div className="settings-layout min-h-screen flex flex-row bg-surface-secondary/90">
       <StyledSidebar title="Settings" items={navigation} />
-      <div className="min-w-0 flex-1 pt-14 xl:ml-72 xl:pt-0">{children}</div>
+      <div className="settings-content min-w-0 flex-1 pt-14 xl:ml-72 xl:pt-0">{children}</div>
     </div>
   )
 }

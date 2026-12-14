@@ -6,11 +6,11 @@ export default function Show({ content }: { content: any; }) {
   return (
     <DocsLayout>
       <Head title={'Documentation'} />
-      <div className="pt-14 xl:pt-8 pb-8 px-6 sm:px-8 lg:px-12">
+      <main className="min-w-0 w-full px-4 py-6 sm:px-6 lg:px-10 xl:py-8">
         <div className="max-w-4xl">
           <MarkdocRenderer content={content} />
         </div>
-      </div>
+      </main>
     </DocsLayout>
   )
 }

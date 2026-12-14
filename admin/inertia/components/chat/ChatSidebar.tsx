@@ -14,6 +14,8 @@ interface ChatSidebarProps {
   onNewChat: () => void
   onClearHistory: () => void
   isInModal?: boolean
+  isMobileOpen: boolean
+  onClose: () => void
 }
 
 export default function ChatSidebar({
@@ -23,6 +25,8 @@ export default function ChatSidebar({
   onNewChat,
   onClearHistory,
   isInModal = false,
+  isMobileOpen,
+  onClose,
 }: ChatSidebarProps) {
   const { aiAssistantName } = usePage<{ aiAssistantName: string }>().props
   const [isKnowledgeBaseModalOpen, setIsKnowledgeBaseModalOpen] = useState(
@@ -40,9 +44,12 @@ export default function ChatSidebar({
   }
 
   return (
-    <div className="w-64 bg-surface-secondary border-r border-border-subtle flex flex-col h-full">
+    <div className={classNames(
+      'z-30 h-full w-64 shrink-0 flex-col border-r border-border-subtle bg-surface-primary shadow-panel md:relative md:z-auto md:flex md:shadow-none',
+      isMobileOpen ? 'absolute inset-y-0 left-0 flex' : 'hidden md:flex'
+    )}>
       <div className="p-4 border-b border-border-subtle h-[75px] flex items-center justify-center">
-        <StyledButton onClick={onNewChat} icon="IconPlus" variant="primary" fullWidth>
+        <StyledButton onClick={() => { onNewChat(); onClose() }} icon="IconPlus" variant="primary" fullWidth>
           New Chat
         </StyledButton>
       </div>
@@ -56,6 +63,7 @@ export default function ChatSidebar({
               <button
                 key={session.id}
                 onClick={() => onSessionSelect(session.id)}
+                aria-current={activeSessionId === session.id ? 'true' : undefined}
                 className={classNames(
                   'w-full text-left px-3 py-2 rounded-lg transition-colors group',
                   activeSessionId === session.id
@@ -93,6 +101,7 @@ export default function ChatSidebar({
         <BrandLogo className="mb-6 h-auto w-40 max-w-full object-contain" />
         <StyledButton
           onClick={() => {
+            onClose()
             if (isInModal) {
               window.open('/chat', '_blank')
             } else {
@@ -108,6 +117,7 @@ export default function ChatSidebar({
         </StyledButton>
         <StyledButton
           onClick={() => {
+            onClose()
             router.visit('/settings/models')
           }}
           icon="IconDatabase"
@@ -119,6 +129,7 @@ export default function ChatSidebar({
         </StyledButton>
         <StyledButton
           onClick={() => {
+            onClose()
             setIsKnowledgeBaseModalOpen(true)
           }}
           icon="IconBrain"

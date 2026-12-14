@@ -8,7 +8,7 @@ import { formatBytes } from '~/lib/util'
 import { useModals } from '~/context/ModalContext'
 import { ChatMessage } from '../../../types/chat'
 import classNames from '~/lib/classNames'
-import { IconX } from '@tabler/icons-react'
+import { IconMenu2, IconX } from '@tabler/icons-react'
 import { DEFAULT_QUERY_REWRITE_MODEL } from '../../../constants/ollama'
 import { useSystemSetting } from '~/hooks/useSystemSetting'
 import { chatErrorMessage } from '~/lib/chatErrorMessage'
@@ -34,6 +34,7 @@ export default function Chat({
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [selectedModel, setSelectedModel] = useState<string>('')
   const [isStreamingResponse, setIsStreamingResponse] = useState(false)
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const streamAbortRef = useRef<AbortController | null>(null)
 
   // Fetch all sessions
@@ -155,6 +156,7 @@ export default function Chat({
     // Just clear the active session and messages - don't create a session yet
     setActiveSessionId(null)
     setMessages([])
+    setMobileSidebarOpen(false)
   }, [])
 
   const handleClearHistory = useCallback(() => {
@@ -202,6 +204,7 @@ export default function Chat({
       if (sessionData?.model) {
         setSelectedModel(sessionData.model)
       }
+      setMobileSidebarOpen(false)
     },
     [installedModels, queryClient]
   )
@@ -354,13 +357,20 @@ export default function Chat({
     [activeSessionId, messages, selectedModel, chatMutation, queryClient, streamingEnabled]
   )
 
+  const handleStopResponse = useCallback(() => {
+    streamAbortRef.current?.abort()
+    setMessages((current) => current.map((message) => message.isStreaming ? { ...message, isStreaming: false } : message))
+    setIsStreamingResponse(false)
+  }, [])
+
   return (
     <div
       className={classNames(
-        'flex border border-border-subtle overflow-hidden shadow-sm w-full',
-        isInModal ? 'h-full rounded-lg' : 'h-screen'
+        'relative flex min-h-0 min-w-0 w-full overflow-hidden border border-border-subtle bg-surface-primary text-text-primary shadow-panel',
+        isInModal ? 'h-full rounded-card' : 'h-screen h-[100dvh]'
       )}
     >
+      {mobileSidebarOpen && <button type="button" aria-label="Close conversation navigation" className="absolute inset-0 z-20 bg-black/35 md:hidden" onClick={() => setMobileSidebarOpen(false)} />}
       <ChatSidebar
         sessions={sessions}
         activeSessionId={activeSessionId}
@@ -368,20 +378,25 @@ export default function Chat({
         onNewChat={handleNewChat}
         onClearHistory={handleClearHistory}
         isInModal={isInModal}
+        isMobileOpen={mobileSidebarOpen}
+        onClose={() => setMobileSidebarOpen(false)}
       />
-      <div className="flex-1 flex flex-col min-h-0">
-        <div className="px-6 py-3 border-b border-border-subtle bg-surface-secondary flex items-center justify-between h-[75px] flex-shrink-0">
-          <h2 className="text-lg font-semibold text-text-primary">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="flex min-h-[64px] shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-secondary px-3 py-2 sm:min-h-[75px] sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <button type="button" aria-label="Open conversation navigation" aria-expanded={mobileSidebarOpen} onClick={() => setMobileSidebarOpen(true)} className="inline-flex size-10 shrink-0 items-center justify-center rounded-control border border-border-default text-text-secondary hover:bg-interactive-hover md:hidden"><IconMenu2 size={20} /></button>
+            <h2 className="min-w-0 truncate text-lg font-semibold text-text-primary">
             {activeSession?.title || 'New Chat'}
-          </h2>
-          <div className="flex items-center gap-4">
+            </h2>
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:gap-4">
             {remoteOllamaUrlSetting?.value && (
               <span
                 className={classNames(
                   'text-xs rounded px-2 py-1 font-medium',
                   remoteStatus?.connected === false
-                    ? 'text-red-700 bg-red-50 border border-red-200'
-                    : 'text-green-700 bg-green-50 border border-green-200'
+                    ? 'text-state-error bg-state-error-light border border-state-error'
+                    : 'text-state-success bg-state-success-light border border-state-success'
                 )}
               >
                 {remoteStatus?.connected === false ? 'Remote Disconnected' : 'Remote Connected'}
@@ -394,13 +409,13 @@ export default function Chat({
               {isLoadingModels ? (
                 <div className="text-sm text-text-muted">Loading models...</div>
               ) : installedModels.length === 0 ? (
-                <div className="text-sm text-red-600">No models installed</div>
+                <div className="text-sm text-state-error">No models installed</div>
               ) : (
                 <select
                   id="model-select"
                   value={selectedModel}
                   onChange={(e) => setSelectedModel(e.target.value)}
-                  className="px-3 py-1.5 border border-border-default rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-desert-green focus:border-transparent bg-surface-primary"
+                  className="max-w-[min(14rem,48vw)] rounded-control border border-border-default bg-surface-primary px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                 >
                   {installedModels.map((model) => (
                     <option key={model.name} value={model.name}>
@@ -428,6 +443,8 @@ export default function Chat({
           messages={messages}
           onSendMessage={handleSendMessage}
           isLoading={isStreamingResponse || chatMutation.isPending}
+          isCancelable={isStreamingResponse}
+          onStop={handleStopResponse}
           chatSuggestions={chatSuggestions}
           chatSuggestionsEnabled={suggestionsEnabled}
           chatSuggestionsLoading={chatSuggestionsLoading}

@@ -19,6 +19,7 @@ import { useMapMarkers, PIN_COLORS } from '~/hooks/useMapMarkers'
 import type { PinColorId } from '~/hooks/useMapMarkers'
 import MarkerPin from './MarkerPin'
 import MarkerPanel from './MarkerPanel'
+import './maps.css'
 
 maplibregl.setWorkerUrl(workerUrl)
 
@@ -48,11 +49,11 @@ export default function MapComponent({
   return (
     <>
       {!warning && <ArchiveMap key={archive.name} archive={archive} />}
-      <div className="absolute top-28 left-4 z-40 max-w-sm">
+      <div className="absolute left-3 top-24 z-40 max-w-[min(24rem,calc(100vw-1.5rem))] sm:left-4 sm:top-28">
         {archives.length > 1 && (
           <select
             aria-label="Go to map region"
-            className="max-w-full rounded bg-surface-secondary p-2 text-text-primary"
+            className="max-w-full rounded-control border border-border-default bg-surface-primary/95 p-2 text-text-primary shadow-panel backdrop-blur-sm"
             value={archive.name}
             onChange={(event) => setSelectedName(event.currentTarget.value)}
           >
@@ -60,7 +61,7 @@ export default function MapComponent({
           </select>
         )}
         {warning && (
-          <div role="alert" className="mt-2 rounded bg-surface-secondary p-3 text-text-primary">
+          <div role="alert" className="mt-2 rounded-card border border-state-warning bg-state-warning-light p-3 text-text-primary shadow-panel">
             <p>{warning}</p>
             <Link href="/settings/maps" className="mt-2 inline-block underline">Open Map Settings</Link>
           </div>
@@ -133,6 +134,7 @@ function ArchiveMap({ archive }: { archive: MapArchive }) {
     <MapProvider>
       <Map
         ref={mapRef}
+        className="offgrid-map"
         style={{
           width: '100%',
           height: '100vh',
@@ -152,37 +154,19 @@ function ArchiveMap({ archive }: { archive: MapArchive }) {
         <ScaleControl position="bottom-left" maxWidth={150} unit={scaleUnit} />
         <div style={{ position: 'absolute', bottom: '30px', left: '10px', zIndex: 2 }}>
           <div
-            style={{
-              display: 'inline-flex',
-              borderRadius: '4px',
-              boxShadow: '0 0 0 2px rgba(0,0,0,0.1)',
-              overflow: 'hidden',
-              fontSize: '11px',
-              fontWeight: 600,
-              lineHeight: 1,
-            }}
+            className="offgrid-map-scale-toggle"
           >
             <button
               onClick={() => { if (scaleUnit !== 'metric') toggleScaleUnit() }}
-              style={{
-                background: scaleUnit === 'metric' ? '#424420' : 'white',
-                color: scaleUnit === 'metric' ? 'white' : '#666',
-                border: 'none',
-                padding: '4px 8px',
-                cursor: 'pointer',
-              }}
+              className={scaleUnit === 'metric' ? 'is-selected' : ''}
+              aria-pressed={scaleUnit === 'metric'}
             >
               Metric
             </button>
             <button
               onClick={() => { if (scaleUnit !== 'imperial') toggleScaleUnit() }}
-              style={{
-                background: scaleUnit === 'imperial' ? '#424420' : 'white',
-                color: scaleUnit === 'imperial' ? 'white' : '#666',
-                border: 'none',
-                padding: '4px 8px',
-                cursor: 'pointer',
-              }}
+              className={scaleUnit === 'imperial' ? 'is-selected' : ''}
+              aria-pressed={scaleUnit === 'imperial'}
             >
               Imperial
             </button>
@@ -243,7 +227,7 @@ function ArchiveMap({ archive }: { archive: MapArchive }) {
                   if (e.key === 'Enter') handleSaveMarker()
                   if (e.key === 'Escape') setPlacingMarker(null)
                 }}
-                className="block w-full rounded border border-gray-300 px-2 py-1 text-sm placeholder:text-gray-400 focus:outline-none focus:border-gray-500"
+                className="block w-full rounded-control border border-border-default bg-surface-primary px-2 py-1 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none"
               />
               <div className="mt-1.5 flex gap-1 items-center">
                 {PIN_COLORS.map((c) => (
@@ -267,14 +251,14 @@ function ArchiveMap({ archive }: { archive: MapArchive }) {
               <div className="mt-1.5 flex gap-1.5 justify-end">
                 <button
                   onClick={() => setPlacingMarker(null)}
-                  className="text-xs text-gray-500 hover:text-gray-700 px-2 py-1 rounded transition-colors"
+                  className="rounded-control px-2 py-1 text-xs text-text-secondary transition-colors hover:bg-interactive-hover hover:text-text-primary"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleSaveMarker}
                   disabled={!markerName.trim()}
-                  className="text-xs bg-[#424420] text-white rounded px-2.5 py-1 hover:bg-[#525530] disabled:opacity-40 transition-colors"
+                  className="rounded-control bg-brand-primary px-2.5 py-1 text-xs font-semibold text-on-primary transition-colors hover:bg-brand-primary-hover disabled:opacity-40"
                 >
                   Save
                 </button>

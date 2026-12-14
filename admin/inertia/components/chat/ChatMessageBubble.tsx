@@ -11,17 +11,19 @@ export default function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
   return (
     <div
       className={classNames(
-        'max-w-[70%] rounded-lg px-4 py-3',
-        message.role === 'user' ? 'bg-brand-primary text-on-primary' : 'bg-surface-secondary text-text-primary'
+        'min-w-0 max-w-[94%] overflow-hidden rounded-card px-4 py-3 sm:max-w-[82%]',
+        message.role === 'user'
+          ? 'bg-brand-primary text-on-primary'
+          : 'border border-border-subtle bg-surface-primary text-text-primary shadow-sm'
       )}
     >
       {message.isThinking && message.thinking && (
-        <div className="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs">
-          <div className="mb-1 flex items-center gap-1.5 font-medium text-amber-700">
+        <div className="mb-3 rounded-control border border-state-warning bg-state-warning-light px-3 py-2 text-xs text-text-primary">
+          <div className="mb-1 flex items-center gap-1.5 font-medium text-state-warning">
             <span>Reasoning</span>
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse inline-block" />
+            <span className="inline-block size-1.5 animate-pulse rounded-full bg-state-warning" />
           </div>
-          <div className="prose prose-xs max-w-none text-amber-900/80 max-h-32 overflow-y-auto">
+          <div className="prose prose-xs max-h-32 max-w-none overflow-y-auto text-text-primary">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.thinking}</ReactMarkdown>
           </div>
         </div>
@@ -40,7 +42,7 @@ export default function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
       )}
       <div
         className={classNames(
-          'break-words',
+          'min-w-0 break-words',
           message.role === 'assistant' ? 'prose prose-sm max-w-none' : 'whitespace-pre-wrap'
         )}
       >
@@ -53,7 +55,7 @@ export default function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
                 if (isInline) {
                   return (
                     <code
-                      className="bg-gray-800 text-gray-100 px-2 py-0.5 rounded font-mono text-sm"
+                      className="rounded bg-code-surface px-1.5 py-0.5 font-mono text-sm text-code-foreground"
                       {...props}
                     >
                       {children}
@@ -62,7 +64,7 @@ export default function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
                 }
                 return (
                   <code
-                    className="block bg-gray-800 text-gray-100 p-3 rounded-lg overflow-x-auto font-mono text-sm my-2"
+                    className="my-2 block max-w-full overflow-x-auto rounded-control bg-code-surface p-3 font-mono text-sm text-code-foreground"
                     {...props}
                   >
                     {children}

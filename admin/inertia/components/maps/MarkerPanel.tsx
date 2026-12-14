@@ -24,7 +24,7 @@ export default function MarkerPanel({
     return (
       <button
         onClick={() => setOpen(true)}
-        className="absolute left-4 top-[72px] z-40 flex items-center gap-1.5 rounded-lg bg-surface-primary/95 px-3 py-2 shadow-lg border border-border-subtle backdrop-blur-sm hover:bg-surface-secondary transition-colors"
+        className="absolute left-3 top-[72px] z-40 flex items-center gap-1.5 rounded-control border border-border-subtle bg-surface-primary/95 px-3 py-2 shadow-panel backdrop-blur-sm transition-colors hover:bg-surface-secondary sm:left-4"
         title="Show saved locations"
       >
         <IconMapPin size={18} className="text-desert-orange" />
@@ -39,7 +39,7 @@ export default function MarkerPanel({
   }
 
   return (
-    <div className="absolute left-4 top-[72px] z-40 w-72 rounded-lg bg-surface-primary/95 shadow-lg border border-border-subtle backdrop-blur-sm">
+    <div className="absolute left-3 top-[72px] z-40 w-[min(18rem,calc(100vw-1.5rem))] rounded-card border border-border-subtle bg-surface-primary/95 shadow-panel backdrop-blur-sm sm:left-4">
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-border-subtle">
         <div className="flex items-center gap-2">
@@ -101,7 +101,7 @@ export default function MarkerPanel({
                 </button>
                 <button
                   onClick={() => onDelete(marker.id)}
-                  className="shrink-0 rounded p-1 text-text-muted opacity-0 group-hover:opacity-100 hover:text-desert-red hover:bg-surface-secondary transition-all"
+                  className="shrink-0 rounded-control p-1 text-text-muted opacity-100 transition-colors hover:bg-state-error-light hover:text-state-error sm:opacity-0 sm:group-hover:opacity-100"
                   title="Delete pin"
                 >
                   <IconTrash size={14} />
