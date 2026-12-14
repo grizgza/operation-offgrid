@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
+import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -69,7 +70,7 @@ test('compiled Information Library starts and routes both root spellings without
   const port = await freePort()
   const redisPort = await freePort()
   const kiwixPort = await freePort()
-  fakeKiwix = createServer((request, response) => {
+  fakeKiwix = createHttpServer((request, response) => {
     if (request.url?.startsWith('/information-library/catalog/v2/entries')) {
       response.writeHead(200, { 'Content-Type': 'application/json' })
       if (request.method !== 'HEAD') response.end(JSON.stringify({ entries: [{ id: 'fixture', title: 'Disposable fixture archive' }] }))
