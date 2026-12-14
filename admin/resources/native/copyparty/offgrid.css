@@ -1,0 +1,65 @@
+/* Operation OFFGRID skin for the supported Copyparty --css-browser hook.
+   Copyparty owns markup and behavior; these variables are its public theme API. */
+:root {
+  color-scheme: dark;
+  --fg: #e8e2d3;
+  --fg-max: #faf7ef;
+  --fg-weak: #c6c0af;
+  --bg-d3: #11130f;
+  --bg-d2: #171a14;
+  --bg-d1: #1d2119;
+  --bg: #23271e;
+  --bg-u1: #2a2f23;
+  --bg-u2: #303627;
+  --bg-u3: #373d2d;
+  --bg-u4: #414834;
+  --bg-u5: #505840;
+  --bg-u6: #626b4a;
+  --bg-max: #0b0d0a;
+  --row-alt: #2a2f23;
+  --scroll: #a4aa72;
+  --a: #c9cf91;
+  --a-b: #92995e;
+  --a-hil: #e1e5b4;
+  --a-dark: #a4aa72;
+  --btn-fg: #e8e2d3;
+  --btn-bg: #303627;
+  --btn-h-fg: #faf7ef;
+  --btn-h-bg: #414834;
+  --btn-1-fg: #15180f;
+  --btn-1-bg: #a4aa72;
+  --btn-1h-bg: #c0c78a;
+  --tree-bg: #2a2f23;
+}
+
+html.y {
+  color-scheme: light;
+  --fg: #292d23;
+  --fg-max: #171a13;
+  --fg-weak: #62664f;
+  --bg-d3: #faf8f0;
+  --bg-d2: #faf8f0;
+  --bg-d1: #f1eee3;
+  --bg: #e8e4d7;
+  --bg-u1: #fffdf7;
+  --bg-u2: #f6f3e9;
+  --bg-u3: #e8e4d7;
+  --bg-u4: #fffdf7;
+  --bg-u5: #d6d2c4;
+  --bg-u6: #c6c1af;
+  --bg-max: #fffdf7;
+  --row-alt: #f1eee3;
+  --scroll: #687244;
+  --a: #536039;
+  --a-b: #66744a;
+  --a-hil: #39442b;
+  --a-dark: #747f51;
+  --btn-fg: #414734;
+  --btn-bg: #f1eee3;
+  --btn-h-fg: #292d23;
+  --btn-h-bg: #e1dfcb;
+  --btn-1-fg: #faf8f0;
+  --btn-1-bg: #536039;
+  --btn-1h-bg: #66744a;
+  --tree-bg: #fffdf7;
+}

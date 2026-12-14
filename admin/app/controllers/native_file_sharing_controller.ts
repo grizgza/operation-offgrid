@@ -1,6 +1,8 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { request as upstreamRequest } from 'node:http'
-import { isDocker } from '#config/runtime'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { applicationRoot, isDocker } from '#config/runtime'
 import { nativeCopyparty, SHARED_FOLDERS } from '#services/native_copyparty_service'
 
 const hopByHop = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade'])
@@ -63,6 +65,20 @@ export default class NativeFileSharingController {
       const message = cause instanceof Error ? cause.message : 'File Sharing access denied.'
       const status = message.includes('authentication') ? 403 : message.includes('origin') || message.includes('same-origin') ? 403 : 503
       return response.status(status).send(message)
+    }
+
+    // This reserved asset is loaded by Copyparty's supported --css-browser
+    // hook. It shares the normal gateway access checks above and is never
+    // served from a user-managed volume.
+    const requestedPath = new URL(request.request.url || '/file-manager/', 'http://nomad.invalid').pathname
+    if (requestedPath === '/file-manager/.nomad-offgrid.css') {
+      if (!['GET', 'HEAD'].includes(request.method())) return response.status(405).send('Method Not Allowed')
+      const css = await readFile(join(applicationRoot, 'resources/native/copyparty/offgrid.css'))
+      response.header('Content-Type', 'text/css; charset=utf-8')
+        .header('Cache-Control', 'private, no-store, max-age=0')
+        .header('X-Content-Type-Options', 'nosniff')
+        .header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'")
+      return response.send(request.method() === 'HEAD' ? '' : css)
     }
 
     const incoming = request.request

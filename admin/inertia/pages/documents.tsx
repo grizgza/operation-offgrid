@@ -7,6 +7,7 @@ import StyledButton from '~/components/StyledButton'
 import ServicePageHeader from '~/components/ServicePageHeader'
 import ServiceToolbar from '~/components/ServiceToolbar'
 import ServiceEmptyState from '~/components/ServiceEmptyState'
+import { useThemeContext } from '~/providers/ThemeProvider'
 
 type ReaderState = { pdfPage: number | null; pdfPageCount: number | null; epubLocator: string | null; progress: number; lastOpened: number }
 type DocumentItem = {
@@ -133,6 +134,7 @@ function ReadingProgress({ progress }: { progress: number }) {
 }
 
 export default function DocumentsPage(props: PageProps) {
+  const { theme } = useThemeContext()
   const [items, setItems] = useState(props.items)
   const [recent, setRecent] = useState(props.recent)
   const [total, setTotal] = useState(props.total)
@@ -307,6 +309,7 @@ export default function DocumentsPage(props: PageProps) {
       if (!app) throw new Error('The PDF viewer did not initialize')
       await app.initializedPromise
       pdfAppRef.current = app
+      applyPdfTheme(frameWindow!.document, theme)
       const setPage = (event?: { pageNumber?: number; pagesCount?: number }) => {
         const pages = event?.pagesCount ?? app.pdfViewer.pagesCount ?? 0
         const page = event?.pageNumber ?? app.pdfViewer.currentPageNumber ?? 1
@@ -321,6 +324,11 @@ export default function DocumentsPage(props: PageProps) {
       setReaderReady(true)
     } catch (cause) { setError(errorMessage(cause, 'The PDF reader could not be initialized.')); setReaderReady(false) }
   }
+
+  useEffect(() => {
+    const frameDocument = readerFrameRef.current?.contentDocument
+    if (frameDocument && reading?.format === 'pdf') applyPdfTheme(frameDocument, theme)
+  }, [theme, reading?.id])
 
   function setPdfPage(value: number) {
     if (!pageCount || !Number.isInteger(value)) return
@@ -454,6 +462,24 @@ export default function DocumentsPage(props: PageProps) {
       <style>{`.document-epub-reader{height:min(74vh,1100px);min-height:26rem}.document-epub-reader foliate-view{display:block;width:100%;height:100%}.document-epub-reader.theme-light{background:#fff;color:#181818}.document-epub-reader.theme-sepia{background:#f2e7d5;color:#433b2c}.document-epub-reader.theme-dark{background:#1d2228;color:#e6e0d5}@media(max-width:639px){.document-epub-reader{min-height:22rem;height:68vh}}[data-document-reader]:fullscreen{overflow:auto;background:var(--color-surface-primary,#faf8f0);padding:1rem}`}</style>
     </AppLayout>
   )
+}
+
+function applyPdfTheme(frameDocument: Document, theme: 'light' | 'dark') {
+  const source = window.getComputedStyle(window.document.documentElement)
+  const root = frameDocument.documentElement
+  root.style.colorScheme = theme
+  const values: Record<string, string> = {
+    '--main-color': source.getPropertyValue('--text-primary').trim(),
+    '--body-bg-color': source.getPropertyValue('--surface-card').trim(),
+    '--toolbar-bg-color': source.getPropertyValue('--surface-elevated').trim(),
+    '--toolbarSidebar-bg-color': source.getPropertyValue('--surface-elevated').trim(),
+    '--sidebar-bg-color': source.getPropertyValue('--surface-primary').trim() || source.getPropertyValue('--surface-card').trim(),
+    '--toolbar-border-color': source.getPropertyValue('--border-default').trim(),
+    '--field-color': source.getPropertyValue('--text-primary').trim(),
+    '--field-bg-color': source.getPropertyValue('--surface-primary').trim() || source.getPropertyValue('--surface-card').trim(),
+    '--field-border-color': source.getPropertyValue('--border-default').trim(),
+  }
+  for (const [property, value] of Object.entries(values)) if (value) root.style.setProperty(property, value)
 }
 
 function applyEpubStyle(element: FoliateElement, theme: 'light' | 'dark' | 'sepia', fontScale: number) {

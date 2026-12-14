@@ -341,7 +341,10 @@ export class NativeCopypartyService {
     }
     await lockHandle.writeFile(String(process.pid)); await lockHandle.close()
 
-    const args = [this.executable, '-i', '127.0.0.1', '-p', String(this.port), '--rp-loc=/file-manager', '--xvol', '-v', `${storagePath}::rwmd`]
+    // Copyparty v1.20.29 officially supports browser-side CSS. Keep the
+    // override in N.O.M.A.D. and serve it through the protected same-origin
+    // gateway instead of patching the pinned upstream distribution.
+    const args = [this.executable, '-i', '127.0.0.1', '-p', String(this.port), '--rp-loc=/file-manager', '--css-browser=/file-manager/.nomad-offgrid.css', '--xvol', '-v', `${storagePath}::rwmd`]
     const internalRoot = await realpath(storagePath)
     if (this.root === paths.root) {
       const storage = await storageLocations.snapshot()
