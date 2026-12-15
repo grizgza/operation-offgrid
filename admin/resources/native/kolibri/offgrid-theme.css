@@ -136,3 +136,24 @@ html[data-offgrid-theme] .main-wrapper svg.wifi-svg {
 html[data-offgrid-theme] .main-wrapper svg.wifi-svg :is(path, polygon, circle, rect) {
   fill:currentColor !important;
 }
+
+/* The PDF viewer toolbar is application chrome. The document canvas and
+   Video.js controls keep their own content and contrast rules. */
+html[data-offgrid-theme] .pdf-controls-container {
+  background-color:var(--og-surface) !important;
+  color:var(--og-text) !important;
+  border-color:var(--og-border) !important;
+}
+html[data-offgrid-theme] .pdf-controls-container button,
+html[data-offgrid-theme] .pdf-controls-container button svg {
+  color:var(--og-text) !important;
+}
+html[data-offgrid-theme] .pdf-controls-container button svg :is(path, polygon, circle, rect) {
+  fill:currentColor !important;
+}
+html[data-offgrid-theme] .pdf-controls-container button:disabled svg {
+  color:var(--og-muted) !important; opacity:.55;
+}
+html[data-offgrid-theme] .pdf-controls-container button:focus-visible {
+  outline:2px solid var(--og-focus) !important; outline-offset:-2px;
+}
