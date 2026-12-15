@@ -108,3 +108,24 @@ html[data-offgrid-theme] :is(.side-nav, .side-nav-header, .app-bar)
 html[data-offgrid-theme] .side-nav .core-menu-option[data-offgrid-current] svg {
   color:var(--og-action) !important;
 }
+
+/* KDS 0.19.5 applies a white surface to the inner ul and explicit colors
+   to the drawer heading and menu button. Override those chrome elements. */
+html[data-offgrid-theme] .side-nav .ui-menu {
+  background-color:var(--og-surface) !important; color:var(--og-text) !important;
+}
+html[data-offgrid-theme] .side-nav-header-name,
+html[data-offgrid-theme] .side-nav-header-icon,
+html[data-offgrid-theme] .app-bar [data-onboarding-id="menubar"] {
+  color:var(--og-text) !important;
+}
+html[data-offgrid-theme] .side-nav-header-icon svg,
+html[data-offgrid-theme] .app-bar [data-onboarding-id="menubar"] svg {
+  color:var(--og-text) !important;
+}
+html[data-offgrid-theme] .main-wrapper :is(.wifi-icon, .device-name) svg {
+  color:var(--og-muted) !important;
+}
+html[data-offgrid-theme] .main-wrapper :is(.wifi-icon, .device-name) svg :is(path, polygon, circle, rect) {
+  fill:currentColor !important;
+}
