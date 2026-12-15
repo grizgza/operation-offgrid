@@ -8,6 +8,31 @@
   let initial = 'light'
   try { initial = sessionStorage.getItem('offgrid-kolibri-theme') === 'dark' ? 'dark' : 'light' } catch {}
   apply(initial)
+  // Kolibri 0.19.5's drawer uses generated classes for its active style.
+  // Match the current route without changing the navigation or its handlers.
+  let scheduled = false
+  const markCurrent = () => {
+    scheduled = false
+    document.querySelectorAll('.side-nav a.core-menu-option').forEach((link) => {
+      let current = false
+      try {
+        const target = new URL(link.href, location.href)
+        current = link.hasAttribute('href') && target.origin === location.origin &&
+          target.pathname.replace(/\/$/, '') === location.pathname.replace(/\/$/, '')
+      } catch {}
+      link.toggleAttribute('data-offgrid-current', current)
+    })
+  }
+  const schedule = () => {
+    if (!scheduled) { scheduled = true; requestAnimationFrame(markCurrent) }
+  }
+  new MutationObserver(schedule).observe(document.body, {
+    childList: true, subtree: true, attributes: true, attributeFilter: ['href', 'class', 'aria-current'],
+  })
+  window.addEventListener('popstate', schedule)
+  window.addEventListener('hashchange', schedule)
+  document.addEventListener('click', schedule, true)
+  schedule()
   window.addEventListener('message', (event) => {
     if (event.origin !== parentOrigin || event.source !== window.parent) return
     const data = event.data

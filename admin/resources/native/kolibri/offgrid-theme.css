@@ -27,3 +27,80 @@ html[data-offgrid-theme] .k-card-area .learning-activity * {
 }
 /* Perseus owns a white exercise canvas and its own interactive color rules. */
 html[data-offgrid-theme] .perseus { color:#292d23 !important; }
+
+/* Kolibri 0.19.5 application chrome only. Lesson content keeps its own styles. */
+html[data-offgrid-theme="light"] {
+  --og-muted:#626855; --og-hover:#e5e1d4; --og-selected:#d9dccb;
+  --og-focus:#58633d; --og-compass:url("/kolibri/static/offgrid_theme/icon-light.png");
+}
+html[data-offgrid-theme="dark"] {
+  --og-muted:#b5b8a5; --og-hover:#3d4632; --og-selected:#424a35;
+  --og-focus:#a4aa72; --og-compass:url("/kolibri/static/offgrid_theme/icon-dark.png");
+}
+
+/* SideNav renders its own full-width img.logo before the menu. The header
+   and its close button are separate elements. */
+html[data-offgrid-theme] .side-nav-scrollable-area > img.logo,
+html[data-offgrid-theme] .bottom-nav-scrollable-area > img.logo {
+  display:none !important;
+}
+html[data-offgrid-theme] .app-bar img.brand-logo,
+html[data-offgrid-theme] .app-bar img.brand-logo-left {
+  content:var(--og-compass);
+  width:32px !important; height:32px !important;
+  max-width:32px !important; max-height:32px !important;
+  object-fit:contain;
+}
+html[data-offgrid-theme] .side-nav,
+html[data-offgrid-theme] .side-nav-scrollable-area,
+html[data-offgrid-theme] .bottom-nav-scrollable-area,
+html[data-offgrid-theme] .side-nav [role="navigation"] {
+  background-color:var(--og-surface) !important;
+  color:var(--og-text) !important;
+}
+html[data-offgrid-theme] .side-nav-header,
+html[data-offgrid-theme] .app-bar {
+  background-color:var(--og-page) !important; color:var(--og-text) !important;
+}
+html[data-offgrid-theme] .side-nav .core-menu-option,
+html[data-offgrid-theme] .side-nav .link {
+  color:var(--og-text) !important;
+  background-color:transparent !important;
+}
+html[data-offgrid-theme] .side-nav .core-menu-option:hover,
+html[data-offgrid-theme] .side-nav .link:hover {
+  background-color:var(--og-hover) !important;
+}
+html[data-offgrid-theme] .side-nav .core-menu-option[data-offgrid-current],
+html[data-offgrid-theme] .side-nav .link.router-link-active,
+html[data-offgrid-theme] .app-bar .tab.router-link-active {
+  background-color:var(--og-selected) !important;
+  color:var(--og-action) !important;
+}
+html[data-offgrid-theme] .side-nav :focus-visible,
+html[data-offgrid-theme] .app-bar :focus-visible {
+  outline:2px solid var(--og-focus) !important; outline-offset:-2px;
+}
+html[data-offgrid-theme] .side-nav-scrollable-area,
+html[data-offgrid-theme] .bottom-nav-scrollable-area {
+  scrollbar-color:var(--og-muted) var(--og-surface);
+}
+html[data-offgrid-theme] .side-nav [role="separator"],
+html[data-offgrid-theme] .side-nav hr {
+  border-color:var(--og-border) !important;
+}
+
+/* Scope icon color to application navigation and common toolbar controls.
+   Leave content, status indicators and answer-feedback icons to Kolibri. */
+html[data-offgrid-theme] :is(.side-nav .core-menu-option, .side-nav-header,
+  .app-bar, .languages-button, .k-modal .k-icon-button) svg {
+  color:inherit !important;
+}
+html[data-offgrid-theme] :is(.side-nav .core-menu-option, .side-nav-header,
+  .app-bar, .languages-button, .k-modal .k-icon-button) svg :is(path, polygon, circle, rect) {
+  fill:currentColor !important;
+}
+html[data-offgrid-theme] :is(.side-nav, .side-nav-header, .app-bar)
+  :is(button:disabled, [aria-disabled="true"]) svg {
+  color:var(--og-muted) !important; opacity:.55;
+}
