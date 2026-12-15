@@ -258,6 +258,12 @@ export default function NotesPage(props: Props) {
       await openNote(id); return
     }
     if (!safeLink(href)) { event.preventDefault(); event.stopPropagation(); setError('This link uses a blocked address. Notes links must be internal or use HTTP, HTTPS or mailto.'); return }
+    // Let MDXEditor place the caret in an existing link and show its edit
+    // controls. The dialog's preview link remains the explicit open action.
+    if (anchor.closest('.notes-editor-content')) {
+      event.preventDefault()
+      return
+    }
     if (/^https?:/i.test(href)) { event.preventDefault(); event.stopPropagation(); window.open(href, '_blank', 'noopener,noreferrer') }
   }
 
