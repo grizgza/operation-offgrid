@@ -207,7 +207,8 @@ export class NativeKolibriService {
     await mkdir(home, { recursive: true, mode: 0o700 })
     const env = { ...process.env, PYTHONNOUSERSITE: '1', KOLIBRI_HOME: home, KOLIBRI_CONTENT_DIR: content,
       KOLIBRI_LISTEN_ADDRESS: '127.0.0.2', KOLIBRI_URL_PATH_PREFIX: '/kolibri/',
-      KOLIBRI_ZIP_CONTENT_URL_PATH_PREFIX: '/zip-lab/', KOLIBRI_ZIP_CONTENT_ORIGIN: String(KOLIBRI_ZIP_PORT),
+      KOLIBRI_ZIP_CONTENT_URL_PATH_PREFIX: '/zip-lab/', KOLIBRI_ZIP_CONTENT_ORIGIN: '',
+      KOLIBRI_ZIP_CONTENT_PORT: String(KOLIBRI_ZIP_PORT),
       KOLIBRI_DISABLE_PING: 'true' }
     // Kolibri requires migrations before its first native start.
     const { execFile } = await import('node:child_process')

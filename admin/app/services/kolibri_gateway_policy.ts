@@ -3,7 +3,9 @@ import { isIPv4 } from 'node:net'
 export const KOLIBRI_PORT = 39251
 export const KOLIBRI_ZIP_PORT = 39252
 export const KOLIBRI_BACKEND_PORT = 39253
-export const KOLIBRI_ZIP_BACKEND_PORT = 39254
+// Kolibri serves ZIP content on this port on 127.0.0.2. The gateway
+// uses the same port on the distinct loopback and LAN interface addresses.
+export const KOLIBRI_ZIP_BACKEND_PORT = KOLIBRI_ZIP_PORT
 
 export function kolibriAuthority(value: string | undefined, port: number, localAddresses: string[]) {
   if (!value) return null
@@ -46,7 +48,7 @@ export function permittedBrowserRequest(input: {
     // Fetch Metadata is absent on ordinary LAN HTTP in Chromium.
     if (!fetchSite && refOrigin === own) return true
     const source = zip ? other : parent
-    return refOrigin === source && (fetchDest === 'iframe' || !fetchSite)
+    return refOrigin === source && (fetchDest === 'iframe' || (!fetchSite && !fetchDest))
   } catch { return false }
 }
 

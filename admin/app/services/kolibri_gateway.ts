@@ -104,6 +104,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, zip: boolean) {
         output['content-security-policy'] = [
           ...(Array.isArray(existing) ? existing : existing ? [existing] : []),
           'frame-ancestors ' + ancestors,
+          ...(!zip ? ["frame-src 'self' blob: data: http://" + host + ':' + KOLIBRI_ZIP_PORT] : []),
           ...(zip ? ["connect-src 'self'; form-action 'none'; base-uri 'self'"] : []),
         ]
       }
@@ -144,10 +145,11 @@ let servers: Server[] = []
 
 export async function startKolibriGateways() {
   if (servers.length) return
-  const host = boundToLan() ? '0.0.0.0' : '127.0.0.1'
+  // A wildcard ZIP listener would also occupy Kolibri's 127.0.0.2 backend.
+  const hosts = boundToLan() ? ['127.0.0.1', ...new Set(addresses())] : ['127.0.0.1']
   const pending: Server[] = []
   try {
-    for (const [port, zip] of [[KOLIBRI_PORT, false], [KOLIBRI_ZIP_PORT, true]] as const) {
+    for (const [port, zip] of [[KOLIBRI_PORT, false], [KOLIBRI_ZIP_PORT, true]] as const) for (const host of hosts) {
       const server = createServer((req, res) => { void handle(req, res, zip) })
       pending.push(server)
       await new Promise<void>((resolve, reject) => {

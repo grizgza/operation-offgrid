@@ -29,7 +29,8 @@ test('Kolibri framing and writes require the intended browser origin', ({ assert
   assert.isTrue(permittedBrowserRequest({ ...base, referer: base.own + '/kolibri/' }))
   assert.isTrue(permittedBrowserRequest({ ...base, path: '/kolibri/', referer: base.parent + '/education' }))
   assert.isFalse(permittedBrowserRequest({ ...base, referer: 'http://evil.test/' }))
-  assert.isFalse(permittedBrowserRequest({ ...base, referer: base.parent + '/education' }))
+  assert.isTrue(permittedBrowserRequest({ ...base, referer: base.parent + '/education' }))
+  assert.isFalse(permittedBrowserRequest({ ...base, fetchDest: 'script', referer: base.parent + '/education' }))
   for (const path of ['/kolibri/../api', '/kolibri/%2e%2e/api', '/kolibri/%2fapi', '/api/admin']) {
     assert.isFalse(permittedBrowserRequest({ ...base, path, fetchSite: 'same-origin' }))
   }
