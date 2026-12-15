@@ -1,7 +1,6 @@
 import type { MapArchive } from '../../../types/maps'
 import { Link } from '@inertiajs/react'
 import Map, {
-  FullscreenControl,
   NavigationControl,
   ScaleControl,
   Marker,
@@ -49,7 +48,7 @@ export default function MapComponent({
   return (
     <>
       {!warning && <ArchiveMap key={archive.name} archive={archive} />}
-      <div className="absolute left-3 top-24 z-40 max-w-[min(24rem,calc(100vw-1.5rem))] sm:left-4 sm:top-28">
+      <div className="absolute left-3 top-3 z-40 max-w-[min(24rem,calc(100vw-1.5rem))] sm:left-4">
         {archives.length > 1 && (
           <select
             aria-label="Go to map region"
@@ -73,6 +72,14 @@ export default function MapComponent({
 
 function ArchiveMap({ archive }: { archive: MapArchive }) {
   const mapRef = useRef<MapRef>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const observer = new ResizeObserver(() => mapRef.current?.resize())
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [])
   const { markers, addMarker, deleteMarker } = useMapMarkers()
   const [placingMarker, setPlacingMarker] = useState<{ lng: number; lat: number } | null>(null)
   const [markerName, setMarkerName] = useState('')
@@ -132,12 +139,13 @@ function ArchiveMap({ archive }: { archive: MapArchive }) {
 
   return (
     <MapProvider>
+      <div ref={containerRef} className="relative h-full w-full">
       <Map
         ref={mapRef}
         className="offgrid-map"
         style={{
           width: '100%',
-          height: '100vh',
+          height: '100%',
         }}
         mapStyle={`/api/maps/styles?${new URLSearchParams({ archive: archive.name })}`}
         mapLib={maplibregl}
@@ -149,8 +157,7 @@ function ArchiveMap({ archive }: { archive: MapArchive }) {
         maxZoom={archive.maxZoom}
         onClick={handleMapClick}
       >
-        <NavigationControl style={{ marginTop: '110px', marginRight: '36px' }} />
-        <FullscreenControl style={{ marginTop: '30px', marginRight: '36px' }} />
+        <NavigationControl />
         <ScaleControl position="bottom-left" maxWidth={150} unit={scaleUnit} />
         <div style={{ position: 'absolute', bottom: '30px', left: '10px', zIndex: 2 }}>
           <div
@@ -276,6 +283,7 @@ function ArchiveMap({ archive }: { archive: MapArchive }) {
         onSelect={setSelectedMarkerId}
         selectedMarkerId={selectedMarkerId}
       />
+      </div>
     </MapProvider>
   )
 }

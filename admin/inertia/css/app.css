@@ -268,3 +268,26 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Keep the same workspace mounted in native and simulated fullscreen. */
+.service-workspace-content {
+  height: clamp(28rem, 70vh, 60rem);
+  height: clamp(28rem, 70dvh, 60rem);
+}
+.service-workspace-expanded {
+  width: 100%;
+  height: 100%;
+  padding: max(.5rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left));
+  background: var(--page-background);
+}
+.service-workspace-simulated {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  height: 100vh;
+  height: 100dvh;
+}
+.service-workspace-expanded .service-workspace-content {
+  height: auto;
+  flex: 1;
+}

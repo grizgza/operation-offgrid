@@ -923,7 +923,9 @@ test('CyberChef validates, installs and atomically updates offline archives', as
   }
 
   const oldArchive = await fixture('chef-old', '10.0.0')
-  assert.equal((await request('/cyberchef', { auth: true })).headers.get('location'), '/settings/cyberchef')
+  const unavailable = await request('/cyberchef', { auth: true })
+  assert.equal(unavailable.status, 200)
+  assert.match(await unavailable.text(), /data-tools/)
   const oldInstalled = run(['--input-type=module', '-e', bootstrap], oldArchive)
   assert.equal(oldInstalled.status, 0, oldInstalled.stderr)
   assert.equal(JSON.parse(oldInstalled.stdout).version, '10.0.0')
@@ -960,13 +962,18 @@ test('CyberChef serves authenticated local assets and requires verified installs
   assert.equal(chef.ui_location, '/cyberchef')
 
   const launchPage = await request('/cyberchef', options)
-  assert.equal(launchPage.status, 302)
-  const path = launchPage.headers.get('location')
-  assert.match(path, /^\/cyberchef\/release-[A-Za-z0-9]{6}\/CyberChef_v11\.7\.0\.html$/)
+  assert.equal(launchPage.status, 200)
+  const shell = await launchPage.text()
+  assert.match(shell, /data-tools/)
+  const directoryId = shell.match(/release-[A-Za-z0-9]{6}/)?.[0]
+  assert.ok(directoryId)
+  const path = `/cyberchef/${directoryId}/CyberChef_v11.7.0.html`
   const page = await request(path, options)
   assert.equal(page.status, 200)
   assert.match(page.headers.get('content-type'), /text\/html/)
   assert.match(page.headers.get('content-security-policy'), /connect-src 'self'/)
+  assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'self'/)
+  assert.equal(page.headers.get('x-frame-options'), 'SAMEORIGIN')
   const inlineHash = createHash('sha256').update('console.log("boot")').digest('base64')
   assert.ok(page.headers.get('content-security-policy').includes(`'sha256-${inlineHash}'`))
   assert.doesNotMatch(page.headers.get('content-security-policy'), /script-src[^;]*unsafe-inline/)

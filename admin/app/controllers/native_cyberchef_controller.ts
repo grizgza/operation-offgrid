@@ -66,12 +66,13 @@ export default class NativeCyberChefController {
     }
   }
 
-  async open({ response }: HttpContext) {
+  async open({ inertia, response }: HttpContext) {
     if (isDocker) return response.notFound()
     const active = nativeCyberChef.installation()
-    return response.redirect(active
-      ? `/cyberchef/${active.directory}/CyberChef_v${active.version}.html`
-      : '/settings/cyberchef')
+    return inertia.render('data-tools', {
+      workspaceUrl: active ? `/cyberchef/${active.directory}/CyberChef_v${active.version}.html` : null,
+      version: active?.version ?? null,
+    })
   }
 
   async asset({ params, response }: HttpContext) {
@@ -83,11 +84,15 @@ export default class NativeCyberChefController {
     response.header('Cache-Control', 'private, no-store')
     const scriptSources = ["'self'", "'wasm-unsafe-eval'", helpAnimation,
       ...asset.inlineScripts.map((hash) => `'sha256-${hash}'`)]
-    response.header('Content-Security-Policy', `${policy}; script-src ${scriptSources.join(' ')}`)
+    const active = nativeCyberChef.installation()
+    const entry = active && parts.length === 1 && parts[0] === `CyberChef_v${active.version}.html`
+    // Only the verified entry point may be embedded by the same-origin workspace.
+    const assetPolicy = entry ? policy.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : policy
+    if (entry) response.header('X-Frame-Options', 'SAMEORIGIN')
+    response.header('Content-Security-Policy', `${assetPolicy}; script-src ${scriptSources.join(' ')}`)
     response.header('Cross-Origin-Resource-Policy', 'same-origin')
     response.header('Referrer-Policy', 'no-referrer')
-    const active = nativeCyberChef.installation()
-    if (active && parts.length === 1 && parts[0] === `CyberChef_v${active.version}.html`) {
+    if (entry) {
       const html = await readFile(asset.file, 'utf8')
       return response.type('text/html').send(withOffgridCyberChefTheme(html))
     }
