@@ -2,6 +2,10 @@
 
 Audit date: 2026-12-08. Fork baseline: `d64f511`. Scope: Milestone 1. Implementation begins after approval.
 
+## Milestone 5L — Data Tools visual integration
+
+Complete. The consolidated 5L.1–5L.3 scope delivers local OFFGRID styling and theme synchronization for the existing CyberChef workspace, with focused desktop and Moto offline verification. See the [5L report](docs/MILESTONE_5L_DATA_TOOLS_VISUAL_INTEGRATION.md).
+
 ## Current execution status — 2026-12-14
 
 Milestone 4D is complete through user acceptance testing. Milestones 4E Performance and Resource Optimization, 4F Document Intelligence and RAG, and 4G Final Android AI Verification are deferred. Preserve the outstanding physical Android force-kill/crash-recovery check for 4G and the uninduced low-storage device condition noted in the 4C verification record. No working AI feature has been removed or disabled.

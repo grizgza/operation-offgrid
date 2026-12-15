@@ -181,3 +181,7 @@ The accepted application revision remains `eb2503f`. The library indexed
 2,753 of 2,756 EPUBs, and the grouped Quick Access and restart checks passed.
 See the [correction report](docs/MILESTONE_5B4C6_BOOKS_STORAGE_CORRECTION.md)
 for the audit, screenshots and verification results.
+
+## Milestone 5L — Data Tools visual integration
+
+Complete. CyberChef follows the shared OFFGRID theme without reloading its workspace. Desktop and physical Moto offline operations passed, and the final deployment `b1de67b` passed health and SQLite integrity checks. The mobile workspace stacks its existing panes. See the [verification report](docs/MILESTONE_5L_DATA_TOOLS_VISUAL_INTEGRATION.md) for screenshots, revision details and limits.
