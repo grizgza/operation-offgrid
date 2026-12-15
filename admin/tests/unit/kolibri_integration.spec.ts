@@ -46,6 +46,9 @@ test('educational ZIP origin only accepts read requests and the Kolibri frame', 
 test('gateway filters cookies and rejects ambiguous credentials', ({ assert }) => {
   assert.equal(selectedCookies('nomad-session=secret; kolibri=abc; XSRF-TOKEN=other', ['kolibri']), 'kolibri=abc')
   assert.throws(() => selectedCookies('nomad-session=a; nomad-session=b', ['nomad-session']))
+  assert.equal(selectedCookies('kolibri_csrftoken=path; kolibri_csrftoken=legacy; kolibri=session',
+    ['kolibri', 'kolibri_csrftoken'], ['kolibri_csrftoken']), 'kolibri_csrftoken=path; kolibri=session')
+  assert.throws(() => selectedCookies('kolibri=a; kolibri=b', ['kolibri'], ['kolibri_csrftoken']))
   assert.isNull(scopedKolibriCookie('nomad-session=bad; Path=/'))
   assert.equal(scopedKolibriCookie('kolibri=abc; Domain=example.org; Path=/; HttpOnly; SameSite=Lax'),
     'kolibri=abc; HttpOnly; SameSite=Lax; Path=/kolibri/')

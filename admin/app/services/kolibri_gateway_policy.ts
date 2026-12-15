@@ -18,7 +18,7 @@ export function kolibriAuthority(value: string | undefined, port: number, localA
   return host
 }
 
-export function selectedCookies(header: string | undefined, allowed: string[]) {
+export function selectedCookies(header: string | undefined, allowed: string[], firstOnly: string[] = []) {
   const selected = new Map<string, string>()
   for (const entry of (header ?? '').split(';')) {
     const part = entry.trim()
@@ -26,7 +26,10 @@ export function selectedCookies(header: string | undefined, allowed: string[]) {
     if (index < 1) continue
     const name = part.slice(0, index)
     if (!allowed.includes(name)) continue
-    if (selected.has(name)) throw new Error('Duplicate security cookie')
+    if (selected.has(name)) {
+      if (firstOnly.includes(name)) continue
+      throw new Error('Duplicate security cookie')
+    }
     selected.set(name, part)
   }
   return [...selected.values()].join('; ')

@@ -65,7 +65,9 @@ async function handle(req: IncomingMessage, res: ServerResponse, zip: boolean) {
         'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
       return res.end(body)
     }
-    const cookies = zip ? '' : selectedCookies(req.headers.cookie, ['kolibri', 'kolibri_csrftoken'])
+    // Browsers send longer-path cookies first. An older assessment may have
+    // left a root-path CSRF cookie. Session cookies remain strictly unique.
+    const cookies = zip ? '' : selectedCookies(req.headers.cookie, ['kolibri', 'kolibri_csrftoken'], ['kolibri_csrftoken'])
     const headers: Record<string, string> = { host: host + ':' + port, 'accept-encoding': 'identity' }
     for (const key of ['accept', 'accept-language', 'content-type', 'content-length', 'range', 'if-range',
       'if-none-match', 'if-modified-since', 'origin', 'referer', 'x-csrftoken', 'x-requested-with', 'user-agent']) {
