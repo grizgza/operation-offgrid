@@ -221,3 +221,10 @@ feed, with cached collection metadata and actionable offline errors.
 Focused LAN, offline, health and SQLite checks passed. See the
 [Content Explorer report](docs/CONTENT_EXPLORER_HTTP_500_FIX.md) for the
 root cause, verification and download-testing limits.
+
+## Notes editor list formatting
+
+Deployed `9ff28cd` to the Moto. Scoped Notes CSS restores list markers
+and task spacing. Mac and Android Chrome verification, autosave/reload,
+focused tests, build, health and SQLite checks passed. See the
+[fix report](docs/NOTES_EDITOR_LIST_FORMATTING_FIX.md) for screenshots.
