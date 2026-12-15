@@ -106,14 +106,22 @@ test('compiled native service boots, reports healthy, serves Kiwix settings and 
   assert.equal(health.status, 200)
   assert.equal((await health.json()).status, 'ok')
   assert.equal((await fetch(`${origin}/settings/kiwix`)).status, 200, 'Kiwix lifecycle and diagnostics remain accessible')
-  assert.equal((await fetch(`${origin}/information-library`)).status, 404, 'no additional Kiwix catalog route is registered')
+  const library = await fetch(`${origin}/information-library`)
+  assert.equal(library.status, 200, 'the library route boots and renders')
+  assert.match(await library.text(), /information-library/, 'library guidance is rendered on unsupported hosts')
+  const proxy = await fetch(`${origin}/kiwix-content/`)
+  if (!(process.platform === 'android' && process.arch === 'arm64' && env.PREFIX)) assert.equal(proxy.status, 503)
+  const asset = await fetch(`${origin}/kiwix-content/skin/kiwix.css`)
+  if (!(process.platform === 'android' && process.arch === 'arm64' && env.PREFIX)) assert.equal(asset.status, 503)
+  assert.equal((await fetch(`${origin}/kiwix-content/`, { method: 'POST' })).status, 404)
+
   const kiwixInfo = await fetch(`${origin}/api/kiwix`)
   if (process.platform === 'android' && process.arch === 'arm64' && env.PREFIX) {
     assert.equal(kiwixInfo.status, 200)
     assert.ok(['stopped', 'running', 'not-installed'].includes((await kiwixInfo.json()).status))
     const services = await (await fetch(`${origin}/api/system/services`)).json()
     const card = services.find((service) => service.service_name === 'nomad_kiwix_server')
-    assert.equal(card?.ui_location, '/settings/kiwix', 'native Information Library card retains the established Settings destination')
+    assert.equal(card?.ui_location, '/information-library', 'native card opens the library')
   } else {
     assert.equal(kiwixInfo.status, 503, 'unsupported hosts report native Kiwix unavailable')
   }
