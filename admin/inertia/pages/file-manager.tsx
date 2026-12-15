@@ -716,7 +716,9 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
                               className={`flex min-h-10 w-full min-w-0 items-start gap-2 rounded-control px-2 py-2 text-left text-sm ${activeId === root.id ? 'bg-brand-primary text-on-primary' : 'text-text-primary hover:bg-surface-secondary'}`}>
                               {root.physicalVolumeKey.startsWith('removable-') ? <IconDeviceSdCard size={16} className="mt-0.5 shrink-0"/> : <IconDeviceDesktop size={16} className="mt-0.5 shrink-0"/>}
                               <span className="min-w-0 break-words">{root.volumeLabel}
-                                {sameVolume && <span className="block break-all text-xs opacity-80">{displayRelativePath(root.relativePath)}</span>}
+                                {sameVolume && <span className="block break-words text-xs opacity-80">
+                                  {root.locationKind === 'removable' ? '' : `${root.locationLabel} / `}{displayRelativePath(root.relativePath)}
+                                </span>}
                                 {root.state !== 'available' && <span className="block text-xs">{root.state}</span>}
                               </span>
                             </button>
@@ -768,6 +770,12 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
                   {activeRoot && (
                     <>
                       <span aria-hidden="true" className="text-text-muted">/</span>
+                      {activeRoot.locationKind !== 'removable' && (
+                        <>
+                          <span className="min-w-0 break-words text-text-secondary">{activeRoot.locationLabel}</span>
+                          <span aria-hidden="true" className="text-text-muted">/</span>
+                        </>
+                      )}
                       <button
                         type="button"
                         className="min-w-0 break-words text-left font-semibold text-brand-primary hover:underline"
