@@ -251,3 +251,11 @@ shortcut in both themes at 1024, 1280 and 1920px. The existing stacked layout
 remains at 360, 390 and 768px. At 360px, the shared application header extends
 past the viewport in desktop Chrome's narrow-window emulation. This pre-existing
 header behavior is outside the File Manager grid and was left unchanged.
+
+## File Manager authorized microSD access correction
+
+Deployed `7cf3931` to the Moto. The native File Manager now validates direct
+card folders by their authorized boundary and displays their actual names.
+The existing Books folder listed 296 top-level directories in Android and
+Mac LAN Chrome. Focused tests, typecheck, build, health and SQLite integrity
+passed. See the [verification report](docs/FILE_MANAGER_STORAGE_AUTHORIZATION_FIX.md).
