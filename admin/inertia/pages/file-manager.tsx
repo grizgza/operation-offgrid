@@ -223,14 +223,16 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
       setError('')
       try {
         const response = await axios.get<Listing>('/api/file-manager/list', {
-          params: {
+          // URLSearchParams escapes commas in folder names. The server's query
+          // parser otherwise interprets an unescaped comma as an array.
+          params: new URLSearchParams({
             rootId: targetRoot,
             path: targetPath,
             search: targetSearch,
             sort,
             direction,
-            page: targetPage,
-          },
+            page: String(targetPage),
+          }),
         })
         setListing(response.data)
         setPath(response.data.path)

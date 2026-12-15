@@ -199,6 +199,24 @@ test('native File Manager streams multi-megabyte uploads and verifies cross-volu
   }
 })
 
+test('native File Manager opens author folders with commas and Unicode', async ({ assert }) => {
+  const state = await fixture()
+  try {
+    const author = 'Brontë, Emily'
+    await mkdir(join(state.internal, 'Books', author))
+    await writeFile(join(state.internal, 'Books', author, 'Reading.epub'), 'fixture')
+    const query = new URLSearchParams({ rootId: 'books:internal-shared', path: author })
+    assert.include(query.toString(), '%2C')
+    const listing = await state.service.list({
+      rootId: query.get('rootId'),
+      path: query.get('path'),
+    })
+    assert.equal(listing.entries[0].name, 'Reading.epub')
+  } finally {
+    await rm(state.base, { recursive: true, force: true })
+  }
+})
+
 test('native File Manager rejects traversal and symlink escapes, preserves unavailable assignments and requires confirmed deletion', async ({
   assert,
 }) => {
