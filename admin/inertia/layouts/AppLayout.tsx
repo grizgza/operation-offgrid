@@ -12,7 +12,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [isChatOpen, setIsChatOpen] = useState(false)
   const aiAssistantInstalled = useServiceInstalledStatus(SERVICE_NAMES.OLLAMA)
   const isOfflineTranslator = window.location.pathname === '/offline-translator'
-  const useInlineChatButton = isOfflineTranslator || window.location.pathname === '/documents' || window.location.pathname === '/notes'
+  const useInlineChatButton = isOfflineTranslator || ['/documents', '/notes', '/maps', '/cyberchef'].includes(window.location.pathname)
   const hasBackLink = window.location.pathname !== '/home'
 
   return (
