@@ -209,3 +209,7 @@ once, reports failures, and refreshes the inventory and capacity. Focused
 browser, security, health and SQLite checks passed. The original
 `firenze copy.pmtiles` was preserved. See the
 [verification report](docs/MAP_ARCHIVE_DELETION_FIX.md).
+
+## Information Library routing correction
+
+Deployed `17c5ef1` to the Moto. The native card now opens the Kiwix catalog and reader through the protected OFFGRID gateway, with management still in Settings. Mac LAN browsing, search, article navigation, Android localhost reading without internet, restart, health and SQLite checks passed. The report records the mobile-data verification limitation and archive-script console errors. See [the routing correction report](docs/INFORMATION_LIBRARY_ROUTING_FIX.md).
