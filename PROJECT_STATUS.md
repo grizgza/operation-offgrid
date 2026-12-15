@@ -237,3 +237,17 @@ Focused Mac and Android Chrome checks, offline Android link persistence,
 build, typecheck, health and SQLite integrity passed. See the
 [Notes formatting and links report](docs/NOTES_EDITOR_FORMATTING_AND_LINKS_FIX.md)
 for screenshots and the mobile test limitation.
+
+## File Manager desktop refinement
+
+Deployed `b37d65d` to the Moto. The desktop storage sidebar increased from
+250px to 312.5px at the existing large breakpoint. The Advanced File Manager
+shortcut was removed from the native interface. Copyparty and its routes and
+lifecycle are unchanged.
+
+Typecheck, production build, deployment health and SQLite integrity passed.
+Mac Chrome over LAN confirmed the 312.5px sidebar, aligned file pane and absent
+shortcut in both themes at 1024, 1280 and 1920px. The existing stacked layout
+remains at 360, 390 and 768px. At 360px, the shared application header extends
+past the viewport in desktop Chrome's narrow-window emulation. This pre-existing
+header behavior is outside the File Manager grid and was left unchanged.
