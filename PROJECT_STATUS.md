@@ -193,3 +193,11 @@ Complete. The shared section layouts and fullscreen workspaces are deployed to t
 ## Milestone 5N — Books reader and storage picker
 
 Complete. Revision `7de5349` is deployed on the Moto. Dedicated EPUB/PDF reading, library return state, card-folder selection, offline reading, restart persistence, health and SQLite checks passed. Original assignments and network settings were restored. See the [5N report](docs/MILESTONE_5N_READER_AND_STORAGE_PICKER.md) for screenshots and remaining limitations.
+
+## Milestone 5N.1 — Library index reconciliation
+
+Complete. The Moto runs `6c4b8a1`. Disposable SD tests confirmed document
+assignment removal, restoration of reading progress, unavailable-directory
+recovery, missing-file reconciliation and Retro Gaming favorite restoration.
+Health and SQLite integrity passed after fixture cleanup. See the
+[5N.1 report](docs/MILESTONE_5N1_LIBRARY_INDEX_RECONCILIATION.md).

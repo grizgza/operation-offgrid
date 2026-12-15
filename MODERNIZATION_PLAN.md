@@ -150,3 +150,11 @@ Begin after Milestone 2B closes and the operator approves.
 ## Milestone 5N — Books reader and storage picker
 
 Complete. The dedicated reader preserves library navigation state and exposes EPUB and PDF navigation. The shared picker now distinguishes verified card-root folders from the existing OFFGRID-managed area, with independent authorization. The final Moto deployment and focused offline checks passed. See the [5N report](docs/MILESTONE_5N_READER_AND_STORAGE_PICKER.md).
+
+## Milestone 5N.1 — Library index reconciliation
+
+Complete. Books & Documents and Retro Gaming now restrict visible records to
+current storage assignments while retaining user state. Complete document
+scans reconcile missing files, and inaccessible sources retain their records.
+The final Moto deployment is `6c4b8a1`. See the
+[5N.1 report](docs/MILESTONE_5N1_LIBRARY_INDEX_RECONCILIATION.md).
