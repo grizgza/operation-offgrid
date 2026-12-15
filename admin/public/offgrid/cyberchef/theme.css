@@ -1,0 +1,87 @@
+/* CyberChef 11.7.0 exposes these theme variables. Keep the upstream workspace
+   and meaningful operation/status colours intact. Shared tokens live in branding. */
+:root[data-theme] {
+  --primary-font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --primary-font-colour: var(--text-primary);
+  --fixed-width-font-colour: var(--text-primary);
+  --subtext-font-colour: var(--text-secondary);
+  --primary-background-colour: var(--surface-card);
+  --secondary-background-colour: var(--page-background);
+  --primary-border-colour: var(--border-default);
+  --secondary-border-colour: var(--border-subtle);
+  --title-colour: var(--text-primary);
+  --title-background-colour: var(--surface-elevated);
+  --category-list-font-colour: var(--text-accent);
+  --banner-font-colour: var(--text-primary);
+  --banner-bg-colour: var(--surface-card);
+  --banner-url-colour: var(--text-accent);
+  --op-list-operation-font-colour: var(--text-primary);
+  --op-list-operation-bg-colour: var(--surface-elevated);
+  --op-list-operation-border-colour: var(--border-default);
+  --rec-list-operation-font-colour: var(--text-primary);
+  --rec-list-operation-bg-colour: var(--interactive-selected);
+  --rec-list-operation-border-colour: var(--border-default);
+  --selected-operation-font-color: var(--text-primary);
+  --selected-operation-bg-colour: var(--state-warning-light);
+  --selected-operation-border-colour: var(--state-warning);
+  --arg-font-colour: var(--text-primary);
+  --arg-background: var(--surface-card);
+  --arg-border-colour: var(--border-default);
+  --arg-disabled-background: var(--interactive-disabled);
+  --arg-label-colour: var(--state-success);
+  --btn-default-font-colour: var(--text-primary);
+  --btn-default-bg-colour: var(--surface-card);
+  --btn-default-border-colour: var(--border-default);
+  --btn-default-hover-font-colour: var(--text-primary);
+  --btn-default-hover-bg-colour: var(--interactive-hover);
+  --btn-default-hover-border-colour: var(--border-default);
+  --btn-success-font-colour: var(--on-primary);
+  --btn-success-bg-colour: var(--brand-primary);
+  --btn-success-border-colour: var(--brand-primary);
+  --btn-success-hover-font-colour: var(--on-primary);
+  --btn-success-hover-bg-colour: var(--brand-primary-hover);
+  --btn-success-hover-border-colour: var(--brand-primary-hover);
+  --scrollbar-track: var(--page-background);
+  --scrollbar-thumb: var(--border-default);
+  --scrollbar-hover: var(--text-muted);
+  --table-border-colour: var(--border-default);
+  --popover-background: var(--surface-card);
+  --popover-border-colour: var(--border-default);
+  --code-background: var(--code-surface);
+  --code-font-colour: var(--code-foreground);
+  --input-highlight-colour: var(--focus-ring);
+  --input-border-colour: var(--border-default);
+}
+:root[data-theme] body,
+:root[data-theme] #content-wrapper {
+  background: var(--page-background);
+  color: var(--text-primary);
+}
+:root[data-theme] :is(.modal-content, .popover, .dropdown-menu, .form-control, .cm-editor) {
+  background-color: var(--surface-card);
+  color: var(--text-primary);
+  border-color: var(--border-default);
+}
+:root[data-theme] :is(.modal-header, .modal-footer, .popover-header) {
+  background-color: var(--surface-elevated);
+  color: var(--text-primary);
+  border-color: var(--border-default);
+}
+:root[data-theme] :is(.btn-primary, .btn-secondary) {
+  background-color: var(--surface-elevated);
+  color: var(--text-primary);
+  border-color: var(--border-default);
+}
+:root[data-theme] :is(.btn-primary, .btn-secondary):hover,
+:root[data-theme] .dropdown-item:hover {
+  background-color: var(--interactive-hover);
+  color: var(--text-primary);
+}
+:root[data-theme] :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+:root[data-theme] :is(.form-control, .cm-content)::placeholder {
+  color: var(--text-muted);
+}
+:root[data-theme] .cm-content { caret-color: var(--text-primary); }

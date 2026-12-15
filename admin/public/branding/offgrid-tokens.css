@@ -1,0 +1,114 @@
+/* Shared OFFGRID semantic tokens for application and local integrations. */
+:root {
+  color-scheme: light;
+  --brand-primary: #58633d;
+  --brand-primary-hover: #4a5432;
+  --brand-primary-active: #3d472a;
+  --brand-secondary: #8b7854;
+  --text-accent: #71603f;
+  --on-primary: #ffffff;
+  --on-danger: #ffffff;
+  --on-success: #ffffff;
+  --on-warning: #ffffff;
+  --on-info: #ffffff;
+  /* A darker sandstone action surface keeps its white label above 4.5:1. */
+  --action-secondary: #71603f;
+  --action-secondary-dark: #5e5035;
+  --action-secondary-disabled: #d2cebf;
+  --on-secondary: #ffffff;
+  --page-background: #f0ede4;
+  /* Map controls keep a neutral high-contrast surface over any map schema. */
+  --map-control-surface: #faf8f1;
+  --map-control-foreground: #292d23;
+  --map-control-border: #d2cebf;
+  --map-control-active: var(--brand-primary);
+  --map-control-on-active: var(--on-primary);
+  --surface-card: #faf8f1;
+  --surface-elevated: #e5e1d4;
+  --text-primary: #292d23;
+  --text-secondary: #626855;
+  /* The guide's #73786B is 3.88:1 on the page. Use the tested secondary shade
+     for essential small text while keeping the muted role visually subdued. */
+  --text-muted: #626855;
+  --border-default: #d2cebf;
+  --border-subtle: #e1ddd1;
+  --interactive-hover: #e5e1d4;
+  --interactive-selected: #d9dccb;
+  --interactive-disabled: #e5e1d4;
+  --focus-ring: #58633d;
+  --state-success: #416d35;
+  --state-success-dark: #34572b;
+  --state-success-light: #dce9d4;
+  --state-success-disabled: #e5e1d4;
+  --state-warning: #76520b;
+  --state-warning-light: #f4e7c5;
+  --state-error: #a63d32;
+  --state-error-dark: #873126;
+  --state-error-light: #f3dfdb;
+  --state-error-disabled: #eadbd8;
+  --state-info: #416b7d;
+  --state-info-light: #dce8ec;
+  --action-orange: #a65d20;
+  --action-orange-dark: #854716;
+  --action-orange-light: #c07635;
+  --action-orange-disabled: #eadbd0;
+  --on-action: #ffffff;
+  --code-surface: #292d23;
+  --code-foreground: #f0ede4;
+  --brand-topographic-asset: url('/branding/topographic-contours.svg');
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --brand-primary: #a4aa72;
+  --brand-primary-hover: #b5bb83;
+  --brand-primary-active: #929960;
+  --brand-secondary: #c5b89a;
+  --text-accent: #c5b89a;
+  --brand-topographic-asset: url('/branding/topographic-contours-dark.svg');
+  --on-primary: #1c2019;
+  --on-danger: #1c2019;
+  --on-success: #1c2019;
+  --on-warning: #1c2019;
+  --on-info: #1c2019;
+  --action-secondary: #c5b89a;
+  --action-secondary-dark: #b3a582;
+  --action-secondary-disabled: #444c39;
+  --on-secondary: #1c2019;
+  --page-background: #1c2019;
+  --map-control-surface: #faf8f1;
+  --map-control-foreground: #292d23;
+  --map-control-border: #d2cebf;
+  --map-control-active: var(--brand-primary);
+  --map-control-on-active: var(--on-primary);
+  --surface-card: #292d23;
+  --surface-elevated: #343b2c;
+  --text-primary: #e8e2d3;
+  --text-secondary: #b5b8a5;
+  --text-muted: #b5b8a5;
+  --border-default: #444c39;
+  --border-subtle: #383f30;
+  --interactive-hover: #3d4632;
+  --interactive-selected: #424a35;
+  --interactive-disabled: #343b2c;
+  --focus-ring: #a4aa72;
+  --state-success: #91b47a;
+  --state-success-dark: #7fa666;
+  --state-success-light: #374632;
+  --state-success-disabled: #343b2c;
+  --state-warning: #d8b264;
+  --state-warning-light: #4c4029;
+  --state-error: #d77c70;
+  --state-error-dark: #c86b60;
+  --state-error-light: #4b302b;
+  --state-error-disabled: #3e302c;
+  --state-info: #8ca9b5;
+  --state-info-light: #35434a;
+  --action-orange: #d08a3b;
+  --action-orange-dark: #bd7629;
+  --action-orange-light: #dda052;
+  --action-orange-disabled: #4d3d2a;
+  --on-action: #1c2019;
+  --code-surface: #11140f;
+  --code-foreground: #e8e2d3;
+}

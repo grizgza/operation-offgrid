@@ -1,8 +1,9 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
-import { rm } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
 import { isDocker } from '#config/runtime'
 import { CyberChefError, nativeCyberChef } from '#services/native_cyberchef'
+import { withOffgridCyberChefTheme } from '#services/cyberchef_theme'
 
 // CyberChef's bundled Bombe help diagram is an animated data SVG.
 const helpAnimation = "'sha256-4eKxokKWbTKlQp5EjSwiFDHlrBFXjxbRM3b9tWrfxYY='"
@@ -85,6 +86,11 @@ export default class NativeCyberChefController {
     response.header('Content-Security-Policy', `${policy}; script-src ${scriptSources.join(' ')}`)
     response.header('Cross-Origin-Resource-Policy', 'same-origin')
     response.header('Referrer-Policy', 'no-referrer')
+    const active = nativeCyberChef.installation()
+    if (active && parts.length === 1 && parts[0] === `CyberChef_v${active.version}.html`) {
+      const html = await readFile(asset.file, 'utf8')
+      return response.type('text/html').send(withOffgridCyberChefTheme(html))
+    }
     return response.download(asset.file, false)
   }
 }
