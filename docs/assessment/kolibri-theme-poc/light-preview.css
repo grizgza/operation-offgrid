@@ -1,0 +1,5 @@
+html, body { background: #f0ede4 !important; color: #292d23 !important; }
+body, input, textarea, select { font-family: Inter, system-ui, sans-serif !important; }
+input, textarea, select { background-color: #faf8f1 !important; color: #292d23 !important; border-color: #d2cebf !important; }
+a.button.raised, button.button.raised { background: #58633d !important; color: #fff !important; border-radius: 8px !important; }
+a.button.raised *, button.button.raised * { color: inherit !important; }
