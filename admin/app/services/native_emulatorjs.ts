@@ -730,12 +730,12 @@ export class NativeEmulatorJS {
     const categories = this.libraryDb.prepare('SELECT console, COUNT(*) AS count FROM emulatorjs_library_games WHERE available = 1 GROUP BY console ORDER BY console').all() as Array<{ console: string; count: number }>
     const locations = await this.locations.snapshot()
     const romRoots = locations.directories.filter((dir) => dir.category === 'roms')
-    const rootLabels = new Map(romRoots.map((dir) => [dir.locationId, dir.label]))
+    const rootLabels = new Map(romRoots.map((dir) => [dir.locationId, dir.externalVolumeChild ? 'ROMs · microSD Card' : dir.label]))
     const libraryLocations = [
       ...locations.locations.filter((loc) => romRoots.some((dir) => dir.source !== 'explicit-directory' && dir.volumeId === loc.id)),
       ...romRoots.filter((dir) => dir.source === 'explicit-directory').map((dir) => {
         const volume = locations.locations.find((loc) => loc.id === dir.volumeId)
-        return { id: dir.locationId, label: dir.label, path: dir.path, kind: 'removable-rom-folder', state: dir.state, readOnly: dir.readOnly, totalBytes: null, usedBytes: null, availableBytes: dir.availableBytes, filesystem: volume?.filesystem ?? 'Removable storage' }
+        return { id: dir.locationId, label: rootLabels.get(dir.locationId) ?? dir.label, path: dir.path, kind: 'removable-rom-folder', state: dir.state, readOnly: dir.readOnly, totalBytes: null, usedBytes: null, availableBytes: dir.availableBytes, filesystem: volume?.filesystem ?? 'Removable storage' }
       }),
     ]
     return { games: items.map((row) => ({ id: row.id, path: row.relative_path, name: row.filename, title: row.title, size: row.size_bytes, core: row.core, console: row.console, extension: row.extension, locationId: row.location_id, locationLabel: locations.locations.find((loc) => loc.id === row.location_id)?.label ?? rootLabels.get(row.location_id) ?? row.location_id, artworkPath: row.artwork_path, artworkSourceUrl: row.artwork_source_url, favorite: Boolean(row.favorite), lastPlayedAt: row.last_played_at, available: Boolean(row.available) })), total, offset, limit, categories, locations: libraryLocations, preferences: this.preferences(), scan: this.libraryScanDiagnostics }

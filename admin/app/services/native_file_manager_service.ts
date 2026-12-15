@@ -194,10 +194,10 @@ export class NativeFileManagerService {
       const location = snapshot.locations.find((item) => item.id === locationId)
       if (!location) continue
       const details = volumeDetails(location.kind, location.id)
-      const folderLabel = directory.source === 'explicit-directory'
-        ? directory.label
-        : directory.externalVolumeChild
-          ? 'ROMs — microSD'
+      const folderLabel = directory.externalVolumeChild
+        ? 'ROMs'
+        : directory.source === 'explicit-directory'
+          ? directory.label
           : directory.relativePath?.startsWith('NOMAD-Shared/')
             ? `${categoryLabels[category]} — ${details.volumeLabel}`
             : categoryLabels[category]

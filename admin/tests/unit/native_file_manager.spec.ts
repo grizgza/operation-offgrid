@@ -101,6 +101,22 @@ async function fixture() {
   }
 }
 
+test('legacy removable ROM roots use a short storage label in File Manager', async ({ assert }) => {
+  const state = await fixture()
+  try {
+    const snapshot = await state.storage.snapshot()
+    const legacy = {
+      ...snapshot.authorizedRoots[1], category: 'roms', source: 'explicit-directory',
+      externalVolumeChild: true, label: 'Removable microSD (Termux app-specific storage) · /ROMS',
+      fileManagerId: 'roms:legacy',
+    }
+    const service = new NativeFileManagerService({ snapshot: async () => ({ ...snapshot, authorizedRoots: [legacy] }) } as never)
+    const roots = await service.roots()
+    assert.equal(roots[0].folderLabel, 'ROMs')
+    assert.equal(roots[0].volumeLabel, 'microSD Card')
+  } finally { await rm(state.base, { recursive: true, force: true }) }
+})
+
 test('native File Manager streams multi-megabyte uploads and verifies cross-volume copies before moves', async ({
   assert,
 }) => {
