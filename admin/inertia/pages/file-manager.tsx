@@ -613,12 +613,6 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
           actions={
             <div className="flex flex-wrap gap-2">
               <Link
-                href="/file-manager/open"
-                className="inline-flex min-h-10 items-center rounded-control border border-border-default px-3 text-sm font-semibold text-text-primary hover:bg-surface-secondary"
-              >
-                Advanced File Manager
-              </Link>
-              <Link
                 href="/settings/storage"
                 className="inline-flex min-h-10 items-center rounded-control border border-border-default px-3 text-sm font-semibold text-text-primary hover:bg-surface-secondary"
               >
@@ -627,7 +621,7 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
             </div>
           }
         />
-        <div className="grid min-w-0 gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
+        <div className="grid min-w-0 gap-4 lg:grid-cols-[calc(250px*1.25)_minmax(0,1fr)]">
           <aside className="min-w-0 rounded-card border border-border-subtle bg-surface-primary p-3 shadow-sm sm:p-4">
             <div className="flex items-center justify-between gap-2 px-2 pb-2">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-text-muted">
