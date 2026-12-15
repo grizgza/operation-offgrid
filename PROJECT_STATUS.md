@@ -213,3 +213,11 @@ browser, security, health and SQLite checks passed. The original
 ## Information Library routing correction
 
 Deployed `17c5ef1` to the Moto. The native card now opens the Kiwix catalog and reader through the protected OFFGRID gateway, with management still in Settings. Mac LAN browsing, search, article navigation, Android localhost reading without internet, restart, health and SQLite checks passed. The report records the mobile-data verification limitation and archive-script console errors. See [the routing correction report](docs/INFORMATION_LIBRARY_ROUTING_FIX.md).
+
+## Content Explorer HTTP 500 correction
+
+Deployed `e48f159` to the Moto. The remote catalog now uses the Kiwix OPDS
+feed, with cached collection metadata and actionable offline errors.
+Focused LAN, offline, health and SQLite checks passed. See the
+[Content Explorer report](docs/CONTENT_EXPLORER_HTTP_500_FIX.md) for the
+root cause, verification and download-testing limits.
