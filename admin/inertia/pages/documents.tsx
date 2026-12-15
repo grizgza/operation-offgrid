@@ -135,16 +135,29 @@ function ReadingProgress({ progress }: { progress: number }) {
 
 export default function DocumentsPage(props: PageProps) {
   const { theme } = useThemeContext()
-  const [items, setItems] = useState(props.items)
-  const [recent, setRecent] = useState(props.recent)
-  const [total, setTotal] = useState(props.total)
-  const [offset, setOffset] = useState(props.offset)
-  const [search, setSearch] = useState('')
-  const [format, setFormat] = useState('')
-  const [category, setCategory] = useState('')
-  const [locationKey, setLocationKey] = useState('')
-  const [sort, setSort] = useState('title')
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
+  const savedLibrary = useRef<{
+    items: DocumentItem[]; recent: DocumentItem[]; total: number; offset: number
+    search: string; format: string; category: string; locationKey: string; sort: string; viewMode: 'grid' | 'list'; scroll: number
+  } | null>(null)
+  const restored = useRef(false)
+  if (!restored.current) {
+    restored.current = true
+    try {
+      const key = window.history.state?.offgridLibraryKey
+      if (key) savedLibrary.current = JSON.parse(sessionStorage.getItem(key) || 'null')
+    } catch { /* the library remains available without session storage */ }
+  }
+  const saved = savedLibrary.current
+  const [items, setItems] = useState(saved?.items ?? props.items)
+  const [recent, setRecent] = useState(saved?.recent ?? props.recent)
+  const [total, setTotal] = useState(saved?.total ?? props.total)
+  const [offset, setOffset] = useState(saved?.offset ?? props.offset)
+  const [search, setSearch] = useState(saved?.search ?? '')
+  const [format, setFormat] = useState(saved?.format ?? '')
+  const [category, setCategory] = useState(saved?.category ?? '')
+  const [locationKey, setLocationKey] = useState(saved?.locationKey ?? '')
+  const [sort, setSort] = useState(saved?.sort ?? 'title')
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>(saved?.viewMode ?? 'grid')
   const [loading, setLoading] = useState(false)
   const [scanResult, setScanResult] = useState<ScanResult | null>(props.lastScan)
   const [scanning, setScanning] = useState(false)
@@ -165,8 +178,9 @@ export default function DocumentsPage(props: PageProps) {
   const [opening, setOpening] = useState(false)
   const readingRef = useRef<DocumentItem | null>(null)
   const openSequence = useRef(0)
-  const libraryScroll = useRef(0)
+  const libraryScroll = useRef(saved?.scroll ?? 0)
   const initialLinkHandled = useRef(false)
+  const skipRestoredLoad = useRef(Boolean(saved))
   const flowRef = useRef(epubFlow)
   flowRef.current = epubFlow
   readingRef.current = reading
@@ -188,6 +202,11 @@ export default function DocumentsPage(props: PageProps) {
       if (['light', 'dark', 'sepia'].includes(prefs.theme)) setEpubTheme(prefs.theme)
       if (typeof prefs.font === 'number' && prefs.font >= 0.8 && prefs.font <= 1.6) setEpubFontScale(prefs.font)
     } catch { /* storage may be disabled */ }
+  }, [])
+  useEffect(() => {
+    if (saved && !new URL(window.location.href).searchParams.has('read')) {
+      window.requestAnimationFrame(() => window.scrollTo(0, saved.scroll))
+    }
   }, [])
   useEffect(() => {
     try { localStorage.setItem('offgrid-epub-preferences', JSON.stringify({ flow: epubFlow, theme: epubTheme, font: epubFontScale })) } catch { /* optional preferences */ }
@@ -219,6 +238,7 @@ export default function DocumentsPage(props: PageProps) {
   }, [search, format, category, locationKey, sort])
 
   useEffect(() => {
+    if (skipRestoredLoad.current) { skipRestoredLoad.current = false; return }
     const timer = window.setTimeout(() => { void loadLibrary(0).catch(() => setError('The library could not be loaded. Check the configured Books and Documents locations, then retry.')) }, 180)
     return () => window.clearTimeout(timer)
   }, [loadLibrary])
@@ -248,6 +268,11 @@ export default function DocumentsPage(props: PageProps) {
     if (!readingRef.current) libraryScroll.current = window.scrollY
     if (navigate) {
       const url = new URL(window.location.href)
+      const key = 'offgrid-document-library-' + Date.now()
+      try {
+        sessionStorage.setItem(key, JSON.stringify({ items, recent, total, offset, search, format, category, locationKey, sort, viewMode, scroll: libraryScroll.current }))
+        window.history.replaceState({ ...window.history.state, offgridLibraryKey: key }, '', url)
+      } catch { /* navigation still works if session storage is unavailable */ }
       url.searchParams.set('read', item.id)
       window.history.pushState({ ...window.history.state, offgridReader: true }, '', url)
     }
@@ -316,10 +341,14 @@ export default function DocumentsPage(props: PageProps) {
         setOpening(false); setError('This document is unavailable. Check its storage location in Settings.')
       }
     }
-    const onPop = () => { void fromUrl() }
+    const onPop = (event: PopStateEvent) => {
+      if (window.location.pathname !== '/documents') return
+      if (readingRef.current || new URL(window.location.href).searchParams.has('read')) event.stopImmediatePropagation()
+      void fromUrl()
+    }
     if (!initialLinkHandled.current) { initialLinkHandled.current = true; void fromUrl() }
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
+    window.addEventListener('popstate', onPop, true)
+    return () => window.removeEventListener('popstate', onPop, true)
   }, [])
 
   function scheduleSave(state: ReaderPosition) {
