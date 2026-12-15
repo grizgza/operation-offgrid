@@ -85,3 +85,34 @@
   color: var(--text-muted);
 }
 :root[data-theme] .cm-content { caret-color: var(--text-primary); }
+
+/* CyberChef's split panes assume a desktop viewport. On narrow screens retain
+   the same panes in document order and let the page scroll vertically. */
+@media (max-width: 700px) {
+  :root[data-theme] body { overflow: auto; }
+  :root[data-theme] #content-wrapper {
+    position: relative;
+    height: auto;
+    min-height: 100%;
+  }
+  :root[data-theme] #workspace-wrapper {
+    position: relative;
+    top: auto;
+    bottom: auto;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+  :root[data-theme] #workspace-wrapper > :is(#operations, #recipe, #IO) {
+    width: 100% !important;
+    flex: none;
+  }
+  :root[data-theme] #operations { height: 250px !important; }
+  :root[data-theme] #recipe { height: 270px !important; }
+  :root[data-theme] #IO { height: 500px !important; }
+  :root[data-theme] #IO > :is(#input, #output) {
+    width: 100% !important;
+    height: 50% !important;
+  }
+  :root[data-theme] .gutter { display: none !important; }
+}

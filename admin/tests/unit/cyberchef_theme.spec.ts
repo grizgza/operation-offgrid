@@ -11,5 +11,8 @@ test.group('CyberChef OFFGRID theme', () => {
     assert.include(styled, 'src="/offgrid/cyberchef/theme.js"')
     assert.isBelow(styled.indexOf('theme.js'), styled.indexOf('</head>'))
     assert.include(styled, '<body>Workspace</body>')
+    assert.include(styled, 'name="viewport"')
+    const existing = withOffgridCyberChefTheme('<head><meta name="viewport" content="width=device-width"></head>')
+    assert.equal((existing.match(/name="viewport"/g) ?? []).length, 1)
   })
 })
