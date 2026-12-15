@@ -128,12 +128,12 @@ test('legacy removable ROM roots use a short storage label in File Manager', asy
     const snapshot = await state.storage.snapshot()
     const legacy = {
       ...snapshot.authorizedRoots[1], category: 'roms', source: 'explicit-directory',
-      externalVolumeChild: true, label: 'Removable microSD (Termux app-specific storage) · /ROMS',
+      externalVolumeChild: true, relativePath: 'ROMS', label: 'Removable microSD (Termux app-specific storage) · /ROMS',
       fileManagerId: 'roms:legacy',
     }
     const service = new NativeFileManagerService({ snapshot: async () => ({ ...snapshot, authorizedRoots: [legacy] }) } as never)
     const roots = await service.roots()
-    assert.equal(roots[0].folderLabel, 'ROMs')
+    assert.equal(roots[0].folderLabel, 'ROMS')
     assert.equal(roots[0].volumeLabel, 'microSD Card')
   } finally { await rm(state.base, { recursive: true, force: true }) }
 })
@@ -402,4 +402,59 @@ test('native File Manager serializes concurrent same-name uploads without replac
   } finally {
     await rm(state.base, { recursive: true, force: true })
   }
+})
+
+test('direct microSD authorizations use the selected folder boundary for every category', async ({ assert }) => {
+  const base = await mkdtemp(join(tmpdir(), 'offgrid-card-authorization-'))
+  const home = join(base, 'home')
+  const internal = join(base, 'internal')
+  const card = join(base, 'A1B2-C3D4')
+  const appFiles = join(card, 'Android', 'data', 'com.termux', 'files')
+  const config = join(base, 'storage.json')
+  try {
+    await Promise.all([
+      mkdir(appFiles, { recursive: true }),
+      mkdir(join(home, 'storage'), { recursive: true }),
+      mkdir(join(internal, 'Books'), { recursive: true }),
+      mkdir(join(card, 'Books', 'Nested'), { recursive: true }),
+      mkdir(join(card, 'ROMs'), { recursive: true }),
+      mkdir(join(card, 'Music', 'Books'), { recursive: true }),
+      mkdir(join(card, 'PrivateSibling'), { recursive: true }),
+      mkdir(join(appFiles, 'NOMAD-Shared', 'Documents'), { recursive: true }),
+    ])
+    await symlink(appFiles, join(home, 'storage', 'external-1'))
+    await writeFile(join(card, 'Books', 'Nested', 'sample.epub'), 'fixture')
+    const storage = new StorageLocationsService(internal, config, home)
+    const volume = 'removable-A1B2-C3D4'
+    for (const [locationId, relativePath, area] of [
+      [volume, 'Books', 'volume'], [volume, 'Books/Nested', 'volume'],
+      [volume, 'Music/Books', 'volume'], [volume, 'ROMs', 'volume'],
+      [volume, 'NOMAD-Shared/Documents', 'managed'], ['internal-shared', 'Books', 'volume'],
+    ] as const) {
+      await storage.authorizeDirectory({ locationId, relativePath, area, label: relativePath })
+    }
+    // No service assignment is needed for any of these authorizations.
+    const restarted = new StorageLocationsService(internal, config, home)
+    const service = new NativeFileManagerService(restarted)
+    const roots = await service.roots()
+    const direct = roots.find((root) => root.locationId === volume && root.relativePath === 'Books')!
+    const nested = roots.find((root) => root.relativePath === 'Books/Nested')!
+    const other = roots.find((root) => root.relativePath === 'Music/Books')!
+    assert.equal(direct.folderLabel, 'Books')
+    assert.equal(nested.folderLabel, 'Books/Nested')
+    assert.notEqual(direct.id, other.id)
+    assert.equal((await service.list({ rootId: direct.id, path: 'Nested' })).entries[0].name, 'sample.epub')
+    assert.equal((await service.list({ rootId: nested.id })).entries[0].name, 'sample.epub')
+    assert.equal((await service.list({ rootId: other.id })).total, 0)
+    await assert.rejects(() => service.list({ rootId: direct.id, path: '../PrivateSibling' }), /boundary|valid/)
+    await symlink(join(card, 'PrivateSibling'), join(card, 'Books', 'escape'))
+    await assert.rejects(() => service.list({ rootId: direct.id, path: 'escape' }), /Symbolic links/)
+    await assert.rejects(() => service.list({ rootId: 'shared:unregistered' }), /not authorized/)
+    await restarted.revokeAdditionalAuthorization(direct.id, true)
+    await assert.rejects(() => service.list({ rootId: direct.id }), /not authorized/)
+    // Replacing an authorized nested path with a symlink cannot escape the card.
+    await rm(join(card, 'Books', 'Nested'), { recursive: true })
+    await symlink(join(card, 'PrivateSibling'), join(card, 'Books', 'Nested'))
+    await assert.rejects(() => service.list({ rootId: nested.id }), /unavailable|missing|boundary|invalid|symbolic/i)
+  } finally { await rm(base, { recursive: true, force: true }) }
 })

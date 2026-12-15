@@ -14,7 +14,7 @@ import {
 import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { createHash, randomUUID } from 'node:crypto'
-import { isProtectedStorageEntry, storageLocations, type StorageLocationsService } from '#services/storage_locations'
+import { cardRoot, isProtectedStorageEntry, safeCardSegments, storageLocations, type StorageCategory, type StorageLocationsService } from '#services/storage_locations'
 
 export const FILE_MANAGER_CATEGORIES = [
   'books',
@@ -26,7 +26,7 @@ export const FILE_MANAGER_CATEGORIES = [
   'software',
   'videos',
 ] as const
-export type FileCategory = (typeof FILE_MANAGER_CATEGORIES)[number]
+export type FileCategory = StorageCategory
 const visibleCategories = new Set<string>(FILE_MANAGER_CATEGORIES)
 const maxEntries = 5000
 const pageSize = 100
@@ -82,7 +82,7 @@ type Root = {
   totalBytes: number | null
   usedBytes: number | null
   problem?: 'missing' | 'permission-denied' | 'unavailable' | 'invalid-assignment'
-  existingRomDirectory?: boolean
+  removableChild?: boolean
 }
 type Entry = {
   name: string
@@ -101,9 +101,11 @@ const categoryLabels: Record<FileCategory, string> = {
   documents: 'Documents',
   downloads: 'Downloads',
   music: 'Music',
+  notes: 'Notes',
   photos: 'Photos',
   roms: 'ROMs',
   software: 'Software',
+  translation_models: 'Translation Models',
   videos: 'Videos',
 }
 function filesystemFailure(cause: unknown, root: Root, action: 'read' | 'list') {
@@ -191,7 +193,7 @@ export class NativeFileManagerService {
       categoriesByPath.set(canonical, categories)
     }
     for (const directory of snapshot.authorizedRoots ?? []) {
-      if (!visibleCategories.has(directory.category)) continue
+      // Explicit File Manager authorizations are independent of service categories.
       const canonical = directory.state === 'available' ? await realpath(directory.path).catch(() => null) : null
       const categories = (canonical && categoriesByPath.get(canonical)) || [directory.category as FileCategory]
       const category = categories[0]
@@ -203,7 +205,7 @@ export class NativeFileManagerService {
       const volumeLabel = physicalVolumeKey.startsWith('removable-') ? 'microSD Card' : 'Internal Storage'
       const details = { physicalVolumeKey, volumeLabel }
       const folderLabel = directory.externalVolumeChild
-        ? 'ROMs'
+        ? directory.relativePath || basename(directory.label)
         : directory.fileManagerId.startsWith('shared:')
           ? `${basename(directory.relativePath || directory.label)} — ${location.kind === 'shared' ? 'Android Shared Storage' : details.volumeLabel}`
         : directory.source === 'explicit-directory'
@@ -231,7 +233,7 @@ export class NativeFileManagerService {
         availableBytes: directory.availableBytes,
         totalBytes: location.totalBytes,
         usedBytes: location.usedBytes,
-        existingRomDirectory: directory.externalVolumeChild === true,
+        removableChild: directory.externalVolumeChild === true,
       })
     }
 
@@ -266,7 +268,7 @@ export class NativeFileManagerService {
 
   async roots() {
     const roots = await this.configuredRoots()
-    return roots.map(({ path: _path, existingRomDirectory: _existingRomDirectory, ...root }) => root)
+    return roots.map(({ path: _path, removableChild: _removableChild, ...root }) => root)
   }
 
   private async root(id: unknown, write = false): Promise<Root> {
@@ -276,7 +278,7 @@ export class NativeFileManagerService {
     const root = roots.find((item) => item.id === id)
     if (!root)
       throw new FileManagerError(
-        'This folder is not assigned to an authorized storage location.',
+        'This folder is not authorized in File Manager. Review access in Settings → Storage.',
         404
       )
     const snapshot = await this.storage.snapshot()
@@ -295,26 +297,29 @@ export class NativeFileManagerService {
     }
     if (write && (root.readOnly || location.readOnly))
       throw new FileManagerError(`${root.folderLabel} is read-only.`, 403)
-    if (root.existingRomDirectory) {
-      const suffix = '/Android/data/com.termux/files'
+    if (root.removableChild) {
       const alias = await realpath(location.path).catch(() => null)
-      if (!alias?.endsWith(suffix))
+      const volumeRoot = alias && location.kind === 'removable' ? cardRoot(alias, location.id) : null
+      if (!volumeRoot)
         throw new FileManagerError(`${root.volumeLabel} is unavailable. Reconnect it and retry.`, 410)
-      const volumeRoot = alias.slice(0, -suffix.length)
-      const volumeId = location.id.slice('removable-'.length)
-      if (basename(volumeRoot).toUpperCase() !== volumeId)
-        throw new FileManagerError('The configured removable storage assignment is invalid.', 403)
-      let canonical: string
+      if (!safeCardSegments(root.relativePath))
+        throw new FileManagerError('This folder has an invalid storage configuration. Review it in Settings → Storage.', 403)
       try {
-        const link = await lstat(root.path)
-        canonical = await realpath(root.path)
-        if (link.isSymbolicLink() || dirname(canonical) !== volumeRoot || basename(canonical).toLowerCase() !== 'roms')
-          throw new FileManagerError('The configured ROM folder is outside its permitted storage location.', 403)
+        let candidate = volumeRoot
+        for (const segment of root.relativePath.split('/')) {
+          candidate = join(candidate, segment)
+          const info = await lstat(candidate)
+          if (info.isSymbolicLink() || !info.isDirectory())
+            throw new FileManagerError('This folder is outside its authorized storage boundary or contains a symbolic link.', 403)
+        }
+        const canonical = await realpath(candidate)
+        if (!contained(volumeRoot, canonical) || canonical === volumeRoot || canonical !== await realpath(root.path))
+          throw new FileManagerError('This folder is outside its authorized storage boundary.', 403)
+        root.path = canonical
       } catch (cause) {
         if (cause instanceof FileManagerError) throw cause
         throw filesystemFailure(cause, root, 'read')
       }
-      root.path = canonical
       return root
     }
     let canonicalLocationRoot: string
@@ -326,7 +331,7 @@ export class NativeFileManagerService {
     const rel = relative(canonicalLocationRoot, canonicalAuthorizedRoot)
     if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel))
       throw new FileManagerError(
-        'The configured category folder is outside its authorized storage location.',
+        'This folder is outside its authorized storage boundary.',
         403
       )
     let canonical = canonicalLocationRoot
@@ -336,7 +341,7 @@ export class NativeFileManagerService {
       if (!info) throw filesystemFailure(Object.assign(new Error('missing'), { code: 'ENOENT' }), root, 'read')
       if (info.isSymbolicLink())
         throw new FileManagerError(
-          'The configured category folder contains a symbolic link and cannot be opened.',
+          'This folder contains a symbolic link and cannot be opened.',
           403
         )
     }

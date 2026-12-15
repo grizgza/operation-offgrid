@@ -79,14 +79,14 @@ function safeSharedSegments(value: string, location: StoredLocation) {
 
 // The Termux external alias identifies the card. Browsing its volume root
 // still depends on Android granting the process access to each directory.
-function safeCardSegments(value: string) {
+export function safeCardSegments(value: string) {
   const parts = value.split('/')
   return Boolean(value) && value.length <= 512 && parts.length <= 32 &&
     parts.every((part) => part && part.length <= 255 && !isProtectedStorageEntry(part) &&
       !part.includes('\\') && !part.includes('\0') && !blockedSharedSegments.has(part.toLowerCase()))
 }
 
-function cardRoot(alias: string, locationId: string) {
+export function cardRoot(alias: string, locationId: string) {
   const suffix = '/Android/data/com.termux/files'
   if (!alias.endsWith(suffix)) return null
   const root = alias.slice(0, -suffix.length)

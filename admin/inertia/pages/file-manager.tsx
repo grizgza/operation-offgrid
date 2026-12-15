@@ -191,9 +191,12 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
   const folderInputRef = useRef<HTMLInputElement>(null)
   const xhrRef = useRef<XMLHttpRequest | null>(null)
   const cancelQueueRef = useRef(false)
+  const listingRequest = useRef(0)
   const activeRoot = roots.find((root) => root.id === activeId)
 
   const selectRoot = (rootId: string) => {
+    listingRequest.current++
+    setListing(null)
     setActiveId(rootId)
     const selectedRoot = roots.find((root) => root.id === rootId)
     if (selectedRoot) setExpandedVolumes((current) => ({ ...current, [selectedRoot.volumeKey]: true }))
@@ -233,6 +236,7 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
         setListing(null)
         return
       }
+      const requestId = ++listingRequest.current
       setBusy(true)
       setError('')
       try {
@@ -248,11 +252,13 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
             page: String(targetPage),
           }),
         })
+        if (requestId !== listingRequest.current) return
         setListing(response.data)
         setPath(response.data.path)
         setPage(response.data.page)
         setSelected([])
       } catch (cause) {
+        if (requestId !== listingRequest.current) return
         setListing(null)
         setError(
           errorText(
@@ -261,7 +267,7 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
           )
         )
       } finally {
-        setBusy(false)
+        if (requestId === listingRequest.current) setBusy(false)
       }
     },
     [activeId, direction, page, path, search, sort]
