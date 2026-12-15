@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-@import url('/branding/offgrid-tokens.css');
+@import '../../public/branding/offgrid-tokens.css';
 
 /* OFFGRID is the single semantic source for first-party application chrome.
    Legacy desert-* utilities remain supported as aliases during migration. */
