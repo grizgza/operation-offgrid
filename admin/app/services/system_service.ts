@@ -238,6 +238,10 @@ export class SystemService {
     }
 
     const services = await query
+    if (!isDocker) {
+      const index = services.findIndex((service) => service.service_name === SERVICE_NAMES.KOLIBRI)
+      if (index >= 0) services.splice(index, 1) // Native Education uses the shared dashboard registry.
+    }
     if (isDocker) {
       const index = services.findIndex((service) => service.service_name === SERVICE_NAMES.FILE_SHARING)
       if (index >= 0) services.splice(index, 1)

@@ -1,0 +1,60 @@
+import { test } from '@japa/runner'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import {
+  kolibriAuthority, permittedBrowserRequest, scopedKolibriCookie, selectedCookies,
+} from '../../app/services/kolibri_gateway_policy.js'
+
+const base = {
+  method: 'GET', own: 'http://192.168.1.4:39251', parent: 'http://192.168.1.4:8080',
+  other: 'http://192.168.1.4:39251', zip: false, path: '/kolibri/en/learn/',
+}
+
+test('Kolibri gateway only accepts local interface hosts and exact ports', ({ assert }) => {
+  assert.equal(kolibriAuthority('192.168.1.4:39251', 39251, ['192.168.1.4']), '192.168.1.4')
+  assert.equal(kolibriAuthority('localhost:39251', 39251, []), 'localhost')
+  for (const host of ['evil.test:39251', '192.168.1.5:39251', 'localhost:8080', '127.0.0.1.evil:39251']) {
+    assert.isNull(kolibriAuthority(host, 39251, ['192.168.1.4']))
+  }
+})
+
+test('Kolibri framing and writes require the intended browser origin', ({ assert }) => {
+  assert.isFalse(permittedBrowserRequest(base))
+  assert.isTrue(permittedBrowserRequest({ ...base, fetchSite: 'same-origin' }))
+  assert.isTrue(permittedBrowserRequest({ ...base, fetchSite: 'same-site', fetchDest: 'iframe', referer: base.parent + '/education' }))
+  assert.isFalse(permittedBrowserRequest({ ...base, fetchSite: 'same-site', fetchDest: 'iframe', referer: 'http://evil.test/' }))
+  assert.isTrue(permittedBrowserRequest({ ...base, method: 'POST', origin: base.own, fetchSite: 'same-origin' }))
+  assert.isFalse(permittedBrowserRequest({ ...base, method: 'POST', origin: base.parent }))
+  assert.isFalse(permittedBrowserRequest({ ...base, method: 'POST' }))
+  assert.isTrue(permittedBrowserRequest({ ...base, referer: base.own + '/kolibri/' }))
+  assert.isTrue(permittedBrowserRequest({ ...base, path: '/kolibri/', referer: base.parent + '/education' }))
+  assert.isFalse(permittedBrowserRequest({ ...base, referer: 'http://evil.test/' }))
+  assert.isFalse(permittedBrowserRequest({ ...base, referer: base.parent + '/education' }))
+  for (const path of ['/kolibri/../api', '/kolibri/%2e%2e/api', '/kolibri/%2fapi', '/api/admin']) {
+    assert.isFalse(permittedBrowserRequest({ ...base, path, fetchSite: 'same-origin' }))
+  }
+})
+
+test('educational ZIP origin only accepts read requests and the Kolibri frame', ({ assert }) => {
+  const zip = { ...base, zip: true, path: '/zip-lab/content/static/sandbox.html', own: 'http://192.168.1.4:39252' }
+  assert.isTrue(permittedBrowserRequest({ ...zip, fetchSite: 'same-site', fetchDest: 'iframe', referer: base.own + '/kolibri/' }))
+  assert.isFalse(permittedBrowserRequest({ ...zip, method: 'POST', origin: zip.own }))
+  assert.isFalse(permittedBrowserRequest({ ...zip, fetchDest: 'iframe', referer: base.parent }))
+})
+
+test('gateway filters cookies and rejects ambiguous credentials', ({ assert }) => {
+  assert.equal(selectedCookies('nomad-session=secret; kolibri=abc; XSRF-TOKEN=other', ['kolibri']), 'kolibri=abc')
+  assert.throws(() => selectedCookies('nomad-session=a; nomad-session=b', ['nomad-session']))
+  assert.isNull(scopedKolibriCookie('nomad-session=bad; Path=/'))
+  assert.equal(scopedKolibriCookie('kolibri=abc; Domain=example.org; Path=/; HttpOnly; SameSite=Lax'),
+    'kolibri=abc; HttpOnly; SameSite=Lax; Path=/kolibri/')
+})
+
+test('bundled Kolibri theme wheel and release lock are pinned', async ({ assert }) => {
+  const root = new URL('../../resources/native/kolibri/', import.meta.url)
+  const wheel = await readFile(new URL('offgrid_theme-0.1.0-py3-none-any.whl', root))
+  assert.equal(createHash('sha256').update(wheel).digest('hex'), 'd49cfd5ee05b7617c484e39a95763f769b5b6edfb1b0f8cf808b2de014df0b71')
+  const lock = await readFile(new URL('requirements.lock', root), 'utf8')
+  assert.include(lock, 'kolibri==0.19.5')
+  assert.include(lock, 'dc4c187d29a80037594c2dadd1cbc862cb4b8b76166bfd4084314f8ab2bc6221')
+})

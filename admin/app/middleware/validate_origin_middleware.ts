@@ -9,6 +9,16 @@ const transmitWrites = new Set(['/__transmit/subscribe', '/__transmit/unsubscrib
 
 export default class ValidateOriginMiddleware {
   async handle({ request, response }: HttpContext, next: NextFn) {
+    // A different port is a different origin even when cookies share a host.
+    // Never let browser requests from an embedded service read OFFGRID APIs.
+    const fetchSite = request.header('sec-fetch-site')
+    if (request.url().startsWith('/api/') && fetchSite && !['same-origin', 'none'].includes(fetchSite)) {
+      return response.forbidden('Cross-origin API request rejected')
+    }
+    const cookies = (request.header('cookie') ?? '').split(';').map((part) => part.trim().split('=', 1)[0])
+    if (cookies.filter((name) => name === 'nomad-session').length > 1) {
+      return response.forbidden('Ambiguous session cookie')
+    }
     const authority = request.header('host')
     if (!authority) return response.badRequest('Host header required')
     if (!/^(?:[a-z0-9.-]+|\[[a-f0-9:]+\])(?::[0-9]{1,5})?$/i.test(authority)) {
@@ -29,6 +39,19 @@ export default class ValidateOriginMiddleware {
       return response.forbidden('Invalid host')
     }
 
+    const expectedOrigin = trustedEndpoint ? external.origin : endpoint.origin
+    if (request.url().startsWith('/api/')) {
+      response.header('Cross-Origin-Resource-Policy', 'same-origin')
+      const origin = request.header('origin')
+      const referer = request.header('referer')
+      if (origin && origin !== expectedOrigin) return response.forbidden('Cross-origin API request rejected')
+      if (!fetchSite && referer) {
+        try {
+          if (new URL(referer).origin !== expectedOrigin) return response.forbidden('Cross-origin API request rejected')
+        } catch { return response.forbidden('Invalid request referrer') }
+      }
+    }
+
     if (!localBinding && !isLocalPeer(request.request.socket.remoteAddress)) {
       const settings = await readAccessSettings()
       if (!configuredLan(settings.lanEnabled) || (!settings.authEnabled && !settings.unauthenticatedLanConfirmed)) {
@@ -38,7 +61,7 @@ export default class ValidateOriginMiddleware {
 
     if (!readMethods.has(request.method())) {
       const origin = request.header('origin')
-      if ((origin && origin !== (trustedEndpoint ? external.origin : endpoint.origin)) || (!origin && transmitWrites.has(request.url()))) {
+      if ((fetchSite && fetchSite !== 'same-origin') || (origin && origin !== expectedOrigin) || (!origin && transmitWrites.has(request.url()))) {
         return response.forbidden('Cross-origin request rejected')
       }
     }

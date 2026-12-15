@@ -1,0 +1,58 @@
+import { isIPv4 } from 'node:net'
+
+export const KOLIBRI_PORT = 39251
+export const KOLIBRI_ZIP_PORT = 39252
+export const KOLIBRI_BACKEND_PORT = 39253
+export const KOLIBRI_ZIP_BACKEND_PORT = 39254
+
+export function kolibriAuthority(value: string | undefined, port: number, localAddresses: string[]) {
+  if (!value) return null
+  const match = /^(localhost|[0-9.]+):([0-9]+)$/i.exec(value)
+  if (!match || Number(match[2]) !== port) return null
+  const host = match[1].toLowerCase()
+  if (host !== 'localhost' && (!isIPv4(host) || !(
+    host === '127.0.0.1' || localAddresses.includes(host)
+  ))) return null
+  return host
+}
+
+export function selectedCookies(header: string | undefined, allowed: string[]) {
+  const selected = new Map<string, string>()
+  for (const entry of (header ?? '').split(';')) {
+    const part = entry.trim()
+    const index = part.indexOf('=')
+    if (index < 1) continue
+    const name = part.slice(0, index)
+    if (!allowed.includes(name)) continue
+    if (selected.has(name)) throw new Error('Duplicate security cookie')
+    selected.set(name, part)
+  }
+  return [...selected.values()].join('; ')
+}
+
+export function permittedBrowserRequest(input: {
+  method: string; origin?: string; referer?: string; fetchSite?: string; fetchDest?: string
+  own: string; parent: string; other: string; zip: boolean; path: string
+}) {
+  const { method, origin, referer, fetchSite, fetchDest, own, parent, other, zip, path } = input
+  if (!/^\/(kolibri|zip-lab)\//.test(path) || !path.startsWith(zip ? '/zip-lab/' : '/kolibri/')) return false
+  if (path.includes('\\') || /%(?:2e|2f|5c|00)/i.test(path) || path.split(/[/?]/).includes('..')) return false
+  if (zip && !['GET', 'HEAD'].includes(method)) return false
+  if (origin && origin !== own) return false
+  if (!['GET', 'HEAD'].includes(method)) return origin === own && fetchSite !== 'cross-site'
+  if (fetchSite === 'same-origin') return true
+  try {
+    const refOrigin = referer ? new URL(referer).origin : ''
+    // Fetch Metadata is absent on ordinary LAN HTTP in Chromium.
+    if (!fetchSite && refOrigin === own) return true
+    const source = zip ? other : parent
+    return refOrigin === source && (fetchDest === 'iframe' || !fetchSite)
+  } catch { return false }
+}
+
+export function scopedKolibriCookie(value: string) {
+  const name = value.split('=', 1)[0].trim()
+  if (!['kolibri', 'kolibri_csrftoken'].includes(name)) return null
+  const parts = value.split(';').map((part) => part.trim())
+  return [parts[0], ...parts.slice(1).filter((part) => !/^(?:domain|path)=/i.test(part)), 'Path=/kolibri/'].join('; ')
+}

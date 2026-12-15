@@ -28,7 +28,7 @@ function extractTag(containerImage: string): string {
   return parts.length > 1 ? parts[parts.length - 1] : 'latest'
 }
 
-export default function SettingsPage(props: { system: { services: ServiceSlim[]; translation?: TranslationStatus; documents?: DocumentsStatus } }) {
+export default function SettingsPage(props: { system: { services: ServiceSlim[]; translation?: TranslationStatus; documents?: DocumentsStatus; kolibri?: { installed: boolean; running: boolean; version: string | null; supported: boolean } } }) {
   const { openModal, closeAllModals } = useModals()
   const { showError } = useErrorNotification()
   const { isOnline } = useInternetStatus()
@@ -370,6 +370,12 @@ export default function SettingsPage(props: { system: { services: ServiceSlim[];
               Check for Updates
             </StyledButton>
           </div>
+          <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border-primary bg-surface-primary p-4">
+            <div><h2 className="text-lg font-semibold">Education Platform</h2>
+              <p className="text-sm text-text-muted">{props.system.kolibri?.installed ? 'Kolibri ' + props.system.kolibri.version + (props.system.kolibri.running ? ' · Running' : ' · Stopped') : 'Optional native Kolibri service · Not installed'}</p>
+            </div>
+            <Link href="/settings/education" className="rounded bg-brand-primary px-3 py-2 text-sm font-semibold text-on-primary">Manage Education</Link>
+          </section>
           <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border-primary bg-surface-primary p-4">
             <div>
               <h2 className="text-lg font-semibold">Offline Translation</h2>

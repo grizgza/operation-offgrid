@@ -5,6 +5,7 @@ import type { DockerService } from '#services/docker_service'
 import { NativeInferenceService } from '#services/native_inference_service'
 import KVStore from '#models/kv_store'
 import { nativeCopyparty } from '#services/native_copyparty_service'
+import { nativeKolibri } from '#services/native_kolibri_service'
 
 export const nativeServiceMessage = 'This service has no native Termux integration in this release.'
 type Result = { success: boolean; message: string }
@@ -27,6 +28,13 @@ async function remoteInferenceConfigured() {
 }
 
 async function nativeAction(name: string, action: 'install' | 'start' | 'stop' | 'restart' | 'update'): Promise<Result> {
+  if (name === SERVICE_NAMES.KOLIBRI) {
+    if (action === 'install' || action === 'update') return { success: false, message: 'Manage the verified Kolibri runtime in Settings → Apps.' }
+    try {
+      await nativeKolibri[action]()
+      return { success: true, message: 'Kolibri ' + action + ' complete' }
+    } catch (error) { return { success: false, message: error instanceof Error ? error.message : 'Kolibri action failed' } }
+  }
   if (name === SERVICE_NAMES.OLLAMA) {
     if (await remoteInferenceConfigured()) return { success: false, message: 'The configured remote AI backend is controlled by its host.' }
     if (action === 'install' || action === 'update') return { success: false, message: 'Install llama.cpp using the platform package manager; model downloads are not managed here.' }
@@ -73,9 +81,11 @@ const native: ServiceManager = {
     }
     const fileSharing = await nativeCopyparty.status()
     result.push({ service_name: SERVICE_NAMES.FILE_SHARING, status: fileSharing.installed ? fileSharing.status === 'running' ? 'running' : fileSharing.status === 'failed' ? 'failed' : 'stopped' : 'not-installed' })
+    const kolibri = await nativeKolibri.status()
+    result.push({ service_name: SERVICE_NAMES.KOLIBRI, status: kolibri.healthy ? 'running' : kolibri.installed ? 'stopped' : 'not-installed' })
     return result
   },
-  health: async (name) => name === SERVICE_NAMES.KIWIX ? kiwixStatus() : name === SERVICE_NAMES.OLLAMA ? ((await remoteInferenceConfigured()) ? 'remote' : NativeInferenceService.instance().health()) : name === SERVICE_NAMES.FILE_SHARING ? (await nativeCopyparty.status()).status : 'unsupported',
+  health: async (name) => name === SERVICE_NAMES.KOLIBRI ? ((await nativeKolibri.status()).healthy ? 'running' : 'stopped') : name === SERVICE_NAMES.KIWIX ? kiwixStatus() : name === SERVICE_NAMES.OLLAMA ? ((await remoteInferenceConfigured()) ? 'remote' : NativeInferenceService.instance().health()) : name === SERVICE_NAMES.FILE_SHARING ? (await nativeCopyparty.status()).status : 'unsupported',
   version: (name) => nativeDetail(name, 'version'),
   update: (name) => nativeAction(name, 'update'),
   logs: (name) => nativeDetail(name, 'logs'),
@@ -83,6 +93,10 @@ const native: ServiceManager = {
 }
 
 function nativeDetail(name: string, action: 'version' | 'logs' | 'resources') {
+  if (name === SERVICE_NAMES.KOLIBRI) {
+    return nativeKolibri.status().then((status) => action === 'version' ? status.version :
+      action === 'logs' ? status.error : JSON.stringify({ running: status.running, locationId: status.locationId }))
+  }
   if (name === SERVICE_NAMES.FILE_SHARING) {
     return nativeCopyparty.status().then((status) => action === 'version' ? status.version : action === 'logs' ? status.error : JSON.stringify({ port: status.port, storagePath: status.storagePath, enabled: status.enabled, running: status.status === 'running' }))
   }

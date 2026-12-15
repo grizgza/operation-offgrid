@@ -1,3 +1,4 @@
+import { nativeKolibri } from '#services/native_kolibri_service'
 import { SystemService } from '#services/system_service'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
@@ -20,10 +21,11 @@ export default class HomeController {
     async home({ inertia }: HttpContext) {
         const services = await this.systemService.getServices({ installedOnly: true });
         const cards = await customServiceCards.list()
-        const [orderedKeys, translation, notes] = await Promise.all([
+        const [orderedKeys, translation, notes, kolibri] = await Promise.all([
             dashboardCardOrder.synchronize(visibleDashboardCards(services, cards)),
             nativeTranslation.status(),
             nativeNotes.status(),
+            nativeKolibri.status(),
         ])
         return inertia.render('home', {
             system: {
@@ -31,6 +33,7 @@ export default class HomeController {
                 customCards: cards.map((card) => customServiceCards.publicCard(card)),
                 dashboardOrder: orderedKeys,
                 translation: { installed: translation.engine.installed, available: translation.directions.some((direction) => direction.installed) },
+                kolibri: { installed: kolibri.installed, running: kolibri.running, healthy: kolibri.healthy },
                 notes: { available: notes.available, writable: notes.writable },
             },
         })

@@ -58,6 +58,7 @@ export default function Home(props: {
     dashboardOrder: string[]
     translation?: { installed: boolean; available: boolean }
     notes?: { available: boolean; writable: boolean }
+    kolibri?: { installed: boolean; running: boolean; healthy: boolean }
   }
 }) {
   const items: DashboardItem[] = []
@@ -105,12 +106,16 @@ export default function Home(props: {
       icon: <DynamicIcon icon={card.icon as DynamicIconName} className="!size-7" />,
       installed: true,
       poweredBy: null,
-      availabilityStatus: card.key === 'system:notes'
+      availabilityStatus: card.key === 'system:education'
+        ? props.system.kolibri?.healthy ? 'Operational' : props.system.kolibri?.installed ? 'Stopped' : 'Setup required'
+        : card.key === 'system:notes'
         ? props.system.notes?.writable ? 'Storage ready' : props.system.notes?.available ? 'Read-only storage' : 'Storage unavailable'
         : card.key === 'system:translator'
           ? translatorMissing ? 'Setup required' : 'Offline engine ready'
         : undefined,
-      serviceStatus: card.key === 'system:notes'
+      serviceStatus: card.key === 'system:education'
+        ? props.system.kolibri?.healthy ? 'running' : 'not-installed'
+        : card.key === 'system:notes'
         ? props.system.notes?.writable ? 'ready' : props.system.notes?.available ? 'read-only' : 'storage-unavailable'
         : card.key === 'system:translator'
           ? translatorMissing ? 'setup-required' : 'available-offline'

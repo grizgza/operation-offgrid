@@ -17,6 +17,10 @@ export const STATIC_DASHBOARD_CARDS = [
     description: 'Create, organize and access your notes offline.', icon: 'IconNotes', displayOrder: 7,
   },
   {
+    key: 'system:education', label: 'Education Platform', to: '/education', target: '',
+    description: 'Learn offline with your Kolibri channels and lessons', icon: 'IconSchool', displayOrder: 8,
+  },
+  {
     key: 'system:setup', label: 'Easy Setup', to: '/easy-setup', target: '',
     description: 'Not sure where to start? Use the setup wizard to configure Operation OFFGRID.',
     icon: 'IconBolt', displayOrder: 50,

@@ -1,3 +1,4 @@
+import { nativeKolibri } from '#services/native_kolibri_service'
 import KVStore from '#models/kv_store'
 import { BenchmarkService } from '#services/benchmark_service'
 import { MapService } from '#services/map_service'
@@ -56,12 +57,13 @@ export default class SettingsController {
   }
 
   async apps({ inertia }: HttpContext) {
-    const [services, translation, documents] = await Promise.all([this.systemService.getServices({ installedOnly: false }), nativeTranslation.status(), nativeDocuments.status()])
+    const [services, translation, documents, kolibri] = await Promise.all([this.systemService.getServices({ installedOnly: false }), nativeTranslation.status(), nativeDocuments.status(), nativeKolibri.status()])
     return inertia.render('settings/apps', {
       system: {
         services,
         translation,
         documents,
+        kolibri,
       },
     })
   }

@@ -1,3 +1,4 @@
+import NativeKolibriController from '#controllers/native_kolibri_controller'
 import { middleware } from '#start/kernel'
 import NativeKiwixController from '#controllers/native_kiwix_controller'
 import NativeCyberChefController from '#controllers/native_cyberchef_controller'
@@ -52,6 +53,11 @@ router.post('/api/storage/revoke-authorization', [SettingsController, 'revokeSto
 router.get('/settings/translation', [NativeTranslationController, 'page'])
 router.get('/offline-translator', [NativeTranslationController, 'translator'])
 router.get('/api/translation/status', [NativeTranslationController, 'status'])
+router.get('/education', [NativeKolibriController, 'page'])
+router.get('/settings/education', [NativeKolibriController, 'settings'])
+router.get('/api/kolibri/authorize', [NativeKolibriController, 'authorize'])
+router.get('/api/kolibri/status', [NativeKolibriController, 'status'])
+router.post('/api/kolibri/action', [NativeKolibriController, 'action'])
 router.get('/documents', [NativeDocumentsController, 'page'])
 router.get('/files', [NativeFileManagerController, 'page'])
 router.get('/api/file-manager/roots', [NativeFileManagerController, 'roots'])
