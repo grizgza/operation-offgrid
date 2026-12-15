@@ -56,6 +56,56 @@
   outline: none;
 }
 
+/* Restore the native markers reset by Tailwind, only in the editing surface. */
+.notes-editor .notes-editor-content :is(ul, ol) {
+  padding-inline-start: 1.75rem;
+  list-style-position: outside;
+}
+.notes-editor .notes-editor-content ul { list-style-type: disc; }
+.notes-editor .notes-editor-content ul ul { list-style-type: circle; }
+.notes-editor .notes-editor-content ul ul ul { list-style-type: square; }
+.notes-editor .notes-editor-content ol {
+  padding-inline-start: 2.25rem;
+  list-style-type: decimal;
+}
+.notes-editor .notes-editor-content li:not([role='checkbox']):not([class*='_nestedListItem_']) {
+  display: list-item;
+}
+
+/* Lexical uses structural list items for nesting and pseudo-elements for
+   interactive checkboxes. Keep those items marker-free and retain the
+   editor's checkbox handlers and checked-state drawing. */
+.notes-editor .notes-editor-content li[class*='_nestedListItem_'] {
+  list-style-type: none;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+.notes-editor .notes-editor-content ul:has(> li[role='checkbox']) {
+  padding-inline-start: 0;
+  list-style-type: none;
+}
+.notes-editor .notes-editor-content li[class*='_nestedListItem_'] > ul:has(> li[role='checkbox']) {
+  padding-inline-start: 1.75rem;
+}
+.notes-editor .notes-editor-content li[role='checkbox'] {
+  list-style-type: none;
+  margin-inline: 0;
+  padding-inline: 1.625rem 0;
+}
+.notes-editor .notes-editor-content li[role='checkbox']::before {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  top: 0.2em;
+  width: 1rem;
+  height: 1rem;
+  border-color: var(--text-secondary);
+}
+.notes-editor .notes-editor-content li[role='checkbox']::after {
+  inset-inline-start: 0.375rem;
+  inset-inline-end: auto;
+  top: calc(0.2em + 0.125rem);
+}
+
 .notes-editor .notes-editor-content img,
 .notes-editor .notes-editor-content video,
 .notes-editor .notes-editor-content iframe {
@@ -185,21 +235,7 @@
   .notes-editor .notes-editor-content {
     min-height: 45vh;
     padding: 0.75rem;
+    padding-inline: 1rem;
     font-size: 1rem;
-  }
-
-  /* MDXEditor offsets task-list items one rem to align their checkbox with
-     the surrounding list marker. On narrow screens that pushes the checkbox
-     outside the padded editor and clips its touch target. Keep it inside the
-     content gutter while retaining the upstream text indentation. */
-  .notes-editor .notes-editor-content li[class*="_listItemUnchecked_"],
-  .notes-editor .notes-editor-content li[class*="_listItemChecked_"] {
-    margin-inline-start: 0;
-  }
-
-  .notes-editor .notes-editor-content li[class*="_listItemUnchecked_"]::before,
-  .notes-editor .notes-editor-content li[class*="_listItemChecked_"]::before {
-    width: 1.25rem;
-    height: 1.25rem;
   }
 }
