@@ -1,3 +1,5 @@
+import { catalogError, ContentServiceError } from './content_service_errors.js'
+import { statfs } from 'node:fs/promises'
 import { isDocker } from '#config/runtime'
 import { refreshKiwixIfInstalled } from '#services/native_kiwix'
 import {
@@ -6,8 +8,7 @@ import {
   RemoteZimFileEntry,
 } from '../../types/zim.js'
 import axios from 'axios'
-import { XMLParser } from 'fast-xml-parser'
-import { isRawListRemoteZimFilesResponse, isRawRemoteZimFileEntry } from '../../util/zim.js'
+import { parseRemoteCatalogPage, isRawRemoteZimFileEntry } from '../../util/zim.js'
 import logger from '@adonisjs/core/services/logger'
 import { DockerService } from './docker_service.js'
 import { inject } from '@adonisjs/core'
@@ -19,9 +20,7 @@ import {
   ZIM_STORAGE_PATH,
 } from '../utils/fs.js'
 import { join, resolve, sep } from 'path'
-import { WikipediaOption, WikipediaState } from '../../types/downloads.js'
-import vine from '@vinejs/vine'
-import { wikipediaOptionsFileSchema } from '#validators/curated_collections'
+import { WikipediaOption, WikipediaOptionsFile, WikipediaState } from '../../types/downloads.js'
 import WikipediaSelection from '#models/wikipedia_selection'
 import InstalledResource from '#models/installed_resource'
 import { RunDownloadJob } from '#jobs/run_download_job'
@@ -31,7 +30,6 @@ import { KiwixLibraryService } from './kiwix_library_service.js'
 import type { CategoryWithStatus } from '../../types/collections.js'
 
 const ZIM_MIME_TYPES = ['application/x-zim', 'application/x-openzim', 'application/octet-stream']
-const WIKIPEDIA_OPTIONS_URL = 'https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/refs/heads/main/collections/wikipedia.json'
 
 @inject()
 export class ZimService {
@@ -58,7 +56,7 @@ export class ZimService {
     count: number
     query?: string
   }): Promise<ListRemoteZimFilesResponse> {
-    const LIBRARY_BASE_URL = 'https://browse.library.kiwix.org/catalog/v2/entries'
+    const LIBRARY_BASE_URL = 'https://opds.library.kiwix.org/catalog/v2/entries'
     // Kiwix returns pages of content unaware of what the user has installed locally. When
     // the installed set is large, a single 12-item Kiwix page can come back with everything
     // already installed → 0 post-filter items → frontend deadlock (#731). Accumulate across
@@ -67,12 +65,6 @@ export class ZimService {
     // effect handle continuation.
     const KIWIX_PAGE_SIZE = 60
     const MAX_KIWIX_FETCHES = 5
-
-    const parser = new XMLParser({
-      ignoreAttributes: false,
-      attributeNamePrefix: '',
-      textNodeName: '#text',
-    })
 
     // Snapshot locally-installed files once — the filesystem won't change mid-request.
     const existing = await this.list()
@@ -84,27 +76,27 @@ export class ZimService {
     let totalResults = 0
 
     for (let i = 0; i < MAX_KIWIX_FETCHES; i++) {
-      const res = await axios.get(LIBRARY_BASE_URL, {
-        params: {
-          start: currentStart,
-          count: KIWIX_PAGE_SIZE,
-          lang: 'eng',
-          ...(query ? { q: query } : {}),
-        },
-        responseType: 'text',
-      })
-
-      const parsed = parser.parse(res.data)
-      if (!isRawListRemoteZimFilesResponse(parsed)) {
-        throw new Error('Invalid response format from remote library')
+      let res
+      try {
+        res = await axios.get(LIBRARY_BASE_URL, {
+          timeout: 15000,
+          maxContentLength: 8 * 1024 * 1024,
+          params: {
+            start: currentStart,
+            count: KIWIX_PAGE_SIZE,
+            lang: 'eng',
+            ...(query ? { q: query } : {}),
+          },
+          responseType: 'text',
+        })
+      } catch (error) {
+        throw catalogError(error)
       }
-      totalResults = parsed.feed.totalResults
 
-      const rawEntries = parsed.feed.entry
-        ? Array.isArray(parsed.feed.entry)
-          ? parsed.feed.entry
-          : [parsed.feed.entry]
-        : []
+      const page = parseRemoteCatalogPage(res.data)
+      if (!page) throw catalogError()
+      totalResults = page.total
+      const rawEntries = page.entries
 
       // Empty upstream response — bail even if totalResults suggests more (transient Kiwix
       // hiccup or totalResults drift between pages). Prevents a pointless spin.
@@ -118,9 +110,9 @@ export class ZimService {
         if (!isRawRemoteZimFileEntry(raw)) continue
         const entry = raw as RawRemoteZimFileEntry
 
-        const downloadLink = entry.link.find(
+        const downloadLink = [entry.link].flat().find(
           (link: any) =>
-            typeof link === 'object' &&
+            link !== null && typeof link === 'object' &&
             'rel' in link &&
             'length' in link &&
             'href' in link &&
@@ -130,7 +122,8 @@ export class ZimService {
         if (!downloadLink) continue
 
         // downloadLink['href'] ends with .meta4; strip that to get the actual .zim URL.
-        const download_url = downloadLink['href'].substring(0, downloadLink['href'].length - 6)
+        if (typeof downloadLink.href !== 'string' || !downloadLink.href.endsWith('.meta4')) continue
+        const download_url = downloadLink.href.slice(0, -6)
         const file_name = download_url.split('/').pop() || `${entry.title}.zim`
         if (existingKeys.has(file_name)) continue
         if (seenIds.has(entry.id)) continue
@@ -144,7 +137,7 @@ export class ZimService {
           summary: entry.summary,
           size_bytes: sizeBytes || 0,
           download_url,
-          author: entry.author.name,
+          author: entry.author?.name || '',
           file_name,
         })
       }
@@ -167,7 +160,8 @@ export class ZimService {
       throw new Error(`Invalid ZIM file URL: ${url}. URL must end with .zim`)
     }
 
-    const existing = await RunDownloadJob.getActiveByUrl(url)
+    await this.assertDownloadCapacity(metadata?.size_bytes)
+    const existing = await this.downloadOperation(() => RunDownloadJob.getActiveByUrl(url))
     if (existing) {
       throw new Error('A download for this URL is already in progress')
     }
@@ -187,7 +181,7 @@ export class ZimService {
       : undefined
 
     // Dispatch a background download job
-    const result = await RunDownloadJob.dispatch({
+    const result = await this.downloadOperation(() => RunDownloadJob.dispatch({
       url,
       filepath,
       timeout: 30000,
@@ -197,10 +191,10 @@ export class ZimService {
       title: metadata?.title,
       totalBytes: metadata?.size_bytes,
       resourceMetadata,
-    })
+    }))
 
     if (!result || !result.job) {
-      throw new Error('Failed to dispatch download job')
+      throw new ContentServiceError('download_unavailable', 'The download service is unavailable. Check the download worker and try again.')
     }
 
     logger.info(`[ZimService] Dispatched background download job for ZIM file: ${filename}`)
@@ -218,19 +212,23 @@ export class ZimService {
 
   async downloadCategoryTier(categorySlug: string, tierSlug: string): Promise<string[] | null> {
     const manifestService = new CollectionManifestService()
-    const spec = await manifestService.getSpecWithFallback<import('../../types/collections.js').ZimCategoriesSpec>('zim_categories')
+    let spec = await manifestService.getCachedSpec<import('../../types/collections.js').ZimCategoriesSpec>('zim_categories')
     if (!spec) {
-      throw new Error('Could not load ZIM categories spec')
+      await manifestService.refreshSpec('zim_categories')
+      spec = await manifestService.getCachedSpec<import('../../types/collections.js').ZimCategoriesSpec>('zim_categories')
+    }
+    if (!spec) {
+      throw new ContentServiceError('catalog_unavailable', 'Collection metadata is unavailable. Connect to the internet and refresh collections.')
     }
 
     const category = spec.categories.find((c) => c.slug === categorySlug)
     if (!category) {
-      throw new Error(`Category not found: ${categorySlug}`)
+      throw new ContentServiceError('invalid_selection', 'Choose an available content category.', 400)
     }
 
     const tier = category.tiers.find((t) => t.slug === tierSlug)
     if (!tier) {
-      throw new Error(`Tier not found: ${tierSlug}`)
+      throw new ContentServiceError('invalid_selection', 'Choose an available content tier.', 400)
     }
 
     const allResources = CollectionManifestService.resolveTierResources(tier, category.tiers)
@@ -242,10 +240,11 @@ export class ZimService {
 
     if (toDownload.length === 0) return null
 
+    await this.assertDownloadCapacity(toDownload.reduce((sum, resource) => sum + (resource.size_mb || 0) * 1024 * 1024, 0))
     const downloadFilenames: string[] = []
 
     for (const resource of toDownload) {
-      const existingJob = await RunDownloadJob.getActiveByUrl(resource.url)
+      const existingJob = await this.downloadOperation(() => RunDownloadJob.getActiveByUrl(resource.url))
       if (existingJob) {
         logger.warn(`[ZimService] Download already in progress for ${resource.url}, skipping.`)
         continue
@@ -257,7 +256,7 @@ export class ZimService {
       downloadFilenames.push(filename)
       const filepath = join(ZIM_STORAGE_PATH, filename)
 
-      await RunDownloadJob.dispatch({
+      await this.downloadOperation(() => RunDownloadJob.dispatch({
         url: resource.url,
         filepath,
         timeout: 30000,
@@ -271,7 +270,7 @@ export class ZimService {
           version: resource.version,
           collection_ref: categorySlug,
         },
-      })
+      }))
     }
 
     return downloadFilenames.length > 0 ? downloadFilenames : null
@@ -420,19 +419,37 @@ export class ZimService {
   // Wikipedia selector methods
 
   async getWikipediaOptions(): Promise<WikipediaOption[]> {
+    const manifests = new CollectionManifestService()
+    let spec = await manifests.getCachedSpec<WikipediaOptionsFile>('wikipedia')
+    if (!spec) {
+      await manifests.refreshSpec('wikipedia')
+      spec = await manifests.getCachedSpec<WikipediaOptionsFile>('wikipedia')
+    }
+    if (!spec) throw catalogError()
+    return spec.options
+  }
+
+  private async downloadOperation<T>(operation: () => Promise<T>): Promise<T> {
+    try { return await operation() }
+    catch {
+      throw new ContentServiceError('download_unavailable', 'The download service is unavailable. Check the download worker and try again.')
+    }
+  }
+
+  async storageCapacity() {
     try {
-      const response = await axios.get(WIKIPEDIA_OPTIONS_URL)
-      const data = response.data
+      const fs = await statfs(ZIM_STORAGE_PATH)
+      return { totalBytes: fs.blocks * fs.bsize, availableBytes: fs.bavail * fs.bsize }
+    } catch {
+      throw new ContentServiceError('storage_unavailable', 'ZIM storage is unavailable. Check its permissions and available storage.')
+    }
+  }
 
-      const validated = await vine.validate({
-        schema: wikipediaOptionsFileSchema,
-        data,
-      })
-
-      return validated.options
-    } catch (error) {
-      logger.error(`[ZimService] Failed to fetch Wikipedia options:`, error)
-      throw new Error('Failed to fetch Wikipedia options')
+  private async assertDownloadCapacity(bytes?: number) {
+    if (!bytes || bytes <= 0) return
+    const capacity = await this.storageCapacity()
+    if (bytes > capacity.availableBytes) {
+      throw new ContentServiceError('insufficient_storage', 'There is insufficient space in ZIM storage for this download.', 507)
     }
   }
 
@@ -442,11 +459,19 @@ export class ZimService {
   }
 
   async getWikipediaState(): Promise<WikipediaState> {
-    const options = await this.getWikipediaOptions()
+    let options: WikipediaOption[] = []
+    let catalogUnavailable = false
+    try {
+      options = await this.getWikipediaOptions()
+    } catch (error) {
+      if (!(error instanceof ContentServiceError)) throw error
+      catalogUnavailable = true
+    }
     const selection = await this.getWikipediaSelection()
 
     return {
       options,
+      catalogUnavailable,
       currentSelection: selection
         ? {
           optionId: selection.option_id,
@@ -463,7 +488,7 @@ export class ZimService {
     const selectedOption = options.find((opt) => opt.id === optionId)
 
     if (!selectedOption) {
-      throw new Error(`Invalid Wikipedia option: ${optionId}`)
+      throw new ContentServiceError('invalid_selection', 'Choose a valid Wikipedia package.', 400)
     }
 
     const currentSelection = await this.getWikipediaSelection()
@@ -501,12 +526,13 @@ export class ZimService {
         })
       }
 
-      // Restart Kiwix to reflect the change
-      await this.dockerService
-        .affectContainer(SERVICE_NAMES.KIWIX, 'restart')
-        .catch((error) => {
-          logger.error(`[ZimService] Failed to restart Kiwix after Wikipedia removal:`, error)
-        })
+      // Native Kiwix uses its managed library rather than a Docker container.
+      await (isDocker
+        ? this.dockerService.affectContainer(SERVICE_NAMES.KIWIX, 'restart')
+        : refreshKiwixIfInstalled()
+      ).catch((error) => {
+        logger.error('[ZimService] Failed to refresh Kiwix after Wikipedia removal:', error)
+      })
 
       return { success: true, message: 'Wikipedia removed' }
     }
@@ -517,7 +543,7 @@ export class ZimService {
     }
 
     // Check if already downloading
-    const existingJob = await RunDownloadJob.getActiveByUrl(selectedOption.url)
+    const existingJob = await this.downloadOperation(() => RunDownloadJob.getActiveByUrl(selectedOption.url!))
     if (existingJob) {
       return { success: false, message: 'Download already in progress' }
     }
@@ -549,8 +575,8 @@ export class ZimService {
     }
 
     // Dispatch download job
-    const result = await RunDownloadJob.dispatch({
-      url: selectedOption.url,
+    const result = await this.downloadOperation(() => RunDownloadJob.dispatch({
+      url: selectedOption.url!,
       filepath,
       timeout: 30000,
       allowedMimeTypes: ZIM_MIME_TYPES,
@@ -558,6 +584,10 @@ export class ZimService {
       filetype: 'zim',
       title: selectedOption.name,
       totalBytes: selectedOption.size_mb ? selectedOption.size_mb * 1024 * 1024 : undefined,
+    })).catch(async (error) => {
+      selection.status = 'failed'
+      await selection.save()
+      throw error
     })
 
     if (!result || !result.job) {

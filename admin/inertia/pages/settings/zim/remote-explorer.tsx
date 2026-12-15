@@ -1,3 +1,4 @@
+import axios from 'axios'
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -74,12 +75,19 @@ export default function ZimRemoteExplorer() {
     refetchOnWindowFocus: false,
   })
 
+  const { data: storage, isError: storageError } = useQuery({
+    queryKey: ['zim-storage'],
+    queryFn: async () => (await axios.get<{ totalBytes: number; availableBytes: number }>('/api/zim/storage')).data,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+
   const { data: downloads, invalidate: invalidateDownloads } = useDownloads({
     filetype: 'zim',
     enabled: true,
   })
 
-  const { data, fetchNextPage, isFetching, isLoading } =
+  const { data, fetchNextPage, isFetching, isLoading, isError: catalogError, error: catalogFailure, refetch: retryCatalog } =
     useInfiniteQuery<ListRemoteZimFilesResponse>({
       queryKey: ['remote-zim-files', query],
       queryFn: async ({ pageParam = 0 }) => {
@@ -88,12 +96,11 @@ export default function ZimRemoteExplorer() {
         // frontend can't derive the next offset from a 12-item page assumption.
         const start = typeof pageParam === 'number' ? pageParam : 0
         const res = await api.listRemoteZimFiles({ start, count: 12, query: query || undefined })
-        if (!res) {
-          throw new Error('Failed to fetch remote ZIM files.')
-        }
         return res.data
       },
       initialPageParam: 0,
+      enabled: isOnline,
+      retry: false,
       getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_start : undefined),
       refetchOnWindowFocus: false,
       placeholderData: keepPreviousData,
@@ -165,6 +172,11 @@ export default function ZimRemoteExplorer() {
     )
   }
 
+  function contentErrorMessage(error: unknown, fallback: string) {
+    return axios.isAxiosError(error) && typeof error.response?.data?.message === 'string'
+      ? error.response.data.message : fallback
+  }
+
   async function downloadFile(record: RemoteZimFileEntry) {
     try {
       await api.downloadRemoteZimFile(record.download_url, {
@@ -175,7 +187,7 @@ export default function ZimRemoteExplorer() {
       })
       invalidateDownloads()
     } catch (error) {
-      console.error('Error downloading file:', error)
+      addNotification({ message: contentErrorMessage(error, 'Could not start the download. Check the download service and try again.'), type: 'error' })
     }
   }
 
@@ -199,9 +211,8 @@ export default function ZimRemoteExplorer() {
       // Refresh categories to update the installed tier display
       queryClient.invalidateQueries({ queryKey: [CURATED_CATEGORIES_KEY] })
     } catch (error) {
-      console.error('Error downloading tier resources:', error)
       addNotification({
-        message: 'An error occurred while starting downloads.',
+        message: contentErrorMessage(error, 'Could not start downloads. Check the download service and try again.'),
         type: 'error',
       })
     }
@@ -242,9 +253,8 @@ export default function ZimRemoteExplorer() {
         })
       }
     } catch (error) {
-      console.error('Error selecting Wikipedia:', error)
       addNotification({
-        message: 'An error occurred while changing Wikipedia selection',
+        message: contentErrorMessage(error, 'Could not change the Wikipedia selection. Try again.'),
         type: 'error',
       })
     } finally {
@@ -254,15 +264,21 @@ export default function ZimRemoteExplorer() {
 
   const refreshManifests = useMutation({
     mutationFn: () => api.refreshManifests(),
-    onSuccess: () => {
+    onSuccess: (result) => {
       addNotification({
-        message: 'Successfully refreshed content collections.',
-        type: 'success',
+        message: result.success ? 'Successfully refreshed content collections.' : 'Some collections could not be refreshed. Check internet access and try again. Cached collections remain available.',
+        type: result.success ? 'success' : 'error',
       })
       queryClient.invalidateQueries({ queryKey: [CURATED_CATEGORIES_KEY] })
       queryClient.invalidateQueries({ queryKey: [WIKIPEDIA_STATE_KEY] })
+      queryClient.invalidateQueries({ queryKey: ['remote-zim-files'] })
     },
+    onError: () => addNotification({ message: 'Could not refresh collections. Check the connection and try again.', type: 'error' }),
   })
+
+  const catalogMessage = axios.isAxiosError(catalogFailure)
+    ? catalogFailure.response?.data?.message || 'The Kiwix catalog could not be reached. Check internet access and try again.'
+    : 'The Kiwix catalog is unavailable. Try again later.'
 
   return (
     <SettingsLayout>
@@ -275,6 +291,8 @@ export default function ZimRemoteExplorer() {
               <p className="text-text-muted">Browse and download content for offline reading!</p>
             </div>
           </div>
+          {storage && <p className="mt-3 text-sm text-text-secondary">ZIM storage: {formatBytes(storage.availableBytes)} available of {formatBytes(storage.totalBytes)}</p>}
+          {storageError && <Alert title="ZIM storage unavailable" message="Check storage access in Settings before downloading content." type="warning" className="!mt-4" />}
           {!isOnline && (
             <Alert
               title="No internet connection. You may not be able to download files."
@@ -323,6 +341,10 @@ export default function ZimRemoteExplorer() {
                 isSubmitting={isSubmittingWikipedia}
               />
             </div>
+          ) : wikipediaState?.catalogUnavailable ? (
+            <Alert title="Wikipedia options are unavailable" message="Connect to the internet and use Force Refresh Collections to retrieve the package list. Installed content remains available in Information Library." type="warning" className="!mt-6">
+              {wikipediaState.currentSelection?.status === 'installed' && <p>Installed: {wikipediaState.currentSelection.filename || wikipediaState.currentSelection.optionId}</p>}
+            </Alert>
           ) : null}
 
           {/* Tiered Category Collections */}
@@ -358,7 +380,7 @@ export default function ZimRemoteExplorer() {
               />
             </>
           ) : (
-            <p className="text-text-muted mt-4">No curated content categories available.</p>
+            <p className="text-text-muted mt-4">No cached content categories available. Connect to the internet and refresh collections.</p>
           )}
           <StyledSectionHeader title="Browse the Kiwix Library" className="mt-12 mb-4" />
           <div className="flex justify-start mt-4">
@@ -375,6 +397,8 @@ export default function ZimRemoteExplorer() {
               leftIcon={<IconSearch className="w-5 h-5 text-text-muted" />}
             />
           </div>
+          {catalogError && <Alert title="Kiwix catalog unavailable" message={catalogMessage} type="warning" className="!mt-4" />}
+          {catalogError && isOnline && <StyledButton onClick={() => retryCatalog()} icon="IconRefresh" className="mt-3">Retry catalog</StyledButton>}
           <StyledTable<RemoteZimFileEntry & { actions?: any }>
             data={flatData.map((i, idx) => {
               const row = virtualizer.getVirtualItems().find((v) => v.index === idx)

@@ -1,3 +1,4 @@
+import { XMLParser } from 'fast-xml-parser'
 import { RawListRemoteZimFilesResponse, RawRemoteZimFileEntry } from '../types/zim.js'
 
 export function isRawListRemoteZimFilesResponse(obj: any): obj is RawListRemoteZimFilesResponse {
@@ -20,4 +21,16 @@ export function isRawListRemoteZimFilesResponse(obj: any): obj is RawListRemoteZ
 
 export function isRawRemoteZimFileEntry(obj: any): obj is RawRemoteZimFileEntry {
   return obj && typeof obj === 'object' && 'id' in obj && 'title' in obj && 'summary' in obj
+}
+
+/** Parse the OPDS acquisition feed and reject HTML challenge pages or malformed responses. */
+export function parseRemoteCatalogPage(xml: string): { entries: RawRemoteZimFileEntry[]; total: number } | null {
+  if (typeof xml !== 'string' || !/^\s*(?:<\?xml[^>]*>\s*)?<feed(?:\s|>)/.test(xml)) return null
+  const parsed = new XMLParser({
+    ignoreAttributes: false, attributeNamePrefix: '', textNodeName: '#text',
+  }).parse(xml)
+  if (!isRawListRemoteZimFilesResponse(parsed) ||
+    typeof parsed.feed.totalResults !== 'number' || !Number.isFinite(parsed.feed.totalResults)) return null
+  const entries = parsed.feed.entry ? [parsed.feed.entry].flat() : []
+  return { entries, total: parsed.feed.totalResults }
 }

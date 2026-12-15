@@ -35,19 +35,16 @@ export default class EasySetupController {
 
   async refreshManifests({}: HttpContext) {
     const manifestService = new CollectionManifestService()
-    const [zimChanged, mapsChanged, wikiChanged] = await Promise.all([
-      manifestService.fetchAndCacheSpec('zim_categories'),
-      manifestService.fetchAndCacheSpec('maps'),
-      manifestService.fetchAndCacheSpec('wikipedia'),
+    const [zim, maps, wiki] = await Promise.all([
+      manifestService.refreshSpec('zim_categories'),
+      manifestService.refreshSpec('maps'),
+      manifestService.refreshSpec('wikipedia'),
     ])
-
+    const results = { zim_categories: zim, maps, wikipedia: wiki }
     return {
-      success: true,
-      changed: {
-        zim_categories: zimChanged,
-        maps: mapsChanged,
-        wikipedia: wikiChanged,
-      },
+      success: Object.values(results).every((result) => result.available),
+      changed: { zim_categories: zim.changed, maps: maps.changed, wikipedia: wiki.changed },
+      unavailable: Object.entries(results).filter(([, result]) => !result.available).map(([name]) => name),
     }
   }
 }

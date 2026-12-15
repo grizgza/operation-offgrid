@@ -1,3 +1,4 @@
+import { sendContentError } from '#services/content_service_errors'
 import { ZimService } from '#services/zim_service'
 import {
   assertNotPrivateUrl,
@@ -14,20 +15,29 @@ import type { HttpContext } from '@adonisjs/core/http'
 export default class ZimController {
   constructor(private zimService: ZimService) {}
 
+  async storage({ response }: HttpContext) {
+    try { return await this.zimService.storageCapacity() }
+    catch (error) { return sendContentError(error, response) }
+  }
+
   async list({}: HttpContext) {
     return await this.zimService.list()
   }
 
-  async listRemote({ request }: HttpContext) {
+  async listRemote({ request, response }: HttpContext) {
     const payload = await request.validateUsing(listRemoteZimValidator)
     const { start = 0, count = 12, query } = payload
-    return await this.zimService.listRemote({ start, count, query })
+    try { return await this.zimService.listRemote({ start, count, query }) }
+    catch (error) { return sendContentError(error, response) }
   }
 
-  async downloadRemote({ request }: HttpContext) {
+  async downloadRemote({ request, response }: HttpContext) {
     const payload = await request.validateUsing(remoteDownloadWithMetadataValidator)
     assertNotPrivateUrl(payload.url)
-    const { filename, jobId } = await this.zimService.downloadRemote(payload.url, payload.metadata)
+    let result
+    try { result = await this.zimService.downloadRemote(payload.url, payload.metadata) }
+    catch (error) { return sendContentError(error, response) }
+    const { filename, jobId } = result
 
     return {
       message: 'Download started successfully',
@@ -41,12 +51,11 @@ export default class ZimController {
     return await this.zimService.listCuratedCategories()
   }
 
-  async downloadCategoryTier({ request }: HttpContext) {
+  async downloadCategoryTier({ request, response }: HttpContext) {
     const payload = await request.validateUsing(downloadCategoryTierValidator)
-    const resources = await this.zimService.downloadCategoryTier(
-      payload.categorySlug,
-      payload.tierSlug
-    )
+    let resources
+    try { resources = await this.zimService.downloadCategoryTier(payload.categorySlug, payload.tierSlug) }
+    catch (error) { return sendContentError(error, response) }
 
     return {
       message: 'Download started successfully',
@@ -81,8 +90,9 @@ export default class ZimController {
     return this.zimService.getWikipediaState()
   }
 
-  async selectWikipedia({ request }: HttpContext) {
+  async selectWikipedia({ request, response }: HttpContext) {
     const payload = await request.validateUsing(selectWikipediaValidator)
-    return this.zimService.selectWikipedia(payload.optionId)
+    try { return await this.zimService.selectWikipedia(payload.optionId) }
+    catch (error) { return sendContentError(error, response) }
   }
 }

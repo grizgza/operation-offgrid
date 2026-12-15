@@ -127,10 +127,8 @@ class API {
     tierSlug: string
     resources: string[] | null
   }> {
-    return catchInternal(async () => {
-      const response = await this.client.post('/zim/download-category-tier', { categorySlug, tierSlug })
-      return response.data
-    })()
+    const response = await this.client.post('/zim/download-category-tier', { categorySlug, tierSlug })
+    return response.data
   }
 
   async deleteMapRegion(filename: string) {
@@ -173,13 +171,10 @@ class API {
     url: string,
     metadata?: { title: string; summary?: string; author?: string; size_bytes?: number }
   ) {
-    return catchInternal(async () => {
-      const response = await this.client.post<{ message: string; filename: string; url: string }>(
-        '/zim/download-remote',
-        { url, metadata }
-      )
-      return response.data
-    })()
+    const response = await this.client.post<{ message: string; filename: string; url: string }>(
+      '/zim/download-remote', { url, metadata }
+    )
+    return response.data
   }
 
   async fetchLatestMapCollections(): Promise<{ success: boolean } | undefined> {
@@ -217,13 +212,13 @@ class API {
     })()
   }
 
-  async refreshManifests(): Promise<{ success: boolean; changed: Record<string, boolean> } | undefined> {
-    return catchInternal(async () => {
-      const response = await this.client.post<{ success: boolean; changed: Record<string, boolean> }>(
-        '/manifests/refresh'
-      )
-      return response.data
-    })()
+  async refreshManifests() {
+    const response = await this.client.post<{
+      success: boolean
+      changed: Record<string, boolean>
+      unavailable: string[]
+    }>('/manifests/refresh')
+    return response.data
   }
 
   async checkServiceUpdates() {
@@ -656,15 +651,9 @@ class API {
     count?: number
     query?: string
   }) {
-    return catchInternal(async () => {
-      return await this.client.get<ListRemoteZimFilesResponse>('/zim/list-remote', {
-        params: {
-          start,
-          count,
-          query,
-        },
-      })
-    })()
+    return this.client.get<ListRemoteZimFilesResponse>('/zim/list-remote', {
+      params: { start, count, query },
+    })
   }
 
   async deleteZimFile(filename: string) {
@@ -773,14 +762,10 @@ class API {
   async selectWikipedia(
     optionId: string
   ): Promise<{ success: boolean; jobId?: string; message?: string } | undefined> {
-    return catchInternal(async () => {
-      const response = await this.client.post<{
-        success: boolean
-        jobId?: string
-        message?: string
-      }>('/zim/wikipedia/select', { optionId })
-      return response.data
-    })()
+    const response = await this.client.post<{ success: boolean; jobId?: string; message?: string }>(
+      '/zim/wikipedia/select', { optionId }
+    )
+    return response.data
   }
 
   async updateBuilderTag(benchmark_id: string, builder_tag: string) {

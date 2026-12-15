@@ -81,6 +81,7 @@ export type WikipediaCurrentSelection = {
 }
 
 export type WikipediaState = {
+  catalogUnavailable?: boolean
   options: WikipediaOption[]
   currentSelection: WikipediaCurrentSelection | null
 }

@@ -41,38 +41,33 @@ export class CollectionManifestService {
   // ---- Spec management ----
 
   async fetchAndCacheSpec(type: ManifestType): Promise<boolean> {
+    return (await this.refreshSpec(type)).changed
+  }
+
+  async refreshSpec(type: ManifestType): Promise<{ available: boolean; changed: boolean }> {
+    let validated
     try {
       const response = await axios.get(SPEC_URLS[type], { timeout: 15000 })
-
-      const validated = await vine.validate({
-        schema: VALIDATORS[type],
-        data: response.data,
-      })
-
-      const existing = await CollectionManifest.find(type)
-      const specVersion = validated.spec_version
-
-      if (existing) {
-        const changed = existing.spec_version !== specVersion
-        existing.spec_version = specVersion
-        existing.spec_data = validated
-        existing.fetched_at = DateTime.now()
-        await existing.save()
-        return changed
-      }
-
-      await CollectionManifest.create({
-        type,
-        spec_version: specVersion,
-        spec_data: validated,
-        fetched_at: DateTime.now(),
-      })
-
-      return true
-    } catch (error) {
-      logger.error(`[CollectionManifestService] Failed to fetch spec for ${type}:`, error?.message || error)
-      return false
+      validated = await vine.validate({ schema: VALIDATORS[type], data: response.data })
+    } catch {
+      logger.warn(`[CollectionManifestService] Remote manifest unavailable or invalid: ${type}`)
+      return { available: false, changed: false }
     }
+
+    const existing = await CollectionManifest.find(type)
+    const specVersion = validated.spec_version
+    if (existing) {
+      const changed = existing.spec_version !== specVersion
+      existing.spec_version = specVersion
+      existing.spec_data = validated
+      existing.fetched_at = DateTime.now()
+      await existing.save()
+      return { available: true, changed }
+    }
+    await CollectionManifest.create({
+      type, spec_version: specVersion, spec_data: validated, fetched_at: DateTime.now(),
+    })
+    return { available: true, changed: true }
   }
 
   async getCachedSpec<T>(type: ManifestType): Promise<T | null> {
@@ -93,7 +88,11 @@ export class CollectionManifestService {
   // ---- Status computation ----
 
   async getCategoriesWithStatus(): Promise<CategoryWithStatus[]> {
-    const spec = await this.getSpecWithFallback<ZimCategoriesSpec>('zim_categories')
+    let spec = await this.getCachedSpec<ZimCategoriesSpec>('zim_categories')
+    if (!spec) {
+      await this.refreshSpec('zim_categories')
+      spec = await this.getCachedSpec<ZimCategoriesSpec>('zim_categories')
+    }
     if (!spec) return []
 
     const installedResources = await InstalledResource.query().where('resource_type', 'zim')

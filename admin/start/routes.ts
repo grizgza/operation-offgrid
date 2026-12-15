@@ -311,6 +311,7 @@ router
 
 router
   .group(() => {
+    router.get('/storage', [ZimController, 'storage'])
     router.get('/list', [ZimController, 'list'])
     router.get('/list-remote', [ZimController, 'listRemote'])
     router.get('/curated-categories', [ZimController, 'listCuratedCategories'])
