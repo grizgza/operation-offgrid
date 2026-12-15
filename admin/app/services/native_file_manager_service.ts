@@ -196,6 +196,8 @@ export class NativeFileManagerService {
       const details = volumeDetails(location.kind, location.id)
       const folderLabel = directory.externalVolumeChild
         ? 'ROMs'
+        : directory.fileManagerId.startsWith('shared:')
+          ? `${basename(directory.relativePath || directory.label)} — ${location.kind === 'shared' ? 'Android Shared Storage' : details.volumeLabel}`
         : directory.source === 'explicit-directory'
           ? directory.label
           : directory.relativePath?.startsWith('NOMAD-Shared/')

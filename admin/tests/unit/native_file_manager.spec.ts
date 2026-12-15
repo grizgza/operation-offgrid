@@ -283,7 +283,7 @@ test('File Manager uses explicit authorized roots independently of service assig
     snapshot: async () => ({
       locations: [{ id: 'internal-shared', label: 'Internal', path: internal, kind: 'internal', state: 'available', readOnly: false, totalBytes: null, usedBytes: null, availableBytes: null, filesystem: null }],
       directories: [],
-      authorizedRoots: [{ id: 'shared:personal', fileManagerId: 'shared:personal', category: 'documents', locationId: 'internal-shared', volumeId: 'internal-shared', label: 'Personal files', path: personal, state: 'available', readOnly: false, availableBytes: null, source: 'explicit-directory' }],
+      authorizedRoots: [{ id: 'shared:personal', fileManagerId: 'shared:personal', category: 'documents', locationId: 'internal-shared', volumeId: 'internal-shared', label: 'Personal files', relativePath: 'Personal', path: personal, state: 'available', readOnly: false, availableBytes: null, source: 'explicit-directory' }],
     }),
   }
   const service = new NativeFileManagerService(storage as never)
@@ -291,6 +291,7 @@ test('File Manager uses explicit authorized roots independently of service assig
     const roots = await service.roots()
     assert.equal(roots.length, 1)
     assert.equal(roots[0].id, 'shared:personal')
+    assert.equal(roots[0].folderLabel, 'Personal — Internal Storage')
     assert.isFalse('path' in roots[0])
     await service.createFolder('shared:personal', '', 'New Folder')
     assert.equal((await readdir(personal)).includes('New Folder'), true)
