@@ -17,11 +17,12 @@ had the removable device ID. Termux's `shared` alias resolved to
 `/storage/emulated/0`, and `external-1` resolved to the card's Termux
 app-specific directory. Android restricts Termux's access to the SD root.
 
-These observations do not establish a populated SD Books directory. The
-previous Internal Storage label was accurate for the folder actually selected.
-The physical SD Books acceptance criteria remain open until a populated,
-supported SD directory is identified and explicitly authorized. No storage
-permissions or assignments were changed to make the label appear different.
+The user confirmed that MacDroid exposes the populated collection through
+`/Users/justingriswold/Library/CloudStorage/MacDroid-motorolamotogpower-2026/storage/emulated/0`.
+This is Android internal shared storage. The Internal Storage label was
+accurate for the selected folder, and the user accepts the physical findings
+and the corrected Quick Access behavior. No storage permissions or assignments
+were changed to alter the label.
 
 ## Cause and correction
 
@@ -104,15 +105,13 @@ populated directory.
 - [Storage Settings Books assignments](images/5b4c6/settings.png)
 - [Books & Documents result count](images/5b4c6/library.png)
 
-## Remaining acceptance
+## Acceptance closeout
 
-The requested populated microSD Books breadcrumb, SD EPUB scan and direct
-SD EPUB opening could not be verified because no populated Books directory
-was found on the mounted card. A read-only search of the card outside Android
-application directories, plus Termux's app-specific directory, found only
-the empty managed Books folder. The Android shell can inspect those names
-without entering other applications' private directories. If another folder
-is visible in Android's file picker, its exact storage location is needed to
-compare it with the supported Termux access boundaries. No SD contents,
-permissions, LAN settings, authentication settings or assignments were
-changed by this correction.
+**Complete.** The user confirmed the MacDroid path above and approved the
+internal-storage association. The requested populated microSD Books checks
+are inapplicable to this collection. The accepted application revision remains
+`eb2503f129b2c0c6adadebb75db3f1d145b61c5d`.
+
+This closeout changes documentation only. No books, application code,
+storage assignments, permissions, LAN settings or authentication settings
+were changed. No build, deployment or additional regression testing was run.

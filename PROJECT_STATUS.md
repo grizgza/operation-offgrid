@@ -173,9 +173,11 @@ The Moto G Power (Android 16) runs `30a377a` with the existing Termux dependenci
 
 ## Milestone 5B.4C.6 — Unified mapping and Quick Access
 
-The mapping and grouped Quick Access corrections are deployed. Physical
-microSD Books acceptance remains open. The populated collection resolves to
-internal shared storage, while the configured SD Books folder is empty.
-The authorized internal collection contains 2,756 EPUBs, of which 2,753
-were indexed. See the [correction report](docs/MILESTONE_5B4C6_BOOKS_STORAGE_CORRECTION.md)
-for the canonical-path audit, screenshots and verification limitations.
+Complete. The user confirmed through MacDroid that the populated Books
+collection resides on Android internal shared storage at
+`/storage/emulated/0`. This agrees with the physical audit and the
+Internal Storage breadcrumb. The configured microSD Books folder was empty.
+The accepted application revision remains `eb2503f`. The library indexed
+2,753 of 2,756 EPUBs, and the grouped Quick Access and restart checks passed.
+See the [correction report](docs/MILESTONE_5B4C6_BOOKS_STORAGE_CORRECTION.md)
+for the audit, screenshots and verification results.
