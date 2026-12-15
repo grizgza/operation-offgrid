@@ -13,6 +13,11 @@
   let scheduled = false
   const markCurrent = () => {
     scheduled = false
+    // AuthBase has no runtime title setting after startup. Update only its
+    // prominent product heading, leaving facility names and attribution intact.
+    document.querySelectorAll('.fh .box .kolibri-title').forEach((heading) => {
+      if (heading.textContent.trim() === 'Kolibri') heading.textContent = 'Education Platform'
+    })
     document.querySelectorAll('.side-nav a.core-menu-option').forEach((link) => {
       // Expandable section headings have no href. In 0.19.5 Kolibri marks
       // the active section with bold text in its generated theme class.

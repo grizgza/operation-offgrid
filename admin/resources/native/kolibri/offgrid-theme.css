@@ -1,36 +1,18 @@
-/* Diagnostic overrides for the pinned Kolibri 0.19.5 theme prototype. */
-html[data-offgrid-theme="light"] { --og-page:#f0ede4; --og-surface:#faf8f1; --og-text:#292d23; --og-action:#58633d; --og-on:#fff; --og-border:#d2cebf; }
-html[data-offgrid-theme="dark"] { --og-page:#1c2019; --og-surface:#292d23; --og-text:#e8e2d3; --og-action:#a4aa72; --og-on:#1c2019; --og-border:#444c39; }
-html[data-offgrid-theme], html[data-offgrid-theme] body { background:var(--og-page) !important; color:var(--og-text) !important; }
-html[data-offgrid-theme] body, html[data-offgrid-theme] input, html[data-offgrid-theme] textarea { font-family:Inter,system-ui,sans-serif !important; }
-html[data-offgrid-theme] input, html[data-offgrid-theme] textarea, html[data-offgrid-theme] select { background-color:var(--og-surface) !important; color:var(--og-text) !important; border-color:var(--og-border) !important; }
-html[data-offgrid-theme] a.button.raised, html[data-offgrid-theme] button.button.raised { background:var(--og-action) !important; color:var(--og-on) !important; }
-html[data-offgrid-theme] a.button.raised *, html[data-offgrid-theme] button.button.raised * { color:inherit !important; }
-/* Kolibri 0.19.5 also writes surface colors inline. Keep text and surface
-   overrides together so dark text never lands on the upstream light gray. */
-html[data-offgrid-theme] .main-wrapper { background-color:var(--og-page) !important; }
-html[data-offgrid-theme] .app-bar,
-html[data-offgrid-theme] .k-card-area,
-html[data-offgrid-theme] .card-link {
-  background-color:var(--og-surface) !important;
-  color:var(--og-text) !important;
-}
-html[data-offgrid-theme] .ui-progress-linear { background-color:var(--og-border) !important; }
-html[data-offgrid-theme] .ui-progress-linear-progress-bar { background-color:var(--og-action) !important; }
-html[data-offgrid-theme] .app-bar .tab,
-html[data-offgrid-theme] .app-bar .tab *,
-html[data-offgrid-theme] .k-card-area .k-heading,
-html[data-offgrid-theme] .k-card-area .k-heading *,
-html[data-offgrid-theme] .k-card-area .learning-activity,
-html[data-offgrid-theme] .k-card-area .learning-activity * {
-  color:var(--og-text) !important;
-}
-/* Perseus owns a white exercise canvas and its own interactive color rules. */
-html[data-offgrid-theme] .perseus { color:#292d23 !important; }
-
-/* Kolibri 0.19.5 application chrome only. Lesson content keeps its own styles. */
+/* Kolibri 0.19.5 application chrome. Content renderers retain their own styles.
+   KDS emits inline colors based on its startup theme. The gateway bridge can
+   switch themes live, so pair each application surface with its foreground. */
 html[data-offgrid-theme="light"] {
-  --og-muted:#626855; --og-hover:#e5e1d4; --og-selected:#d9dccb;
+  --og-page:#f0ede4; --og-surface:#faf8f1; --og-elevated:#e5e1d4;
+  --og-text:#292d23; --og-action:#58633d; --og-on:#fff;
+  --og-border:#d2cebf; --og-secondary:#8b7854;
+}
+html[data-offgrid-theme="dark"] {
+  --og-page:#1c2019; --og-surface:#292d23; --og-elevated:#343b2c;
+  --og-text:#e8e2d3; --og-action:#a4aa72; --og-on:#1c2019;
+  --og-border:#444c39; --og-secondary:#c5b89a;
+}
+html[data-offgrid-theme="light"] {
+  --og-muted:#555c49; --og-hover:#e5e1d4; --og-selected:#d9dccb;
   --og-focus:#58633d; --og-compass:url("/kolibri/static/offgrid_theme/icon-light.png");
 }
 html[data-offgrid-theme="dark"] {
@@ -156,4 +138,176 @@ html[data-offgrid-theme] .pdf-controls-container button:disabled svg {
 }
 html[data-offgrid-theme] .pdf-controls-container button:focus-visible {
   outline:2px solid var(--og-focus) !important; outline-offset:-2px;
+}
+
+/* Page, navigation and KDS cards use the same surface/foreground pairs.
+   In particular KCard and CardLink set background and text inline using
+   startup-time tokens. Do not recolor thumbnails or lesson content. */
+html[data-offgrid-theme], html[data-offgrid-theme] body,
+html[data-offgrid-theme] .main-wrapper {
+  background-color:var(--og-page) !important;
+  color:var(--og-text) !important;
+}
+html[data-offgrid-theme] :is(.card-main-wrapper, .k-card-area, .card-link,
+  .library-item, .page-header, .pdf-controls-container) {
+  color:var(--og-text) !important;
+  border-color:var(--og-border) !important;
+}
+html[data-offgrid-theme] :is(.card-main-wrapper, .k-card-area, .card-link,
+  .pdf-controls-container) {
+  background-color:var(--og-surface) !important;
+}
+html[data-offgrid-theme] :is(.card-main-wrapper, .card-link) :is(
+  .title, .content, [dir="auto"], .k-heading) {
+  color:var(--og-text) !important;
+  border-color:var(--og-border) !important;
+}
+html[data-offgrid-theme] :is(.library-item, .page-header) :is(
+  h1, h2, h3, p, .device-name, .device-description) {
+  color:var(--og-text) !important;
+}
+html[data-offgrid-theme] :is(.folder-header-link, .breadcrumb-link, .link-text) {
+  color:inherit;
+}
+html[data-offgrid-theme] :is(.folder-header-link, .device-description) {
+  color:var(--og-text) !important;
+}
+/* Generic placeholders have no image to preserve. Real thumbnail images
+   retain their own backgrounds and sizing. */
+html[data-offgrid-theme] .default-folder-icon {
+  background-color:var(--og-elevated) !important;
+}
+html[data-offgrid-theme] .default-folder-icon svg {
+  color:var(--og-muted) !important;
+  fill:currentColor !important;
+}
+
+/* Immersive pages (including Explore Libraries) have their own toolbar.
+   Its inner KDS toolbar may carry an inline startup-time background. */
+html[data-offgrid-theme] :is(.app-bar, .k-toolbar) {
+  background-color:var(--og-page) !important;
+  color:var(--og-text) !important;
+}
+html[data-offgrid-theme] :is(.app-bar, .k-toolbar) :is(
+  .k-toolbar-title, .k-toolbar-title-text, .link-text) {
+  color:var(--og-text) !important;
+}
+
+/* AuthBase is used by sign-in, sign-up and setup. Its full-bleed background
+   and card are separate from the application page surface. */
+html[data-offgrid-theme] .fh,
+html[data-offgrid-theme] .fh .background {
+  background:var(--og-page) !important;
+}
+html[data-offgrid-theme] .fh .box {
+  box-sizing:border-box;
+  max-width:calc(100% - 32px) !important;
+  background-color:var(--og-surface) !important;
+  color:var(--og-text) !important;
+  border:1px solid var(--og-border);
+}
+html[data-offgrid-theme] .fh .box img.logo {
+  display:block !important;
+  width:64px !important; height:64px !important;
+  max-width:100% !important; max-height:64px !important;
+  margin:0 auto !important; object-fit:contain !important;
+  content:var(--og-compass);
+}
+html[data-offgrid-theme] .fh .box .kolibri-title,
+html[data-offgrid-theme] .fh .auth-context-header,
+html[data-offgrid-theme] .fh .auth-context-header h2 {
+  color:var(--og-text) !important;
+}
+html[data-offgrid-theme] .fh .small-text {
+  color:var(--og-muted) !important;
+}
+html[data-offgrid-theme] .fh :is(.footer-cell, .footer) {
+  background-color:var(--og-surface) !important;
+  color:var(--og-text) !important;
+}
+
+/* Pair fields and dialogs with their text. Restrict input rules to KDS
+   application controls so embedded exercises retain their answer styling. */
+html[data-offgrid-theme] :is(.ui-textbox, .ui-textbox-content, .ui-input-content,
+  .ui-textbox-input, .k-modal, .k-modal-content, .ui-menu) {
+  background-color:var(--og-surface) !important;
+  color:var(--og-text) !important;
+  border-color:var(--og-border) !important;
+}
+html[data-offgrid-theme] :is(.ui-textbox-label, .ui-textbox-label-text,
+  .ui-textbox-helptext, .k-modal h1, .k-modal h2, .k-modal h3) {
+  color:var(--og-muted) !important;
+}
+html[data-offgrid-theme] :is(.ui-textbox.is-invalid, .ui-textbox.is-invalid *) {
+  border-color:#b43c30 !important;
+}
+html[data-offgrid-theme] :is(button, a, input, textarea, select):focus-visible {
+  outline:2px solid var(--og-focus) !important; outline-offset:2px;
+}
+html[data-offgrid-theme] :is(button.button.raised, a.button.raised) {
+  background-color:var(--og-action) !important; color:var(--og-on) !important;
+}
+html[data-offgrid-theme] :is(button.button.raised, a.button.raised) * {
+  color:inherit !important;
+}
+html[data-offgrid-theme] .ui-progress-linear {
+  background-color:var(--og-border) !important;
+}
+html[data-offgrid-theme] .ui-progress-linear-progress-bar {
+  background-color:var(--og-action) !important;
+}
+/* Preserve the native feedback palette in Perseus exercises. */
+html[data-offgrid-theme] .perseus { color:#292d23 !important; }
+/* The legacy auth textbox paints its floating label with a hardcoded light
+   background independently of the field. Keep the label on the field surface. */
+html[data-offgrid-theme] .ui-textbox .ui-textbox-label {
+  background-color:var(--og-surface) !important;
+}
+html[data-offgrid-theme] .fh .box .kolibri-title {
+  font-size:24px !important; line-height:1.25; text-align:center;
+}
+/* KCard thumbnails set an inline startup surface, including behind
+   transparent logos. Change only the backing color, keeping the image. */
+html[data-offgrid-theme] .card-thumbnail-wrapper.thumbnail {
+  background-color:var(--og-elevated) !important;
+}
+html[data-offgrid-theme] .k-toolbar .k-toolbar-nav-icon > a.link {
+  background-color:transparent !important;
+  color:var(--og-text) !important;
+}
+html[data-offgrid-theme] .k-toolbar .k-toolbar-nav-icon > a.link:hover {
+  background-color:var(--og-hover) !important;
+}
+html[data-offgrid-theme] .k-toolbar .k-toolbar-nav-icon svg {
+  color:var(--og-text) !important;
+}
+html[data-offgrid-theme] .k-toolbar .k-toolbar-nav-icon svg :is(path, polygon, circle) {
+  fill:currentColor !important;
+}
+/* The legacy Kolibri dialog uses .modal inside .modal-overlay and writes
+   its surface inline. This is distinct from the newer KDS modal. */
+html[data-offgrid-theme] .modal-overlay > .modal {
+  background-color:var(--og-surface) !important;
+  color:var(--og-text) !important;
+  border-color:var(--og-border) !important;
+}
+html[data-offgrid-theme] .modal-overlay > .modal :is(h1, h2, h3, p) {
+  color:var(--og-text) !important;
+}
+/* Channel/topic headers are a separate legacy surface from .page-header.
+   Their inline background otherwise remains the startup theme after a switch. */
+html[data-offgrid-theme] .header:has([data-testid="header-title"]) {
+  background-color:var(--og-surface) !important;
+  color:var(--og-text) !important;
+  border-color:var(--og-border) !important;
+}
+html[data-offgrid-theme] .header:has([data-testid="header-title"]) :is(
+  [data-testid="header-title"], p, .description) {
+  color:var(--og-text) !important;
+}
+/* Keep the application tab and learning-activity labels readable as KDS
+   switches between its startup tokens and the live OFFGRID theme. */
+html[data-offgrid-theme] :is(.app-bar .tab, .k-card-area .k-heading,
+  .k-card-area .learning-activity) {
+  color:var(--og-text) !important;
 }
