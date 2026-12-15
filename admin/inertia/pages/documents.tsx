@@ -426,6 +426,20 @@ export default function DocumentsPage(props: PageProps) {
     readerViewRef.current?.renderer?.setAttribute('flow', epubFlow === 'scrolled' ? 'scrolled' : 'paginated')
   }, [epubFlow, readerReady])
 
+  useEffect(() => {
+    if (reading?.format !== 'epub') return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || window.getSelection()?.toString() ||
+        (event.target as Element)?.closest?.('input, select, textarea, [contenteditable="true"]')) return
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault()
+        void (event.key === 'ArrowLeft' ? readerViewRef.current?.prev() : readerViewRef.current?.next())
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [reading?.id, reading?.format])
+
   function openPdfViewer(item: DocumentItem) {
     const target = `/documents/pdfjs/web/viewer.html?file=${encodeURIComponent(`/api/documents/${item.id}/file`)}`
     return target
