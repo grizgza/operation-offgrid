@@ -3,6 +3,31 @@ import { mkdtemp, mkdir, readFile, realpath, rm, symlink } from 'node:fs/promise
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { StorageLocationsService, STORAGE_CATEGORIES } from '#services/storage_locations'
+import { planCopypartyExternalVolumes } from '#services/native_copyparty_service'
+
+test('selects an existing Android shared Books folder without changing managed folders or authorizing File Manager', async ({ assert }) => {
+  const root = await mkdtemp(join(tmpdir(), 'offgrid-books-selection-'))
+  const internal = join(root, 'offgrid')
+  const shared = join(root, 'shared')
+  const home = join(root, 'home')
+  try {
+    await Promise.all([mkdir(internal, { recursive: true }), mkdir(join(shared, 'Books', 'Écrivain', 'Volume 1'), { recursive: true }), mkdir(join(shared, 'NOMAD-Shared', 'Books'), { recursive: true }), mkdir(join(home, 'storage'), { recursive: true })])
+    await symlink(shared, join(home, 'storage', 'shared'))
+    const service = new StorageLocationsService(internal, join(root, 'config.json'), home)
+    const listing = await service.browseDirectories('android-shared')
+    assert.isTrue(listing.directories.some((directory) => directory.relativePath === 'Books'))
+    const before = await service.snapshot()
+    const after = await service.assignContentDirectory({ category: 'books', locationId: 'android-shared', relativePath: 'Books', label: 'Books' })
+    const assigned = after.directories.find((directory) => directory.category === 'books' && directory.relativePath === 'Books' && directory.volumeId === 'android-shared')
+    assert.equal(assigned?.path, await realpath(join(shared, 'Books')))
+    assert.equal(assigned?.source, 'explicit-directory')
+    assert.equal(after.authorizedRoots.length, before.authorizedRoots.length)
+    const plan = await planCopypartyExternalVolumes(after, internal)
+    assert.isFalse(plan.args.some((argument) => argument.includes(join(shared, 'Books'))), 'service selection must not expand Copyparty exposure')
+    const authorized = await service.authorizeDirectory({ locationId: 'android-shared', relativePath: 'Books', label: 'Books' })
+    assert.isTrue(authorized.authorizedRoots.some((directory) => directory.path === assigned?.path && directory.fileManagerId.startsWith('shared:')))
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
 
 test('storage registry discovers removable volumes, persists category assignments and reports capacity', async ({ assert }) => {
   const root = await mkdtemp(join(tmpdir(), 'nomad-storage-registry-'))

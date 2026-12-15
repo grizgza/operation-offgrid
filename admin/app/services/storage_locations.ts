@@ -311,7 +311,10 @@ export class StorageLocationsService {
       for (const id of ids) {
         const explicit = config.explicitDirectories?.find((item) => item.id === id && item.category === category)
         if (explicit) {
-          directories.push(await this.resolveReference(explicit, locations))
+          // Explicit service selections must remain distinct from the managed
+          // category folders. In particular, they must not expand Copyparty's
+          // existing shares when a service folder is selected.
+          directories.push({ ...await this.resolveReference(explicit, locations), source: 'explicit-directory' })
           continue
         }
         const location = byId.get(id)
@@ -329,7 +332,7 @@ export class StorageLocationsService {
     const assignedRomIds = new Set(config.assignments.roms ?? ['internal-shared'])
     const allExplicitRoms = await Promise.all((config.explicitDirectories ?? []).filter((item) => item.category === 'roms').map((item) => this.resolveReference(item, locations).then((directory) => ({ ...directory, assigned: assignedRomIds.has(item.id) }))))
     const romDirectories = allExplicitRoms
-    return { volumes: this.physicalVolumes(locations), locations, directories, romDirectories, authorizedRoots, assignments: Object.fromEntries(STORAGE_CATEGORIES.map((category) => [category, config.assignments[category] ?? ['internal-shared']])) }
+    return { volumes: this.physicalVolumes(locations), locations, directories, romDirectories, authorizedRoots, assignments: Object.fromEntries(STORAGE_CATEGORIES.map((category) => [category, config.assignments[category] ?? ['internal-shared']])) as Record<StorageCategory, string[]> }
   }
 
   async setAssignments(input: unknown) {

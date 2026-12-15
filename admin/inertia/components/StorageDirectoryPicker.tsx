@@ -13,15 +13,19 @@ type Props = {
   onSelect: (directory: PickedDirectory) => void
   onCancel: () => void
   busy?: boolean
+  suggestedFolder?: string
 }
 type DirectoryListing = { location: PickerLocation; path: string; canSelect: boolean; directories: Array<{ name: string; relativePath: string }> }
 
-export default function StorageDirectoryPicker({ title, volumes, locations, onSelect, onCancel, busy = false }: Props) {
+export default function StorageDirectoryPicker({ title, volumes, locations, onSelect, onCancel, busy = false, suggestedFolder }: Props) {
   const usableVolumes = useMemo(() => volumes, [volumes])
   const [volumeId, setVolumeId] = useState(usableVolumes.find((volume) => volume.state === 'available')?.id ?? usableVolumes[0]?.id ?? '')
   const selectedVolume = usableVolumes.find((volume) => volume.id === volumeId)
   const volumeLocations = locations.filter((location) => selectedVolume?.locationIds.includes(location.id))
-  const [locationId, setLocationId] = useState(volumeLocations.find((location) => location.state === 'available')?.id ?? volumeLocations[0]?.id ?? '')
+  const [locationId, setLocationId] = useState(
+    (suggestedFolder && volumeLocations.find((location) => location.kind === 'shared' && location.state === 'available')?.id) ||
+    volumeLocations.find((location) => location.state === 'available')?.id || volumeLocations[0]?.id || ''
+  )
   const [listing, setListing] = useState<DirectoryListing | null>(null)
   const [path, setPath] = useState('')
   const [error, setError] = useState('')
@@ -45,6 +49,7 @@ export default function StorageDirectoryPicker({ title, volumes, locations, onSe
 
   useEffect(() => { if (locationId) void load('') }, [locationId])
   const crumbs = path ? path.split('/').map((name, index, parts) => ({ name, path: parts.slice(0, index + 1).join('/') })) : []
+  const suggested = !path && suggestedFolder ? listing?.directories.find((directory) => directory.name.toLocaleLowerCase() === suggestedFolder.toLocaleLowerCase()) : undefined
   const choose = () => {
     if (!listing?.canSelect) return
     const tail = path.split('/').at(-1) ?? path
@@ -73,6 +78,10 @@ export default function StorageDirectoryPicker({ title, volumes, locations, onSe
         <button type="button" className="rounded px-2 py-1 font-semibold text-brand-primary hover:bg-surface-primary" onClick={() => void load('')}>{listing?.location.label ?? 'Storage'}</button>
         {crumbs.map((crumb) => <span key={crumb.path} className="flex min-w-0 items-center gap-1"><IconChevronRight size={14} aria-hidden="true"/><button type="button" className="max-w-40 truncate rounded px-1 py-1 hover:bg-surface-primary" onClick={() => void load(crumb.path)}>{crumb.name}</button></span>)}
       </div>
+      {suggested && <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-control border border-border-subtle p-3 text-sm">
+        <p className="min-w-0 flex-1 text-text-muted">Existing folder in this accessible area</p>
+        <button type="button" className="rounded-control px-3 py-2 font-semibold text-brand-primary hover:bg-surface-secondary" onClick={() => void load(suggested.relativePath)}>Browse {suggested.name}</button>
+      </div>}
       <div className="m-4 max-h-[42dvh] min-h-36 overflow-y-auto rounded-control border border-border-subtle">
         {error ? <p role="alert" className="p-4 text-sm text-state-error">{error}</p> : !listing ? <p className="flex items-center gap-2 p-4 text-sm text-text-muted"><IconLoader2 className="animate-spin" size={16}/> Loading accessible folders…</p> : listing.directories.length ? listing.directories.map((directory) => <button key={directory.relativePath} type="button" onClick={() => void load(directory.relativePath)} className="flex min-h-12 w-full items-center gap-3 border-b border-border-subtle px-4 py-2 text-left last:border-b-0 hover:bg-surface-secondary"><IconFolder size={18} className="shrink-0 text-brand-primary"/><span className="min-w-0 flex-1 break-words">{directory.name}</span><IconChevronRight size={16} className="shrink-0 text-text-muted"/></button>) : <p className="p-4 text-sm text-text-muted">No accessible subfolders here. This does not mean the storage volume is empty.</p>}
       </div>
