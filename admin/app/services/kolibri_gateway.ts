@@ -8,7 +8,7 @@ import { boundToLan, configuredLan, currentListenerAddress, isLocalPeer } from '
 import { readAccessSettings } from '#services/local_credentials'
 import {
   KOLIBRI_PORT, KOLIBRI_ZIP_PORT, KOLIBRI_BACKEND_PORT, KOLIBRI_ZIP_BACKEND_PORT,
-  kolibriAuthority, permittedBrowserRequest, scopedKolibriCookie, selectedCookies,
+  kolibriAuthority, kolibriFrameAncestors, permittedBrowserRequest, scopedKolibriCookie, selectedCookies,
 } from '#services/kolibri_gateway_policy'
 
 function addresses() {
@@ -101,7 +101,10 @@ async function handle(req: IncomingMessage, res: ServerResponse, zip: boolean) {
         if (cookies.length) output['set-cookie'] = cookies
       }
       if ((reply.headers['content-type'] ?? '').includes('text/html')) {
-        const ancestors = zip ? parent + ' ' + app : parent
+        output['cache-control'] = 'no-store'
+        // ZIP documents contain nested same-origin frames. Permit the ZIP
+        // origin as an ancestor while keeping the application origins separate.
+        const ancestors = kolibriFrameAncestors(parent, app, zip)
         const existing = output['content-security-policy']
         output['content-security-policy'] = [
           ...(Array.isArray(existing) ? existing : existing ? [existing] : []),

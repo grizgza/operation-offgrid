@@ -7,6 +7,11 @@ export const KOLIBRI_BACKEND_PORT = 39253
 // uses the same port on the distinct loopback and LAN interface addresses.
 export const KOLIBRI_ZIP_BACKEND_PORT = KOLIBRI_ZIP_PORT
 
+export function kolibriFrameAncestors(parent: string, app: string, zip: boolean) {
+  // Educational ZIPs can themselves contain frames on the ZIP origin.
+  return zip ? parent + ' ' + app + " 'self'" : parent
+}
+
 export function kolibriAuthority(value: string | undefined, port: number, localAddresses: string[]) {
   if (!value) return null
   const match = /^(localhost|[0-9.]+):([0-9]+)$/i.exec(value)

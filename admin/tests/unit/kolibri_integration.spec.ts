@@ -2,7 +2,7 @@ import { test } from '@japa/runner'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import {
-  kolibriAuthority, permittedBrowserRequest, scopedKolibriCookie, selectedCookies,
+  kolibriAuthority, kolibriFrameAncestors, permittedBrowserRequest, scopedKolibriCookie, selectedCookies,
 } from '../../app/services/kolibri_gateway_policy.js'
 
 const base = {
@@ -41,6 +41,11 @@ test('educational ZIP origin only accepts read requests and the Kolibri frame', 
   assert.isTrue(permittedBrowserRequest({ ...zip, fetchSite: 'same-site', fetchDest: 'iframe', referer: base.own + '/kolibri/' }))
   assert.isFalse(permittedBrowserRequest({ ...zip, method: 'POST', origin: zip.own }))
   assert.isFalse(permittedBrowserRequest({ ...zip, fetchDest: 'iframe', referer: base.parent }))
+})
+
+test('nested ZIP lessons can be framed without granting other origins access', ({ assert }) => {
+  assert.equal(kolibriFrameAncestors(base.parent, base.own, false), base.parent)
+  assert.equal(kolibriFrameAncestors(base.parent, base.own, true), base.parent + ' ' + base.own + " 'self'")
 })
 
 test('gateway filters cookies and rejects ambiguous credentials', ({ assert }) => {
