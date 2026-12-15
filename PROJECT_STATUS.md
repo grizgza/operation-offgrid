@@ -165,3 +165,7 @@ The approved identity is **Operation OFFGRID — Digital Basecamp**, tagline **A
 
 
 Operation OFFGRID RB.6 is deployed to the Moto as `d307af0` after the RB.5 baseline `9fdab0d`; the focused Copyparty mobile uploader correction is separately committed. Android health, SQLite integrity, offline localhost branding, LAN Command Center, preserved settings/storage, and physical uploader rendering passed. Integrated checks for service actions, dark/light persistence and iPhone acceptance remain pending, so RB.7 has not started. See [RB.6 deployment report](docs/MILESTONE_RB6_ANDROID_DEPLOYMENT.md).
+
+## Milestone 5B.4C.5 — Unified storage physical acceptance
+
+The Moto G Power (Android 16) runs `30a377a` with the existing Termux dependencies. The explicit microSD ROM assignment, physical storage grouping, File Manager permissions, cross-volume transfers, offline browsing and SD game launch passed. A browser restart preserved the migrated configuration, health and SQLite integrity. LAN remains enabled and authentication disabled. See the [verification report](docs/MILESTONE_5B4C5_UNIFIED_STORAGE_VERIFICATION.md) for screenshots, rollback details and deferred physical reliability tests.
