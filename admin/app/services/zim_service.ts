@@ -155,21 +155,25 @@ export class ZimService {
   }
 
   async downloadRemote(url: string, metadata?: { title?: string; summary?: string; author?: string; size_bytes?: number; sha256?: string }): Promise<{ filename: string; jobId?: string }> {
-    const parsed = new URL(url)
+    let parsed: URL
+    try { parsed = new URL(url) }
+    catch { throw new ContentServiceError('invalid_selection', 'Choose a valid ZIM download URL.', 400) }
     if (!parsed.pathname.endsWith('.zim')) {
-      throw new Error(`Invalid ZIM file URL: ${url}. URL must end with .zim`)
+      throw new ContentServiceError('invalid_selection', 'Choose a ZIM download ending in .zim.', 400)
     }
 
     await this.assertDownloadCapacity(metadata?.size_bytes)
     const existing = await this.downloadOperation(() => RunDownloadJob.getActiveByUrl(url))
     if (existing) {
-      throw new Error('A download for this URL is already in progress')
+      throw new ContentServiceError('invalid_selection', 'A download for this content is already in progress.', 409)
     }
 
     // Extract the filename from the URL
-    const filename = decodeURIComponent(parsed.pathname.split('/').pop() ?? '')
+    let filename: string
+    try { filename = decodeURIComponent(parsed.pathname.split('/').pop() ?? '') }
+    catch { throw new ContentServiceError('invalid_selection', 'The ZIM filename is invalid.', 400) }
     if (!/^[\w][\w. -]{0,240}\.zim$/i.test(filename)) {
-      throw new Error('Could not determine filename from URL')
+      throw new ContentServiceError('invalid_selection', 'The ZIM filename is invalid.', 400)
     }
 
     const filepath = join(ZIM_STORAGE_PATH, filename)
@@ -539,8 +543,10 @@ export class ZimService {
 
     // Start download for the new Wikipedia option
     if (!selectedOption.url) {
-      throw new Error('Selected Wikipedia option has no download URL')
+      throw new ContentServiceError('invalid_selection', 'This Wikipedia package has no download URL.', 400)
     }
+
+    await this.assertDownloadCapacity(selectedOption.size_mb ? selectedOption.size_mb * 1024 * 1024 : undefined)
 
     // Check if already downloading
     const existingJob = await this.downloadOperation(() => RunDownloadJob.getActiveByUrl(selectedOption.url!))
@@ -551,7 +557,7 @@ export class ZimService {
     // Extract filename from URL
     const filename = selectedOption.url.split('/').pop()
     if (!filename) {
-      throw new Error('Could not determine filename from URL')
+      throw new ContentServiceError('invalid_selection', 'The Wikipedia package filename is invalid.', 400)
     }
 
     const filepath = join(ZIM_STORAGE_PATH, filename)
@@ -597,7 +603,7 @@ export class ZimService {
       selection.filename = currentSelection?.filename || null
       selection.status = currentSelection?.status || 'none'
       await selection.save()
-      throw new Error('Failed to dispatch download job')
+      throw new ContentServiceError('download_unavailable', 'The download service is unavailable. Check the download worker and try again.')
     }
 
     logger.info(`[ZimService] Started Wikipedia download for ${optionId}: ${filename}`)
