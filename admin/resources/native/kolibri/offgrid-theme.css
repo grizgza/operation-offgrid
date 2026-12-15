@@ -129,3 +129,10 @@ html[data-offgrid-theme] .main-wrapper :is(.wifi-icon, .device-name) svg {
 html[data-offgrid-theme] .main-wrapper :is(.wifi-icon, .device-name) svg :is(path, polygon, circle, rect) {
   fill:currentColor !important;
 }
+html[data-offgrid-theme] .main-wrapper svg.wifi-svg {
+  color:var(--og-muted) !important;
+  fill:currentColor !important;
+}
+html[data-offgrid-theme] .main-wrapper svg.wifi-svg :is(path, polygon, circle, rect) {
+  fill:currentColor !important;
+}
