@@ -1,5 +1,5 @@
 import { test } from '@japa/runner'
-import { access, mkdir, mkdtemp, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, rename, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import JSZip from 'jszip'
@@ -11,6 +11,59 @@ import { applicationRoot } from '#config/runtime'
 function storageFor(directories: CategoryDirectory[]) {
   return { snapshot: async () => ({ directories }) }
 }
+
+test('reconciles assignments and missing documents without discarding reading state', async ({ assert }) => {
+  const root = await mkdtemp(join(tmpdir(), 'nomad-document-reconcile-'))
+  const books = join(root, 'books')
+  const other = join(root, 'other')
+  await mkdir(books); await mkdir(other)
+  await writeFile(join(books, 'First.pdf'), '%PDF-1.7 first')
+  await writeFile(join(books, 'Second.pdf'), '%PDF-1.7 second')
+  await writeFile(join(other, 'Other.pdf'), '%PDF-1.7 other')
+  const book: CategoryDirectory = { category: 'books', locationId: 'books', label: 'Books', path: books, state: 'available', readOnly: false, availableBytes: 1000 }
+  const alternate: CategoryDirectory = { ...book, locationId: 'other', path: other }
+  const dirs = [book, alternate]
+  const service = new NativeDocumentsService(join(root, 'db'), storageFor(dirs))
+  try {
+    await service.scan()
+    const first = (await service.library({ search: 'First' })).items[0]
+    assert.isTrue(await service.savePosition(first.id, { pdfPage: 2, pdfPageCount: 4, progress: 0.5 }))
+    dirs.shift()
+    assert.equal((await service.library()).total, 1)
+    assert.equal((await service.library({ search: 'First' })).total, 0)
+    assert.lengthOf(await service.recent(), 0)
+    await service.scan()
+    assert.equal((await service.library()).total, 1)
+    dirs.push(book)
+    await service.scan()
+    const restored = (await service.library({ search: 'First' })).items[0]
+    assert.equal(restored.id, first.id)
+    assert.equal(restored.readingState.pdfPage, 2)
+    dirs[1] = { ...book, state: 'disconnected' }
+    await service.scan()
+    assert.isFalse((await service.library({ search: 'First' })).items[0].available)
+    dirs[1] = book
+    await service.scan()
+    assert.isTrue((await service.library({ search: 'First' })).items[0].available)
+    await rm(join(books, 'Second.pdf'))
+    // A malformed archive makes the scan incomplete. Do not infer deletion.
+    await writeFile(join(books, 'Broken.epub'), 'invalid')
+    await service.scan()
+    assert.equal((await service.library({ search: 'Second' })).total, 1)
+    await rm(join(books, 'Broken.epub'))
+    await service.scan()
+    assert.equal((await service.library({ search: 'Second' })).total, 0)
+    assert.equal((await service.library({ limit: 1, offset: 1 })).total, 2)
+    // A missing root is an access failure, even if the registry still reports it available.
+    await rename(books, join(root, 'offline'))
+    await service.scan()
+    assert.isFalse((await service.library({ search: 'First' })).items[0].available)
+    await rename(join(root, 'offline'), books)
+    await service.scan()
+    assert.equal((await service.library({ search: 'First' })).items[0].readingState.pdfPage, 2)
+    assert.equal(await readFile(join(books, 'First.pdf'), 'utf8'), '%PDF-1.7 first')
+  } finally { await service.resetForTests(); await rm(root, { recursive: true, force: true }) }
+})
 
 async function epubFixture() {
   const zip = new JSZip()

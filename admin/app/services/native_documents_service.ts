@@ -7,6 +7,7 @@ import Database from 'better-sqlite3'
 import { load as loadXml } from 'cheerio'
 import { paths } from '#config/runtime'
 import { storageLocations, type CategoryDirectory } from '#services/storage_locations'
+import { assignedLocations } from '#services/library_assignments'
 
 const MiB = 1024 ** 2
 const MAX_ENTRIES = 20_000
@@ -235,13 +236,16 @@ export class NativeDocumentsService {
       id TEXT PRIMARY KEY, category TEXT NOT NULL, location_id TEXT NOT NULL, relative_path TEXT NOT NULL,
       filename TEXT NOT NULL, format TEXT NOT NULL, size_bytes INTEGER NOT NULL, mtime_ms INTEGER NOT NULL,
       title TEXT NOT NULL, author TEXT, page_count INTEGER, cover_type TEXT, cover_blob BLOB,
-      available INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, last_seen_scan INTEGER NOT NULL DEFAULT 0,
+      available INTEGER NOT NULL DEFAULT 1, source_missing INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, last_seen_scan INTEGER NOT NULL DEFAULT 0,
       UNIQUE(category, location_id, relative_path)
     );
     CREATE INDEX IF NOT EXISTS native_documents_title_idx ON native_documents(title COLLATE NOCASE);
     CREATE INDEX IF NOT EXISTS native_documents_location_idx ON native_documents(category, location_id, available);
     CREATE INDEX IF NOT EXISTS native_documents_format_idx ON native_documents(format);`)
     const documentColumns = database.pragma('table_info(native_documents)') as Array<{ name: string }>
+    if (!documentColumns.some((column) => column.name === 'source_missing')) {
+      database.exec('ALTER TABLE native_documents ADD COLUMN source_missing INTEGER NOT NULL DEFAULT 0')
+    }
     if (!documentColumns.some((column) => column.name === 'created_at')) {
       database.exec('ALTER TABLE native_documents ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0')
       database.exec('UPDATE native_documents SET created_at=updated_at WHERE created_at=0')
@@ -270,15 +274,17 @@ export class NativeDocumentsService {
   async status() {
     const snapshot = await this.locations.snapshot()
     const directories = snapshot.directories.filter((item) => item.category === 'books' || item.category === 'documents')
-    const documents = this.database().prepare('SELECT COUNT(*) AS total, SUM(CASE WHEN available=1 THEN 1 ELSE 0 END) AS available FROM native_documents').get() as { total: number; available: number | null }
+    const documents = this.database().prepare(`SELECT COUNT(*) AS total, SUM(CASE WHEN available=1 THEN 1 ELSE 0 END) AS available FROM native_documents
+      WHERE source_missing=0 AND (category || ':' || location_id) IN (SELECT value FROM json_each(@assignedLocations))`)
+      .get({ assignedLocations: assignedLocations(directories.map((item) => `${item.category}:${item.locationId}`)) }) as { total: number; available: number | null }
     return { ...this.versions(), total: documents.total, available: documents.available ?? 0, directories: directories.map(({ category, locationId, label, state, readOnly }) => ({ category, locationId, label, state, readOnly })), lastScan: this.lastScan }
   }
 
   async library(query: { id?: string; search?: string; format?: string; category?: string; locationKey?: string; sort?: string; offset?: number; limit?: number } = {}) {
     const snapshot = await this.locations.snapshot()
     const dirs = new Map(snapshot.directories.filter((item) => item.category === 'books' || item.category === 'documents').map((item) => [`${item.category}:${item.locationId}`, item]))
-    const filters: string[] = []
-    const params: Record<string, unknown> = {}
+    const filters: string[] = ["d.source_missing=0", "(d.category || ':' || d.location_id) IN (SELECT value FROM json_each(@assignedLocations))"]
+    const params: Record<string, unknown> = { assignedLocations: assignedLocations(dirs.keys()) }
     if (query.id) {
       if (/^[a-f0-9]{40}$/.test(query.id)) { filters.push('d.id=@id'); params.id = query.id }
       else filters.push('1=0')
@@ -325,7 +331,7 @@ export class NativeDocumentsService {
     const scanId = this.scanSequence
     const upsert = database.prepare(`INSERT INTO native_documents(id,category,location_id,relative_path,filename,format,size_bytes,mtime_ms,title,author,page_count,cover_type,cover_blob,available,created_at,updated_at,last_seen_scan)
       VALUES(@id,@category,@location_id,@relative_path,@filename,@format,@size_bytes,@mtime_ms,@title,@author,@page_count,@cover_type,@cover_blob,1,@created_at,@updated_at,@last_seen_scan)
-      ON CONFLICT(category,location_id,relative_path) DO UPDATE SET filename=excluded.filename,format=excluded.format,size_bytes=excluded.size_bytes,mtime_ms=excluded.mtime_ms,title=excluded.title,author=excluded.author,page_count=excluded.page_count,cover_type=excluded.cover_type,cover_blob=excluded.cover_blob,available=1,updated_at=excluded.updated_at,last_seen_scan=excluded.last_seen_scan`)
+      ON CONFLICT(category,location_id,relative_path) DO UPDATE SET filename=excluded.filename,format=excluded.format,size_bytes=excluded.size_bytes,mtime_ms=excluded.mtime_ms,title=excluded.title,author=excluded.author,page_count=excluded.page_count,cover_type=excluded.cover_type,cover_blob=excluded.cover_blob,available=1,source_missing=0,updated_at=excluded.updated_at,last_seen_scan=excluded.last_seen_scan`)
     const find = database.prepare('SELECT id,size_bytes,mtime_ms,available,created_at FROM native_documents WHERE category=? AND location_id=? AND relative_path=?')
     for (const source of sources) {
       const inaccessible = (reason: string) => {
@@ -344,12 +350,12 @@ export class NativeDocumentsService {
       let seen = 0
       let scanIncomplete = false
       const walk = async (directory: string, depth: number): Promise<void> => {
-        if (depth > 32 || diagnostics.discovered + diagnostics.skipped >= MAX_SCAN_FILES) { diagnostics.skipped++; return }
+        if (depth > 32 || diagnostics.discovered + diagnostics.skipped >= MAX_SCAN_FILES) { diagnostics.skipped++; scanIncomplete = true; return }
         let entries
         try { entries = await readdir(directory, { withFileTypes: true }) }
         catch { diagnostics.inaccessibleCount++; scanIncomplete = true; if (diagnostics.inaccessible.length < 100) diagnostics.inaccessible.push({ path: directory, reason: 'A folder could not be read; its descendants were not scanned.' }); return }
         for (const entry of entries) {
-          if (++seen > MAX_SCAN_FILES) { diagnostics.skipped++; return }
+          if (++seen > MAX_SCAN_FILES) { diagnostics.skipped++; scanIncomplete = true; return }
           const absolute = join(directory, entry.name)
           if (entry.isSymbolicLink()) { diagnostics.skipped++; continue }
           if (entry.isDirectory()) { await walk(absolute, depth + 1); continue }
@@ -364,23 +370,25 @@ export class NativeDocumentsService {
             const id = createHash('sha256').update(`${source.category}\0${source.locationId}\0${relativePath}`).digest('hex').slice(0, 40)
             const previous = find.get(source.category, source.locationId, relativePath) as { id: string; size_bytes: number; mtime_ms: number; available: number; created_at: number } | undefined
             if (previous?.size_bytes === info.size && previous.mtime_ms === Math.trunc(info.mtimeMs)) {
-              database.prepare('UPDATE native_documents SET available=1,updated_at=?,last_seen_scan=? WHERE id=?').run(Date.now(), scanId, id)
+              database.prepare('UPDATE native_documents SET available=1,source_missing=0,updated_at=?,last_seen_scan=? WHERE id=?').run(Date.now(), scanId, id)
               diagnostics.unchanged++; diagnostics.discovered++; continue
             }
             const format = extname(entry.name).toLowerCase() === '.pdf' ? 'pdf' : 'epub'
-            if (previous) database.prepare('DELETE FROM native_document_reading_state WHERE document_id=?').run(previous.id)
             const epub = format === 'epub' ? await inspectEpubArchive(canonical) : null
             if (format === 'epub' && !epub) {
+              scanIncomplete = true
               diagnostics.skipped++
               diagnostics.inaccessibleCount++
               if (diagnostics.inaccessible.length < 100) diagnostics.inaccessible.push({ path: relativePath, reason: 'The EPUB archive is malformed, uses an unsupported ZIP feature, or exceeds the safe inspection limits; it was skipped.' })
               continue
             }
+            if (previous) database.prepare('DELETE FROM native_document_reading_state WHERE document_id=?').run(previous.id)
             const metadata = epub ?? { title: null, author: null, cover: null, coverType: null }
             upsert.run({ id, category: source.category, location_id: source.locationId, relative_path: relativePath, filename: entry.name, format, size_bytes: info.size, mtime_ms: Math.trunc(info.mtimeMs), title: metadata.title?.trim() || titleFromName(entry.name), author: metadata.author?.trim() || null, page_count: null, cover_type: metadata.coverType, cover_blob: metadata.cover, created_at: previous?.created_at || Date.now(), updated_at: Date.now(), last_seen_scan: scanId })
             diagnostics.discovered++
             if (previous) diagnostics.updated++; else diagnostics.added++
           } catch {
+            scanIncomplete = true
             diagnostics.skipped++
             diagnostics.inaccessibleCount++
             if (diagnostics.inaccessible.length < 100) diagnostics.inaccessible.push({ path: relativePath, reason: 'File could not be inspected safely; it was skipped.' })
@@ -389,7 +397,7 @@ export class NativeDocumentsService {
       }
       await walk(root, 0)
       if (seen <= MAX_SCAN_FILES && !scanIncomplete) {
-        database.prepare('UPDATE native_documents SET available=0 WHERE category=? AND location_id=? AND last_seen_scan<>?').run(source.category, source.locationId, scanId)
+        database.prepare('UPDATE native_documents SET available=0,source_missing=1 WHERE category=? AND location_id=? AND last_seen_scan<>?').run(source.category, source.locationId, scanId)
       }
     }
     diagnostics.completedAt = Date.now()

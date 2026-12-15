@@ -10,6 +10,7 @@ import Database from 'better-sqlite3'
 import { paths } from '#config/runtime'
 import { nativeCopyparty } from '#services/native_copyparty_service'
 import { storageLocations } from '#services/storage_locations'
+import { assignedLocations, assignedLocationSql } from '#services/library_assignments'
 import { doResumableDownload } from '../utils/downloads.js'
 
 const execFile = promisify(execFileCallback)
@@ -373,6 +374,7 @@ export class NativeEmulatorJS {
   private changing: Promise<unknown> | null = null
   private operation = { phase: 'idle', downloadedBytes: 0, totalBytes: 0 }
   private libraryScannedAt = 0
+  private libraryScanSources = ''
   private libraryScanning: Promise<void> | null = null
   private libraryScanDiagnostics: ScanDiagnostics = { discovered: 0, skipped: 0, inaccessibleCount: 0, inaccessible: [] }
   private artworkJob: ArtworkJob | null = null
@@ -597,14 +599,16 @@ export class NativeEmulatorJS {
   }
 
   private async scanLibrary(force = false) {
-    if (!force && Date.now() - this.libraryScannedAt < 30_000) return
+    const snapshot = await this.locations.snapshot()
+    const sources = JSON.stringify(snapshot.directories.filter((dir) => dir.category === 'roms').map((dir) => [dir.locationId, dir.path, dir.state]).sort())
+    if (!force && sources === this.libraryScanSources && Date.now() - this.libraryScannedAt < 30_000) return
     if (this.libraryScanning) {
       await this.libraryScanning
       if (!force) return
     }
     const task = this.performLibraryScan()
     this.libraryScanning = task
-    try { await task } finally { if (this.libraryScanning === task) this.libraryScanning = null }
+    try { await task; this.libraryScanSources = sources } finally { if (this.libraryScanning === task) this.libraryScanning = null }
   }
 
   private async performLibraryScan() {
@@ -681,6 +685,7 @@ export class NativeEmulatorJS {
           if (entry.name.startsWith('.')) continue
           const path = join(folder, entry.name)
           const metadata = await lstat(path).catch((error) => {
+            complete = false
             if ((error as NodeJS.ErrnoException).code !== 'ENOENT') reportInaccessible(path, `Could not inspect entry (${(error as NodeJS.ErrnoException).code ?? 'I/O error'}).`)
             return null
           })
@@ -701,20 +706,16 @@ export class NativeEmulatorJS {
       if (batch.length) transaction(batch)
       if (complete) this.libraryDb.prepare('UPDATE emulatorjs_library_games SET available=0 WHERE location_id=? AND id NOT IN (SELECT id FROM emulatorjs_library_scan_seen)').run(source.locationId)
     }
-    const activeIds = new Set(roots.map((directory) => directory.locationId))
-    for (const row of this.libraryDb.prepare("SELECT DISTINCT location_id FROM emulatorjs_library_games WHERE location_id LIKE 'removable-%-existing-roms-%'").all() as Array<{ location_id: string }>) {
-      if (activeIds.has(row.location_id)) continue
-      this.libraryDb.prepare('UPDATE emulatorjs_library_games SET available=0 WHERE location_id=?').run(row.location_id)
-      reportInaccessible(row.location_id, 'The removable ROM directory is no longer detected. Reconnect the SD card and rescan.')
-    }
     this.libraryScanDiagnostics = diagnostics
     this.libraryScannedAt = Date.now()
   }
 
   async library(query: LibraryQuery = {}, forceRescan = false) {
     await this.scanLibrary(forceRescan)
-    const where: string[] = []
-    const args: Record<string, unknown> = {}
+    const locations = await this.locations.snapshot()
+    const romRoots = locations.directories.filter((dir) => dir.category === 'roms')
+    const where: string[] = [assignedLocationSql]
+    const args: Record<string, unknown> = { assignedLocations: assignedLocations(romRoots.map((dir) => dir.locationId)) }
     if (query.view === 'favorites') where.push('favorite = 1')
     if (query.view === 'recent') where.push('last_played_at IS NOT NULL')
     if (query.console && query.console !== 'all') { where.push('console = @console'); args.console = query.console }
@@ -727,9 +728,7 @@ export class NativeEmulatorJS {
     const limit = Math.min(100, Math.max(1, Math.trunc(query.limit ?? 48)))
     const items = this.libraryDb.prepare(`SELECT * FROM emulatorjs_library_games ${clause} ORDER BY ${sort} LIMIT @limit OFFSET @offset`).all({ ...args, limit, offset }) as LibraryRow[]
     const total = (this.libraryDb.prepare(`SELECT COUNT(*) AS total FROM emulatorjs_library_games ${clause}`).get(args) as { total: number }).total
-    const categories = this.libraryDb.prepare('SELECT console, COUNT(*) AS count FROM emulatorjs_library_games WHERE available = 1 GROUP BY console ORDER BY console').all() as Array<{ console: string; count: number }>
-    const locations = await this.locations.snapshot()
-    const romRoots = locations.directories.filter((dir) => dir.category === 'roms')
+    const categories = this.libraryDb.prepare(`SELECT console, COUNT(*) AS count FROM emulatorjs_library_games WHERE available = 1 AND ${assignedLocationSql} GROUP BY console ORDER BY console`).all({ assignedLocations: args.assignedLocations }) as Array<{ console: string; count: number }>
     const rootLabels = new Map(romRoots.map((dir) => [dir.locationId, dir.externalVolumeChild ? 'ROMs · microSD Card' : dir.label]))
     const libraryLocations = [
       ...locations.locations.filter((loc) => romRoots.some((dir) => dir.source !== 'explicit-directory' && dir.volumeId === loc.id)),
@@ -794,7 +793,9 @@ export class NativeEmulatorJS {
     const previousFailures = input.scope === 'retry' ? this.artworkJob?.failedGameIds ?? [] : []
     if (input.scope === 'retry' && !previousFailures.length) throw new EmulatorJSError('There are no failed artwork downloads to retry.')
     await this.scanLibrary()
-    let rows = this.libraryDb.prepare('SELECT id,relative_path,filename,title,console,location_id,artwork_path FROM emulatorjs_library_games WHERE available=1 ORDER BY console,title COLLATE NOCASE').all() as LibraryRow[]
+    const roots = await this.libraryRomDirectories()
+    let rows = this.libraryDb.prepare(`SELECT id,relative_path,filename,title,console,location_id,artwork_path FROM emulatorjs_library_games WHERE available=1 AND ${assignedLocationSql} ORDER BY console,title COLLATE NOCASE`)
+      .all({ assignedLocations: assignedLocations(roots.map((dir) => dir.locationId)) }) as LibraryRow[]
     if (input.scope === 'console') rows = rows.filter((row) => row.console === input.console)
     if (input.scope === 'game') rows = rows.filter((row) => row.id === input.gameId)
     if (input.scope === 'retry') rows = rows.filter((row) => previousFailures.includes(row.id))

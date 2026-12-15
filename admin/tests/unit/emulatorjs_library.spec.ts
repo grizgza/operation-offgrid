@@ -313,6 +313,36 @@ test('reports configured ROM roots that are unavailable instead of showing an un
   } finally { await rm(f.root, { recursive: true, force: true }) }
 })
 
+test('removing and restoring a ROM assignment reconciles every view without losing game state', async ({ assert }) => {
+  const f = await fixture()
+  try {
+    await mkdir(join(f.sd, 'SNES'), { recursive: true })
+    await mkdir(join(f.internal, 'NES'), { recursive: true })
+    await writeFile(join(f.sd, 'SNES', 'Adventure.smc'), 'rom')
+    await writeFile(join(f.internal, 'NES', 'Other.nes'), 'rom')
+    const initial = await f.app.library()
+    const game = initial.games.find((item) => item.title === 'Adventure')!
+    await f.app.setFavorite(game.id, true)
+    await f.app.markPlayed(game.id)
+    const original = f.storage.snapshot
+    f.storage.snapshot = async () => {
+      const snapshot = await original()
+      return { ...snapshot, directories: snapshot.directories.filter((dir) => dir.locationId !== game.locationId) }
+    }
+    const removed = await f.app.library()
+    assert.equal(removed.total, 1)
+    assert.isFalse(removed.categories.some((item) => item.console === 'snes'))
+    assert.equal((await f.app.library({ view: 'favorites', search: 'Adventure' })).total, 0)
+    assert.equal((await f.app.library({ view: 'recent' }, true)).total, 0)
+    f.storage.snapshot = original
+    const restored = (await f.app.library({ view: 'favorites' })).games[0]
+    assert.equal(restored.id, game.id)
+    assert.isTrue(restored.favorite)
+    assert.isNotNull(restored.lastPlayedAt)
+    assert.equal((await f.app.romFile(restored.path, restored.locationId))?.size, 3)
+  } finally { await rm(f.root, { recursive: true, force: true }) }
+})
+
 test('library skips symlink escapes and serves games directly from their selected volume', async ({ assert }) => {
   const f = await fixture()
   const outside = join(f.root, 'outside')
@@ -366,7 +396,7 @@ test('migrates uppercase ROMS into an explicit SD assignment and stops scanning 
     const snesGame = (await app.library({ console: 'snes', limit: 1 })).games[0]
     const genesisGame = (await app.library({ console: 'segaMD', search: 'Genesis Game 042', limit: 5 })).games[0]
     assert.equal(snesGame.extension, 'SMC')
-    assert.equal(snesGame.locationLabel.includes('/ROMS'), true)
+    assert.isTrue(snesGame.locationLabel.includes('microSD'))
     assert.equal(genesisGame?.extension, 'BIN')
     assert.equal(genesisGame?.path, 'Sega Genesis/Nested/Genesis Game 042.BIN')
     assert.equal((await app.library({ offset: 384, limit: 48 })).games.length, 16)
@@ -419,7 +449,7 @@ test('library player assets stay local and layouts adapt to phone viewports', as
   assert.notMatch(library, /button\('Play'/)
   assert.match(library, /nomad:theme/)
   assert.match(player, /nomad:theme/)
-  assert.match(styles, /--page: #f7eedc/)
+  assert.match(styles, /--page: var\(--page-background, #f0ede4\)/)
   assert.match(styles, /\[data-theme="dark"\]/)
   assert.match(styles, /@media \(max-width: 620px\)/)
   assert.match(styles, /\.game-cover img/)
