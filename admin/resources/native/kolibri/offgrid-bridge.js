@@ -14,10 +14,12 @@
   const markCurrent = () => {
     scheduled = false
     document.querySelectorAll('.side-nav a.core-menu-option').forEach((link) => {
-      let current = false
+      // Expandable section headings have no href. In 0.19.5 Kolibri marks
+      // the active section with bold text in its generated theme class.
+      let current = Number(getComputedStyle(link).fontWeight) >= 600
       try {
         const target = new URL(link.href, location.href)
-        current = link.hasAttribute('href') && target.origin === location.origin &&
+        current ||= link.hasAttribute('href') && target.origin === location.origin &&
           target.pathname.replace(/\/$/, '') === location.pathname.replace(/\/$/, '')
       } catch {}
       link.toggleAttribute('data-offgrid-current', current)

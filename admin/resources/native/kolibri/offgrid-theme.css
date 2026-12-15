@@ -104,3 +104,7 @@ html[data-offgrid-theme] :is(.side-nav, .side-nav-header, .app-bar)
   :is(button:disabled, [aria-disabled="true"]) svg {
   color:var(--og-muted) !important; opacity:.55;
 }
+
+html[data-offgrid-theme] .side-nav .core-menu-option[data-offgrid-current] svg {
+  color:var(--og-action) !important;
+}
