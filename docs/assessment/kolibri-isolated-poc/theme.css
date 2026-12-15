@@ -1,0 +1,29 @@
+/* Diagnostic overrides for the pinned Kolibri 0.19.5 theme prototype. */
+html[data-offgrid-theme="light"] { --og-page:#f0ede4; --og-surface:#faf8f1; --og-text:#292d23; --og-action:#58633d; --og-on:#fff; --og-border:#d2cebf; }
+html[data-offgrid-theme="dark"] { --og-page:#1c2019; --og-surface:#292d23; --og-text:#e8e2d3; --og-action:#a4aa72; --og-on:#1c2019; --og-border:#444c39; }
+html[data-offgrid-theme], html[data-offgrid-theme] body { background:var(--og-page) !important; color:var(--og-text) !important; }
+html[data-offgrid-theme] body, html[data-offgrid-theme] input, html[data-offgrid-theme] textarea { font-family:Inter,system-ui,sans-serif !important; }
+html[data-offgrid-theme] input, html[data-offgrid-theme] textarea, html[data-offgrid-theme] select { background-color:var(--og-surface) !important; color:var(--og-text) !important; border-color:var(--og-border) !important; }
+html[data-offgrid-theme] a.button.raised, html[data-offgrid-theme] button.button.raised { background:var(--og-action) !important; color:var(--og-on) !important; }
+html[data-offgrid-theme] a.button.raised *, html[data-offgrid-theme] button.button.raised * { color:inherit !important; }
+/* Kolibri 0.19.5 also writes surface colors inline. Keep text and surface
+   overrides together so dark text never lands on the upstream light gray. */
+html[data-offgrid-theme] .main-wrapper { background-color:var(--og-page) !important; }
+html[data-offgrid-theme] .app-bar,
+html[data-offgrid-theme] .k-card-area,
+html[data-offgrid-theme] .card-link {
+  background-color:var(--og-surface) !important;
+  color:var(--og-text) !important;
+}
+html[data-offgrid-theme] .ui-progress-linear { background-color:var(--og-border) !important; }
+html[data-offgrid-theme] .ui-progress-linear-progress-bar { background-color:var(--og-action) !important; }
+html[data-offgrid-theme] .app-bar .tab,
+html[data-offgrid-theme] .app-bar .tab *,
+html[data-offgrid-theme] .k-card-area .k-heading,
+html[data-offgrid-theme] .k-card-area .k-heading *,
+html[data-offgrid-theme] .k-card-area .learning-activity,
+html[data-offgrid-theme] .k-card-area .learning-activity * {
+  color:var(--og-text) !important;
+}
+/* Perseus owns a white exercise canvas and its own interactive color rules. */
+html[data-offgrid-theme] .perseus { color:#292d23 !important; }
