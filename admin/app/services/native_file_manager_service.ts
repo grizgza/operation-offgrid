@@ -14,7 +14,7 @@ import {
 import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { createHash, randomUUID } from 'node:crypto'
-import { storageLocations, type StorageLocationsService } from '#services/storage_locations'
+import { isProtectedStorageEntry, storageLocations, type StorageLocationsService } from '#services/storage_locations'
 
 export const FILE_MANAGER_CATEGORIES = [
   'books',
@@ -158,7 +158,7 @@ function validName(value: unknown) {
       return code <= 31 || code === 127
     }) ||
     Buffer.byteLength(value, 'utf8') > 255 ||
-    value.startsWith('.nomad-')
+    isProtectedStorageEntry(value)
   )
     throw new FileManagerError(
       'Use a file or folder name without path separators or reserved temporary names.'
@@ -173,7 +173,7 @@ function relativeParts(value: unknown) {
   if (value.startsWith('/') || value.includes('\\') || value.includes('\0'))
     throw new FileManagerError('The requested path is not valid.')
   const parts = value.split('/')
-  if (parts.some((part) => !part || part === '.' || part === '..' || part.startsWith('.nomad-')))
+  if (parts.some((part) => !part || isProtectedStorageEntry(part)))
     throw new FileManagerError('The requested path is not valid.')
   return parts
 }
@@ -396,7 +396,7 @@ export class NativeFileManagerService {
       if (!directoryInfo.isDirectory()) throw new FileManagerError('Choose a folder to browse.')
       const directory = await opendir(resolved.path)
       for await (const dirent of directory) {
-        if (dirent.name.startsWith('.nomad-')) continue
+        if (isProtectedStorageEntry(dirent.name)) continue
         const full = join(resolved.path, dirent.name)
         const info = await lstat(full)
         const type = info.isSymbolicLink()

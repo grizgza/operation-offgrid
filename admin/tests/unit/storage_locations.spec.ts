@@ -163,6 +163,8 @@ test('picker browses general shared folders without authorizing them and restric
   const cardFiles = join(volumeRoot, 'Android', 'data', 'com.termux', 'files')
   const outside = join(root, 'outside')
   await Promise.all([mkdir(join(internal, 'Personal', 'Photos'), { recursive: true }), mkdir(outside, { recursive: true }), mkdir(join(cardFiles, 'NOMAD-Shared', 'Books'), { recursive: true }), mkdir(join(cardFiles, 'usr'), { recursive: true }), mkdir(storage, { recursive: true })])
+  await mkdir(join(internal, '.hist'))
+  await mkdir(join(cardFiles, 'NOMAD-Shared', '.ssh'))
   await symlink(cardFiles, alias)
   await symlink(outside, join(internal, 'Personal', 'Escape'))
   const service = new StorageLocationsService(internal, join(root, 'config', 'storage-locations.json'), home)
@@ -179,6 +181,8 @@ test('picker browses general shared folders without authorizing them and restric
     const sdBooks = await service.browseDirectories('removable-A1B2-C3D4', 'NOMAD-Shared')
     assert.deepEqual(sdBooks.directories.map((item) => item.name), ['Books'])
     await assert.rejects(() => service.browseDirectories('removable-A1B2-C3D4', 'usr'), /outside permitted/)
+    await assert.rejects(() => service.browseDirectories('internal-shared', '.hist'), /outside permitted/)
+    await assert.rejects(() => service.browseDirectories('removable-A1B2-C3D4', 'NOMAD-Shared/.ssh'), /outside permitted/)
     await assert.rejects(() => service.authorizeDirectory({ locationId: 'removable-A1B2-C3D4', relativePath: 'usr', label: 'Termux files' }), /private and system/)
   } finally { await rm(root, { recursive: true, force: true }) }
 })

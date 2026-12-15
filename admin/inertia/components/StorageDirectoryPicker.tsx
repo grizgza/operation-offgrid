@@ -52,19 +52,19 @@ export default function StorageDirectoryPicker({ title, volumes, locations, onSe
   }
 
   return <section role="dialog" aria-modal="true" aria-labelledby="storage-picker-title" className="fixed inset-0 z-[100] grid place-items-center bg-black/55 p-3 sm:p-6">
-    <div className="max-h-[92dvh] w-full max-w-2xl overflow-hidden rounded-card border border-border-default bg-surface-primary text-text-primary shadow-xl">
+    <div className="max-h-[92dvh] w-full min-w-0 max-w-2xl overflow-y-auto rounded-card border border-border-default bg-surface-primary text-text-primary shadow-xl">
       <header className="flex items-center justify-between gap-3 border-b border-border-subtle p-4">
         <div><p className="text-xs font-semibold uppercase tracking-wider text-brand-primary">Storage</p><h2 id="storage-picker-title" className="text-lg font-semibold">{title}</h2></div>
         <button type="button" onClick={onCancel} className="min-h-10 rounded-control px-3 text-sm font-semibold hover:bg-surface-secondary">Cancel</button>
       </header>
       <div className="grid gap-3 p-4 sm:grid-cols-2">
-        <label className="grid gap-1 text-sm font-medium">Physical storage
-          <select value={volumeId} onChange={(event) => setVolumeId(event.target.value)} className="min-h-11 rounded-control border border-border-default bg-surface-primary px-3" disabled={!usableVolumes.length}>
+        <label className="grid min-w-0 gap-1 text-sm font-medium">Physical storage
+          <select value={volumeId} onChange={(event) => setVolumeId(event.target.value)} className="min-h-11 w-full min-w-0 rounded-control border border-border-default bg-surface-primary px-3" disabled={!usableVolumes.length}>
             {usableVolumes.map((volume) => <option key={volume.id} value={volume.id}>{volume.label} · {volume.state}</option>)}
           </select>
         </label>
-        <label className="grid gap-1 text-sm font-medium">Accessible area
-          <select value={locationId} onChange={(event) => setLocationId(event.target.value)} className="min-h-11 rounded-control border border-border-default bg-surface-primary px-3" disabled={!volumeLocations.length}>
+        <label className="grid min-w-0 gap-1 text-sm font-medium">Accessible area
+          <select value={locationId} onChange={(event) => setLocationId(event.target.value)} className="min-h-11 w-full min-w-0 rounded-control border border-border-default bg-surface-primary px-3" disabled={!volumeLocations.length}>
             {volumeLocations.map((location) => <option key={location.id} value={location.id}>{location.label} · {location.state}{location.readOnly ? ' · read-only' : ''}</option>)}
           </select>
         </label>

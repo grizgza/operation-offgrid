@@ -50,9 +50,14 @@ function inside(parent: string, child: string) {
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
 }
 const blockedSharedSegments = new Set(['android', 'data', 'files', 'config', 'database', 'databases', 'runtime', 'services', 'usr', 'tmp', 'home', '.ssh', '.env', 'credentials', 'private-keys'])
+export function isProtectedStorageEntry(name: string) {
+  const lower = name.toLowerCase()
+  return lower.startsWith('.') || ['credentials', 'private-keys', 'secrets', 'id_rsa', 'id_ed25519', 'id_ecdsa'].includes(lower) ||
+    /\.(pem|key|p12|pfx)$/i.test(lower) || /^credentials(?:\.|$)/i.test(lower)
+}
 function safeSharedSegments(value: string, location: StoredLocation) {
   const parts = value.split('/')
-  if (!value || value.length > 512 || parts.length > 32 || parts.some((part) => !part || part.length > 255 || part === '.' || part === '..' || part.startsWith('.nomad-') || part.includes('\\') || part.includes('\0'))) return false
+  if (!value || value.length > 512 || parts.length > 32 || parts.some((part) => !part || part.length > 255 || isProtectedStorageEntry(part) || part.includes('\\') || part.includes('\0'))) return false
   if (location.kind === 'removable' && parts[0] !== 'NOMAD-Shared') return false
   if (location.kind !== 'removable' && parts.some((part) => blockedSharedSegments.has(part.toLowerCase()))) return false
   return true

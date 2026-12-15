@@ -189,8 +189,13 @@ test('native File Manager rejects traversal and symlink escapes, preserves unava
   const state = await fixture()
   try {
     await writeFile(join(state.outside, 'secret.txt'), 'private')
+    await writeFile(join(state.internal, 'Books', '.env'), 'fixture')
+    await writeFile(join(state.internal, 'Books', 'private.key'), 'fixture')
     await symlink(join(state.outside, 'secret.txt'), join(state.internal, 'Books', 'escape.txt'))
     const listing = await state.service.list({ rootId: 'books:internal-shared' })
+    assert.isFalse(listing.entries.some((entry) => entry.name === '.env' || entry.name === 'private.key'))
+    await assert.rejects(() => state.service.download('books:internal-shared', '.env'), /not valid/)
+    await assert.rejects(() => state.service.download('books:internal-shared', 'private.key'), /not valid/)
     assert.equal(listing.entries.find((entry) => entry.name === 'escape.txt')?.type, 'link')
     await assert.rejects(
       () => state.service.download('books:internal-shared', 'escape.txt'),
