@@ -46,6 +46,7 @@ import StyledButton from '~/components/StyledButton'
 type Root = {
   id: string
   category: string
+  categories: string[]
   locationId: string
   label: string
   folderLabel: string
@@ -132,6 +133,12 @@ const quickAccessIcons: Record<string, typeof IconFolder> = {
   books: IconBook2, documents: IconFileText, downloads: IconCloudDownload, music: IconMusic,
   photos: IconPhoto, roms: IconDeviceGamepad2, software: IconFolder, videos: IconVideo,
 }
+const quickCategories: Array<[string, string]> = [
+  ['books', 'Books'], ['documents', 'Documents'], ['downloads', 'Downloads'],
+  ['music', 'Music'], ['photos', 'Photos'], ['roms', 'ROMs'],
+  ['software', 'Software'], ['videos', 'Videos'],
+]
+const displayRelativePath = (path: string) => path.replace(/^NOMAD-Shared(?=\/|$)/, 'OFFGRID Shared')
 
 export default function FileManagerPage({ roots: initialRoots, volumes: initialVolumes }: Props) {
   const [roots, setRoots] = useState(initialRoots)
@@ -141,6 +148,7 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
   )
   const [showStorageNav, setShowStorageNav] = useState(false)
   const [expandedVolumes, setExpandedVolumes] = useState<Record<string, boolean>>({})
+  const [expandedQuick, setExpandedQuick] = useState<Record<string, boolean>>({})
   const [listing, setListing] = useState<Listing | null>(null)
   const [path, setPath] = useState('')
   const [pathHistory, setPathHistory] = useState<string[]>([''])
@@ -288,6 +296,9 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
     })),
     [roots, volumes]
   )
+  const quickGroups = useMemo(() => quickCategories.map(([category, label]) => ({
+    category, label, roots: roots.filter((root) => (root.categories ?? [root.category]).includes(category)),
+  })).filter((group) => group.roots.length > 0), [roots])
   useEffect(() => {
     if (activeRoot) setExpandedVolumes((current) => ({ ...current, [activeRoot.volumeKey]: true }))
   }, [activeRoot?.volumeKey])
@@ -681,7 +692,38 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
                 <section className="pt-3" aria-label="Quick Access">
                   <h3 className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Quick Access</h3>
                   <div className="space-y-1">
-                    {roots.map((root) => { const ShortcutIcon = quickAccessIcons[root.category] ?? IconFolder; return <button key={`quick:${root.id}`} type="button" aria-current={activeId === root.id ? 'page' : undefined} onClick={() => selectRoot(root.id)} title={`${root.volumeLabel} / ${root.relativePath.replace(/^NOMAD-Shared(?=\/|$)/, 'OFFGRID Shared')}`} className={`flex min-h-10 w-full min-w-0 items-center gap-2 rounded-control px-3 py-2 text-left text-sm ${activeId === root.id ? 'bg-brand-primary text-on-primary' : 'text-text-primary hover:bg-surface-secondary'}`}><ShortcutIcon size={16} className="shrink-0"/><span className="min-w-0 flex-1 truncate">{root.folderLabel}</span><span className="max-w-24 shrink-0 truncate text-[11px] opacity-75">{root.volumeLabel}</span></button>})}
+                    {quickGroups.map(({ category, label, roots: members }) => {
+                      const Icon = quickAccessIcons[category] ?? IconFolder
+                      const multiple = members.length > 1
+                      const expanded = !!expandedQuick[category]
+                      const selected = members.some((root) => root.id === activeId)
+                      return <div key={category}>
+                        <button type="button" aria-expanded={multiple ? expanded : undefined}
+                          aria-current={!multiple && selected ? 'page' : undefined}
+                          onClick={() => multiple
+                            ? setExpandedQuick((current) => ({ ...current, [category]: !expanded }))
+                            : selectRoot(members[0].id)}
+                          className={`flex min-h-10 w-full min-w-0 items-center gap-2 rounded-control px-3 py-2 text-left text-sm ${selected && !multiple ? 'bg-brand-primary text-on-primary' : 'text-text-primary hover:bg-surface-secondary'}`}>
+                          <Icon size={17} className="shrink-0 text-current"/>
+                          <span className="min-w-0 flex-1 font-medium">{label}</span>
+                          {multiple && <IconChevronDown size={15} className={`shrink-0 ${expanded ? '' : '-rotate-90'}`}/>}
+                        </button>
+                        {multiple && expanded && <div className="ml-4 space-y-1 border-l border-border-subtle pl-2">
+                          {members.map((root) => {
+                            const sameVolume = members.filter((item) => item.physicalVolumeKey === root.physicalVolumeKey).length > 1
+                            return <button key={root.id} type="button" aria-current={activeId === root.id ? 'page' : undefined}
+                              onClick={() => selectRoot(root.id)}
+                              className={`flex min-h-10 w-full min-w-0 items-start gap-2 rounded-control px-2 py-2 text-left text-sm ${activeId === root.id ? 'bg-brand-primary text-on-primary' : 'text-text-primary hover:bg-surface-secondary'}`}>
+                              {root.physicalVolumeKey.startsWith('removable-') ? <IconDeviceSdCard size={16} className="mt-0.5 shrink-0"/> : <IconDeviceDesktop size={16} className="mt-0.5 shrink-0"/>}
+                              <span className="min-w-0 break-words">{root.volumeLabel}
+                                {sameVolume && <span className="block break-all text-xs opacity-80">{displayRelativePath(root.relativePath)}</span>}
+                                {root.state !== 'available' && <span className="block text-xs">{root.state}</span>}
+                              </span>
+                            </button>
+                          })}
+                        </div>}
+                      </div>
+                    })}
                     {!roots.length && <p className="px-3 py-2 text-sm text-text-muted">Authorize a shared folder to add File Manager access.</p>}
                   </div>
                 </section>
@@ -728,7 +770,7 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
                       <span aria-hidden="true" className="text-text-muted">/</span>
                       <button
                         type="button"
-                        className="max-w-52 truncate font-semibold text-brand-primary hover:underline"
+                        className="min-w-0 break-words text-left font-semibold text-brand-primary hover:underline"
                         onClick={() => navigateTo('')}
                         title={activeRoot.locationLabel}
                       >

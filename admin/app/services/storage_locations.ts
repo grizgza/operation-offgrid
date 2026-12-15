@@ -30,6 +30,7 @@ type StorageConfig = {
   fileManagerAuthorizationMigrationComplete?: boolean
 }
 export type StorageLocation = StoredLocation & {
+  physicalVolumeId?: string
   state: 'available' | 'unavailable' | 'disconnected'
   readOnly: boolean
   totalBytes: number | null
@@ -38,7 +39,7 @@ export type StorageLocation = StoredLocation & {
   filesystem: string | null
   problem?: 'missing' | 'permission-denied' | 'unavailable' | 'invalid-assignment'
 }
-export type CategoryDirectory = { category: StorageCategory; locationId: string; volumeId?: string; label: string; path: string; state: 'available' | 'unavailable' | 'disconnected'; readOnly: boolean; availableBytes: number | null; problem?: 'missing' | 'permission-denied' | 'unavailable' | 'invalid-assignment'; source?: 'category-assignment' | 'explicit-directory'; relativePath?: string; assigned?: boolean; externalVolumeChild?: boolean }
+export type CategoryDirectory = { category: StorageCategory; locationId: string; volumeId?: string; physicalVolumeId?: string; label: string; path: string; state: 'available' | 'unavailable' | 'disconnected'; readOnly: boolean; availableBytes: number | null; problem?: 'missing' | 'permission-denied' | 'unavailable' | 'invalid-assignment'; source?: 'category-assignment' | 'explicit-directory'; relativePath?: string; assigned?: boolean; externalVolumeChild?: boolean }
 export type PhysicalStorageVolume = { id: string; label: string; kind: LocationKind; locationIds: string[]; state: StorageLocation['state']; readOnly: boolean; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
 export type AuthorizedStorageRoot = CategoryDirectory & { id: string; fileManagerId: string; locationId: string }
 export type StorageSnapshot = { volumes: PhysicalStorageVolume[]; locations: StorageLocation[]; directories: CategoryDirectory[]; romDirectories: CategoryDirectory[]; authorizedRoots: AuthorizedStorageRoot[]; assignments: Record<StorageCategory, string[]> }
@@ -48,6 +49,18 @@ const fileManagerCategories = new Set<StorageCategory>(['books', 'documents', 'd
 function inside(parent: string, child: string) {
   const rel = relative(parent, child)
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+}
+
+// Logical aliases can share a physical volume. Identify removable boundaries
+// from verified Termux aliases, then associate canonical paths with those
+// boundaries. Never infer a volume from a directory's display name.
+export function physicalVolumeForPath(
+  canonical: string,
+  removableRoots: Array<{ id: string; path: string }>
+) {
+  return removableRoots
+    .filter((root) => inside(root.path, canonical))
+    .sort((a, b) => b.path.length - a.path.length)[0]?.id ?? 'android-internal-volume'
 }
 const blockedSharedSegments = new Set(['android', 'data', 'files', 'config', 'database', 'databases', 'runtime', 'services', 'usr', 'tmp', 'home', '.ssh', '.env', 'credentials', 'private-keys'])
 export function isProtectedStorageEntry(name: string) {
@@ -212,7 +225,7 @@ export class StorageLocationsService {
     const location = locations.find((item) => item.id === reference.locationId)
     const fallback = location?.availableBytes ?? null
     const unavailable = (state: CategoryDirectory['state'], problem?: CategoryDirectory['problem']): CategoryDirectory => ({
-      category: reference.category, locationId: reference.id, volumeId: reference.locationId, label: reference.label, externalVolumeChild: reference.scope === 'removable-child',
+      category: reference.category, locationId: reference.id, volumeId: reference.locationId, physicalVolumeId: location?.physicalVolumeId, label: reference.label, externalVolumeChild: reference.scope === 'removable-child',
       path: location ? join(location.path, reference.relativePath) : reference.relativePath,
       state, readOnly: true, availableBytes: fallback, problem, source: reference.scope === 'category' ? 'category-assignment' : 'explicit-directory', relativePath: reference.relativePath,
     })
@@ -237,7 +250,7 @@ export class StorageLocationsService {
       if (!link.isDirectory() || link.isSymbolicLink() || !inside(base, canonical)) return unavailable('unavailable', 'invalid-assignment')
       if (reference.scope === 'removable-child' && dirname(canonical) !== base) return unavailable('unavailable', 'invalid-assignment')
       const [canRead, canWrite] = await Promise.all([access(canonical, constants.R_OK).then(() => true, () => false), access(canonical, constants.W_OK).then(() => true, () => false)])
-      return { category: reference.category, locationId: reference.id, volumeId: location.id, label: reference.label, path: canonical, state: canRead ? 'available' : 'unavailable', readOnly: !canWrite || location.readOnly, availableBytes: fallback, problem: canRead ? undefined : 'permission-denied', source: reference.scope === 'category' ? 'category-assignment' : 'explicit-directory', relativePath: reference.relativePath, externalVolumeChild: reference.scope === 'removable-child' }
+      return { category: reference.category, locationId: reference.id, volumeId: location.id, physicalVolumeId: location.physicalVolumeId, label: reference.label, path: canonical, state: canRead ? 'available' : 'unavailable', readOnly: !canWrite || location.readOnly, availableBytes: fallback, problem: canRead ? undefined : 'permission-denied', source: reference.scope === 'category' ? 'category-assignment' : 'explicit-directory', relativePath: reference.relativePath, externalVolumeChild: reference.scope === 'removable-child' }
     } catch (error) {
       return unavailable(storageProblem(error) === 'missing' ? 'unavailable' : location.kind === 'removable' ? 'disconnected' : 'unavailable', storageProblem(error))
     }
@@ -288,12 +301,14 @@ export class StorageLocationsService {
   private physicalVolumes(locations: StorageLocation[]): PhysicalStorageVolume[] {
     const groups = new Map<string, StorageLocation[]>()
     for (const location of locations) {
-      const id = location.kind === 'removable' ? location.id : 'android-internal-volume'
+      const id = location.physicalVolumeId ?? (location.kind === 'removable' ? location.id : 'android-internal-volume')
       groups.set(id, [...(groups.get(id) ?? []), location])
     }
     return [...groups].map(([id, members]) => {
-      const available = members.find((item) => item.state === 'available') ?? members[0]
-      return { id, label: available.kind === 'removable' ? `microSD Card (${available.id.replace('removable-', '')})` : 'Internal Storage', kind: available.kind, locationIds: members.map((item) => item.id), state: available.state, readOnly: available.readOnly, totalBytes: available.totalBytes, usedBytes: available.usedBytes, availableBytes: available.availableBytes, filesystem: available.filesystem }
+      const removable = id.startsWith('removable-')
+      const available = members.find((item) => item.id === id && item.state === 'available') ??
+        members.find((item) => item.state === 'available') ?? members[0]
+      return { id, label: removable ? `microSD Card (${id.replace('removable-', '')})` : 'Internal Storage', kind: removable ? 'removable' : available.kind, locationIds: members.map((item) => item.id), state: available.state, readOnly: available.readOnly, totalBytes: available.totalBytes, usedBytes: available.usedBytes, availableBytes: available.availableBytes, filesystem: available.filesystem }
     })
   }
 
@@ -303,6 +318,20 @@ export class StorageLocationsService {
     const known = new Map(config.knownLocations.filter((location) => this.validStoredLocation(location)).map((location) => [location.id, location]))
     for (const location of discovered) known.set(location.id, location)
     const locations = await Promise.all([...known.values()].map((location) => this.inspect(location)))
+    const removableRoots: Array<{ id: string; path: string }> = []
+    for (const location of locations.filter((item) => item.kind === 'removable' && item.state === 'available')) {
+      const target = await realpath(location.path).catch(() => null)
+      const suffix = '/Android/data/com.termux/files'
+      if (target?.endsWith(suffix)) removableRoots.push({ id: location.id, path: target.slice(0, -suffix.length) })
+    }
+    for (const location of locations) {
+      const canonical = await realpath(location.path).catch(() => null)
+      location.physicalVolumeId = location.kind === 'removable' && location.state !== 'available'
+        ? location.id
+        : canonical
+        ? physicalVolumeForPath(canonical, removableRoots)
+        : location.kind === 'removable' ? location.id : 'android-internal-volume'
+    }
     config = await this.migrate(config, locations)
     const byId = new Map(locations.map((location) => [location.id, location]))
     const directories: CategoryDirectory[] = []

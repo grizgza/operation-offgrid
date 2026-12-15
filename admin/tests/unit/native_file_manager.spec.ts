@@ -5,6 +5,27 @@ import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { createHash } from 'node:crypto'
 import { NativeFileManagerService } from '#services/native_file_manager_service'
+import { StorageLocationsService } from '#services/storage_locations'
+
+test('authorized directories use their assigned category and retain distinct physical locations', async ({ assert }) => {
+  const base = await mkdtemp(join(tmpdir(), 'offgrid-quick-access-'))
+  const internal = join(base, 'internal')
+  const shared = join(base, 'shared')
+  const home = join(base, 'home')
+  try {
+    await Promise.all([mkdir(internal, { recursive: true }), mkdir(join(shared, 'Books'), { recursive: true }), mkdir(join(home, 'storage'), { recursive: true })])
+    await symlink(shared, join(home, 'storage', 'shared'))
+    const storage = new StorageLocationsService(internal, join(base, 'config.json'), home)
+    await storage.assignContentDirectory({ category: 'books', locationId: 'android-shared', relativePath: 'Books', label: 'Books' })
+    await storage.authorizeDirectory({ locationId: 'android-shared', relativePath: 'Books', label: 'Books' })
+    const roots = await new NativeFileManagerService(storage).roots()
+    const books = roots.find((root) => root.relativePath === 'Books' && root.locationId === 'android-shared')
+    assert.equal(books?.category, 'books')
+    assert.include(books?.categories ?? [], 'books')
+    assert.equal(books?.physicalVolumeKey, 'android-internal-volume')
+    assert.equal(roots.filter((root) => root.locationId === 'android-shared' && root.relativePath === 'Books').length, 1)
+  } finally { await rm(base, { recursive: true, force: true }) }
+})
 
 async function fixture() {
   const base = await mkdtemp(join(tmpdir(), 'nomad-files-'))

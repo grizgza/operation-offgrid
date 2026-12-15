@@ -2,8 +2,29 @@ import { test } from '@japa/runner'
 import { mkdtemp, mkdir, readFile, realpath, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { StorageLocationsService, STORAGE_CATEGORIES } from '#services/storage_locations'
+import { StorageLocationsService, STORAGE_CATEGORIES, physicalVolumeForPath } from '#services/storage_locations'
 import { planCopypartyExternalVolumes } from '#services/native_copyparty_service'
+
+test('physical volume association follows canonical boundaries across logical aliases', async ({ assert }) => {
+  const root = await mkdtemp(join(tmpdir(), 'offgrid-volume-alias-'))
+  const internal = join(root, 'internal')
+  const home = join(root, 'home')
+  const card = join(root, 'mounts', 'A1B2-C3D4')
+  const files = join(card, 'Android', 'data', 'com.termux', 'files')
+  const shared = join(card, 'user-content')
+  try {
+    await Promise.all([mkdir(internal, { recursive: true }), mkdir(files, { recursive: true }),
+      mkdir(join(shared, 'Books'), { recursive: true }), mkdir(join(home, 'storage'), { recursive: true })])
+    await symlink(files, join(home, 'storage', 'external-1'))
+    await symlink(shared, join(home, 'storage', 'shared'))
+    const service = new StorageLocationsService(internal, join(root, 'config.json'), home)
+    const state = await service.assignContentDirectory({ category: 'books', locationId: 'android-shared', relativePath: 'Books', label: 'Books' })
+    assert.equal(state.locations.find((location) => location.id === 'android-shared')?.physicalVolumeId, 'removable-A1B2-C3D4')
+    assert.equal(state.directories.find((directory) => directory.category === 'books' && directory.volumeId === 'android-shared')?.physicalVolumeId, 'removable-A1B2-C3D4')
+    assert.include(state.volumes.find((volume) => volume.id === 'removable-A1B2-C3D4')!.locationIds, 'android-shared')
+    assert.equal(physicalVolumeForPath(join(root, 'mounts', 'A1B2-C3D4-other', 'Books'), [{ id: 'removable-A1B2-C3D4', path: card }]), 'android-internal-volume')
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
 
 test('selects an existing Android shared Books folder without changing managed folders or authorizing File Manager', async ({ assert }) => {
   const root = await mkdtemp(join(tmpdir(), 'offgrid-books-selection-'))

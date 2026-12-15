@@ -65,6 +65,7 @@ export class FileManagerError extends Error {
 type Root = {
   id: string
   category: FileCategory
+  categories: FileCategory[]
   locationId: string
   label: string
   folderLabel: string
@@ -105,15 +106,6 @@ const categoryLabels: Record<FileCategory, string> = {
   software: 'Software',
   videos: 'Videos',
 }
-function volumeDetails(kind: Root['locationKind'], locationId: string) {
-  if (kind === 'internal' || kind === 'shared')
-    return { volumeLabel: 'Internal Storage', physicalVolumeKey: 'android-internal-volume' }
-  return {
-    volumeLabel: 'microSD Card',
-    physicalVolumeKey: locationId.toLowerCase(),
-  }
-}
-
 function filesystemFailure(cause: unknown, root: Root, action: 'read' | 'list') {
   const error = cause as NodeJS.ErrnoException
   const code = error?.code
@@ -187,13 +179,29 @@ export class NativeFileManagerService {
   private async configuredRoots(): Promise<Root[]> {
     const snapshot = await this.storage.snapshot()
     const roots: Root[] = []
+    // A separately authorized directory may also be assigned to a service.
+    // Use that assignment's category for navigation without changing authorization.
+    const categoriesByPath = new Map<string, FileCategory[]>()
+    for (const directory of snapshot.directories ?? []) {
+      if (directory.state !== 'available' || !visibleCategories.has(directory.category)) continue
+      const canonical = await realpath(directory.path).catch(() => null)
+      if (!canonical) continue
+      const categories = categoriesByPath.get(canonical) ?? []
+      if (!categories.includes(directory.category as FileCategory)) categories.push(directory.category as FileCategory)
+      categoriesByPath.set(canonical, categories)
+    }
     for (const directory of snapshot.authorizedRoots ?? []) {
       if (!visibleCategories.has(directory.category)) continue
-      const category = directory.category as FileCategory
+      const canonical = directory.state === 'available' ? await realpath(directory.path).catch(() => null) : null
+      const categories = (canonical && categoriesByPath.get(canonical)) || [directory.category as FileCategory]
+      const category = categories[0]
       const locationId = directory.volumeId ?? directory.locationId
       const location = snapshot.locations.find((item) => item.id === locationId)
       if (!location) continue
-      const details = volumeDetails(location.kind, location.id)
+      const physicalVolumeKey = directory.physicalVolumeId ?? location.physicalVolumeId ??
+        (location.kind === 'removable' ? location.id : 'android-internal-volume')
+      const volumeLabel = physicalVolumeKey.startsWith('removable-') ? 'microSD Card' : 'Internal Storage'
+      const details = { physicalVolumeKey, volumeLabel }
       const folderLabel = directory.externalVolumeChild
         ? 'ROMs'
         : directory.fileManagerId.startsWith('shared:')
@@ -206,6 +214,7 @@ export class NativeFileManagerService {
       roots.push({
         id: directory.fileManagerId,
         category,
+        categories,
         locationId: location.id,
         label: folderLabel,
         folderLabel,
@@ -244,6 +253,7 @@ export class NativeFileManagerService {
       }
       const existing = canonicalRoots.get(canonical)
       if (existing) {
+        existing.categories = [...new Set([...existing.categories, ...root.categories])]
         const labels = existing.folderLabel.split(' · ')
         if (!labels.includes(categoryLabels[root.category])) existing.folderLabel = `${existing.folderLabel} · ${categoryLabels[root.category]}`
         continue
@@ -447,6 +457,7 @@ export class NativeFileManagerService {
       root: {
         id: root.id,
         category: root.category,
+        categories: root.categories,
         locationId: root.locationId,
         label: root.label,
         folderLabel: root.folderLabel,

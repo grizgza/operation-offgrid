@@ -9,7 +9,7 @@ import StorageDirectoryPicker, { type PickedDirectory, type PickerLocation, type
 type Location = PickerLocation & { label: string; kind: string; state: string; readOnly: boolean; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
 type Volume = PickerVolume & { kind: string; readOnly: boolean; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
 type Category = 'roms' | 'music' | 'videos' | 'books' | 'photos' | 'documents' | 'downloads' | 'software' | 'translation_models' | 'notes'
-type Directory = { category: Category; locationId: string; volumeId?: string; label: string; state: string; readOnly: boolean; availableBytes: number | null; problem?: string; source?: string; relativePath?: string; assigned?: boolean; externalVolumeChild?: boolean }
+type Directory = { category: Category; locationId: string; volumeId?: string; physicalVolumeId?: string; label: string; state: string; readOnly: boolean; availableBytes: number | null; problem?: string; source?: string; relativePath?: string; assigned?: boolean; externalVolumeChild?: boolean }
 type AuthorizedRoot = Directory & { id: string; fileManagerId: string }
 type State = { volumes: Volume[]; locations: Location[]; directories: Directory[]; romDirectories: Directory[]; authorizedRoots: AuthorizedRoot[]; assignments: Record<Category, string[]> }
 const categories: Array<{ id: Category; name: string; Icon: typeof IconFolder }> = [
@@ -27,7 +27,7 @@ function formatBytes(value: number | null) {
 }
 function physicalLabel(volume: Volume) { return volume.kind === 'removable' ? 'microSD Card' : 'Internal Storage' }
 function displayPath(directory: Directory, volumes: Volume[]) {
-  const volume = volumes.find((item) => item.id === directory.volumeId)
+  const volume = volumes.find((item) => item.id === directory.physicalVolumeId || (!directory.physicalVolumeId && item.locationIds.includes(directory.volumeId ?? '')))
   const relative = directory.relativePath?.replace(/^NOMAD-Shared(?=\/|$)/, 'OFFGRID Shared') ?? directory.label
   return `${volume ? physicalLabel(volume) : 'Storage'} / ${relative}`
 }
@@ -136,7 +136,7 @@ export default function StorageSettings(props: State & { lanEnabled: boolean | n
               <legend className="px-1"><span className="inline-flex items-center gap-2 font-semibold"><Icon size={18} className="text-brand-primary"/>{name}</span></legend>
               <div className="space-y-2">
                 {dirs.map((directory) => {
-                  const volume = state.volumes.find((item) => item.id === directory.volumeId)
+                  const volume = state.volumes.find((item) => item.id === directory.physicalVolumeId || (!directory.physicalVolumeId && item.locationIds.includes(directory.volumeId ?? '')))
                   const removable = assignedIds.length > 1
                   return <article key={`${directory.category}:${directory.locationId}`} className="flex min-w-0 items-start gap-2 rounded-control bg-surface-secondary p-3">
                     <IconFolder size={18} className="mt-0.5 shrink-0 text-brand-primary"/>
