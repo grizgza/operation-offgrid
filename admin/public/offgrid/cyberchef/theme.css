@@ -116,3 +116,19 @@
   }
   :root[data-theme] .gutter { display: none !important; }
 }
+
+@media (max-width: 700px) {
+  :root[data-theme] #banner {
+    position: relative;
+    height: auto;
+    width: 100%;
+    margin: 0;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  :root[data-theme] #banner > .col,
+  :root[data-theme] #banner > #notice-wrapper {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+}
