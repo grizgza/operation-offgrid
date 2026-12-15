@@ -282,3 +282,7 @@ Complete for review. The isolated Moto test passed installation, startup, restar
 ## Milestone 5H.2 — Production native Kolibri
 
 Deployed application revision `df88053` to the Moto. Native Kolibri 0.19.5, isolated gateways, the embedded workspace and persistent SD assignment passed focused checks. Health returned HTTP 200 and SQLite integrity returned `ok`. Android and Mac Chrome workspace checks passed. See the [integration report](docs/MILESTONE_5H2_KOLIBRI_NATIVE_INTEGRATION.md) for the security tests and remaining limitations. Content management and detailed theme work remain for 5H.3 and 5H.4.
+
+## Milestone 5H.4A — Kolibri branding and icon contrast
+
+Deployed revision `812a91d` to the Moto. Scoped drawer, compass and icon contrast corrections passed typecheck, build, Android and Mac Chrome visual checks, application health and SQLite integrity. See the [report and screenshots](docs/MILESTONE_5H4A_KOLIBRI_BRANDING_REFINEMENTS.md).
