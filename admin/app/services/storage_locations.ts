@@ -11,6 +11,7 @@ const categoryFolders: Record<StorageCategory, string> = {
   roms: 'ROMs', music: 'Music', videos: 'Videos', books: 'Books', photos: 'Photos', documents: 'Documents', downloads: 'Downloads', software: 'Software', translation_models: 'Translation Models', notes: 'Notes',
 }
 type LocationKind = 'internal' | 'shared' | 'removable'
+export type StorageBrowseArea = 'volume' | 'managed'
 type StoredLocation = { id: string; label: string; path: string; kind: LocationKind }
 type DirectoryReference = {
   id: string
@@ -74,6 +75,22 @@ function safeSharedSegments(value: string, location: StoredLocation) {
   if (location.kind === 'removable' && parts[0] !== 'NOMAD-Shared') return false
   if (location.kind !== 'removable' && parts.some((part) => blockedSharedSegments.has(part.toLowerCase()))) return false
   return true
+}
+
+// The Termux external alias identifies the card. Browsing its volume root
+// still depends on Android granting the process access to each directory.
+function safeCardSegments(value: string) {
+  const parts = value.split('/')
+  return Boolean(value) && value.length <= 512 && parts.length <= 32 &&
+    parts.every((part) => part && part.length <= 255 && !isProtectedStorageEntry(part) &&
+      !part.includes('\\') && !part.includes('\0') && !blockedSharedSegments.has(part.toLowerCase()))
+}
+
+function cardRoot(alias: string, locationId: string) {
+  const suffix = '/Android/data/com.termux/files'
+  if (!alias.endsWith(suffix)) return null
+  const root = alias.slice(0, -suffix.length)
+  return basename(root).toUpperCase() === locationId.slice('removable-'.length) ? root : null
 }
 function storageProblem(error: unknown): NonNullable<StorageLocation['problem']> {
   const code = (error as NodeJS.ErrnoException)?.code
@@ -233,13 +250,10 @@ export class StorageLocationsService {
     if (location.state !== 'available') return unavailable(location.state, location.problem)
     let base = await realpath(location.path).catch(() => location.path)
     if (reference.scope === 'removable-child') {
-      if (location.kind !== 'removable' || !/^[A-Za-z0-9 _.-]{1,80}$/.test(reference.relativePath) || reference.relativePath === '.' || reference.relativePath === '..') return unavailable('unavailable', 'invalid-assignment')
-      const suffix = '/Android/data/com.termux/files'
-      const alias = base
-      if (!alias?.endsWith(suffix)) return unavailable('disconnected', 'unavailable')
-      base = alias.slice(0, -suffix.length)
-      const expectedId = location.id.slice('removable-'.length)
-      if (basename(base).toUpperCase() !== expectedId) return unavailable('disconnected', 'unavailable')
+      if (location.kind !== 'removable' || !safeCardSegments(reference.relativePath)) return unavailable('unavailable', 'invalid-assignment')
+      const root = cardRoot(base, location.id)
+      if (!root) return unavailable('disconnected', 'unavailable')
+      base = root
     } else if (reference.scope !== 'category' || !reference.relativePath || reference.relativePath.split(/[\\/]/).some((part) => !part || part === '.' || part === '..')) {
       return unavailable('unavailable', 'invalid-assignment')
     }
@@ -248,7 +262,7 @@ export class StorageLocationsService {
       const link = await lstat(candidate)
       const canonical = await realpath(candidate)
       if (!link.isDirectory() || link.isSymbolicLink() || !inside(base, canonical)) return unavailable('unavailable', 'invalid-assignment')
-      if (reference.scope === 'removable-child' && dirname(canonical) !== base) return unavailable('unavailable', 'invalid-assignment')
+      if (reference.scope === 'removable-child' && canonical !== candidate) return unavailable('unavailable', 'invalid-assignment')
       const [canRead, canWrite] = await Promise.all([access(canonical, constants.R_OK).then(() => true, () => false), access(canonical, constants.W_OK).then(() => true, () => false)])
       return { category: reference.category, locationId: reference.id, volumeId: location.id, physicalVolumeId: location.physicalVolumeId, label: reference.label, path: canonical, state: canRead ? 'available' : 'unavailable', readOnly: !canWrite || location.readOnly, availableBytes: fallback, problem: canRead ? undefined : 'permission-denied', source: reference.scope === 'category' ? 'category-assignment' : 'explicit-directory', relativePath: reference.relativePath, externalVolumeChild: reference.scope === 'removable-child' }
     } catch (error) {
@@ -418,16 +432,17 @@ export class StorageLocationsService {
   }
 
   /** Add a browsable root only after an explicit user authorization action. */
-  async authorizeDirectory(input: { locationId: string; relativePath: string; label: string; category?: StorageCategory }) {
+  async authorizeDirectory(input: { locationId: string; relativePath: string; label: string; category?: StorageCategory; area?: StorageBrowseArea }) {
     if (!input || typeof input.locationId !== 'string' || typeof input.relativePath !== 'string' || typeof input.label !== 'string' || input.label.length < 1 || input.label.length > 100) throw new Error('Choose a valid shared directory.')
     let current = await this.config()
     const known = [...current.knownLocations.filter((item) => this.validStoredLocation(item)), ...await this.roots()]
     const location = known.find((item) => item.id === input.locationId)
     if (!location) throw new Error('Choose a detected storage location.')
     current = await this.migrate(current, await Promise.all([...new Map(known.map((item) => [item.id, item])).values()].map((item) => this.inspect(item))))
-    if (!safeSharedSegments(input.relativePath, location)) throw new Error('Choose a permitted shared user-content folder; private and system directories are excluded.')
+    const managed = location.kind === 'removable' && (input.area === 'managed' || !input.area && input.relativePath.startsWith('NOMAD-Shared/'))
+    if (!(location.kind === 'removable' && !managed ? safeCardSegments(input.relativePath) : safeSharedSegments(input.relativePath, location))) throw new Error('Choose a permitted shared user-content folder; private and system directories are excluded.')
     const category = input.category ?? 'documents'
-    const reference: DirectoryReference = { id: `authorized-${createHash('sha256').update(`${location.id}\0${input.relativePath}`).digest('hex').slice(0, 24)}`, locationId: location.id, category, label: input.label, scope: 'category', relativePath: input.relativePath }
+    const reference: DirectoryReference = { id: `authorized-${createHash('sha256').update(`${location.id}\0${input.relativePath}${location.kind === 'removable' && !managed ? '\0volume' : ''}`).digest('hex').slice(0, 24)}`, locationId: location.id, category, label: input.label, scope: location.kind === 'removable' && !managed ? 'removable-child' : 'category', relativePath: input.relativePath }
     const inspected = await this.inspect(location)
     const resolved = await this.resolveReference(reference, [inspected])
     if (resolved.state !== 'available') throw new Error(`${input.label} is not readable and cannot be authorized.`)
@@ -443,15 +458,16 @@ export class StorageLocationsService {
   }
 
   /** Persist a service content root without copying it into the category folder. */
-  async assignContentDirectory(input: { category: StorageCategory; locationId: string; relativePath: string; label: string }) {
+  async assignContentDirectory(input: { category: StorageCategory; locationId: string; relativePath: string; label: string; area?: StorageBrowseArea }) {
     if (!input || !STORAGE_CATEGORIES.includes(input.category) || typeof input.locationId !== 'string' || typeof input.relativePath !== 'string' || typeof input.label !== 'string' || input.label.length < 1 || input.label.length > 100) throw new Error('Choose a valid content directory.')
     let current = await this.config()
     const known = [...current.knownLocations.filter((item) => this.validStoredLocation(item)), ...await this.roots()]
     const location = known.find((item) => item.id === input.locationId)
     if (!location) throw new Error('Choose a detected storage location.')
     current = await this.migrate(current, await Promise.all([...new Map(known.map((item) => [item.id, item])).values()].map((item) => this.inspect(item))))
-    if (!safeSharedSegments(input.relativePath, location)) throw new Error('Choose a permitted content folder inside the selected storage location.')
-    const reference: DirectoryReference = { id: `directory-${createHash('sha256').update(`${input.category}\0${location.id}\0${input.relativePath}`).digest('hex').slice(0, 24)}`, locationId: location.id, category: input.category, label: input.label, scope: 'category', relativePath: input.relativePath }
+    const managed = location.kind === 'removable' && (input.area === 'managed' || !input.area && input.relativePath.startsWith('NOMAD-Shared/'))
+    if (!(location.kind === 'removable' && !managed ? safeCardSegments(input.relativePath) : safeSharedSegments(input.relativePath, location))) throw new Error('Choose a permitted content folder inside the selected storage location.')
+    const reference: DirectoryReference = { id: `directory-${createHash('sha256').update(`${input.category}\0${location.id}\0${input.relativePath}${location.kind === 'removable' && !managed ? '\0volume' : ''}`).digest('hex').slice(0, 24)}`, locationId: location.id, category: input.category, label: input.label, scope: location.kind === 'removable' && !managed ? 'removable-child' : 'category', relativePath: input.relativePath }
     const resolved = await this.resolveReference(reference, [await this.inspect(location)])
     if (resolved.state !== 'available') throw new Error(`${input.label} is not readable and cannot be assigned.`)
     const currentDirs = (await this.snapshot()).directories.filter((item) => item.category === input.category && item.state === 'available')
@@ -471,15 +487,19 @@ export class StorageLocationsService {
   }
 
   /** Lists only selectable, user-content directories inside an approved logical storage root. */
-  async browseDirectories(locationId: string, relativePath = '') {
+  async browseDirectories(locationId: string, relativePath = '', area: StorageBrowseArea = 'volume') {
     if (typeof locationId !== 'string' || typeof relativePath !== 'string') throw new Error('Choose a valid storage folder.')
     const snapshot = await this.snapshot()
     const location = snapshot.locations.find((item) => item.id === locationId)
     if (!location) throw new Error('Choose a detected storage location.')
     if (location.state !== 'available') throw new Error(`${location.label} is ${location.state}. Reconnect it; no other storage location was substituted.`)
     const path = relativePath
-    if (path && !safeSharedSegments(path, location)) throw new Error('This folder is outside permitted shared user-content storage.')
-    const root = await realpath(location.path)
+    const managed = location.kind === 'removable' && area === 'managed'
+    const permitted = (value: string) => location.kind === 'removable' && !managed ? safeCardSegments(value) : safeSharedSegments(value, location)
+    if (path && !permitted(path)) throw new Error('This folder is outside permitted shared user-content storage.')
+    const alias = await realpath(location.path)
+    const root = location.kind === 'removable' && !managed ? cardRoot(alias, location.id) : alias
+    if (!root) throw new Error('The removable volume could not be verified. Reconnect the card.')
     let current = root
     if (path) {
       for (const segment of path.split('/')) {
@@ -502,7 +522,7 @@ export class StorageLocationsService {
     for (const entry of entries) {
       if (!entry.isDirectory() || entry.isSymbolicLink()) continue
       const nextPath = path ? `${path}/${entry.name}` : entry.name
-      if (!safeSharedSegments(nextPath, location)) continue
+      if (!permitted(nextPath)) continue
       const candidate = join(current, entry.name)
       const info = await lstat(candidate).catch(() => null)
       if (!info?.isDirectory() || info.isSymbolicLink()) continue

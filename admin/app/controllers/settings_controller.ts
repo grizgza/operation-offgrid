@@ -84,7 +84,7 @@ export default class SettingsController {
 
   async browseStorageDirectories({ request, response }: HttpContext) {
     try {
-      return await storageLocations.browseDirectories(request.input('locationId'), request.input('path', ''))
+      return await storageLocations.browseDirectories(request.input('locationId'), request.input('path', ''), request.input('area') === 'managed' ? 'managed' : 'volume')
     } catch (cause) {
       return response.badRequest({ error: cause instanceof Error ? cause.message : 'This storage location could not be browsed.' })
     }
@@ -94,7 +94,7 @@ export default class SettingsController {
     try {
       const state = await storageLocations.assignContentDirectory({
         category: request.input('category'), locationId: request.input('locationId'),
-        relativePath: request.input('relativePath'), label: request.input('label'),
+        relativePath: request.input('relativePath'), label: request.input('label'), area: request.input('area') === 'managed' ? 'managed' : 'volume',
       })
       return publicStorageState(state)
     } catch (cause) {
@@ -107,7 +107,7 @@ export default class SettingsController {
       const body = request.body()
       if (body.confirmed !== true) return response.badRequest({ error: 'Confirm the shared-storage access warning before authorizing this folder.' })
       const state = await storageLocations.authorizeDirectory({
-        locationId: body.locationId, relativePath: body.relativePath, label: body.label,
+        locationId: body.locationId, relativePath: body.relativePath, label: body.label, area: body.area === 'managed' ? 'managed' : 'volume',
       })
       return publicStorageState(state)
     } catch (cause) {

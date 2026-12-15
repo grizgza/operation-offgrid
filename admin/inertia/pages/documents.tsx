@@ -28,8 +28,8 @@ type PdfApplication = { initializedPromise?: Promise<void>; pdfViewer: any; even
 type FoliateElement = HTMLElement & {
   open: (url: string) => Promise<void>; init: (options: { showTextStart: boolean; lastLocation?: string }) => Promise<void>
   next: () => Promise<void>; prev: () => Promise<void>; goTo: (href: string) => Promise<void>; close: () => void
-  setStyles?: (styles: string) => void; renderer?: { setStyles?: (styles: string) => void }
-  book?: { toc?: TocItem[] }; lastLocation?: { cfi?: string; fraction?: number; section?: { current: number; total: number } }
+  setStyles?: (styles: string) => void; renderer?: HTMLElement & { setStyles?: (styles: string) => void }
+  book?: { toc?: TocItem[] }; lastLocation?: { cfi?: string; fraction?: number; tocItem?: { label?: string }; section?: { current: number; total: number } }
 }
 
 const PDF_THUMB_MAX_WIDTH = 176
@@ -160,6 +160,16 @@ export default function DocumentsPage(props: PageProps) {
   const [pdfSearch, setPdfSearch] = useState('')
   const [epubTheme, setEpubTheme] = useState<'light' | 'dark' | 'sepia'>('light')
   const [epubFontScale, setEpubFontScale] = useState(1)
+  const [epubFlow, setEpubFlow] = useState<'paginated' | 'scrolled'>('paginated')
+  const [chapter, setChapter] = useState('')
+  const [opening, setOpening] = useState(false)
+  const readingRef = useRef<DocumentItem | null>(null)
+  const openSequence = useRef(0)
+  const libraryScroll = useRef(0)
+  const initialLinkHandled = useRef(false)
+  const flowRef = useRef(epubFlow)
+  flowRef.current = epubFlow
+  readingRef.current = reading
   const [readerProgress, setReaderProgress] = useState(0)
   const readerContainerRef = useRef<HTMLDivElement | null>(null)
   const readerFrameRef = useRef<HTMLIFrameElement | null>(null)
@@ -171,8 +181,17 @@ export default function DocumentsPage(props: PageProps) {
   const hasFilters = Boolean(search || format || category || locationKey)
 
   useEffect(() => {
-    try { const saved = localStorage.getItem('nomad-document-library-view'); if (saved === 'grid' || saved === 'list') setViewMode(saved) } catch { /* storage may be disabled */ }
+    try {
+      const saved = localStorage.getItem('nomad-document-library-view'); if (saved === 'grid' || saved === 'list') setViewMode(saved)
+      const prefs = JSON.parse(localStorage.getItem('offgrid-epub-preferences') || '{}')
+      if (prefs.flow === 'scrolled' || prefs.flow === 'paginated') setEpubFlow(prefs.flow)
+      if (['light', 'dark', 'sepia'].includes(prefs.theme)) setEpubTheme(prefs.theme)
+      if (typeof prefs.font === 'number' && prefs.font >= 0.8 && prefs.font <= 1.6) setEpubFontScale(prefs.font)
+    } catch { /* storage may be disabled */ }
   }, [])
+  useEffect(() => {
+    try { localStorage.setItem('offgrid-epub-preferences', JSON.stringify({ flow: epubFlow, theme: epubTheme, font: epubFontScale })) } catch { /* optional preferences */ }
+  }, [epubFlow, epubTheme, epubFontScale])
   useEffect(() => { try { localStorage.setItem('nomad-document-library-view', viewMode) } catch { /* the library remains usable without preferences */ } }, [viewMode])
   useEffect(() => {
     const listener = () => setFullscreen(Boolean(window.document.fullscreenElement))
@@ -223,8 +242,17 @@ export default function DocumentsPage(props: PageProps) {
     setRecent(update)
   }
 
-  async function openDocument(item: DocumentItem, startAtBeginning = false) {
+  async function openDocument(item: DocumentItem, startAtBeginning = false, navigate = true) {
     if (!item.available) return
+    const sequence = ++openSequence.current
+    if (!readingRef.current) libraryScroll.current = window.scrollY
+    if (navigate) {
+      const url = new URL(window.location.href)
+      url.searchParams.set('read', item.id)
+      window.history.pushState({ ...window.history.state, offgridReader: true }, '', url)
+    }
+    setOpening(true)
+    window.scrollTo(0, 0)
     setError('')
     setReaderReady(false)
     setBeginning(startAtBeginning)
@@ -236,6 +264,7 @@ export default function DocumentsPage(props: PageProps) {
     try {
       if (startAtBeginning && item.readingState.lastOpened) await axios.delete(`/api/documents/${item.id}/reading-state`)
       const { data: state } = await axios.post<ReaderPosition>(`/api/documents/${item.id}/open`)
+      if (sequence !== openSequence.current) return
       const updated = { ...item, readingState: { ...item.readingState, ...state } }
       updateItemState(item.id, { ...state, progress: startAtBeginning ? 0 : state.progress })
       setReading(updated)
@@ -243,16 +272,64 @@ export default function DocumentsPage(props: PageProps) {
         setCurrentPage(startAtBeginning ? 1 : state.pdfPage ?? 1)
         setPageCount(state.pdfPageCount ?? item.pageCount ?? 0)
       }
-    } catch (cause) { setError(errorMessage(cause, 'This document could not be opened. Check its configured storage.')) }
+    } catch (cause) {
+      if (sequence === openSequence.current) {
+        setError(errorMessage(cause, 'This document could not be opened. Check its configured storage.'))
+        const url = new URL(window.location.href); url.searchParams.delete('read')
+        window.history.replaceState({ ...window.history.state, offgridReader: false }, '', url)
+      }
+    } finally { if (sequence === openSequence.current) setOpening(false) }
   }
+
+  function flushPosition() {
+    if (persistTimer.current) { window.clearTimeout(persistTimer.current); persistTimer.current = null }
+    const item = readingRef.current
+    const position = latestPosition.current
+    if (item && position) {
+      latestPosition.current = null
+      void axios.put(`/api/documents/${item.id}/reading-state`, position).catch(() => setError('Reading progress could not be saved.'))
+    }
+  }
+
+  function returnToLibrary() {
+    ++openSequence.current
+    flushPosition()
+    setOpening(false); setReading(null); setReaderReady(false)
+    void reloadRecent().catch(() => {})
+    window.requestAnimationFrame(() => window.scrollTo(0, libraryScroll.current))
+  }
+
+  useEffect(() => {
+    const fromUrl = async () => {
+      const id = new URL(window.location.href).searchParams.get('read')
+      if (!id) { if (readingRef.current) returnToLibrary(); return }
+      if (!/^[a-f0-9]{40}$/.test(id)) { setError('This document link is invalid.'); return }
+      if (readingRef.current?.id === id) return
+      setOpening(true)
+      const sequence = openSequence.current
+      try {
+        const { data } = await axios.get<{ items: DocumentItem[] }>('/api/documents', { params: { id, limit: 1 } })
+        if (sequence !== openSequence.current) return
+        if (!data.items[0]?.available) throw new Error('Unavailable')
+        await openDocument(data.items[0], false, false)
+      } catch {
+        setOpening(false); setError('This document is unavailable. Check its storage location in Settings.')
+      }
+    }
+    const onPop = () => { void fromUrl() }
+    if (!initialLinkHandled.current) { initialLinkHandled.current = true; void fromUrl() }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
 
   function scheduleSave(state: ReaderPosition) {
     latestPosition.current = state
     setReaderProgress(state.progress)
     if (persistTimer.current) window.clearTimeout(persistTimer.current)
     persistTimer.current = window.setTimeout(() => {
-      if (!reading) return
-      void axios.put(`/api/documents/${reading.id}/reading-state`, state).catch(() => setError('Reading progress could not be saved. It will remain at the last successfully saved position.'))
+      const item = readingRef.current
+      if (!item) return
+      void axios.put(`/api/documents/${item.id}/reading-state`, state).catch(() => setError('Reading progress could not be saved. It will remain at the last successfully saved position.'))
     }, 900)
   }
 
@@ -268,14 +345,34 @@ export default function DocumentsPage(props: PageProps) {
         await customElements.whenDefined('foliate-view')
         element = window.document.createElement('foliate-view') as FoliateElement
         element.addEventListener('external-link', (event) => event.preventDefault())
+        element.addEventListener('load', (event) => {
+          const doc = (event as CustomEvent<{ doc: Document }>).detail?.doc
+          if (!doc) return
+          doc.addEventListener('keydown', (key) => {
+            if (key.altKey || key.ctrlKey || key.metaKey || doc.getSelection()?.toString()) return
+            if (key.key === 'ArrowLeft' || key.key === 'ArrowRight') {
+              key.preventDefault()
+              void (key.key === 'ArrowLeft' ? element?.prev() : element?.next())
+            }
+          })
+          doc.addEventListener('click', (click) => {
+            if (flowRef.current !== 'paginated' || doc.getSelection()?.toString() || (click.target as Element)?.closest?.('a,button,input,select,textarea')) return
+            const width = doc.documentElement.clientWidth
+            if (!width) return
+            if (click.clientX < width * 0.08) void element?.prev()
+            else if (click.clientX > width * 0.92) void element?.next()
+          })
+        })
         element.addEventListener('relocate', (event) => {
-          const detail = (event as CustomEvent<{ cfi?: string; fraction?: number }>).detail
+          const detail = (event as CustomEvent<{ cfi?: string; fraction?: number; tocItem?: { label?: string } }>).detail
+          setChapter(detail?.tocItem?.label ?? '')
           if (!detail?.cfi || !Number.isFinite(detail.fraction)) return
           scheduleSave({ epubLocator: detail.cfi, progress: detail.fraction ?? 0 })
         })
         readerContainerRef.current?.replaceChildren(element)
         readerViewRef.current = element
         await element.open(epubPath)
+        element.renderer?.setAttribute('flow', flowRef.current === 'scrolled' ? 'scrolled' : 'paginated')
         const locator = beginning ? undefined : reading.readingState.epubLocator ?? undefined
         await element.init({ showTextStart: !locator, ...(locator ? { lastLocation: locator } : {}) })
         if (!active) { element.close(); return }
@@ -295,6 +392,10 @@ export default function DocumentsPage(props: PageProps) {
   useEffect(() => {
     if (reading?.format === 'epub' && readerViewRef.current) applyEpubStyle(readerViewRef.current, epubTheme, epubFontScale)
   }, [epubTheme, epubFontScale, readerReady, reading?.id])
+
+  useEffect(() => {
+    readerViewRef.current?.renderer?.setAttribute('flow', epubFlow === 'scrolled' ? 'scrolled' : 'paginated')
+  }, [epubFlow, readerReady])
 
   function openPdfViewer(item: DocumentItem) {
     const target = `/documents/pdfjs/web/viewer.html?file=${encodeURIComponent(`/api/documents/${item.id}/file`)}`
@@ -385,6 +486,7 @@ export default function DocumentsPage(props: PageProps) {
     <AppLayout>
       <Head title="Books & Documents" />
       <main className="service-page mx-auto w-full min-w-0 max-w-screen-2xl space-y-5 p-3 text-text-primary sm:p-5 lg:p-7">
+        {(!reading && !opening) && <>
         <ServicePageHeader title="Books & Documents" eyebrow="Library" icon={<IconBook2 />} description="Read local PDFs and EPUBs from configured Books and Documents storage. Original files are never moved or copied." actions={<StyledButton onClick={() => void refresh()} disabled={scanning} loading={scanning}>{scanning ? 'Refreshing…' : 'Refresh library'}</StyledButton>} />
         <div className="rounded-card border border-border-subtle bg-surface-primary p-4 text-sm text-text-secondary shadow-sm">
           <p>PDF.js {props.versions.pdf} and Foliate-js run locally. Configure multiple source folders in <Link href="/settings/storage" className="text-desert-green underline">Settings → Storage</Link>.</p>
@@ -431,9 +533,16 @@ export default function DocumentsPage(props: PageProps) {
           </section>
           {items.length < total && <div className="text-center"><StyledButton onClick={() => void loadLibrary(offset + items.length, true)} disabled={loading}>{loading ? 'Loading…' : 'Load more'}</StyledButton></div>}
         </>}
+        </>}
+
+        {opening && !reading && <p role="status" className="rounded-card border border-border-primary bg-surface-primary p-6 text-center">Opening document…</p>}
+        {(reading || opening) && error && <p role="alert" className="text-state-error">{error}</p>}
 
         {reading && <section data-document-reader className="min-w-0 space-y-3 rounded-xl border border-border-primary bg-surface-primary p-3 sm:p-4" aria-label={`Reader: ${reading.title}`}>
-          <header className="flex min-w-0 flex-wrap items-center justify-between gap-3"><div className="min-w-0"><button onClick={() => { setReading(null); void reloadRecent() }} className="text-sm text-desert-green underline">← Back to Library</button><h2 className="truncate text-xl font-semibold">{reading.title}</h2><p className="truncate text-sm text-text-muted">{reading.author || reading.filename} · {reading.locationLabel}</p></div><button onClick={toggleFullscreen} className="flex items-center gap-2 rounded border border-border-primary px-3 py-2 text-sm" aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}>{fullscreen ? <IconMinimize size={18} /> : <IconMaximize size={18} />}{fullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</button></header>
+          <header className="flex min-w-0 flex-wrap items-center justify-between gap-3"><div className="min-w-0"><button onClick={() => {
+            if (window.history.state?.offgridReader) window.history.back()
+            else { const url = new URL(window.location.href); url.searchParams.delete('read'); window.history.replaceState(window.history.state, '', url); returnToLibrary() }
+          }} className="text-sm font-semibold text-desert-green underline">← Back to Library</button><h2 className="break-words text-xl font-semibold">{reading.title}</h2><p className="text-sm text-text-muted">{reading.author || reading.filename} · {reading.locationLabel}</p></div><button onClick={toggleFullscreen} className="flex items-center gap-2 rounded border border-border-primary px-3 py-2 text-sm" aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}>{fullscreen ? <IconMinimize size={18} /> : <IconMaximize size={18} />}{fullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</button></header>
           {reading.format === 'pdf' ? <>
           <ServiceToolbar element="nav" layout="flow" label="PDF reading controls" className="border-x-0 border-b-0 rounded-none px-0 shadow-none">
               <button className="rounded border border-border-primary px-2 py-1" disabled={!readerReady || currentPage <= 1} onClick={() => setPdfPage(currentPage - 1)}>Previous page</button>
@@ -447,17 +556,18 @@ export default function DocumentsPage(props: PageProps) {
             <div className="h-[min(74vh,1100px)] min-h-[26rem] overflow-hidden rounded-lg border border-border-primary"><iframe ref={readerFrameRef} title={`PDF reader: ${reading.title}`} src={openPdfViewer(reading)} onLoad={() => void onPdfFrameLoad()} className="h-full w-full border-0" /></div>
           </> : <>
             <ServiceToolbar element="nav" layout="flow" label="EPUB reading controls" className="border-x-0 border-b-0 rounded-none px-0 shadow-none">
-              <button className="rounded border border-border-primary px-2 py-1" disabled={!readerReady} onClick={() => void readerViewRef.current?.prev()}>Previous section</button><button className="rounded border border-border-primary px-2 py-1" disabled={!readerReady} onClick={() => void readerViewRef.current?.next()}>Next section</button>
+              <button className="min-h-10 rounded border border-border-primary px-3 py-1 font-semibold" disabled={!readerReady} onClick={() => void readerViewRef.current?.prev()}>← Previous</button><button className="min-h-10 rounded border border-border-primary px-3 py-1 font-semibold" disabled={!readerReady} onClick={() => void readerViewRef.current?.next()}>Next →</button>
               <label className="flex flex-1 items-center gap-2 text-sm">Contents<select aria-label="EPUB table of contents" className="min-w-36 max-w-full rounded border border-border-primary bg-surface-primary p-2" defaultValue="" onChange={(event) => { if (event.target.value) void readerViewRef.current?.goTo(event.target.value) }}><option value="">Choose a chapter</option>{toc.map((item, index) => <option key={`${item.href}-${index}`} value={item.href}>{'　'.repeat(Math.min(item.depth, 6))}{item.label}</option>)}</select></label>
               <div className="flex items-center gap-1"><button aria-label="Decrease font size" className="rounded border border-border-primary px-2 py-1" onClick={() => setEpubFontScale((value) => Math.max(0.8, Math.round((value - 0.1) * 10) / 10))}>A−</button><span className="text-xs">{Math.round(epubFontScale * 100)}%</span><button aria-label="Increase font size" className="rounded border border-border-primary px-2 py-1" onClick={() => setEpubFontScale((value) => Math.min(1.6, Math.round((value + 0.1) * 10) / 10))}>A+</button></div>
               <label className="flex items-center gap-1 text-sm">Theme<select aria-label="EPUB theme" value={epubTheme} onChange={(event) => setEpubTheme(event.target.value as typeof epubTheme)} className="rounded border border-border-primary bg-surface-primary px-2 py-1"><option value="light">Light</option><option value="sepia">Sepia</option><option value="dark">Dark</option></select></label>
-              <span className="min-w-16 text-right text-sm text-text-muted">{Math.round(readerProgress * 100)}%</span>
+              <label className="flex items-center gap-1 text-sm">Layout<select aria-label="EPUB reading layout" value={epubFlow} onChange={(event) => setEpubFlow(event.target.value as typeof epubFlow)} className="rounded border border-border-primary bg-surface-primary px-2 py-1"><option value="paginated">Paginated</option><option value="scrolled">Continuous</option></select></label>
+              <span className="text-sm text-text-muted" aria-live="polite">{chapter && `${chapter} · `}{Math.round(readerProgress * 100)}%</span>
             </ServiceToolbar>
             {!readerReady && <p role="status" className="text-sm text-text-muted">Opening EPUB and preparing local resources…</p>}
             <div ref={readerContainerRef} className={`document-epub-reader min-w-0 overflow-hidden rounded-lg border border-border-primary theme-${epubTheme}`} />
           </>}
         </section>}
-        {scanResult?.inaccessible?.length ? <details><summary className="cursor-pointer text-sm text-text-muted">Refresh diagnostics ({scanResult.inaccessible.length})</summary><ul className="mt-2 space-y-1 text-sm text-amber-700">{scanResult.inaccessible.map((item, index) => <li key={`${item.path}:${index}`} className="break-all">{item.path}: {item.reason}</li>)}</ul></details> : null}
+        {!reading && !opening && scanResult?.inaccessible?.length ? <details><summary className="cursor-pointer text-sm text-text-muted">Refresh diagnostics ({scanResult.inaccessible.length})</summary><ul className="mt-2 space-y-1 text-sm text-amber-700">{scanResult.inaccessible.map((item, index) => <li key={`${item.path}:${index}`} className="break-all">{item.path}: {item.reason}</li>)}</ul></details> : null}
       </main>
       <style>{`.document-epub-reader{height:min(74vh,1100px);min-height:26rem}.document-epub-reader foliate-view{display:block;width:100%;height:100%}.document-epub-reader.theme-light{background:#fff;color:#181818}.document-epub-reader.theme-sepia{background:#f2e7d5;color:#433b2c}.document-epub-reader.theme-dark{background:#1d2228;color:#e6e0d5}@media(max-width:639px){.document-epub-reader{min-height:22rem;height:68vh}}[data-document-reader]:fullscreen{overflow:auto;background:var(--color-surface-primary,#faf8f0);padding:1rem}`}</style>
     </AppLayout>

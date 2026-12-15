@@ -199,7 +199,7 @@ test('an explicitly authorized shared root remains browsable independently of it
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 
-test('picker browses general shared folders without authorizing them and restricts removable storage to OFFGRID Shared', async ({ assert }) => {
+test('picker browses permitted card folders without granting file-sharing access', async ({ assert }) => {
   const root = await mkdtemp(join(tmpdir(), 'nomad-storage-picker-'))
   const internal = join(root, 'internal')
   const home = join(root, 'home')
@@ -211,6 +211,10 @@ test('picker browses general shared folders without authorizing them and restric
   await Promise.all([mkdir(join(internal, 'Personal', 'Photos'), { recursive: true }), mkdir(outside, { recursive: true }), mkdir(join(cardFiles, 'NOMAD-Shared', 'Books'), { recursive: true }), mkdir(join(cardFiles, 'usr'), { recursive: true }), mkdir(storage, { recursive: true })])
   await mkdir(join(internal, '.hist'))
   await mkdir(join(cardFiles, 'NOMAD-Shared', '.ssh'))
+  await mkdir(join(volumeRoot, 'Books'), { recursive: true })
+  await mkdir(join(volumeRoot, 'XYZ', 'Manuals'), { recursive: true })
+  await mkdir(join(volumeRoot, 'ROMS'), { recursive: true })
+  await symlink(outside, join(volumeRoot, 'Escape'))
   await symlink(cardFiles, alias)
   await symlink(outside, join(internal, 'Personal', 'Escape'))
   const service = new StorageLocationsService(internal, join(root, 'config', 'storage-locations.json'), home)
@@ -223,13 +227,23 @@ test('picker browses general shared folders without authorizing them and restric
     assert.isTrue(nested.canSelect)
 
     const card = await service.browseDirectories('removable-A1B2-C3D4')
-    assert.deepEqual(card.directories.map((item) => item.name), ['NOMAD-Shared'])
-    const sdBooks = await service.browseDirectories('removable-A1B2-C3D4', 'NOMAD-Shared')
-    assert.deepEqual(sdBooks.directories.map((item) => item.name), ['Books'])
-    await assert.rejects(() => service.browseDirectories('removable-A1B2-C3D4', 'usr'), /outside permitted/)
+    assert.deepEqual(card.directories.map((item) => item.name), ['Books', 'ROMS', 'XYZ'])
+    const managed = await service.browseDirectories('removable-A1B2-C3D4', 'NOMAD-Shared', 'managed')
+    assert.deepEqual(managed.directories.map((item) => item.name), ['Books'])
+    const nestedCard = await service.browseDirectories('removable-A1B2-C3D4', 'XYZ')
+    assert.deepEqual(nestedCard.directories.map((item) => item.name), ['Manuals'])
+    const before = await service.snapshot()
+    const assigned = await service.assignContentDirectory({ category: 'books', locationId: 'removable-A1B2-C3D4', relativePath: 'Books', label: 'Books' })
+    assert.equal(assigned.directories.find((item) => item.category === 'books' && item.volumeId === 'removable-A1B2-C3D4' && item.relativePath === 'Books')?.path, await realpath(join(volumeRoot, 'Books')))
+    const other = await service.assignContentDirectory({ category: 'music', locationId: 'removable-A1B2-C3D4', relativePath: 'XYZ/Manuals', label: 'Manuals' })
+    assert.equal(other.authorizedRoots.length, before.authorizedRoots.length)
+    assert.isFalse((await planCopypartyExternalVolumes(other, internal)).args.some((arg) => arg.includes(join(volumeRoot, 'Books'))))
+    await assert.rejects(() => service.browseDirectories('removable-A1B2-C3D4', 'Android'), /outside permitted/)
+    await assert.rejects(() => service.browseDirectories('removable-A1B2-C3D4', 'Escape'), /safely opened/)
+    await assert.rejects(() => service.assignContentDirectory({ category: 'books', locationId: 'removable-A1B2-C3D4', relativePath: '../outside', label: 'bad' }), /permitted/)
     await assert.rejects(() => service.browseDirectories('internal-shared', '.hist'), /outside permitted/)
     await assert.rejects(() => service.browseDirectories('removable-A1B2-C3D4', 'NOMAD-Shared/.ssh'), /outside permitted/)
-    await assert.rejects(() => service.authorizeDirectory({ locationId: 'removable-A1B2-C3D4', relativePath: 'usr', label: 'Termux files' }), /private and system/)
+    await assert.rejects(() => service.authorizeDirectory({ locationId: 'removable-A1B2-C3D4', relativePath: 'Android', label: 'System files' }), /private and system/)
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 

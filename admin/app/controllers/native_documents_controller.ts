@@ -105,7 +105,7 @@ export default class NativeDocumentsController {
 
   async library({ request }: HttpContext) {
     const query = request.qs()
-    return nativeDocuments.library({ search: typeof query.search === 'string' ? query.search : '', format: typeof query.format === 'string' ? query.format : '', category: typeof query.category === 'string' ? query.category : '', locationKey: typeof query.locationKey === 'string' ? query.locationKey : '', sort: typeof query.sort === 'string' ? query.sort : 'title', offset: Number(query.offset) || 0, limit: Number(query.limit) || 100 })
+    return nativeDocuments.library({ id: typeof query.id === 'string' ? query.id : undefined, search: typeof query.search === 'string' ? query.search : '', format: typeof query.format === 'string' ? query.format : '', category: typeof query.category === 'string' ? query.category : '', locationKey: typeof query.locationKey === 'string' ? query.locationKey : '', sort: typeof query.sort === 'string' ? query.sort : 'title', offset: Number(query.offset) || 0, limit: Number(query.limit) || 100 })
   }
 
   async recent() {

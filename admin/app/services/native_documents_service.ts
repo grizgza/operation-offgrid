@@ -274,11 +274,15 @@ export class NativeDocumentsService {
     return { ...this.versions(), total: documents.total, available: documents.available ?? 0, directories: directories.map(({ category, locationId, label, state, readOnly }) => ({ category, locationId, label, state, readOnly })), lastScan: this.lastScan }
   }
 
-  async library(query: { search?: string; format?: string; category?: string; locationKey?: string; sort?: string; offset?: number; limit?: number } = {}) {
+  async library(query: { id?: string; search?: string; format?: string; category?: string; locationKey?: string; sort?: string; offset?: number; limit?: number } = {}) {
     const snapshot = await this.locations.snapshot()
     const dirs = new Map(snapshot.directories.filter((item) => item.category === 'books' || item.category === 'documents').map((item) => [`${item.category}:${item.locationId}`, item]))
     const filters: string[] = []
     const params: Record<string, unknown> = {}
+    if (query.id) {
+      if (/^[a-f0-9]{40}$/.test(query.id)) { filters.push('d.id=@id'); params.id = query.id }
+      else filters.push('1=0')
+    }
     if (query.search?.trim()) { filters.push('(d.title LIKE @search OR d.author LIKE @search OR d.filename LIKE @search)'); params.search = `%${query.search.trim().slice(0, 150)}%` }
     if (query.format === 'pdf' || query.format === 'epub') { filters.push('d.format=@format'); params.format = query.format }
     if (query.category === 'books' || query.category === 'documents') { filters.push('d.category=@category'); params.category = query.category }
