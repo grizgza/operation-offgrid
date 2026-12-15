@@ -141,18 +141,24 @@ const quickCategories: Array<[string, string]> = [
 const displayRelativePath = (path: string) => path.replace(/^NOMAD-Shared(?=\/|$)/, 'OFFGRID Shared')
 
 export default function FileManagerPage({ roots: initialRoots, volumes: initialVolumes }: Props) {
+  const [initialNavigation] = useState(() => {
+    const query = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search)
+    const requested = query?.get('root')
+    const rootId = initialRoots.find((root) => root.id === requested)?.id ??
+      initialRoots.find((root) => root.state === 'available')?.id ?? initialRoots[0]?.id ?? ''
+    const folder = requested === rootId ? (query?.get('folder') ?? '') : ''
+    return { rootId, folder }
+  })
   const [roots, setRoots] = useState(initialRoots)
   const [volumes] = useState(initialVolumes)
-  const [activeId, setActiveId] = useState(
-    () => initialRoots.find((root) => root.state === 'available')?.id ?? initialRoots[0]?.id ?? ''
-  )
+  const [activeId, setActiveId] = useState(initialNavigation.rootId)
   const [showStorageNav, setShowStorageNav] = useState(false)
   const [expandedVolumes, setExpandedVolumes] = useState<Record<string, boolean>>({})
   const [expandedQuick, setExpandedQuick] = useState<Record<string, boolean>>({})
   const [listing, setListing] = useState<Listing | null>(null)
-  const [path, setPath] = useState('')
-  const [pathHistory, setPathHistory] = useState<string[]>([''])
-  const [historyIndex, setHistoryIndex] = useState(0)
+  const [path, setPath] = useState(initialNavigation.folder)
+  const [pathHistory, setPathHistory] = useState<string[]>(initialNavigation.folder ? ['', initialNavigation.folder] : [''])
+  const [historyIndex, setHistoryIndex] = useState(initialNavigation.folder ? 1 : 0)
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<'name' | 'size' | 'type' | 'modifiedAt'>('name')
   const [direction, setDirection] = useState<'asc' | 'desc'>('asc')
@@ -262,8 +268,16 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
   )
 
   useEffect(() => {
-    if (activeId) void load({ rootId: activeId, path: '', page: 1 })
-  }, [activeId]) // root changes intentionally reset to root
+    if (activeId) void load({ rootId: activeId, path, page: 1 })
+  }, [activeId]) // selecting a different root resets path in selectRoot
+  useEffect(() => {
+    if (!activeId) return
+    const url = new URL(window.location.href)
+    url.searchParams.set('root', activeId)
+    if (path) url.searchParams.set('folder', path)
+    else url.searchParams.delete('folder')
+    window.history.replaceState(window.history.state, '', url)
+  }, [activeId, path])
   useEffect(() => {
     if (activeId) void load({ page: 1 })
   }, [sort, direction])
