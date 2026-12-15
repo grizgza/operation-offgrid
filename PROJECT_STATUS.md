@@ -169,3 +169,16 @@ Operation OFFGRID RB.6 is deployed to the Moto as `d307af0` after the RB.5 basel
 ## Milestone 5B.4C.5 — Unified storage physical acceptance
 
 The Moto G Power (Android 16) runs `30a377a` with the existing Termux dependencies. The explicit microSD ROM assignment, physical storage grouping, File Manager permissions, cross-volume transfers, offline browsing and SD game launch passed. A browser restart preserved the migrated configuration, health and SQLite integrity. LAN remains enabled and authentication disabled. See the [verification report](docs/MILESTONE_5B4C5_UNIFIED_STORAGE_VERIFICATION.md) for screenshots, rollback details and deferred physical reliability tests.
+
+
+## Milestone 5B.4C.6 — Books directory correction
+
+Complete on the physical Moto. The populated collection was in Android shared
+internal storage, while the configured microSD Books directory was empty.
+With approval, the internal Books folder was assigned to Books & Documents
+and authorized in File Manager without expanding Copyparty exposure. Moto
+and Mac LAN navigation, direct EPUB reading, application restart persistence,
+HTTP health and SQLite integrity passed. The scanner indexed 2,753 of 2,756
+EPUBs and skipped three during safe inspection. Deployed revision
+`bca67654a5ee422c96625374e358485e8e9c4a79`. See the
+[correction report](docs/MILESTONE_5B4C6_BOOKS_STORAGE_CORRECTION.md).
