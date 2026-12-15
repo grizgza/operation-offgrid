@@ -286,3 +286,13 @@ Deployed application revision `df88053` to the Moto. Native Kolibri 0.19.5, isol
 ## Milestone 5H.4A — Kolibri branding and icon contrast
 
 Deployed revision `812a91d` to the Moto. Scoped drawer, compass and icon contrast corrections passed typecheck, build, Android and Mac Chrome visual checks, application health and SQLite integrity. See the [report and screenshots](docs/MILESTONE_5H4A_KOLIBRI_BRANDING_REFINEMENTS.md).
+
+
+## Milestone 5H.4B — Comprehensive Kolibri theme consistency
+
+Deployed application revision `8eb0427` to the Moto. Scoped theme corrections
+pair Kolibri application surfaces and text, constrain the sign-in compass,
+and fix channel headers, thumbnails and legacy dialogs. Three focused tests,
+typecheck and production build passed. Moto LAN health returned HTTP 200 and
+SQLite integrity returned `ok`. The [report](docs/MILESTONE_5H4B_KOLIBRI_THEME_CONSISTENCY.md)
+includes screenshots, the route audit matrix and remaining verification limits.
