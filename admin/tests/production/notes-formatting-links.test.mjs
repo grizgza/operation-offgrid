@@ -18,6 +18,9 @@ test('heading styles and link dialog remain scoped to Notes', async () => {
   for (let level = 1; level <= 6; level++) {
     assert.match(css, new RegExp('\\.notes-editor \\.notes-editor-content h' + level + ' \\{ font-size:'))
   }
-  assert.match(page, /linkDialogPlugin\(\)/)
-  assert.match(page, /onSubmitCapture=\{validateLinkSubmission\}/)
+  assert.match(page, /linkDialogPlugin\(\{ LinkDialog: NotesLinkDialog \}\)/)
+  const dialog = await readFile(new URL('../../inertia/components/NotesLinkDialog.tsx', import.meta.url), 'utf8')
+  assert.match(dialog, /safeNotesLink\(value\)/)
+  assert.match(dialog, /showModal\(\)/)
+  assert.match(dialog, /update\(\{/ )
 })

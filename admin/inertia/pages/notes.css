@@ -265,3 +265,26 @@
     font-size: 1rem;
   }
 }
+
+/* Native modal keeps link editing usable when mobile keyboards resize the viewport. */
+.notes-link-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(26rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--baseBorder);
+  border-radius: .75rem;
+  background: var(--baseBase);
+  color: var(--baseText);
+}
+.notes-link-dialog::backdrop { background: rgb(0 0 0 / .45); }
+.notes-link-dialog h2 { font-size: 1.25rem; font-weight: 600; margin-bottom: .75rem; }
+.notes-link-dialog label { display: block; font-size: .875rem; margin-bottom: .75rem; }
+.notes-link-dialog input { display: block; width: 100%; min-width: 0; margin-top: .25rem; padding: .5rem; border: 1px solid var(--baseBorder); border-radius: .375rem; background: var(--basePageBg); color: var(--baseText); }
+.notes-link-dialog a { overflow-wrap: anywhere; text-decoration: underline; }
+.notes-link-dialog [role=alert] { color: var(--error-color); }
+.notes-link-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+.notes-link-actions button { padding: .45rem .75rem; border: 1px solid var(--baseBorder); border-radius: .375rem; background: var(--baseBg); }

@@ -11,6 +11,7 @@ import ServiceToolbar from '~/components/ServiceToolbar'
 import ServiceStatusBadge from '~/components/ServiceStatusBadge'
 import StyledButton from '~/components/StyledButton'
 import { useThemeContext } from '~/providers/ThemeProvider'
+import NotesLinkDialog from '~/components/NotesLinkDialog'
 import { safeNotesLink as safeLink } from '~/lib/notes-links'
 
 type NoteSummary = { id: string; title: string; tags: string[]; createdAt: number; updatedAt: number; revision: string; locationId: string; locationLabel: string; available: boolean; readOnly: boolean }
@@ -23,7 +24,7 @@ type Draft = { title: string; content: string; tags: string[] }
 type Conflict = { revision: string; title: string; tags: string[]; content: string }
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i
 const linkPluginWithSafety = linkPlugin({ validateUrl: safeLink })
-const editorPlugins = [headingsPlugin(), listsPlugin(), quotePlugin(), linkPluginWithSafety, linkDialogPlugin(), toolbarPlugin({
+const editorPlugins = [headingsPlugin(), listsPlugin(), quotePlugin(), linkPluginWithSafety, linkDialogPlugin({ LinkDialog: NotesLinkDialog }), toolbarPlugin({
   toolbarContents: () => <><UndoRedo/><Separator/><BlockTypeSelect/><Separator/><BoldItalicUnderlineToggles options={['Bold','Italic']}/><StrikeThroughSupSubToggles options={['Strikethrough']}/><Separator/><ListsToggle options={['bullet','number','check']}/><CreateLink/></>,
 })]
 
@@ -267,21 +268,6 @@ export default function NotesPage(props: Props) {
     if (/^https?:/i.test(href)) { event.preventDefault(); event.stopPropagation(); window.open(href, '_blank', 'noopener,noreferrer') }
   }
 
-  function validateLinkSubmission(event: React.FormEvent<HTMLDivElement>) {
-    const form = event.target
-    if (!(form instanceof HTMLFormElement)) return
-    const input = form.querySelector<HTMLInputElement>('input[name="url"]')
-    if (!input) return
-    const value = input.value.trim()
-    // An empty URL also removes an existing link in the editor.
-    if (value && !safeLink(value)) {
-      event.preventDefault()
-      event.stopPropagation()
-      input.setCustomValidity('Use an HTTP, HTTPS, mailto or internal note address.')
-      input.reportValidity()
-    }
-  }
-
   const currentTags = useMemo(() => tagsText(draft?.tags ?? []), [draft?.tags])
 
   return <AppLayout>
@@ -344,9 +330,7 @@ export default function NotesPage(props: Props) {
             </div>
             {active.readOnly ? <p className="mb-3 rounded-control border border-state-warning bg-state-warning-light p-2 text-sm">This note is on a read-only volume. You can read it, but changes cannot be saved there.</p> : null}
             <div className="notes-editor min-w-0 rounded-lg border border-border-primary" onClick={(event) => void handleEditorClick(event)}
-              onSubmitCapture={validateLinkSubmission} onInputCapture={(event) => {
-                if (event.target instanceof HTMLInputElement && event.target.name === 'url') event.target.setCustomValidity('')
-              }}>
+             >
               <MDXEditor key={active.id} ref={editorRef} markdown={draft.content ?? ''} onChange={(content, initial) => { if (!initial) setCurrentDraft((current) => current ? { ...current, content: typeof content === 'string' ? content : '' } : current) }} suppressHtmlProcessing spellCheck contentEditableClassName="notes-editor-content" className={theme === 'dark' ? 'dark-theme' : 'light-theme'} readOnly={active.readOnly} plugins={editorPlugins}/>
             </div>
             <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm">
