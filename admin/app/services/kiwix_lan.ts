@@ -39,23 +39,33 @@ export function startKiwixLan(onError: (error: Error) => void) {
         ['range', 'if-range', 'if-none-match', 'if-modified-since', 'accept', 'accept-encoding', 'accept-language'].includes(name)
       ))
       trackAccessStream(outgoing)
-      const upstream = request({
-        host: '127.0.0.1', port: kiwixPort, method: incoming.method, path: url, headers,
-        timeout: 15_000,
-      }, (reply) => {
-        const forwarded = { ...reply.headers }
-        for (const name of ['connection', 'keep-alive', 'set-cookie', 'transfer-encoding', 'upgrade']) delete forwarded[name]
-        if (forwarded.location && (!forwarded.location.startsWith('/') || forwarded.location.startsWith('//'))) delete forwarded.location
-        outgoing.writeHead(reply.statusCode ?? 502, forwarded)
-        pipeline(reply, outgoing, () => {})
-      })
-      outgoing.once('close', () => upstream.destroy())
-      upstream.on('timeout', () => upstream.destroy())
-      upstream.on('error', () => {
-        if (!outgoing.headersSent) outgoing.writeHead(502)
-        outgoing.end()
-      })
-      upstream.end()
+      // A prefixed Kiwix listener needs its welcome page at the configured root.
+      // Older running listeners still serve the original root.
+      const forward = (path: string, allowLegacy: boolean) => {
+        const upstream = request({
+          host: '127.0.0.1', port: kiwixPort, method: incoming.method, path, headers,
+          timeout: 15_000,
+        }, (reply) => {
+          if (allowLegacy && (reply.statusCode === 302 || reply.statusCode === 404)) {
+            reply.resume()
+            forward('/', false)
+            return
+          }
+          const forwarded = { ...reply.headers }
+          for (const name of ['connection', 'keep-alive', 'set-cookie', 'transfer-encoding', 'upgrade']) delete forwarded[name]
+          if (forwarded.location && (!forwarded.location.startsWith('/') || forwarded.location.startsWith('//'))) delete forwarded.location
+          outgoing.writeHead(reply.statusCode ?? 502, forwarded)
+          pipeline(reply, outgoing, () => {})
+        })
+        outgoing.once('close', () => upstream.destroy())
+        upstream.on('timeout', () => upstream.destroy())
+        upstream.on('error', () => {
+          if (!outgoing.headersSent) outgoing.writeHead(502)
+          outgoing.end()
+        })
+        upstream.end()
+      }
+      forward(url === '/' ? '/kiwix-content/' : url, url === '/')
     } catch {
       outgoing.writeHead(503).end('Kiwix LAN is unavailable')
     }

@@ -1,4 +1,5 @@
 import { request as upstreamRequest } from 'node:http'
+import { kiwixLibraryState } from '#services/kiwix_library_state'
 import { trackAccessStream } from '#services/access_streams'
 import { kiwixLanAllowed, kiwixLanPort } from '#services/kiwix_lan'
 import type { HttpContext } from '@adonisjs/core/http'
@@ -16,11 +17,12 @@ export default class NativeKiwixController {
     }
     const status = await kiwixStatus()
     if (status !== 'running') {
-      return inertia.render('information-library', { state: status === 'not-installed' ? status : 'stopped' })
+      return inertia.render('information-library', { state: kiwixLibraryState(status) })
     }
     try {
       const content = await kiwixContent()
-      if (!content.files.length) return inertia.render('information-library', { state: 'empty' })
+      const state = kiwixLibraryState(status, content.files.length)
+      if (state !== 'ready') return inertia.render('information-library', { state })
       // Upgrade a legacy loopback listener to the supported URL prefix once.
       await runKiwix('start')
       return inertia.render('information-library', { state: 'ready' })
