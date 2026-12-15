@@ -600,8 +600,18 @@ export class NativeEmulatorJS {
 
   private async scanLibrary(force = false) {
     const snapshot = await this.locations.snapshot()
-    const sources = JSON.stringify(snapshot.directories.filter((dir) => dir.category === 'roms').map((dir) => [dir.locationId, dir.path, dir.state]).sort())
+    const currentSources = snapshot.directories.filter((dir) => dir.category === 'roms').map((dir) => JSON.stringify([dir.locationId, dir.path, dir.state])).sort()
+    const sources = JSON.stringify(currentSources)
     if (!force && sources === this.libraryScanSources && Date.now() - this.libraryScannedAt < 30_000) return
+    // Removing assignments only changes visibility. Keep the scan cache for
+    // unchanged roots; adding or reconnecting a root still triggers discovery.
+    if (!force && Date.now() - this.libraryScannedAt < 30_000) {
+      const previous = new Set(JSON.parse(this.libraryScanSources || '[]') as string[])
+      if (currentSources.every((source) => previous.has(source))) {
+        this.libraryScanSources = sources
+        return
+      }
+    }
     if (this.libraryScanning) {
       await this.libraryScanning
       if (!force) return
