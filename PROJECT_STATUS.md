@@ -201,3 +201,11 @@ assignment removal, restoration of reading progress, unavailable-directory
 recovery, missing-file reconciliation and Retro Gaming favorite restoration.
 Health and SQLite integrity passed after fixture cleanup. See the
 [5N.1 report](docs/MILESTONE_5N1_LIBRARY_INDEX_RECONCILIATION.md).
+
+## Map archive deletion correction
+
+Deployed to the Moto as `8ceb5db`. Map deletion now decodes filenames
+once, reports failures, and refreshes the inventory and capacity. Focused
+browser, security, health and SQLite checks passed. The original
+`firenze copy.pmtiles` was preserved. See the
+[verification report](docs/MAP_ARCHIVE_DELETION_FIX.md).
