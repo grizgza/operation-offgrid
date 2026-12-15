@@ -146,3 +146,7 @@ Begin after Milestone 2B closes and the operator approves.
 3. Verify offline maps with a small PMTiles fixture on the physical device. Check byte ranges, sprites, glyphs, marker persistence and constrained storage. Audit archive entry handling before enabling downloaded bundles.
 4. Add a static CyberChef bundle, then evaluate education and notes separately. Keep optional AI and vector dependencies behind capability checks and produce an on-device compatibility report before expanding their scope.
 5. Rerun the core baseline and add a physical smoke check for each enabled adapter. Treat loopback binding, authentication mode, genuine offline use, graceful restart and incremental process/storage impact as acceptance checks.
+
+## Milestone 5N — Books reader and storage picker
+
+Complete. The dedicated reader preserves library navigation state and exposes EPUB and PDF navigation. The shared picker now distinguishes verified card-root folders from the existing OFFGRID-managed area, with independent authorization. The final Moto deployment and focused offline checks passed. See the [5N report](docs/MILESTONE_5N_READER_AND_STORAGE_PICKER.md).

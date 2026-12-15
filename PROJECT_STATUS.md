@@ -189,3 +189,7 @@ Complete. CyberChef follows the shared OFFGRID theme without reloading its works
 ## Milestone 5M — Maps and Data Tools section templates
 
 Complete. The shared section layouts and fullscreen workspaces are deployed to the Moto at `0d8e76a`. Desktop and physical offline checks passed, along with health and SQLite integrity. See the [5M report](docs/MILESTONE_5M_SECTION_TEMPLATE_INTEGRATION.md) for screenshots and limitations.
+
+## Milestone 5N — Books reader and storage picker
+
+Complete. Revision `7de5349` is deployed on the Moto. Dedicated EPUB/PDF reading, library return state, card-folder selection, offline reading, restart persistence, health and SQLite checks passed. Original assignments and network settings were restored. See the [5N report](docs/MILESTONE_5N_READER_AND_STORAGE_PICKER.md) for screenshots and remaining limitations.
