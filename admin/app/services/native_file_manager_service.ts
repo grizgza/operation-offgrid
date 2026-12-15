@@ -30,6 +30,10 @@ export type FileCategory = StorageCategory
 const visibleCategories = new Set<string>(FILE_MANAGER_CATEGORIES)
 const maxEntries = 5000
 const pageSize = 100
+const naturalName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+function compareNames(a: string, b: string) {
+  return naturalName.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0)
+}
 const pathLocks = new Map<string, Promise<void>>()
 
 async function withPathLocks<T>(paths: string[], action: () => Promise<T>): Promise<T> {
@@ -445,17 +449,20 @@ export class NativeFileManagerService {
       ? (String(input.sort) as 'name' | 'size' | 'type' | 'modifiedAt')
       : 'name'
     const direction = input.direction === 'desc' ? -1 : 1
-    filtered.sort(
-      (a, b) =>
-        (a.type === 'directory' ? -1 : b.type === 'directory' ? 1 : 0) ||
-        (sort === 'name'
-          ? a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
-          : sort === 'size'
-            ? (a.size ?? -1) - (b.size ?? -1)
-            : sort === 'type'
-              ? a.extension.localeCompare(b.extension) || a.name.localeCompare(b.name)
-              : (a.modifiedAt ?? '').localeCompare(b.modifiedAt ?? '')) * direction
-    )
+    filtered.sort((a, b) => {
+      // Keep folders first in either direction. Comparing two folders must
+      // continue to the selected sort, just like comparing two files.
+      if ((a.type === 'directory') !== (b.type === 'directory'))
+        return a.type === 'directory' ? -1 : 1
+      const comparison = sort === 'name'
+        ? compareNames(a.name, b.name)
+        : sort === 'size'
+          ? (a.size ?? -1) - (b.size ?? -1)
+          : sort === 'type'
+            ? a.extension.localeCompare(b.extension)
+            : (a.modifiedAt ?? '').localeCompare(b.modifiedAt ?? '')
+      return (comparison || compareNames(a.name, b.name)) * direction
+    })
     const page = Math.max(1, Math.min(100000, Number(input.page) || 1))
     const start = (page - 1) * pageSize
     return {

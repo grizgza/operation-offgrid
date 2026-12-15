@@ -139,6 +139,18 @@ const quickCategories: Array<[string, string]> = [
   ['software', 'Software'], ['videos', 'Videos'],
 ]
 const displayRelativePath = (path: string) => path.replace(/^NOMAD-Shared(?=\/|$)/, 'OFFGRID Shared')
+type FileSort = 'name' | 'size' | 'type' | 'modifiedAt'
+function readSessionSort(): { sort: FileSort; direction: 'asc' | 'desc' } {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('offgrid-file-manager-sort') ?? '{}')
+    return {
+      sort: ['name', 'size', 'type', 'modifiedAt'].includes(saved.sort) ? saved.sort : 'name',
+      direction: saved.direction === 'desc' ? 'desc' : 'asc',
+    }
+  } catch {
+    return { sort: 'name', direction: 'asc' }
+  }
+}
 
 export default function FileManagerPage({ roots: initialRoots, volumes: initialVolumes }: Props) {
   const [initialNavigation] = useState(() => {
@@ -160,8 +172,9 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
   const [pathHistory, setPathHistory] = useState<string[]>(initialNavigation.folder ? ['', initialNavigation.folder] : [''])
   const [historyIndex, setHistoryIndex] = useState(initialNavigation.folder ? 1 : 0)
   const [search, setSearch] = useState('')
-  const [sort, setSort] = useState<'name' | 'size' | 'type' | 'modifiedAt'>('name')
-  const [direction, setDirection] = useState<'asc' | 'desc'>('asc')
+  const [initialSort] = useState(readSessionSort)
+  const [sort, setSort] = useState<FileSort>(initialSort.sort)
+  const [direction, setDirection] = useState<'asc' | 'desc'>(initialSort.direction)
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<string[]>([])
   const [view, setView] = useState<'list' | 'grid'>(() => {
@@ -286,6 +299,13 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
   }, [activeId, path])
   useEffect(() => {
     if (activeId) void load({ page: 1 })
+  }, [sort, direction])
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('offgrid-file-manager-sort', JSON.stringify({ sort, direction }))
+    } catch {
+      /* Sorting still works when session storage is unavailable. */
+    }
   }, [sort, direction])
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -900,6 +920,7 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
                 <button
                   type="button"
                   title={direction === 'asc' ? 'Ascending' : 'Descending'}
+                  aria-label={direction === 'asc' ? 'Sort direction: Ascending' : 'Sort direction: Descending'}
                   onClick={() => setDirection((current) => (current === 'asc' ? 'desc' : 'asc'))}
                   className="rounded-control p-2 hover:bg-surface-secondary"
                 >
@@ -1020,22 +1041,22 @@ export default function FileManagerPage({ roots: initialRoots, volumes: initialV
                           <th className="w-11 p-3">
                             <span className="sr-only">Select</span>
                           </th>
-                          <th className="p-3">
+                          <th className="p-3" aria-sort={sort === 'name' ? direction === 'asc' ? 'ascending' : 'descending' : 'none'}>
                             <button onClick={() => toggleSort('name')} className="font-semibold">
                               Name
                             </button>
                           </th>
-                          <th className="p-3">
+                          <th className="p-3" aria-sort={sort === 'type' ? direction === 'asc' ? 'ascending' : 'descending' : 'none'}>
                             <button onClick={() => toggleSort('type')} className="font-semibold">
                               Type
                             </button>
                           </th>
-                          <th className="p-3 text-right">
+                          <th className="p-3 text-right" aria-sort={sort === 'size' ? direction === 'asc' ? 'ascending' : 'descending' : 'none'}>
                             <button onClick={() => toggleSort('size')} className="font-semibold">
                               Size
                             </button>
                           </th>
-                          <th className="p-3">
+                          <th className="p-3" aria-sort={sort === 'modifiedAt' ? direction === 'asc' ? 'ascending' : 'descending' : 'none'}>
                             <button
                               onClick={() => toggleSort('modifiedAt')}
                               className="font-semibold"

@@ -458,3 +458,25 @@ test('direct microSD authorizations use the selected folder boundary for every c
     await assert.rejects(() => service.list({ rootId: nested.id }), /unavailable|missing|boundary|invalid|symbolic/i)
   } finally { await rm(base, { recursive: true, force: true }) }
 })
+
+test('File Manager sorts folders first with natural case-insensitive names in both directions', async ({ assert }) => {
+  const state = await fixture()
+  try {
+    const books = join(state.internal, 'Books')
+    for (const name of ['Folder 10', 'folder 2', 'Archive']) await mkdir(join(books, name))
+    for (const name of ['File 10.txt', 'file 2.txt', 'Alpha.txt']) await writeFile(join(books, name), 'x')
+    const names = async (direction?: string, search?: string) =>
+      (await state.service.list({ rootId: 'books:internal-shared', direction, search })).entries.map((entry) => entry.name)
+    assert.deepEqual(await names(), ['Archive', 'folder 2', 'Folder 10', 'Alpha.txt', 'file 2.txt', 'File 10.txt'])
+    assert.deepEqual(await names('desc'), ['Folder 10', 'folder 2', 'Archive', 'File 10.txt', 'file 2.txt', 'Alpha.txt'])
+    assert.deepEqual(await names('desc', 'folder'), ['Folder 10', 'folder 2'])
+    const nested = await state.service.list({ rootId: 'books:internal-shared', path: 'Archive', direction: 'desc' })
+    assert.equal(nested.total, 0)
+    await mkdir(join(state.removable, 'Downloads', 'Folder 10'))
+    await mkdir(join(state.removable, 'Downloads', 'Folder 2'))
+    const other = await state.service.list({ rootId: 'downloads:removable-A1B2-C3D4' })
+    assert.deepEqual(other.entries.map((entry) => entry.name), ['Folder 2', 'Folder 10'])
+    const bySize = await state.service.list({ rootId: 'books:internal-shared', sort: 'size', direction: 'desc' })
+    assert.isTrue(bySize.entries.slice(0, 3).every((entry) => entry.type === 'directory'))
+  } finally { await rm(state.base, { recursive: true, force: true }) }
+})
