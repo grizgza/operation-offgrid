@@ -29,8 +29,13 @@ running() {
   [[ $expected == "$current" && $(readlink "/proc/$pid/exe" 2>/dev/null) == "$serve" ]]
 }
 
-healthy() { running && curl -fsS --max-time 1 "http://127.0.0.1:$port/kiwix-content/catalog/v2/entries" >/dev/null 2>&1; }
-legacy_healthy() { running && curl -fsS --max-time 1 "http://127.0.0.1:$port/catalog/v2/entries" >/dev/null 2>&1; }
+catalog_ready() {
+  local code
+  code=$(curl -s --max-time 1 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$1/catalog/v2/entries" 2>/dev/null) || return 1
+  [[ $code == 200 ]]
+}
+healthy() { running && catalog_ready /kiwix-content; }
+legacy_healthy() { running && catalog_ready ''; }
 
 refresh() {
   local stage="$state/library.next.xml" file
