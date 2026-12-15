@@ -4,6 +4,8 @@ import { useCellValue, usePublisher } from '@mdxeditor/gurx'
 import { cancelLinkEdit$, linkDialogState$, removeLink$, switchFromPreviewToLinkEdit$, updateLink$ } from '@mdxeditor/editor'
 import { safeNotesLink } from '~/lib/notes-links'
 
+const isInternalNote = (url: string) => /^https:\/\/nomad-note\.invalid\/[\da-f-]{36}$/i.test(url)
+
 /** Use the editor's link commands with a viewport-safe native dialog. */
 export default function NotesLinkDialog() {
   const state = useCellValue(linkDialogState$)
@@ -23,10 +25,11 @@ export default function NotesLinkDialog() {
       setUrl(state.url); setText(state.text); setTitle(state.title); setError('')
     }
     const el = dialog.current
-    if (state.type !== 'inactive' && el && !el.open) el.showModal()
+    if (state.type !== 'inactive' && !(state.type === 'preview' && isInternalNote(state.url)) && el && !el.open) el.showModal()
   }, [state])
 
-  if (state.type === 'inactive') return null
+  // Internal links are opened by the Notes workspace click handler.
+  if (state.type === 'inactive' || (state.type === 'preview' && isInternalNote(state.url))) return null
   const close = () => {
     if (state.type === 'edit') cancel()
     else setState({ type: 'inactive' })
