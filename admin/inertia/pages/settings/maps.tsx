@@ -17,6 +17,7 @@ import type { CollectionWithStatus } from '../../../types/collections'
 import ActiveDownloads from '~/components/ActiveDownloads'
 import Alert from '~/components/Alert'
 import { formatBytes } from '~/lib/util'
+import axios from 'axios'
 
 const CURATED_COLLECTIONS_KEY = 'curated-map-collections'
 const GLOBAL_MAP_INFO_KEY = 'global-map-info'
@@ -26,8 +27,31 @@ const mapSchemaLabels: Record<MapSchema, string> = {
   unsupported: 'Unsupported',
 }
 
+function DeleteMapConfirmation({ name, onCancel, onDeleted }: { name: string; onCancel: () => void; onDeleted: () => void }) {
+  const [working, setWorking] = useState(false)
+  const [error, setError] = useState('')
+  async function remove() {
+    if (working) return
+    setWorking(true)
+    setError('')
+    try {
+      await api.deleteMapRegion(name)
+      onDeleted()
+    } catch (cause) {
+      setError(axios.isAxiosError(cause) && typeof cause.response?.data?.message === 'string'
+        ? cause.response.data.message
+        : 'Could not delete this archive. Check the connection and map storage permissions, then try again.')
+    } finally { setWorking(false) }
+  }
+  return <StyledModal title="Confirm Delete?" open onConfirm={() => void remove()}
+    onCancel={onCancel} confirmText="Delete" cancelText="Cancel" confirmVariant="danger" confirmLoading={working}>
+    <p className="text-text-secondary">Delete <strong className="break-words">{name}</strong>? This action cannot be undone.</p>
+    {error && <p role="alert" className="mt-3 text-sm text-state-error">{error}</p>}
+  </StyledModal>
+}
+
 export default function MapsManager(props: {
-  maps: { baseAssetsExist: boolean; protomapsAssetsExist: boolean; regionFiles: MapArchive[] }
+  maps: { baseAssetsExist: boolean; protomapsAssetsExist: boolean; regionFiles: MapArchive[]; capacity: { totalBytes: number; availableBytes: number } | null }
 }) {
   const assetsNeedSetup = !props.maps.baseAssetsExist || !props.maps.protomapsAssetsExist
   const queryClient = useQueryClient()
@@ -149,23 +173,16 @@ export default function MapsManager(props: {
 
   async function confirmDeleteFile(file: MapArchive) {
     openModal(
-      <StyledModal
-        title="Confirm Delete?"
-        onConfirm={async () => {
-          await api.deleteMapRegion(file.name)
-          router.reload()
+      <DeleteMapConfirmation name={file.name} onCancel={closeAllModals} onDeleted={() => {
           closeAllModals()
-        }}
-        onCancel={closeAllModals}
-        open={true}
-        confirmText="Delete"
-        cancelText="Cancel"
-        confirmVariant="danger"
-      >
-        <p className="text-text-secondary">
-          Are you sure you want to delete {file.name}? This action cannot be undone.
-        </p>
-      </StyledModal>,
+          addNotification({ type: 'success', message: `Deleted ${file.name}.` })
+          if (typeof BroadcastChannel !== 'undefined') {
+            const channel = new BroadcastChannel('offgrid-map-inventory')
+            channel.postMessage('changed')
+            channel.close()
+          }
+          router.reload({ only: ['maps'] })
+        }} />,
       'confirm-delete-file-modal'
     )
   }
@@ -367,6 +384,9 @@ export default function MapsManager(props: {
               }}
             />
           </label>
+          {props.maps.capacity && <p className="mt-2 text-sm text-text-secondary">
+            Map storage available: {formatBytes(props.maps.capacity.availableBytes, 1)} of {formatBytes(props.maps.capacity.totalBytes, 1)}
+          </p>}
           <StyledTable<MapArchive & { actions?: any }>
             className="font-semibold mt-4"
             rowLines={true}

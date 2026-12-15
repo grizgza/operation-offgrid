@@ -11,13 +11,14 @@ import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
 import type { HttpContext } from '@adonisjs/core/http'
 import vine from '@vinejs/vine'
+import { decodeMapArchiveParam, MapArchiveError } from '../utils/map_archive_name.js'
 
 @inject()
 export default class MapsController {
   constructor(private mapService: MapService) {}
 
   async index({ inertia }: HttpContext) {
-    const [baseAssetsExist, protomapsAssetsExist, regionFiles] = await Promise.all([
+    const [baseAssetsExist, protomapsAssetsExist, regions] = await Promise.all([
       this.mapService.checkBaseAssetsExist(),
       this.mapService.checkProtomapsAssetsExist(),
       this.mapService.listRegions(),
@@ -26,7 +27,7 @@ export default class MapsController {
       maps: {
         baseAssetsExist,
         protomapsAssetsExist,
-        regionFiles: regionFiles.files,
+        regionFiles: regions.files,
       },
     })
   }
@@ -149,14 +150,11 @@ export default class MapsController {
     const payload = await request.validateUsing(filenameParamValidator)
 
     try {
-      await this.mapService.delete(payload.params.filename)
+      await this.mapService.delete(decodeMapArchiveParam(payload.params.filename))
     } catch (error) {
-      if (error.message === 'not_found') {
-        return response.status(404).send({
-          message: `Map file with key ${payload.params.filename} not found`,
-        })
-      }
-      throw error // Re-throw any other errors and let the global error handler catch
+      if (error instanceof MapArchiveError) return response.status(error.status).send({ message: error.message })
+      logger.error({ err: error }, 'Map archive deletion failed')
+      return response.internalServerError({ message: 'Could not delete the archive. Check map storage access and try again.' })
     }
 
     return {

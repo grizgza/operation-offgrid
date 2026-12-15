@@ -34,6 +34,9 @@ export default function MapComponent({
   protomapsAssetsExist: boolean
 }) {
   const [selectedName, setSelectedName] = useState('')
+  useEffect(() => {
+    if (selectedName && !archives.some((item) => item.name === selectedName)) setSelectedName('')
+  }, [archives, selectedName])
   function problem(archive: MapArchive) {
     if (archive.warning) return archive.warning
     const assetsExist = archive.schema === 'protomaps-v4' ? protomapsAssetsExist : legacyAssetsExist

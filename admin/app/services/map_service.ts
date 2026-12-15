@@ -12,7 +12,6 @@ import { extract } from 'tar'
 import {
   listDirectoryContents,
   getFileStatsIfExists,
-  deleteFileIfExists,
   getFile,
   ensureDirectoryExists,
 } from '../utils/fs.js'
@@ -23,6 +22,7 @@ import { assertNotPrivateUrl } from '#validators/common'
 import InstalledResource from '#models/installed_resource'
 import { CollectionManifestService } from './collection_manifest_service.js'
 import { inspectVectorPmtiles } from '../utils/pmtiles.js'
+import { deleteAuthorizedMapArchive, validateMapArchiveName } from '../utils/map_archive_name.js'
 import type { CollectionWithStatus, MapsSpec } from '../../types/collections.js'
 
 const PROTOMAPS_BUILDS_METADATA_URL = 'https://build-metadata.protomaps.dev/builds.json'
@@ -47,14 +47,6 @@ const PROTOMAPS_FONTS = ['Noto Sans Regular', 'Noto Sans Medium', 'Noto Sans Ita
 const GLYPH_RANGES = Array.from({ length: 256 }, (_, i) => `${i * 256}-${i * 256 + 255}.pbf`)
 const PROTOMAPS_NOTICE_FILES = new Set(['README.md', 'fonts/OFL.txt'])
 const PMTILES_MIME_TYPES = ['application/vnd.pmtiles', 'application/octet-stream']
-
-function validateMapArchiveName(name: string) {
-  if (!name.endsWith('.pmtiles') || Buffer.byteLength(name) > 255 ||
-    name.startsWith('.') || name !== name.trim() || /[\\/\x00-\x1f]/.test(name)) {
-    throw new Error('Invalid PMTiles filename')
-  }
-  return name
-}
 
 function mapArchiveNameFromUrl(url: string) {
   return validateMapArchiveName(decodeURIComponent(basename(new URL(url).pathname)))
@@ -85,7 +77,10 @@ export class MapService implements IMapService {
         logger.warn({ err: error }, 'Could not read map archive')
       }
     }
-    return { files }
+    const capacity = await statfs(directory).then(({ blocks, bavail, bsize }) => ({
+      totalBytes: blocks * bsize, availableBytes: bavail * bsize,
+    })).catch(() => null)
+    return { files, capacity }
   }
 
   async importArchive(source: string, name: string) {
@@ -529,35 +524,17 @@ export class MapService implements IMapService {
   }
 
   async delete(file: string): Promise<void> {
-    let fileName = file
-    if (!fileName.endsWith('.pmtiles')) {
-      fileName += '.pmtiles'
-    }
-    validateMapArchiveName(fileName)
-
-    const basePath = resolve(join(this.baseDirPath, 'pmtiles'))
-    const fullPath = resolve(join(basePath, fileName))
-
-    // Prevent path traversal — resolved path must stay within the storage directory
-    if (!fullPath.startsWith(basePath + sep)) {
-      throw new Error('Invalid filename')
-    }
-
-    const exists = await getFileStatsIfExists(fullPath)
-    if (!exists) {
-      throw new Error('not_found')
-    }
-
-    await deleteFileIfExists(fullPath)
+    const fileName = validateMapArchiveName(file)
+    await deleteAuthorizedMapArchive(this.baseDirPath, fileName)
 
     // Clean up InstalledResource entry
     const parsed = CollectionManifestService.parseMapFilename(fileName)
     if (parsed) {
-      await InstalledResource.query()
-        .where('resource_id', parsed.resource_id)
-        .where('resource_type', 'map')
-        .delete()
-      logger.info(`[MapService] Deleted InstalledResource entry for: ${parsed.resource_id}`)
+      try {
+        await InstalledResource.query().where('resource_id', parsed.resource_id).where('resource_type', 'map').delete()
+      } catch (error) {
+        logger.warn({ err: error }, 'Map removed but its installed resource record could not be cleaned up')
+      }
     }
   }
 }
