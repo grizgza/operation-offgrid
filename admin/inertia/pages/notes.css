@@ -56,6 +56,32 @@
   outline: none;
 }
 
+.notes-editor .notes-editor-content :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--text-primary);
+  line-height: 1.25;
+  margin-block: 1.1em 0.45em;
+  overflow-wrap: anywhere;
+}
+.notes-editor .notes-editor-content :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin-block-start: 0;
+}
+.notes-editor .notes-editor-content h1 { font-size: 1.875rem; font-weight: 700; }
+.notes-editor .notes-editor-content h2 { font-size: 1.5625rem; font-weight: 600; }
+.notes-editor .notes-editor-content h3 { font-size: 1.3125rem; font-weight: 600; }
+.notes-editor .notes-editor-content h4 { font-size: 1.125rem; font-weight: 600; }
+.notes-editor .notes-editor-content h5 { font-size: 1rem; font-weight: 600; }
+.notes-editor .notes-editor-content h6 { font-size: 0.875rem; font-weight: 600; }
+.notes-editor .notes-editor-content p { font-weight: 400; }
+.notes-editor .notes-editor-content a {
+  color: var(--text-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.notes-editor .mdxeditor-toolbar {
+  border-start-start-radius: 0.5rem;
+  border-start-end-radius: 0.5rem;
+}
+
 /* Restore the native markers reset by Tailwind, only in the editing surface. */
 .notes-editor .notes-editor-content :is(ul, ol) {
   padding-inline-start: 1.75rem;
