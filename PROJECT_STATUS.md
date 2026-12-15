@@ -228,3 +228,12 @@ Deployed `9ff28cd` to the Moto. Scoped Notes CSS restores list markers
 and task spacing. Mac and Android Chrome verification, autosave/reload,
 focused tests, build, health and SQLite checks passed. See the
 [fix report](docs/NOTES_EDITOR_LIST_FORMATTING_FIX.md) for screenshots.
+
+## Notes editor headings and links
+
+Deployed `40e04c5` to the Moto. Scoped heading typography and a native
+MDXEditor link dialog restore visible headings and reliable link editing.
+Focused Mac and Android Chrome checks, offline Android link persistence,
+build, typecheck, health and SQLite integrity passed. See the
+[Notes formatting and links report](docs/NOTES_EDITOR_FORMATTING_AND_LINKS_FIX.md)
+for screenshots and the mobile test limitation.
