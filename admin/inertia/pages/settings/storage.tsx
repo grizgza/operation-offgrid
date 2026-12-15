@@ -26,10 +26,12 @@ function formatBytes(value: number | null) {
   return `${size.toFixed(unit > 1 ? 1 : 0)} ${units[unit]}`
 }
 function physicalLabel(volume: Volume) { return volume.kind === 'removable' ? 'microSD Card' : 'Internal Storage' }
-function displayPath(directory: Directory, volumes: Volume[]) {
+function displayPath(directory: Directory, volumes: Volume[], locations: Location[]) {
   const volume = volumes.find((item) => item.id === directory.physicalVolumeId || (!directory.physicalVolumeId && item.locationIds.includes(directory.volumeId ?? '')))
+  const location = locations.find((item) => item.id === directory.volumeId)
   const relative = directory.relativePath?.replace(/^NOMAD-Shared(?=\/|$)/, 'OFFGRID Shared') ?? directory.label
-  return `${volume ? physicalLabel(volume) : 'Storage'} / ${relative}`
+  const area = location?.kind === 'internal' ? 'OFFGRID Shared / ' : location?.kind === 'shared' ? 'Android Shared Storage / ' : ''
+  return `${volume ? physicalLabel(volume) : 'Storage'} / ${area}${relative}`
 }
 function errorText(cause: unknown, fallback: string) {
   return axios.isAxiosError(cause) ? cause.response?.data?.error ?? fallback : fallback
@@ -140,12 +142,12 @@ export default function StorageSettings(props: State & { lanEnabled: boolean | n
                   const removable = assignedIds.length > 1
                   return <article key={`${directory.category}:${directory.locationId}`} className="flex min-w-0 items-start gap-2 rounded-control bg-surface-secondary p-3">
                     <IconFolder size={18} className="mt-0.5 shrink-0 text-brand-primary"/>
-                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{displayPath(directory, state.volumes)}</p><p className="mt-1 text-xs text-text-muted">{directory.state}{directory.readOnly ? ' · read-only' : ' · read/write'}{directory.problem ? ` · ${directory.problem.replaceAll('-', ' ')}` : ''}{volume?.filesystem ? ` · ${volume.filesystem}` : ''}</p></div>
+                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{displayPath(directory, state.volumes, state.locations)}</p><p className="mt-1 text-xs text-text-muted">{directory.state}{directory.readOnly ? ' · read-only' : ' · read/write'}{directory.problem ? ` · ${directory.problem.replaceAll('-', ' ')}` : ''}{volume?.filesystem ? ` · ${volume.filesystem}` : ''}</p></div>
                     {removable && <button type="button" disabled={working || savingCategory === id} onClick={() => void removeAssignment(id, directory.locationId)} className="shrink-0 rounded-control px-2 py-1 text-xs font-semibold text-state-error hover:bg-surface-primary">Remove</button>}
                   </article>
                 })}
                 {!dirs.length && <p className="rounded-control bg-surface-secondary p-3 text-sm text-text-muted">No active folders assigned.</p>}
-                {savedExplicit.map((directory) => <div key={directory.locationId} className="flex min-w-0 items-center justify-between gap-2 rounded-control bg-surface-secondary p-3"><div className="min-w-0"><p className="break-words text-xs text-text-muted">Saved folder not assigned: {displayPath(directory, state.volumes)} · {directory.state}</p><p className="text-[11px] text-text-muted">Files remain in place.</p></div><button type="button" disabled={working || Boolean(savingCategory)} onClick={() => void reassignSavedRom(directory.locationId)} className="shrink-0 rounded-control px-2 py-1 text-xs font-semibold text-brand-primary hover:bg-surface-primary">Reassign</button></div>)}
+                {savedExplicit.map((directory) => <div key={directory.locationId} className="flex min-w-0 items-center justify-between gap-2 rounded-control bg-surface-secondary p-3"><div className="min-w-0"><p className="break-words text-xs text-text-muted">Saved folder not assigned: {displayPath(directory, state.volumes, state.locations)} · {directory.state}</p><p className="text-[11px] text-text-muted">Files remain in place.</p></div><button type="button" disabled={working || Boolean(savingCategory)} onClick={() => void reassignSavedRom(directory.locationId)} className="shrink-0 rounded-control px-2 py-1 text-xs font-semibold text-brand-primary hover:bg-surface-primary">Reassign</button></div>)}
               </div>
               <StyledButton className="mt-3" size="sm" variant="secondary" disabled={working || Boolean(savingCategory)} onClick={() => setPicker({ kind: 'assignment', category: id })}>Add Folder</StyledButton>
             </fieldset>
