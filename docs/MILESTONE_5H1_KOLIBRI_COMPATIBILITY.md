@@ -79,3 +79,7 @@ Treat imported content as untrusted. Retain Kolibri's content isolation, CSP and
 Estimated follow-on effort is medium to high. Allow roughly 3–5 engineering days for packaging/lifecycle and storage, 2–4 for the protected launch and settings/card UI, 2–5 for theme and browser testing, and 2–4 for content import, learner, backup and security verification. Live theme synchronization or gateway compatibility may add time. Reassess after the channel endpoint and Android process-lifecycle constraints are resolved.
 
 See the [read-only Easy Setup audit](EASY_SETUP_COMPATIBILITY_AUDIT.md). Production integration and physical SD disconnect/reboot testing remain deferred. The disposable venv, data, test accounts, SD directory, scripts, browser tabs and ADB forwards were removed. No production settings or files were changed.
+
+## Follow-up embedding assessment
+
+See [Milestone 5H.1A](MILESTONE_5H1A_KOLIBRI_EMBEDDING.md) for the physical same-origin proxy tests, security findings and screenshots.
