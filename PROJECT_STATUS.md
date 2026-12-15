@@ -259,3 +259,18 @@ card folders by their authorized boundary and displays their actual names.
 The existing Books folder listed 296 top-level directories in Android and
 Mac LAN Chrome. Focused tests, typecheck, build, health and SQLite integrity
 passed. See the [verification report](docs/FILE_MANAGER_STORAGE_AUTHORIZATION_FIX.md).
+
+## File Manager default sorting correction
+
+Deployed `ab71cf0` to the Moto. Name and ascending were already the initial
+defaults. The directory comparator incorrectly returned a negative result
+when both entries were folders, preventing alphabetical comparison. Folders
+now sort before files and each group uses the selected sort direction, with
+case-insensitive natural name comparison. The selected sort is retained in
+the browser tab's session across navigation and reload.
+
+Typecheck, production build and 11 focused File Manager tests passed. Mac
+Chrome over LAN verified list/grid ordering, reversal, navigation, search,
+refresh and both themes. All 296 microSD Books entries and the other
+available test roots were checked for default ordering. Moto health returned
+HTTP 200 and SQLite integrity returned `ok`.
