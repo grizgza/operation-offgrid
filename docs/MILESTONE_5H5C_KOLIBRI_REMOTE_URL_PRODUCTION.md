@@ -37,6 +37,13 @@ The user also reported Chif 5 playback from Library as **PASS** and playback fro
 | Cold-cache offline My Juffrou and Digital Discovery 2 | Pending |
 | Downloaded content regression and one new small download | Backend checks only; browser/offline playback pending |
 
+The Moto was connected over ADB and Wi-Fi/mobile data were temporarily
+disabled for the requested offline check. The available computer-control
+inventory did not expose an Android screen or Android Chrome session, so no
+offline page interaction is claimed. Both radio preferences were restored to
+their original enabled state (`airplane_mode_on=0`). Offline acceptance still
+requires an on-device browser interaction.
+
 ## Security, lifecycle and retained state
 
 The patch is limited to checksum-addressed streaming paths and preserves the Kolibri trusted remote origin. It does not introduce an OFFGRID remote proxy, broaden host/origin validation, forward OFFGRID credentials, change CSRF behavior, alter GET/HEAD restrictions, or weaken the isolated ZIP/H5P content origin. A request lacking browser provenance remained rejected with 403 in focused verification. The managed runtime remains loopback-only. The browser reported the Education Platform operational after the update.
