@@ -207,3 +207,16 @@ because its schema expects `file_size`, while beta uses
 and matching content backup. Test instances and fixtures were removed. No
 production changes or deployment occurred. See the
 [5H.4F assessment](docs/MILESTONE_5H4F_KOLIBRI_BETA_COMPATIBILITY.md).
+
+## Milestone 5H.4G — Kolibri beta integration and upgrade readiness
+
+Focused assessment complete; production adoption is **not recommended**. In a
+disposable three-origin preview, Kolibri 0.20.0-beta1 worked with the Education
+Platform template, theme prototype, LAN browsing, SD-hosted offline video and
+exercise, and a populated 0.19.5-to-beta migration rehearsal. A consistent
+pre-upgrade snapshot was restored into a separate 0.19.5 instance and passed
+health, account/progress/content and SQLite checks. Beta1 remains isolated;
+production stays on OFFGRID `a92ceb4` and Kolibri 0.19.5. Authenticated-LAN,
+production CSRF/gateway, OFFGRID-initiated restart and LAN-toggle behaviors
+were not verified by the assessment harness, so acceptance criteria are not
+complete. See the [5H.4G readiness report](docs/MILESTONE_5H4G_KOLIBRI_BETA_INTEGRATION_READINESS.md).
