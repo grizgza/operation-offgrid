@@ -8,8 +8,8 @@ import { boundToLan, configuredLan, currentListenerAddress, isLocalPeer } from '
 import { readAccessSettings } from '#services/local_credentials'
 import {
   KOLIBRI_PORT, KOLIBRI_ZIP_PORT, KOLIBRI_BACKEND_PORT, KOLIBRI_ZIP_BACKEND_PORT,
-  isKolibriContentStoragePath, kolibriAuthority, kolibriFrameAncestors, permittedBrowserRequest,
-  scopedKolibriCookie, selectedCookies,
+  isKolibriContentStoragePath, kolibriAuthority, kolibriContentStoragePath, kolibriContentStorageRequestPath,
+  kolibriFrameAncestors, kolibriUpstreamCookies, permittedBrowserRequest, scopedKolibriCookie, selectedCookies,
 } from '#services/kolibri_gateway_policy'
 
 function addresses() {
@@ -50,7 +50,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, zip: boolean) {
     const app = 'http://' + host + ':' + KOLIBRI_PORT
     const rawPath = req.url ?? ''
     const path = rawPath.split('?')[0]
-    const contentStorage = isKolibriContentStoragePath(path)
+    const contentStoragePath = kolibriContentStoragePath(path, zip)
+    const contentStorage = contentStoragePath !== null
     if (!permittedBrowserRequest({
       method: req.method ?? '', origin: req.headers.origin, referer: req.headers.referer,
       fetchSite: req.headers['sec-fetch-site'] as string | undefined,
@@ -69,7 +70,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, zip: boolean) {
     }
     // Browsers send longer-path cookies first. An older assessment may have
     // left a root-path CSRF cookie. Session cookies remain strictly unique.
-    const cookies = zip ? '' : selectedCookies(req.headers.cookie, ['kolibri', 'kolibri_csrftoken'], ['kolibri_csrftoken'])
+    const cookies = kolibriUpstreamCookies(zip, req.headers.cookie)
     const headers: Record<string, string> = { host: host + ':' + port, 'accept-encoding': 'identity' }
     for (const key of ['accept', 'accept-language', 'content-type', 'content-length', 'range', 'if-range',
       'if-none-match', 'if-modified-since', 'origin', 'referer', 'x-csrftoken', 'x-requested-with', 'user-agent']) {
@@ -79,7 +80,11 @@ async function handle(req: IncomingMessage, res: ServerResponse, zip: boolean) {
     if (cookies) headers.cookie = cookies
     const upstream = request({
       host: '127.0.0.2', port: zip && !contentStorage ? KOLIBRI_ZIP_BACKEND_PORT : KOLIBRI_BACKEND_PORT,
-      method: req.method, path: rawPath, headers, timeout: 30000,
+      method: req.method,
+      // Kolibri's beta-prefixed H5P ContentURL is routed to the application
+      // content store using its canonical unprefixed filesystem URL.
+      path: contentStorage ? kolibriContentStorageRequestPath(rawPath, zip) : rawPath,
+      headers, timeout: 30000,
     }, (reply) => {
       const output: Record<string, string | string[]> = { 'referrer-policy': 'strict-origin', 'x-content-type-options': 'nosniff' }
       for (const key of ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag',

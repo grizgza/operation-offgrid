@@ -2,8 +2,8 @@ import { test } from '@japa/runner'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import {
-  isKolibriContentStoragePath, kolibriAuthority, kolibriFrameAncestors, permittedBrowserRequest,
-  scopedKolibriCookie, selectedCookies,
+  isKolibriContentStoragePath, kolibriAuthority, kolibriContentStoragePath, kolibriContentStorageRequestPath,
+  kolibriFrameAncestors, kolibriUpstreamCookies, permittedBrowserRequest, scopedKolibriCookie, selectedCookies,
 } from '../../app/services/kolibri_gateway_policy.js'
 import { extractKolibriPackageVersion, formatKolibriVersion, KOLIBRI_PACKAGE_VERSION, KOLIBRI_PIP_VERIFIED_WHEEL_OPTIONS, KOLIBRI_VERSION, KOLIBRI_WHEEL_FILENAME, KOLIBRI_WHEEL_SHA256, retainKolibriRollbackEnvironment } from '../../app/services/kolibri_version.js'
 
@@ -55,7 +55,7 @@ test('Kolibri content storage thumbnails use a narrowly scoped same-origin read 
   assert.isFalse(permittedBrowserRequest({ ...base, path, fetchSite: 'cross-site' }))
   assert.isFalse(permittedBrowserRequest({ ...base, path, method: 'POST', origin: base.own, fetchSite: 'same-origin' }))
   const zip = { ...base, zip: true, path, own: 'http://192.168.1.4:39252' }
-  assert.isTrue(permittedBrowserRequest({ ...zip, fetchSite: 'same-origin', fetchDest: 'image' }))
+  assert.isFalse(permittedBrowserRequest({ ...zip, fetchSite: 'same-origin', fetchDest: 'image' }))
   assert.isFalse(permittedBrowserRequest({ ...zip, method: 'POST', origin: zip.own, fetchSite: 'same-origin' }))
   assert.isFalse(permittedBrowserRequest({ ...zip, fetchSite: 'cross-site' }))
   for (const invalid of [
@@ -67,6 +67,32 @@ test('Kolibri content storage thumbnails use a narrowly scoped same-origin read 
     assert.isFalse(isKolibriContentStoragePath(invalid))
     assert.isFalse(permittedBrowserRequest({ ...base, path: invalid, fetchSite: 'same-origin' }))
   }
+})
+
+test('isolated ZIP gateway accepts only prefixed checksum content paths and maps them to the content store', ({ assert }) => {
+  const zip = { ...base, zip: true, own: 'http://192.168.1.4:39252', path: '/kolibri/content/storage/9/0/9030c90bccb46fa2107494ce6513b19a.h5p' }
+  const mapped = '/content/storage/9/0/9030c90bccb46fa2107494ce6513b19a.h5p'
+  assert.equal(kolibriContentStoragePath(zip.path, true), mapped)
+  assert.equal(kolibriContentStorageRequestPath(zip.path + '?download=0', true), mapped + '?download=0')
+  assert.equal(kolibriContentStorageRequestPath('/content/storage/9/0/9030c90bccb46fa2107494ce6513b19a.h5p', true), mapped)
+  assert.equal(kolibriContentStoragePath(mapped, false), mapped)
+  assert.isNull(kolibriContentStoragePath(mapped, true))
+  assert.isNull(kolibriContentStoragePath(zip.path))
+  assert.isFalse(isKolibriContentStoragePath(zip.path))
+  assert.isTrue(permittedBrowserRequest({ ...zip, referer: zip.own + '/' }))
+  assert.isTrue(permittedBrowserRequest({ ...zip, method: 'HEAD', fetchSite: 'same-origin' }))
+  assert.isFalse(permittedBrowserRequest({ ...zip, method: 'POST', origin: zip.own, fetchSite: 'same-origin' }))
+  assert.isFalse(permittedBrowserRequest({ ...zip, method: 'PUT', origin: zip.own, fetchSite: 'same-origin' }))
+  assert.isFalse(permittedBrowserRequest({ ...zip, method: 'DELETE', origin: zip.own, fetchSite: 'same-origin' }))
+  assert.isFalse(permittedBrowserRequest({ ...zip, origin: base.own, referer: zip.own + '/' }))
+  assert.isFalse(permittedBrowserRequest({ ...zip, referer: base.parent + '/education' }))
+  assert.isFalse(permittedBrowserRequest({ ...zip, path: '/kolibri/content/storage/9/0/not-a-checksum.h5p', fetchSite: 'same-origin' }))
+  assert.isFalse(permittedBrowserRequest({ ...zip, path: '/kolibri/content/storage/9/0/9030c90bccb46fa2107494ce6513b19a.h5p/extra', fetchSite: 'same-origin' }))
+  assert.isFalse(permittedBrowserRequest({ ...zip, path: '/kolibri/content/storage/9/0/%2532%2530%2533%2530c90bccb46fa2107494ce6513b19a.h5p', fetchSite: 'same-origin' }))
+  assert.isFalse(permittedBrowserRequest({ ...zip, path: '/kolibri/../api', fetchSite: 'same-origin' }))
+  assert.isFalse(permittedBrowserRequest({ ...zip, path: '/kolibri/en/learn/', fetchSite: 'same-origin' }))
+  assert.equal(kolibriUpstreamCookies(true, 'nomad-session=private; kolibri=session; XSRF-TOKEN=secret'), '')
+  assert.equal(kolibriUpstreamCookies(false, 'nomad-session=private; kolibri=session; XSRF-TOKEN=secret'), 'kolibri=session')
 })
 
 test('nested ZIP lessons can be framed without granting other origins access', ({ assert }) => {

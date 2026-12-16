@@ -40,6 +40,11 @@ export function selectedCookies(header: string | undefined, allowed: string[], f
   return [...selected.values()].join('; ')
 }
 
+export function kolibriUpstreamCookies(zip: boolean, cookieHeader?: string) {
+  // ZIP content is untrusted and remains isolated from Kolibri login state.
+  return zip ? '' : selectedCookies(cookieHeader, ['kolibri', 'kolibri_csrftoken'], ['kolibri_csrftoken'])
+}
+
 export function permittedBrowserRequest(input: {
   method: string; origin?: string; referer?: string; fetchSite?: string; fetchDest?: string
   own: string; parent: string; other: string; zip: boolean; path: string
@@ -48,7 +53,7 @@ export function permittedBrowserRequest(input: {
   // Sandboxed lesson documents use the ZIP origin (39252), but their bundled
   // media is stored by Kolibri's main application backend. Allow only the
   // checksum-addressed, read-only content files through that isolated origin.
-  const contentStorage = isKolibriContentStoragePath(path)
+  const contentStorage = kolibriContentStoragePath(path, zip) !== null
   if (!(contentStorage || (zip ? path.startsWith('/zip-lab/') : path.startsWith('/kolibri/')))) return false
   if (path.includes('\\') || /%(?:2e|2f|5c|00)/i.test(path) || path.split(/[/?]/).includes('..')) return false
   if (zip && !['GET', 'HEAD'].includes(method)) return false
@@ -78,8 +83,29 @@ export function permittedBrowserRequest(input: {
  * ContentURL paths, so thumbnail and lesson media requests use this exact
  * root-relative route on the Kolibri origin.
  */
+const KOLIBRI_CONTENT_STORAGE_PATH = /^\/content\/storage\/\d\/\d\/[a-f0-9]{32}(?:-data)?\.[0-9a-z]+$/i
+
+/**
+ * Newer Kolibri content renderers can emit the same checksum-addressed file
+ * path below URL_PATH_PREFIX. Only the isolated ZIP gateway may normalize
+ * this exact prefixed form; the application gateway keeps its existing route.
+ */
+export function kolibriContentStoragePath(path: string, allowPrefixed = false) {
+  const normalized = allowPrefixed
+    ? path.startsWith('/kolibri/') ? path.slice('/kolibri'.length) : null
+    : path
+  if (normalized === null) return null
+  return KOLIBRI_CONTENT_STORAGE_PATH.test(normalized) ? normalized : null
+}
+
 export function isKolibriContentStoragePath(path: string) {
-  return /^\/content\/storage\/\d\/\d\/[a-f0-9]{32}(?:-data)?\.[0-9a-z]+$/i.test(path)
+  return kolibriContentStoragePath(path) !== null
+}
+
+export function kolibriContentStorageRequestPath(rawPath: string, zip: boolean) {
+  const path = rawPath.split('?')[0]
+  const normalized = kolibriContentStoragePath(path, zip)
+  return normalized === null ? rawPath : normalized + rawPath.slice(path.length)
 }
 
 export function scopedKolibriCookie(value: string) {
