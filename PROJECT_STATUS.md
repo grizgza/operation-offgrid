@@ -339,3 +339,25 @@ and fix channel headers, thumbnails and legacy dialogs. Three focused tests,
 typecheck and production build passed. Moto LAN health returned HTTP 200 and
 SQLite integrity returned `ok`. The [report](docs/MILESTONE_5H4B_KOLIBRI_THEME_CONSISTENCY.md)
 includes screenshots, the route audit matrix and remaining verification limits.
+
+## Milestone 5H.4H — Controlled Kolibri production upgrade
+
+The authorized 0.20.0-beta1 production trial is **rolled back and incomplete**.
+The install initially failed because the beta wheel was not listed on PyPI;
+commit `78633cd` added checksum-verified installation from the local official
+wheel, with focused tests, typecheck and production build passing. The beta
+installed and passed the passwordless LAN gateway, managed Kolibri restart,
+OFFGRID restart, database integrity and storage checks. Authenticated LAN
+acceptance remained blocked because the saved access mode is passwordless and
+changing credentials/preferences was not authorized. Per the mandatory
+rollback condition, the complete verified pre-upgrade snapshot was restored.
+
+The Moto is healthy on OFFGRID `a92ceb4` and Kolibri 0.19.5 from
+`~/nomad-m2b`. The snapshot manifest and restored database/environment
+comparisons pass; OFFGRID and Kolibri SQLite integrity pass; one Kolibri
+process remains; assigned education SD storage is accessible; Mac and Android
+Chrome show the restored sign-in workspace. The beta release/runtime/config,
+database and trial content are retained in a separate archive. No credentials,
+LAN preferences, content, storage assignments or other user data were
+changed. Do not resume or repeat the upgrade until review. See
+[the 5H.4H report](docs/MILESTONE_5H4H_KOLIBRI_PRODUCTION_UPGRADE.md).

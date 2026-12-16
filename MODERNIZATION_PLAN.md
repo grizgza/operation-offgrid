@@ -232,3 +232,21 @@ service lifecycle were therefore not exercised against beta1; production was
 left untouched. Existing OFFGRID Kolibri policy tests passed 7/7, but they are
 not runtime acceptance. Beta1 remains unapproved. See the
 [5H.4G.1 report](docs/MILESTONE_5H4G1_KOLIBRI_FINAL_INTEGRATION.md).
+
+## Milestone 5H.4H — Controlled Kolibri production upgrade
+
+The authorized production trial of Kolibri 0.20.0-beta1 was performed and
+then rolled back to the verified complete pre-upgrade snapshot. A pinned,
+checksum-verified local wheel installation correction was committed as
+`78633cd`; its focused Kolibri tests, typecheck and production build passed.
+Beta1 ran through the actual OFFGRID service manager and passed passwordless
+LAN gateway, restart, storage and SQLite checks. Authenticated-LAN acceptance
+was blocked by the saved passwordless access profile. Since mandatory security
+verification was not complete, beta1 was not left active.
+
+The Moto remains healthy on OFFGRID `a92ceb4` and Kolibri 0.19.5, with the
+pre-upgrade snapshot retained and its manifest verified. Do not resume the
+production upgrade before review and an approved way to complete authenticated
+LAN acceptance without changing the saved access preference. Full
+verification, rollback evidence and future reliability items are in the
+[5H.4H report](docs/MILESTONE_5H4H_KOLIBRI_PRODUCTION_UPGRADE.md).
