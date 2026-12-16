@@ -248,3 +248,8 @@ user confirmed the reader works. Full production acceptance remains open.
 The [gateway report](docs/MILESTONE_5H4H4_KOLIBRI_PREFIXED_CONTENT_GATEWAY.md)
 covers the forwarding correction, separate PNG failures, staging inventory
 and remaining browser checks.
+
+
+### Milestone 5H.5 — Education Platform final acceptance
+
+Mac Chrome LAN My Juffrou reading is user-confirmed. Physical Android, offline browser, production format matrix, session invalidation and remaining security/lifecycle acceptance are still open. Staging extraction cleanup is deferred to storage footprint assessment. See [acceptance report](docs/MILESTONE_5H5_KOLIBRI_FINAL_ACCEPTANCE.md).
