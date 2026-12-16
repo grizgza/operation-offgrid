@@ -1,13 +1,12 @@
 # Milestone 5H.5 — Final Education Platform Acceptance
 
-## Current production state
+## Current production state (updated for 5H.5C)
 
 - Kolibri 0.20.0-beta1
-- Moto release f6d878a
+- Moto release `6b9fe2c50cb75cdd065584d5fbdedfcf0875731b` (includes approved patch `8a0dfb5`)
 - Runtime `~/nomad-m2b`
-- Native Kolibri address remains 127.0.0.2
-- Health returned HTTP 200 and OFFGRID SQLite integrity returned ok after deployment.
-- Original Kolibri 0.19.5 runtime and verified pre-upgrade snapshot remain preserved. No rollback occurred.
+- The managed beta1 runtime is a patched same-version clone; original beta1 and Kolibri 0.19.5 runtime remain preserved.
+- Health returned HTTP 200; OFFGRID and Kolibri SQLite integrity returned `ok`. Kolibri listeners remain loopback-only; no rollback occurred.
 
 The release fixed two confirmed routing problems. Prefixed H5P package paths retain `/kolibri/` when forwarded to the application backend. Root-relative application thumbnail requests are forwarded through the configured prefix. Hexadecimal shard characters are accepted only when they match the leading characters of the checksum.
 
@@ -62,4 +61,12 @@ All inventoried regular file contents matched the staging archive checksums. No 
 
 ## Recommendation
 
-The H5P path compatibility correction is accepted for Mac Chrome over LAN. Overall Education Platform acceptance remains **incomplete** until physical Android interaction, offline browser operation, representative production formats and the remaining security/lifecycle checks are verified. Retain beta1 and its rollback resources pending that work. Do not mark the untested items passed.
+### 5H.5C browser acceptance update
+
+The user reports PASS in Mac Chrome over LAN for My Juffrou, Listen, Watch,
+Practice and Create. Chif 5 passes from Library and still fails from Downloads.
+Android playback/touch, cold-cache offline rendering and outstanding
+session/security/lifecycle checks remain pending. Backend range checks are
+recorded in [5H.5C](MILESTONE_5H5C_KOLIBRI_REMOTE_URL_PRODUCTION.md), and are
+not substituted for browser playback results. Overall acceptance remains
+**incomplete**; do not roll back without explicit approval.

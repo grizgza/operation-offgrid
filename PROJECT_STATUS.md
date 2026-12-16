@@ -85,7 +85,7 @@ ADB started with local listener permission and enumerated zero devices. No servi
 | 5H.4H.2 Kolibri reader diagnostics | Incomplete; read-only investigation. | Frame hierarchy confirmed, but exact failing request and 403 rule remain unknown. Mac Chrome DevTools trace was unavailable through the browser control, and temporary ADB forwarding to the app health listener failed; the forward was removed. No production changes occurred. Content files/metadata and direct native rendering remain uninspected. See [5H.4H.2 report](docs/MILESTONE_5H4H2_KOLIBRI_READER_DIAGNOSTICS.md). |
 | 5H.4H.3 Production content compatibility matrix | Partial; beta1 retained. | Current Mac Chrome LAN session showed Education Operational, Kolibri Home/GDL library, and a blank `My Juffrou` reader. GDL was the only installed channel; 175 remote channels were listed as requiring Internet to browse/download. No new sample resources were selected/downloaded, so video, PDF, simulation and production exercise behavior remain untested. No gateway or production changes. See [5H.4H.3 report](docs/MILESTONE_5H4H3_KOLIBRI_CONTENT_COMPATIBILITY_MATRIX.md). |
 | 5H.4H.4 Prefixed content gateway | Acceptance open | [H5P and thumbnail results](docs/MILESTONE_5H4H4_KOLIBRI_PREFIXED_CONTENT_GATEWAY.md) |
-| 5H.5 Education Platform final acceptance | Incomplete | Mac Chrome LAN reader accepted by user. Moto and offline browser checks, representative production formats, session security and lifecycle checks remain open. See [acceptance report](docs/MILESTONE_5H5_KOLIBRI_FINAL_ACCEPTANCE.md) |
+| 5H.5 Education Platform final acceptance | Incomplete | User confirmed Mac Chrome LAN PASS for My Juffrou, Listen, Watch, Practice and Create. Android browser and cold-cache offline verification, session invalidation and remaining security/lifecycle checks remain open. See [acceptance report](docs/MILESTONE_5H5_KOLIBRI_FINAL_ACCEPTANCE.md) and [5H.5C deployment report](docs/MILESTONE_5H5C_KOLIBRI_REMOTE_URL_PRODUCTION.md). |
 | 5H.5A Content delivery | Investigation open | [Remote prefix and integrity findings](docs/MILESTONE_5H5A_KOLIBRI_CONTENT_INTEGRITY.md). All 14 available files verified. Chif 5 plays from Library. Downloads launch remains unresolved. |
 | 5I.1 FlatNotes Native Termux Compatibility Assessment | Complete; FlatNotes dependency findings remain valid, but integration was superseded by native Notes. | See [5I.1](MILESTONE_5I1_FLATNOTES.md) and replacement architecture in [5I.2](MILESTONE_5I2_NOTES.md). |
 | 5I.2 Markdown Editor and Native Notes Architecture Assessment | Complete; awaiting review. | MDXEditor 4.3.4 prototype passed focused Android localhost/offline and Mac Chrome LAN editing; native implementation not started. |
@@ -364,4 +364,18 @@ and remaining browser checks.
 
 ### Milestone 5H.5B — Kolibri remote content URL compatibility
 
-The shared remote content URL defect was reproduced in an isolated beta1 runtime: Kolibri included its local `/kolibri/` deployment prefix in canonical upstream asset paths. A version-pinned correction passed 8 focused tests, isolated payload/range/download checks across image, audio, video, PDF and exercise assets, TypeScript typecheck and production build. The patch is not deployed; production remains `f6d878a` with Kolibri 0.20.0-beta1 pending separate approval. Chif 5's Downloads-versus-Library issue remains unresolved. Browser rendering and physical Android acceptance for this patch remain open. See the [5H.5B report](docs/MILESTONE_5H5B_KOLIBRI_REMOTE_URL_COMPATIBILITY.md).
+The beta1 shared remote URL prefix defect was corrected with a version-pinned
+patch. Focused tests, backend asset/range checks, typecheck and build passed.
+See [5H.5B](docs/MILESTONE_5H5B_KOLIBRI_REMOTE_URL_COMPATIBILITY.md).
+
+### Milestone 5H.5C — Production remote content deployment
+
+Deployed `6b9fe2c50cb75cdd065584d5fbdedfcf0875731b`, including approved patch
+`8a0dfb5` and a same-version clone path that patches the managed beta1 runtime
+without editing the retained original. Health and both SQLite integrity checks
+passed; Kolibri remains loopback-only, and the 0.19.5 runtime and recovery
+snapshot remain preserved. The user confirmed Mac Chrome PASS for Read, Listen,
+Watch, Practice and Create. Android and cold-cache offline acceptance remain
+pending. Chif 5 passes from Library but fails from Downloads. Session
+invalidation and other outstanding security/lifecycle checks remain open.
+Overall Education Platform acceptance is incomplete. See [5H.5C report](docs/MILESTONE_5H5C_KOLIBRI_REMOTE_URL_PRODUCTION.md).
