@@ -188,10 +188,22 @@ See the [5H.4D report](docs/MILESTONE_5H4D_KOLIBRI_REMOTE_LIBRARY_COMPATIBILITY.
 
 ## Milestone 5H.4E — Kolibri upstream content schema compatibility
 
-Upstream review complete; production Kolibri 0.19.5 remains unchanged. Its
-schema registry rejects Studio schema 6 before import. Official Kolibri
-0.20.0-beta0 source declares schemas 5–7 supported, but no stable 0.20 release
-was available and no prerelease runtime/content playback test was performed.
-Real import, Termux Python 3.14, SD placement, and offline playback remain open
-for a disposable evaluation after an approved stable release. See the
+Upstream schema review complete; superseded by the beta1 physical test in 5H.4F.
+Production remains on 0.19.5. See the
 [5H.4E report](docs/MILESTONE_5H4E_KOLIBRI_SCHEMA_COMPATIBILITY.md).
+
+## Milestone 5H.4F — Kolibri 0.20 beta physical compatibility
+
+Official Kolibri 0.20.0-beta1 installed and ran natively in an isolated Termux
+environment. It imported one schema 6 Global Digital Library book to a
+disposable microSD location, rendered online, then rendered with Wi-Fi/mobile
+data off and browser cache disabled. Two previously failing remote media items
+streamed. Overall acceptance is partial: other requested channels and offline
+video/exercise/simulation tests, populated learner-progress migration, OFFGRID
+embedding/security/theme checks, and Mac Chrome LAN integration remain
+unverified. A 0.19.5 runtime could not query beta-imported content metadata
+because its schema expects `file_size`, while beta uses
+`content_localfile.file_size_bigint`; rollback requires restoring the prior DB
+and matching content backup. Test instances and fixtures were removed. No
+production changes or deployment occurred. See the
+[5H.4F assessment](docs/MILESTONE_5H4F_KOLIBRI_BETA_COMPATIBILITY.md).
