@@ -7,7 +7,7 @@ import { applicationRoot, isDocker, paths } from '#config/runtime'
 import { storageLocations } from '#services/storage_locations'
 import { startKolibriGateways, stopKolibriGateways } from '#services/kolibri_gateway'
 import { KOLIBRI_BACKEND_PORT, KOLIBRI_ZIP_BACKEND_PORT, KOLIBRI_PORT, KOLIBRI_ZIP_PORT } from '#services/kolibri_gateway_policy'
-import { extractKolibriPackageVersion, formatKolibriVersion, KOLIBRI_PACKAGE_VERSION, KOLIBRI_PIP_PRERELEASE_OPTIONS, retainKolibriRollbackEnvironment } from '#services/kolibri_version'
+import { extractKolibriPackageVersion, formatKolibriVersion, KOLIBRI_PACKAGE_VERSION, KOLIBRI_PIP_VERIFIED_WHEEL_OPTIONS, KOLIBRI_WHEEL_FILENAME, KOLIBRI_WHEEL_SHA256, retainKolibriRollbackEnvironment } from '#services/kolibri_version'
 
 const base = join(paths.root, 'kolibri')
 const configFile = join(base, 'service.json')
@@ -149,6 +149,11 @@ export class NativeKolibriService {
     if (this.child) throw new Error('Stop Kolibri before installing or updating.')
     return this.exclusive(async () => {
       const old = await this.config()
+      const wheelPath = join(process.env.HOME!, 'storage/downloads', KOLIBRI_WHEEL_FILENAME)
+      let wheelHash: string
+      try { wheelHash = createHash('sha256').update(await readFile(wheelPath)).digest('hex') }
+      catch { throw new Error(`The verified Kolibri beta wheel is missing from Termux Downloads: ${KOLIBRI_WHEEL_FILENAME}`) }
+      if (wheelHash !== KOLIBRI_WHEEL_SHA256) throw new Error('The Kolibri beta wheel checksum does not match the verified release. Installation was not started.')
       const name = 'venv-' + randomUUID()
       const target = join(base, name)
       await mkdir(base, { recursive: true, mode: 0o700 })
@@ -162,9 +167,12 @@ export class NativeKolibriService {
         await this.command(python, ['-m', 'venv', target], env, log)
         if (this.cancelRequested) throw new Error('Installation cancelled.')
         this.phase = 'installing'
+        // Beta1 is published as a GitHub release wheel rather than an index candidate.
+        // Resolve the pinned artifact from Termux Downloads, verify its hash above,
+        // and keep the engine install independent of PyPI and network availability.
         await this.command(join(target, 'bin/python'), ['-m', 'pip', '--isolated', 'install', '--disable-pip-version-check',
-          '--no-input', '--progress-bar', 'off', ...KOLIBRI_PIP_PRERELEASE_OPTIONS, '--index-url', 'https://pypi.org/simple',
-          '--require-hashes', '--only-binary=:all:', '-r', lockFile], env, log)
+          '--no-input', '--progress-bar', 'off', ...KOLIBRI_PIP_VERIFIED_WHEEL_OPTIONS,
+          '--find-links', dirname(wheelPath), '-r', lockFile], env, log)
         this.phase = 'verifying'
         if (createHash('sha256').update(await readFile(themeWheel)).digest('hex') !== themeHash) {
           throw new Error('The bundled OFFGRID theme wheel failed verification.')
