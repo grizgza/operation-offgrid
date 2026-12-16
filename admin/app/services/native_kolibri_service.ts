@@ -165,17 +165,28 @@ export class NativeKolibriService {
       this.error = null
       try {
         this.phase = 'creating-environment'
-        await this.command(python, ['-m', 'venv', target], env, log)
-        if (this.cancelRequested) throw new Error('Installation cancelled.')
-        this.phase = 'installing'
-        // Beta1 is published as a GitHub release wheel rather than an index candidate.
-        // Resolve the pinned artifact from Termux Downloads, verify its hash above,
-        // and keep the engine install independent of PyPI and network availability.
-        await this.command(join(target, 'bin/python'), ['-m', 'pip', '--isolated', 'install', '--disable-pip-version-check',
-          '--no-input', '--progress-bar', 'off', ...KOLIBRI_PIP_VERIFIED_WHEEL_OPTIONS,
-          '--find-links', dirname(wheelPath), '-r', lockFile], env, log)
+        const sourceEnvironment = validEnvironment(old.environment) ? join(base, old.environment!) : null
+        const sourceVersion = sourceEnvironment ? await installedKolibriVersion(sourceEnvironment) : null
+        if (sourceEnvironment && sourceVersion === KOLIBRI_PACKAGE_VERSION) {
+          // Reinstalling the same pinned runtime must preserve its already
+          // resolved Termux dependencies. Prepare a separate venv copy so the
+          // original remains available until the new runtime is verified.
+          await this.command(join(sourceEnvironment, 'bin/python'),
+            [remoteUrlPatch, target, '--clone-from', sourceEnvironment], env, log)
+        } else {
+          await this.command(python, ['-m', 'venv', target], env, log)
+          if (this.cancelRequested) throw new Error('Installation cancelled.')
+          this.phase = 'installing'
+          // Beta1 is published as a GitHub release wheel rather than an index candidate.
+          // Resolve the pinned artifact from Termux Downloads, verify its hash above,
+          // and keep the engine install independent of PyPI and network availability.
+          await this.command(join(target, 'bin/python'), ['-m', 'pip', '--isolated', 'install', '--disable-pip-version-check',
+            '--no-input', '--progress-bar', 'off', ...KOLIBRI_PIP_VERIFIED_WHEEL_OPTIONS,
+            '--find-links', dirname(wheelPath), '-r', lockFile], env, log)
+          this.phase = 'verifying'
+          await this.command(join(target, 'bin/python'), [remoteUrlPatch, target], env, log)
+        }
         this.phase = 'verifying'
-        await this.command(join(target, 'bin/python'), [remoteUrlPatch, target], env, log)
         if (createHash('sha256').update(await readFile(themeWheel)).digest('hex') !== themeHash) {
           throw new Error('The bundled OFFGRID theme wheel failed verification.')
         }

@@ -75,6 +75,44 @@ def _atomic_write(path: Path, data: bytes) -> None:
             pass
 
 
+def clone_environment(source: Path, target: Path, helper_source: Path) -> str:
+    """Clone a reviewed same-version venv and patch only the clone."""
+    source = source.resolve()
+    target = target.absolute()
+    metadata_files = list(source.glob("lib/python*/site-packages/kolibri-*.dist-info/METADATA"))
+    if len(metadata_files) != 1:
+        raise ValueError("Expected exactly one Kolibri distribution in the source environment")
+    version_match = re.search(r"^Version:\s*(\S+)\s*$", metadata_files[0].read_text(), re.MULTILINE)
+    version = version_match.group(1) if version_match else None
+    if version not in SUPPORTED_VERSIONS:
+        raise ValueError(f"Kolibri version {version!r} is not approved for cloning")
+    if target.exists() or target.is_symlink():
+        raise ValueError("Refusing to overwrite an existing target runtime")
+    if not (source / "bin/python").exists() or not (source / "bin/kolibri").is_file():
+        raise ValueError("Source runtime is missing its Python or Kolibri launcher")
+
+    shutil.copytree(source, target, symlinks=True)
+    rewritten = 0
+    for script in (target / "bin").iterdir():
+        if script.is_symlink() or not script.is_file():
+            continue
+        data = script.read_bytes()
+        first, separator, rest = data.partition(b"\n")
+        old_shebang = ("#!" + str(source / "bin/python")).encode()
+        if first.startswith(b"#!") and str(source).encode() in first:
+            if old_shebang not in first:
+                raise ValueError(f"Unrecognized virtualenv launcher in {script.name}")
+            _atomic_write(script, (first.replace(old_shebang, ("#!" + str(target / "bin/python")).encode(), 1)
+                                   + separator + rest))
+            rewritten += 1
+    launcher = target / "bin/kolibri"
+    if not launcher.read_bytes().splitlines()[0].startswith(("#!" + str(target / "bin/python")).encode()):
+        raise ValueError("Kolibri launcher could not be relocated safely")
+
+    result = apply(target, helper_source)
+    return f"Cloned Kolibri {version} runtime; rewrote {rewritten} launchers; {result}"
+
+
 def apply(environment: Path, helper_source: Path) -> str:
     metadata_files = list(environment.glob("lib/python*/site-packages/kolibri-*.dist-info/METADATA"))
     if len(metadata_files) != 1:
@@ -109,10 +147,13 @@ def apply(environment: Path, helper_source: Path) -> str:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("Usage: patch_remote_content_urls.py KOLIBRI_VENV")
+    if len(sys.argv) not in (2, 4) or (len(sys.argv) == 4 and sys.argv[2] != "--clone-from"):
+        raise SystemExit("Usage: patch_remote_content_urls.py KOLIBRI_VENV [--clone-from SOURCE_VENV]")
     resource = Path(__file__).resolve().parent / "offgrid_remote_content_urls.py"
     try:
-        print(apply(Path(sys.argv[1]).resolve(), resource))
+        if len(sys.argv) == 4:
+            print(clone_environment(Path(sys.argv[3]), Path(sys.argv[1]), resource))
+        else:
+            print(apply(Path(sys.argv[1]).resolve(), resource))
     except Exception as error:
         raise SystemExit(f"Kolibri compatibility patch refused: {error}") from error

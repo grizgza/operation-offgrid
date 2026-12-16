@@ -126,6 +126,35 @@ class VersionPinnedPatcherTest(unittest.TestCase):
                 PATCHER.apply(env, RESOURCE / "offgrid_remote_content_urls.py")
             self.assertEqual(module.read_text(), self.source)
 
+    def test_clone_preserves_dependencies_and_relocates_launcher_before_patching_copy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            source = base / "venv-existing"
+            target = base / "venv-staged"
+            package = source / "lib/python3.14/site-packages"
+            info = package / "kolibri-0.20.0b1.dist-info"
+            module = package / "kolibri/utils/kolibri_whitenoise.py"
+            info.mkdir(parents=True)
+            module.parent.mkdir(parents=True)
+            (info / "METADATA").write_text("Name: kolibri\nVersion: 0.20.0b1\n")
+            module.write_text(self.source)
+            (package / "dependency-marker.txt").write_text("retain installed dependency tree")
+            binary = source / "bin"
+            binary.mkdir()
+            (binary / "python").write_text("interpreter placeholder")
+            launcher = binary / "kolibri"
+            launcher.write_text(f"#!{source.resolve()}/bin/python\nprint('Kolibri')\n")
+            method_hash = PATCHER._method_digest(self.source)
+            with patch.object(PATCHER, "EXPECTED_METHOD_SHA256", method_hash):
+                result = PATCHER.clone_environment(source, target, RESOURCE / "offgrid_remote_content_urls.py")
+            self.assertIn("Cloned Kolibri 0.20.0b1 runtime", result)
+            self.assertEqual((target / "bin/kolibri").read_text().splitlines()[0], f"#!{target}/bin/python")
+            self.assertTrue((target / "lib/python3.14/site-packages/dependency-marker.txt").exists())
+            self.assertIn("canonical_remote_content_url(", (target / "lib/python3.14/site-packages/kolibri/utils/kolibri_whitenoise.py").read_text())
+            self.assertEqual(module.read_text(), self.source)
+            with self.assertRaisesRegex(ValueError, "overwrite"):
+                PATCHER.clone_environment(source, target, RESOURCE / "offgrid_remote_content_urls.py")
+
 
 if __name__ == "__main__":
     unittest.main()
