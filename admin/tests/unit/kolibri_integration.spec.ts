@@ -2,7 +2,8 @@ import { test } from '@japa/runner'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import {
-  kolibriAuthority, kolibriFrameAncestors, permittedBrowserRequest, scopedKolibriCookie, selectedCookies,
+  isKolibriContentStoragePath, kolibriAuthority, kolibriFrameAncestors, permittedBrowserRequest,
+  scopedKolibriCookie, selectedCookies,
 } from '../../app/services/kolibri_gateway_policy.js'
 
 const base = {
@@ -41,6 +42,27 @@ test('educational ZIP origin only accepts read requests and the Kolibri frame', 
   assert.isTrue(permittedBrowserRequest({ ...zip, fetchSite: 'same-site', fetchDest: 'iframe', referer: base.own + '/kolibri/' }))
   assert.isFalse(permittedBrowserRequest({ ...zip, method: 'POST', origin: zip.own }))
   assert.isFalse(permittedBrowserRequest({ ...zip, fetchDest: 'iframe', referer: base.parent }))
+})
+
+test('Kolibri content storage thumbnails use a narrowly scoped same-origin read route', ({ assert }) => {
+  const path = '/content/storage/4/5/457c808d652e79dc1b510838530943ac.png'
+  assert.isTrue(isKolibriContentStoragePath(path))
+  assert.isTrue(isKolibriContentStoragePath('/content/storage/4/5/457c808d652e79dc1b510838530943ac-data.mp4'))
+  assert.isTrue(permittedBrowserRequest({ ...base, path, fetchSite: 'same-origin', fetchDest: 'image' }))
+  assert.isTrue(permittedBrowserRequest({ ...base, path, referer: base.own + '/kolibri/en/learn/' }))
+  assert.isFalse(permittedBrowserRequest({ ...base, path, referer: base.parent + '/education', fetchDest: 'image' }))
+  assert.isFalse(permittedBrowserRequest({ ...base, path, fetchSite: 'cross-site' }))
+  assert.isFalse(permittedBrowserRequest({ ...base, path, method: 'POST', origin: base.own, fetchSite: 'same-origin' }))
+  assert.isFalse(permittedBrowserRequest({ ...base, zip: true, path, own: 'http://192.168.1.4:39252', fetchSite: 'same-origin' }))
+  for (const invalid of [
+    '/content/storage/../secret',
+    '/content/storage/4/5/not-a-checksum.png',
+    '/content/storage/4/5/457c808d652e79dc1b510838530943ac/extra.png',
+    '/content/storage/4/5/%2e%2e%2fsecret',
+  ]) {
+    assert.isFalse(isKolibriContentStoragePath(invalid))
+    assert.isFalse(permittedBrowserRequest({ ...base, path: invalid, fetchSite: 'same-origin' }))
+  }
 })
 
 test('nested ZIP lessons can be framed without granting other origins access', ({ assert }) => {

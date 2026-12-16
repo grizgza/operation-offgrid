@@ -8,7 +8,8 @@ import { boundToLan, configuredLan, currentListenerAddress, isLocalPeer } from '
 import { readAccessSettings } from '#services/local_credentials'
 import {
   KOLIBRI_PORT, KOLIBRI_ZIP_PORT, KOLIBRI_BACKEND_PORT, KOLIBRI_ZIP_BACKEND_PORT,
-  kolibriAuthority, kolibriFrameAncestors, permittedBrowserRequest, scopedKolibriCookie, selectedCookies,
+  isKolibriContentStoragePath, kolibriAuthority, kolibriFrameAncestors, permittedBrowserRequest,
+  scopedKolibriCookie, selectedCookies,
 } from '#services/kolibri_gateway_policy'
 
 function addresses() {
@@ -49,6 +50,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, zip: boolean) {
     const app = 'http://' + host + ':' + KOLIBRI_PORT
     const rawPath = req.url ?? ''
     const path = rawPath.split('?')[0]
+    const contentStorage = !zip && isKolibriContentStoragePath(path)
     if (!permittedBrowserRequest({
       method: req.method ?? '', origin: req.headers.origin, referer: req.headers.referer,
       fetchSite: req.headers['sec-fetch-site'] as string | undefined,
@@ -89,18 +91,23 @@ async function handle(req: IncomingMessage, res: ServerResponse, zip: boolean) {
       if (location) {
         try {
           const target = new URL(location, own + rawPath)
-          if (target.origin !== own || !target.pathname.startsWith(zip ? '/zip-lab/' : '/kolibri/')) throw new Error()
+          const allowedRedirect = zip
+            ? target.pathname.startsWith('/zip-lab/')
+            : contentStorage
+              ? isKolibriContentStoragePath(target.pathname)
+              : target.pathname.startsWith('/kolibri/')
+          if (target.origin !== own || !allowedRedirect) throw new Error()
           output.location = target.pathname + target.search + target.hash
         } catch {
           reply.resume()
           return reject(res, 502, 'Unexpected Kolibri redirect')
         }
       }
-      if (!zip) {
+      if (!zip && !contentStorage) {
         const cookies = (reply.headers['set-cookie'] ?? []).map(scopedKolibriCookie).filter((value): value is string => Boolean(value))
         if (cookies.length) output['set-cookie'] = cookies
       }
-      if ((reply.headers['content-type'] ?? '').includes('text/html')) {
+      if (!contentStorage && (reply.headers['content-type'] ?? '').includes('text/html')) {
         output['cache-control'] = 'no-store'
         // ZIP documents contain nested same-origin frames. Permit the ZIP
         // origin as an ancestor while keeping the application origins separate.
@@ -113,7 +120,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, zip: boolean) {
           ...(zip ? ["connect-src 'self'; form-action 'none'; base-uri 'self'"] : []),
         ]
       }
-      if (!zip && reply.statusCode === 200 && (reply.headers['content-type'] ?? '').includes('text/html')) {
+      if (!zip && !contentStorage && path.startsWith('/kolibri/') && reply.statusCode === 200 && (reply.headers['content-type'] ?? '').includes('text/html')) {
         // Inject only into trusted Kolibri HTML, never educational ZIP content.
         const chunks: Buffer[] = []
         let size = 0

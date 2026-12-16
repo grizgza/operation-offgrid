@@ -45,10 +45,19 @@ export function permittedBrowserRequest(input: {
   own: string; parent: string; other: string; zip: boolean; path: string
 }) {
   const { method, origin, referer, fetchSite, fetchDest, own, parent, other, zip, path } = input
-  if (!/^\/(kolibri|zip-lab)\//.test(path) || !path.startsWith(zip ? '/zip-lab/' : '/kolibri/')) return false
+  const contentStorage = !zip && isKolibriContentStoragePath(path)
+  if (!(zip ? path.startsWith('/zip-lab/') : path.startsWith('/kolibri/') || contentStorage)) return false
   if (path.includes('\\') || /%(?:2e|2f|5c|00)/i.test(path) || path.split(/[/?]/).includes('..')) return false
   if (zip && !['GET', 'HEAD'].includes(method)) return false
   if (origin && origin !== own) return false
+  if (contentStorage) {
+    // Static Kolibri content files are read-only and are fetched by the
+    // same-origin app. They still pass through the OFFGRID session check.
+    if (!['GET', 'HEAD'].includes(method)) return false
+    if (fetchSite === 'same-origin') return true
+    if (fetchSite) return false
+    try { return Boolean(referer && new URL(referer).origin === own) } catch { return false }
+  }
   if (!['GET', 'HEAD'].includes(method)) return origin === own && fetchSite !== 'cross-site'
   if (fetchSite === 'same-origin') return true
   try {
@@ -58,6 +67,16 @@ export function permittedBrowserRequest(input: {
     const source = zip ? other : parent
     return refOrigin === source && (fetchDest === 'iframe' || (!fetchSite && !fetchDest))
   } catch { return false }
+}
+
+/**
+ * Kolibri 0.19.5 builds content file URLs from a two-level numeric shard and
+ * the file's 32-character checksum. Its URL_PATH_PREFIX does not prefix these
+ * ContentURL paths, so thumbnail and lesson media requests use this exact
+ * root-relative route on the Kolibri origin.
+ */
+export function isKolibriContentStoragePath(path: string) {
+  return /^\/content\/storage\/\d\/\d\/[a-f0-9]{32}(?:-data)?\.[0-9a-z]+$/i.test(path)
 }
 
 export function scopedKolibriCookie(value: string) {

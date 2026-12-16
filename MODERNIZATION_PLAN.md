@@ -166,3 +166,12 @@ Complete for review. Kolibri 0.19.5 started natively on the Moto in an isolated 
 ## Milestone 5H.2 — Production native Kolibri
 
 Implemented and deployed to the Moto. Optional native lifecycle, isolated browser origins, initial Education Platform workspace and persistent content assignment passed focused verification. The full content management interface and visual refinements remain for 5H.3 and 5H.4. See the [integration report](docs/MILESTONE_5H2_KOLIBRI_NATIVE_INTEGRATION.md).
+
+## Milestone 5H.4C — Kolibri content rendering and cross-origin compatibility
+
+In progress. The confirmed gateway allowlist gap for checksum-addressed
+`/content/storage/` resources has a narrowly scoped, same-origin, read-only
+correction. Focused tests, typecheck and build pass. The Moto reports the
+existing microSD content assignment available, but the current learner Library
+has no downloaded items. Android deployment and local lesson/offline
+verification remain open. See the [5H.4C report](docs/MILESTONE_5H4C_KOLIBRI_CONTENT_COMPATIBILITY.md).
