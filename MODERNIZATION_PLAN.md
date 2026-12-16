@@ -235,13 +235,16 @@ not runtime acceptance. Beta1 remains unapproved. See the
 
 ## Milestone 5H.4H — Controlled Kolibri production upgrade
 
-The initial beta trial was restored to 0.19.5, then the user explicitly
-resumed the trial and prohibited rollback without approval. The Moto currently
-runs OFFGRID `805e59f` with Kolibri `0.20.0-beta1`; the verified pre-upgrade
-snapshot and 0.19.5 runtime remain retained. Health returns HTTP 200 and the
-passwordless LAN preference has been restored. The GDL “My Juffrou” channel
-item still opens to a blank reader after the narrowly scoped ZIP-origin
-content-path allowance, so its exact 403 request and rejecting rule remain
-unconfirmed. Production adoption is incomplete; no rollback is authorized.
-See [5H.4H report](docs/MILESTONE_5H4H_KOLIBRI_PRODUCTION_UPGRADE.md) and
-[5H.4H.1 report](docs/MILESTONE_5H4H1_KOLIBRI_PRODUCTION_ADOPTION.md).
+The Moto retains beta1 in `~/nomad-m2b`, the original 0.19.5 runtime and the
+pre-upgrade snapshot. Production acceptance remains open. Rollback requires
+explicit approval. See the [upgrade](docs/MILESTONE_5H4H_KOLIBRI_PRODUCTION_UPGRADE.md)
+and [adoption](docs/MILESTONE_5H4H1_KOLIBRI_PRODUCTION_ADOPTION.md) records.
+
+### 5H.4H.4 — Prefixed content gateway
+
+Moto release `f6d878a` preserves the required H5P prefix and handles local
+hexadecimal thumbnail paths. Both H5P package GETs passed over LAN and the
+user confirmed the reader works. Full production acceptance remains open.
+The [gateway report](docs/MILESTONE_5H4H4_KOLIBRI_PREFIXED_CONTENT_GATEWAY.md)
+covers the forwarding correction, separate PNG failures, staging inventory
+and remaining browser checks.

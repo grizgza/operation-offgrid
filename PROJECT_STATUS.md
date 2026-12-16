@@ -84,6 +84,7 @@ ADB started with local listener permission and enumerated zero devices. No servi
 | 5H.4H.1 Kolibri beta content gateway compatibility | Incomplete; beta retained with no rollback. | Moto runs OFFGRID `805e59f` / Kolibri `0.20.0-beta1`; HTTP health 200 and Mac LAN channel library load. The imported “My Juffrou” H5P reader remains blank after a narrow checksum-content route allowance. Exact failing URL/headers/403 rule, Android reader, cold-cache offline, and remaining auth/CSRF/LAN/lifecycle checks are open. Original passwordless/LAN-enabled preferences restored; verified snapshot and 0.19.5 runtime retained. See [5H.4H.1 report](docs/MILESTONE_5H4H1_KOLIBRI_PRODUCTION_ADOPTION.md). |
 | 5H.4H.2 Kolibri reader diagnostics | Incomplete; read-only investigation. | Frame hierarchy confirmed, but exact failing request and 403 rule remain unknown. Mac Chrome DevTools trace was unavailable through the browser control, and temporary ADB forwarding to the app health listener failed; the forward was removed. No production changes occurred. Content files/metadata and direct native rendering remain uninspected. See [5H.4H.2 report](docs/MILESTONE_5H4H2_KOLIBRI_READER_DIAGNOSTICS.md). |
 | 5H.4H.3 Production content compatibility matrix | Partial; beta1 retained. | Current Mac Chrome LAN session showed Education Operational, Kolibri Home/GDL library, and a blank `My Juffrou` reader. GDL was the only installed channel; 175 remote channels were listed as requiring Internet to browse/download. No new sample resources were selected/downloaded, so video, PDF, simulation and production exercise behavior remain untested. No gateway or production changes. See [5H.4H.3 report](docs/MILESTONE_5H4H3_KOLIBRI_CONTENT_COMPATIBILITY_MATRIX.md). |
+| 5H.4H.4 Prefixed content gateway | Acceptance open | [H5P and thumbnail results](docs/MILESTONE_5H4H4_KOLIBRI_PREFIXED_CONTENT_GATEWAY.md) |
 | 5I.1 FlatNotes Native Termux Compatibility Assessment | Complete; FlatNotes dependency findings remain valid, but integration was superseded by native Notes. | See [5I.1](MILESTONE_5I1_FLATNOTES.md) and replacement architecture in [5I.2](MILESTONE_5I2_NOTES.md). |
 | 5I.2 Markdown Editor and Native Notes Architecture Assessment | Complete; awaiting review. | MDXEditor 4.3.4 prototype passed focused Android localhost/offline and Mac Chrome LAN editing; native implementation not started. |
 | 5I.3 Native N.O.M.A.D. Notes Implementation | Complete. | macOS build, typecheck and focused tests passed; Android fixes and verification are recorded in [5I.4 report](MILESTONE_5I4_NOTES.md). |
@@ -345,15 +346,16 @@ includes screenshots, the route audit matrix and remaining verification limits.
 
 ## Milestone 5H.4H — Controlled Kolibri production upgrade
 
-The initial 0.20.0-beta1 production trial was restored to 0.19.5. The user
-later explicitly resumed the trial and prohibited rollback without approval.
-The current Moto runs OFFGRID `805e59f` and Kolibri `0.20.0-beta1` from the
-verified `~/nomad-m2b` runtime. Its verified pre-upgrade snapshot and original
-0.19.5 runtime remain retained. HTTP health is 200, the channel library loads
-in Mac Chrome over LAN, and the saved passwordless/LAN-enabled access profile
-has been restored. The actual GDL “My Juffrou” item still renders a blank
-reader after a narrowly scoped checksum-content route change; the exact failed
-request and rejecting rule were not captured. 5H.4H.1 is incomplete, beta1
-remains active at the user's direction, and no rollback has occurred. See
-[5H.4H](docs/MILESTONE_5H4H_KOLIBRI_PRODUCTION_UPGRADE.md) and
-[5H.4H.1](docs/MILESTONE_5H4H1_KOLIBRI_PRODUCTION_ADOPTION.md).
+The Moto retains beta1 in `~/nomad-m2b`, the original 0.19.5 runtime and the
+pre-upgrade snapshot. Production acceptance remains open. Rollback requires
+explicit approval. See the [upgrade](docs/MILESTONE_5H4H_KOLIBRI_PRODUCTION_UPGRADE.md)
+and [adoption](docs/MILESTONE_5H4H1_KOLIBRI_PRODUCTION_ADOPTION.md) records.
+
+### 5H.4H.4 — Prefixed content gateway
+
+Moto release `f6d878a` preserves the required H5P prefix and handles local
+hexadecimal thumbnail paths. Both H5P package GETs passed over LAN and the
+user confirmed the reader works. Full production acceptance remains open.
+The [gateway report](docs/MILESTONE_5H4H4_KOLIBRI_PREFIXED_CONTENT_GATEWAY.md)
+covers the forwarding correction, separate PNG failures, staging inventory
+and remaining browser checks.
