@@ -8,7 +8,7 @@ import { boundToLan, configuredLan, currentListenerAddress, isLocalPeer } from '
 import { readAccessSettings } from '#services/local_credentials'
 import {
   KOLIBRI_PORT, KOLIBRI_ZIP_PORT, KOLIBRI_BACKEND_PORT, KOLIBRI_ZIP_BACKEND_PORT,
-  isKolibriContentStoragePath, kolibriAuthority, kolibriContentStoragePath, kolibriContentStorageRequestPath,
+  kolibriAuthority, kolibriContentStoragePath, kolibriContentStorageRequestPath,
   kolibriFrameAncestors, kolibriUpstreamCookies, permittedBrowserRequest, scopedKolibriCookie, selectedCookies,
 } from '#services/kolibri_gateway_policy'
 
@@ -81,8 +81,6 @@ async function handle(req: IncomingMessage, res: ServerResponse, zip: boolean) {
     const upstream = request({
       host: '127.0.0.2', port: zip && !contentStorage ? KOLIBRI_ZIP_BACKEND_PORT : KOLIBRI_BACKEND_PORT,
       method: req.method,
-      // Kolibri's beta-prefixed H5P ContentURL is routed to the application
-      // content store using its canonical unprefixed filesystem URL.
       path: contentStorage ? kolibriContentStorageRequestPath(rawPath, zip) : rawPath,
       headers, timeout: 30000,
     }, (reply) => {
@@ -97,7 +95,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, zip: boolean) {
         try {
           const target = new URL(location, own + rawPath)
           const allowedRedirect = contentStorage
-            ? isKolibriContentStoragePath(target.pathname)
+            ? kolibriContentStoragePath(target.pathname, zip) !== null
             : zip
               ? target.pathname.startsWith('/zip-lab/')
               : target.pathname.startsWith('/kolibri/')

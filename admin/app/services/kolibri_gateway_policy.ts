@@ -87,15 +87,15 @@ const KOLIBRI_CONTENT_STORAGE_PATH = /^\/content\/storage\/\d\/\d\/[a-f0-9]{32}(
 
 /**
  * Newer Kolibri content renderers can emit the same checksum-addressed file
- * path below URL_PATH_PREFIX. Only the isolated ZIP gateway may normalize
+ * path below URL_PATH_PREFIX. Only the isolated ZIP gateway checks
  * this exact prefixed form; the application gateway keeps its existing route.
  */
-export function kolibriContentStoragePath(path: string, allowPrefixed = false) {
-  const normalized = allowPrefixed
+export function kolibriContentStoragePath(path: string, zip = false) {
+  const normalized = zip
     ? path.startsWith('/kolibri/') ? path.slice('/kolibri'.length) : null
     : path
   if (normalized === null) return null
-  return KOLIBRI_CONTENT_STORAGE_PATH.test(normalized) ? normalized : null
+  return KOLIBRI_CONTENT_STORAGE_PATH.test(normalized) ? path : null
 }
 
 export function isKolibriContentStoragePath(path: string) {
@@ -104,8 +104,9 @@ export function isKolibriContentStoragePath(path: string) {
 
 export function kolibriContentStorageRequestPath(rawPath: string, zip: boolean) {
   const path = rawPath.split('?')[0]
-  const normalized = kolibriContentStoragePath(path, zip)
-  return normalized === null ? rawPath : normalized + rawPath.slice(path.length)
+  // Strip the prefix for validation only. The beta application server requires it.
+  if (!kolibriContentStoragePath(path, zip)) throw new Error('Invalid content path')
+  return rawPath
 }
 
 export function scopedKolibriCookie(value: string) {
