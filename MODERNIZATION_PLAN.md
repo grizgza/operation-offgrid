@@ -175,3 +175,13 @@ A same-origin checksum-file request reaches Kolibri; a write and cross-site
 request remain blocked. The microSD assignment is available, but the current
 learner Library has no downloaded items, so local lesson and cold-cache offline
 playback remain unverified. See the [5H.4C report](docs/MILESTONE_5H4C_KOLIBRI_CONTENT_COMPATIBILITY.md).
+
+## Milestone 5H.4D — Kolibri remote library connectivity and content playback
+
+Investigation complete; no gateway correction was justified. The Moto's pinned
+Kolibri 0.19.5 supports content schema 5, while the tested Studio catalog
+provided schema 6; the accepted download request failed during metadata import
+before resource transfer. The deployed application remains `a92ceb4`. Real
+resource playback, completed SD downloads and cold-cache offline playback
+remain unverified pending a reviewed Kolibri/Studio schema-compatible release.
+See the [5H.4D report](docs/MILESTONE_5H4D_KOLIBRI_REMOTE_LIBRARY_COMPATIBILITY.md).
