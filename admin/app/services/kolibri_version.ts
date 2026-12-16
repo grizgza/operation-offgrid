@@ -1,6 +1,7 @@
 /** Kolibri's wheel metadata uses PEP 440 spelling for beta releases. */
 export const KOLIBRI_PACKAGE_VERSION = '0.20.0b1'
 export const KOLIBRI_VERSION = '0.20.0-beta1'
+export const KOLIBRI_PIP_PRERELEASE_OPTIONS = ['--pre'] as const
 
 export function extractKolibriPackageVersion(metadata: string): string | null {
   const match = metadata.match(/^Version:\s*(\S+)\s*$/im)
@@ -17,7 +18,7 @@ export function retainKolibriRollbackEnvironment<T extends { environment: string
 ): T {
   return {
     ...config,
-    rollbackEnvironment: config.environment ?? config.rollbackEnvironment ?? null,
+    rollbackEnvironment: config.rollbackEnvironment ?? config.environment ?? null,
     environment: nextEnvironment,
   }
 }

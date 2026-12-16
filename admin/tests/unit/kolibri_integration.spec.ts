@@ -5,7 +5,7 @@ import {
   isKolibriContentStoragePath, kolibriAuthority, kolibriFrameAncestors, permittedBrowserRequest,
   scopedKolibriCookie, selectedCookies,
 } from '../../app/services/kolibri_gateway_policy.js'
-import { extractKolibriPackageVersion, formatKolibriVersion, KOLIBRI_PACKAGE_VERSION, KOLIBRI_VERSION, retainKolibriRollbackEnvironment } from '../../app/services/kolibri_version.js'
+import { extractKolibriPackageVersion, formatKolibriVersion, KOLIBRI_PACKAGE_VERSION, KOLIBRI_PIP_PRERELEASE_OPTIONS, KOLIBRI_VERSION, retainKolibriRollbackEnvironment } from '../../app/services/kolibri_version.js'
 
 const base = {
   method: 'GET', own: 'http://192.168.1.4:39251', parent: 'http://192.168.1.4:8080',
@@ -94,6 +94,7 @@ test('bundled Kolibri theme wheel and release lock are pinned', async ({ assert 
 test('Kolibri reports installed wheel metadata, including beta normalization', ({ assert }) => {
   assert.equal(KOLIBRI_PACKAGE_VERSION, '0.20.0b1')
   assert.equal(KOLIBRI_VERSION, '0.20.0-beta1')
+  assert.deepEqual(KOLIBRI_PIP_PRERELEASE_OPTIONS, ['--pre'])
   assert.equal(extractKolibriPackageVersion('Metadata-Version: 2.1\nName: kolibri\nVersion: 0.19.5\n'), '0.19.5')
   assert.equal(formatKolibriVersion('0.19.5'), '0.19.5')
   assert.equal(formatKolibriVersion('0.20.0b1'), '0.20.0-beta1')

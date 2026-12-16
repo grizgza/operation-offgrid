@@ -7,7 +7,7 @@ import { applicationRoot, isDocker, paths } from '#config/runtime'
 import { storageLocations } from '#services/storage_locations'
 import { startKolibriGateways, stopKolibriGateways } from '#services/kolibri_gateway'
 import { KOLIBRI_BACKEND_PORT, KOLIBRI_ZIP_BACKEND_PORT, KOLIBRI_PORT, KOLIBRI_ZIP_PORT } from '#services/kolibri_gateway_policy'
-import { extractKolibriPackageVersion, formatKolibriVersion, KOLIBRI_PACKAGE_VERSION, retainKolibriRollbackEnvironment } from '#services/kolibri_version'
+import { extractKolibriPackageVersion, formatKolibriVersion, KOLIBRI_PACKAGE_VERSION, KOLIBRI_PIP_PRERELEASE_OPTIONS, retainKolibriRollbackEnvironment } from '#services/kolibri_version'
 
 const base = join(paths.root, 'kolibri')
 const configFile = join(base, 'service.json')
@@ -163,7 +163,7 @@ export class NativeKolibriService {
         if (this.cancelRequested) throw new Error('Installation cancelled.')
         this.phase = 'installing'
         await this.command(join(target, 'bin/python'), ['-m', 'pip', '--isolated', 'install', '--disable-pip-version-check',
-          '--no-input', '--progress-bar', 'off', '--index-url', 'https://pypi.org/simple',
+          '--no-input', '--progress-bar', 'off', ...KOLIBRI_PIP_PRERELEASE_OPTIONS, '--index-url', 'https://pypi.org/simple',
           '--require-hashes', '--only-binary=:all:', '-r', lockFile], env, log)
         this.phase = 'verifying'
         if (createHash('sha256').update(await readFile(themeWheel)).digest('hex') !== themeHash) {
