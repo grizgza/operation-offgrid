@@ -14,6 +14,7 @@ const configFile = join(base, 'service.json')
 const assets = join(applicationRoot, 'resources/native/kolibri')
 const lockFile = join(assets, 'requirements.lock')
 const themeWheel = join(assets, 'offgrid_theme-0.1.0-py3-none-any.whl')
+const remoteUrlPatch = join(assets, 'patch_remote_content_urls.py')
 const themeHash = 'd49cfd5ee05b7617c484e39a95763f769b5b6edfb1b0f8cf808b2de014df0b71'
 type Config = { environment: string | null; rollbackEnvironment?: string | null; enabled: boolean; locationId: string | null; contentInitialized: boolean }
 type Phase = 'idle' | 'creating-environment' | 'installing' | 'verifying' | 'cancelling'
@@ -174,6 +175,7 @@ export class NativeKolibriService {
           '--no-input', '--progress-bar', 'off', ...KOLIBRI_PIP_VERIFIED_WHEEL_OPTIONS,
           '--find-links', dirname(wheelPath), '-r', lockFile], env, log)
         this.phase = 'verifying'
+        await this.command(join(target, 'bin/python'), [remoteUrlPatch, target], env, log)
         if (createHash('sha256').update(await readFile(themeWheel)).digest('hex') !== themeHash) {
           throw new Error('The bundled OFFGRID theme wheel failed verification.')
         }

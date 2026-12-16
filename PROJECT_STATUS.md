@@ -361,3 +361,7 @@ user confirmed the reader works. Full production acceptance remains open.
 The [gateway report](docs/MILESTONE_5H4H4_KOLIBRI_PREFIXED_CONTENT_GATEWAY.md)
 covers the forwarding correction, separate PNG failures, staging inventory
 and remaining browser checks.
+
+### Milestone 5H.5B — Kolibri remote content URL compatibility
+
+The shared remote content URL defect was reproduced in an isolated beta1 runtime: Kolibri included its local `/kolibri/` deployment prefix in canonical upstream asset paths. A version-pinned correction passed 8 focused tests, isolated payload/range/download checks across image, audio, video, PDF and exercise assets, TypeScript typecheck and production build. The patch is not deployed; production remains `f6d878a` with Kolibri 0.20.0-beta1 pending separate approval. Chif 5's Downloads-versus-Library issue remains unresolved. Browser rendering and physical Android acceptance for this patch remain open. See the [5H.5B report](docs/MILESTONE_5H5B_KOLIBRI_REMOTE_URL_COMPATIBILITY.md).

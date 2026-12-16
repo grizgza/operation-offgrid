@@ -253,3 +253,7 @@ and remaining browser checks.
 ### Milestone 5H.5 — Education Platform final acceptance
 
 Mac Chrome LAN My Juffrou reading is user-confirmed. Physical Android, offline browser, production format matrix, session invalidation and remaining security/lifecycle acceptance are still open. Staging extraction cleanup is deferred to storage footprint assessment. See [acceptance report](docs/MILESTONE_5H5_KOLIBRI_FINAL_ACCEPTANCE.md).
+
+### Milestone 5H.5B — Kolibri remote content URL compatibility
+
+The shared beta1 remote-content builder incorrectly carries local `/kolibri/` into upstream checksum URLs. A version-pinned correction was exercised against an isolated beta1 runtime and passed focused backend asset, range and download checks plus 8 regression tests, typecheck and build. No production files or services were changed; production remains `f6d878a` pending separate deployment approval. Browser rendering and physical Android acceptance remain open. Chif 5 playback from Downloads remains a separate unresolved issue. See [5H.5B](docs/MILESTONE_5H5B_KOLIBRI_REMOTE_URL_COMPATIBILITY.md).
