@@ -235,18 +235,13 @@ not runtime acceptance. Beta1 remains unapproved. See the
 
 ## Milestone 5H.4H — Controlled Kolibri production upgrade
 
-The authorized production trial of Kolibri 0.20.0-beta1 was performed and
-then rolled back to the verified complete pre-upgrade snapshot. A pinned,
-checksum-verified local wheel installation correction was committed as
-`78633cd`; its focused Kolibri tests, typecheck and production build passed.
-Beta1 ran through the actual OFFGRID service manager and passed passwordless
-LAN gateway, restart, storage and SQLite checks. Authenticated-LAN acceptance
-was blocked by the saved passwordless access profile. Since mandatory security
-verification was not complete, beta1 was not left active.
-
-The Moto remains healthy on OFFGRID `a92ceb4` and Kolibri 0.19.5, with the
-pre-upgrade snapshot retained and its manifest verified. Do not resume the
-production upgrade before review and an approved way to complete authenticated
-LAN acceptance without changing the saved access preference. Full
-verification, rollback evidence and future reliability items are in the
-[5H.4H report](docs/MILESTONE_5H4H_KOLIBRI_PRODUCTION_UPGRADE.md).
+The initial beta trial was restored to 0.19.5, then the user explicitly
+resumed the trial and prohibited rollback without approval. The Moto currently
+runs OFFGRID `805e59f` with Kolibri `0.20.0-beta1`; the verified pre-upgrade
+snapshot and 0.19.5 runtime remain retained. Health returns HTTP 200 and the
+passwordless LAN preference has been restored. The GDL “My Juffrou” channel
+item still opens to a blank reader after the narrowly scoped ZIP-origin
+content-path allowance, so its exact 403 request and rejecting rule remain
+unconfirmed. Production adoption is incomplete; no rollback is authorized.
+See [5H.4H report](docs/MILESTONE_5H4H_KOLIBRI_PRODUCTION_UPGRADE.md) and
+[5H.4H.1 report](docs/MILESTONE_5H4H1_KOLIBRI_PRODUCTION_ADOPTION.md).

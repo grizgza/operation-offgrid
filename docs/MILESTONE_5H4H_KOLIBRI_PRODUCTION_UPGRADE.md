@@ -1,5 +1,14 @@
 # Milestone 5H.4H — Controlled Kolibri Production Upgrade
 
+> **State update (2026-12-16):** The user later resumed the production trial
+> and explicitly prohibited rollback without approval. Accordingly, this
+> report's original closeout below is historical, not the current device
+> state. Kolibri 0.20.0-beta1 is again active through OFFGRID on the Moto,
+> with the verified pre-upgrade snapshot and 0.19.5 runtime retained. The
+> latest content rendering work is incomplete; see
+> [5H.4H.1](MILESTONE_5H4H1_KOLIBRI_PRODUCTION_ADOPTION.md). No rollback has
+> occurred since the user resumed the trial.
+
 **Date:** 2026-12-16  
 **Production baseline:** OFFGRID `a92ceb4`, Kolibri 0.19.5  
 **Candidate:** Kolibri 0.20.0-beta1  

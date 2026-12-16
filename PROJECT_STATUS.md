@@ -81,6 +81,7 @@ ADB started with local listener permission and enumerated zero devices. No servi
 | 5H.4G Kolibri beta integration and upgrade readiness | Focused isolated assessment complete; beta1 not approved for production. | Three-origin preview, Android/Mac LAN browsing, beta theme synchronization, offline SD video and exercise, learner activity persistence, populated disposable migration and snapshot rollback passed. Authenticated LAN, actual production CSRF/gateway integration, OFFGRID-initiated restart and LAN toggles remain unverified. Production Kolibri 0.19.5 and app `a92ceb4` are unchanged. See [5H.4G report](docs/MILESTONE_5H4G_KOLIBRI_BETA_INTEGRATION_READINESS.md). |
 | 5H.4G.1 Final Kolibri beta integration verification | Blocked for review; no production changes. | Actual OFFGRID runtime could not be isolated because Kolibri gateway/backend ports are fixed and used by production; native install/status remain pinned to 0.19.5. Actual auth, CSRF, LAN controls and lifecycle remain unverified. Existing gateway policy tests passed 7/7. See [5H.4G.1 report](docs/MILESTONE_5H4G1_KOLIBRI_FINAL_INTEGRATION.md). |
 | Production post-reboot recovery (maintenance) | Recovered on the Moto; awaiting user review. | Missing `~/.nomad_env` sent the launcher to a new empty `~/nomad` database, breaking `kv_store` readiness and Kolibri discovery. Restored the persisted production root `~/nomad-m2b`; health, both database integrity checks, Kolibri 0.19.5, offline startup, and Mac Chrome LAN rendering passed. Beta1 remains uninstalled and 5H.4H remains paused. See [recovery report](docs/OFFGRID_POST_REBOOT_RECOVERY.md). |
+| 5H.4H.1 Kolibri beta content gateway compatibility | Incomplete; beta retained with no rollback. | Moto runs OFFGRID `805e59f` / Kolibri `0.20.0-beta1`; HTTP health 200 and Mac LAN channel library load. The imported “My Juffrou” H5P reader remains blank after a narrow checksum-content route allowance. Exact failing URL/headers/403 rule, Android reader, cold-cache offline, and remaining auth/CSRF/LAN/lifecycle checks are open. Original passwordless/LAN-enabled preferences restored; verified snapshot and 0.19.5 runtime retained. See [5H.4H.1 report](docs/MILESTONE_5H4H1_KOLIBRI_PRODUCTION_ADOPTION.md). |
 | 5I.1 FlatNotes Native Termux Compatibility Assessment | Complete; FlatNotes dependency findings remain valid, but integration was superseded by native Notes. | See [5I.1](MILESTONE_5I1_FLATNOTES.md) and replacement architecture in [5I.2](MILESTONE_5I2_NOTES.md). |
 | 5I.2 Markdown Editor and Native Notes Architecture Assessment | Complete; awaiting review. | MDXEditor 4.3.4 prototype passed focused Android localhost/offline and Mac Chrome LAN editing; native implementation not started. |
 | 5I.3 Native N.O.M.A.D. Notes Implementation | Complete. | macOS build, typecheck and focused tests passed; Android fixes and verification are recorded in [5I.4 report](MILESTONE_5I4_NOTES.md). |
@@ -342,22 +343,15 @@ includes screenshots, the route audit matrix and remaining verification limits.
 
 ## Milestone 5H.4H — Controlled Kolibri production upgrade
 
-The authorized 0.20.0-beta1 production trial is **rolled back and incomplete**.
-The install initially failed because the beta wheel was not listed on PyPI;
-commit `78633cd` added checksum-verified installation from the local official
-wheel, with focused tests, typecheck and production build passing. The beta
-installed and passed the passwordless LAN gateway, managed Kolibri restart,
-OFFGRID restart, database integrity and storage checks. Authenticated LAN
-acceptance remained blocked because the saved access mode is passwordless and
-changing credentials/preferences was not authorized. Per the mandatory
-rollback condition, the complete verified pre-upgrade snapshot was restored.
-
-The Moto is healthy on OFFGRID `a92ceb4` and Kolibri 0.19.5 from
-`~/nomad-m2b`. The snapshot manifest and restored database/environment
-comparisons pass; OFFGRID and Kolibri SQLite integrity pass; one Kolibri
-process remains; assigned education SD storage is accessible; Mac and Android
-Chrome show the restored sign-in workspace. The beta release/runtime/config,
-database and trial content are retained in a separate archive. No credentials,
-LAN preferences, content, storage assignments or other user data were
-changed. Do not resume or repeat the upgrade until review. See
-[the 5H.4H report](docs/MILESTONE_5H4H_KOLIBRI_PRODUCTION_UPGRADE.md).
+The initial 0.20.0-beta1 production trial was restored to 0.19.5. The user
+later explicitly resumed the trial and prohibited rollback without approval.
+The current Moto runs OFFGRID `805e59f` and Kolibri `0.20.0-beta1` from the
+verified `~/nomad-m2b` runtime. Its verified pre-upgrade snapshot and original
+0.19.5 runtime remain retained. HTTP health is 200, the channel library loads
+in Mac Chrome over LAN, and the saved passwordless/LAN-enabled access profile
+has been restored. The actual GDL “My Juffrou” item still renders a blank
+reader after a narrowly scoped checksum-content route change; the exact failed
+request and rejecting rule were not captured. 5H.4H.1 is incomplete, beta1
+remains active at the user's direction, and no rollback has occurred. See
+[5H.4H](docs/MILESTONE_5H4H_KOLIBRI_PRODUCTION_UPGRADE.md) and
+[5H.4H.1](docs/MILESTONE_5H4H1_KOLIBRI_PRODUCTION_ADOPTION.md).
