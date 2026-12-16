@@ -1,21 +1,21 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { createServer, get } from 'node:http'
-import { access, mkdir, open, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, open, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { applicationRoot, isDocker, paths } from '#config/runtime'
 import { storageLocations } from '#services/storage_locations'
 import { startKolibriGateways, stopKolibriGateways } from '#services/kolibri_gateway'
 import { KOLIBRI_BACKEND_PORT, KOLIBRI_ZIP_BACKEND_PORT, KOLIBRI_PORT, KOLIBRI_ZIP_PORT } from '#services/kolibri_gateway_policy'
+import { extractKolibriPackageVersion, formatKolibriVersion, KOLIBRI_PACKAGE_VERSION, retainKolibriRollbackEnvironment } from '#services/kolibri_version'
 
-export const KOLIBRI_VERSION = '0.19.5'
 const base = join(paths.root, 'kolibri')
 const configFile = join(base, 'service.json')
 const assets = join(applicationRoot, 'resources/native/kolibri')
 const lockFile = join(assets, 'requirements.lock')
 const themeWheel = join(assets, 'offgrid_theme-0.1.0-py3-none-any.whl')
 const themeHash = 'd49cfd5ee05b7617c484e39a95763f769b5b6edfb1b0f8cf808b2de014df0b71'
-type Config = { environment: string | null; enabled: boolean; locationId: string | null; contentInitialized: boolean }
+type Config = { environment: string | null; rollbackEnvironment?: string | null; enabled: boolean; locationId: string | null; contentInitialized: boolean }
 type Phase = 'idle' | 'creating-environment' | 'installing' | 'verifying' | 'cancelling'
 const defaults: Config = { environment: null, enabled: false, locationId: null, contentInitialized: false }
 const validEnvironment = (value: string | null) => value !== null && /^venv-[a-f0-9-]{36}$/.test(value)
@@ -23,6 +23,25 @@ export const supportsNativeKolibri = !isDocker && process.platform === 'android'
 
 const exists = async (path: string) => access(path).then(() => true, () => false)
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function installedKolibriVersion(environment: string): Promise<string | null> {
+  const lib = join(environment, 'lib')
+  let pythonDirs: string[]
+  try { pythonDirs = (await readdir(lib)).filter((name) => /^python\d+\.\d+$/.test(name)) }
+  catch { return null }
+  for (const pythonDir of pythonDirs) {
+    const sitePackages = join(lib, pythonDir, 'site-packages')
+    let distributions: string[]
+    try { distributions = await readdir(sitePackages) } catch { continue }
+    for (const distribution of distributions.filter((name) => /^kolibri-[^/]+\.dist-info$/.test(name))) {
+      try {
+        const version = extractKolibriPackageVersion(await readFile(join(sitePackages, distribution, 'METADATA'), 'utf8'))
+        if (version) return version
+      } catch { /* ignore incomplete distribution metadata */ }
+    }
+  }
+  return null
+}
 
 function portAvailable(host: string, port: number) {
   return new Promise<boolean>((resolve) => {
@@ -55,6 +74,7 @@ export class NativeKolibriService {
     try {
       const value = JSON.parse(await readFile(configFile, 'utf8')) as Partial<Config>
       if ((value.environment !== null && !validEnvironment(value.environment ?? null)) ||
+        (value.rollbackEnvironment != null && !validEnvironment(value.rollbackEnvironment)) ||
         typeof value.enabled !== 'boolean' || typeof value.contentInitialized !== 'boolean' ||
         (value.locationId !== null && (typeof value.locationId !== 'string' || !/^removable-[A-F0-9]{4}-[A-F0-9]{4}$/i.test(value.locationId)))) {
         throw new Error('Invalid Kolibri service configuration')
@@ -154,9 +174,10 @@ export class NativeKolibriService {
         const version = await import('node:child_process').then(({ execFile }) => new Promise<string>((resolve, reject) =>
           execFile(join(target, 'bin/python'), ['-c', 'import importlib.metadata as m; print(m.version("kolibri"))'],
             { timeout: 15000, env }, (error, stdout) => error ? reject(error) : resolve(stdout.trim()))))
-        if (version !== KOLIBRI_VERSION || this.cancelRequested) throw new Error('Kolibri version verification failed or installation was cancelled.')
-        await this.save({ ...old, environment: name })
-        if (validEnvironment(old.environment)) await rm(join(base, old.environment!), { recursive: true, force: true }).catch(() => {})
+        if (version !== KOLIBRI_PACKAGE_VERSION || this.cancelRequested) throw new Error('Kolibri version verification failed or installation was cancelled.')
+        // Keep the prior virtual environment intact so a failed migration can
+        // restore the matching runtime and database snapshot as a set.
+        await this.save(retainKolibriRollbackEnvironment({ ...old, environment: validEnvironment(old.environment) ? old.environment : null }, name))
       } catch (error) {
         await rm(target, { recursive: true, force: true })
         this.error = error instanceof Error ? error.message : 'Installation failed.'
@@ -309,10 +330,12 @@ export class NativeKolibriService {
 
   async status() {
     const config = await this.config()
-    const installed = validEnvironment(config.environment) && await exists(join(base, config.environment!, 'bin/kolibri'))
+    const environment = validEnvironment(config.environment) ? join(base, config.environment!) : null
+    const installed = Boolean(environment && await exists(join(environment, 'bin/kolibri')))
+    const packageVersion = installed && environment ? await installedKolibriVersion(environment) : null
     const volumes = (await storageLocations.snapshot()).locations.filter((item) => item.kind === 'removable')
       .map(({ id, label, state, readOnly, availableBytes }) => ({ id, label, state, readOnly, availableBytes }))
-    return { supported: supportsNativeKolibri, installed: Boolean(installed), version: installed ? KOLIBRI_VERSION : null,
+    return { supported: supportsNativeKolibri, installed, version: packageVersion ? formatKolibriVersion(packageVersion) : null,
       running: Boolean(this.child), healthy: this.child ? await healthCheck() : false,
       phase: this.phase, error: this.error, locationId: config.locationId, contentInitialized: config.contentInitialized,
       volumes, port: KOLIBRI_PORT, zipPort: KOLIBRI_ZIP_PORT, runtimeMiB: 400,

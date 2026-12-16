@@ -5,6 +5,7 @@ import {
   isKolibriContentStoragePath, kolibriAuthority, kolibriFrameAncestors, permittedBrowserRequest,
   scopedKolibriCookie, selectedCookies,
 } from '../../app/services/kolibri_gateway_policy.js'
+import { extractKolibriPackageVersion, formatKolibriVersion, KOLIBRI_PACKAGE_VERSION, KOLIBRI_VERSION, retainKolibriRollbackEnvironment } from '../../app/services/kolibri_version.js'
 
 const base = {
   method: 'GET', own: 'http://192.168.1.4:39251', parent: 'http://192.168.1.4:8080',
@@ -86,6 +87,19 @@ test('bundled Kolibri theme wheel and release lock are pinned', async ({ assert 
   const wheel = await readFile(new URL('offgrid_theme-0.1.0-py3-none-any.whl', root))
   assert.equal(createHash('sha256').update(wheel).digest('hex'), 'd49cfd5ee05b7617c484e39a95763f769b5b6edfb1b0f8cf808b2de014df0b71')
   const lock = await readFile(new URL('requirements.lock', root), 'utf8')
-  assert.include(lock, 'kolibri==0.19.5')
-  assert.include(lock, 'dc4c187d29a80037594c2dadd1cbc862cb4b8b76166bfd4084314f8ab2bc6221')
+  assert.include(lock, `kolibri==${KOLIBRI_PACKAGE_VERSION}`)
+  assert.include(lock, 'd11b0839a882be02c69529d774493d190d1f406e821c3357ca6ca9bb2792bb9c')
+})
+
+test('Kolibri reports installed wheel metadata, including beta normalization', ({ assert }) => {
+  assert.equal(KOLIBRI_PACKAGE_VERSION, '0.20.0b1')
+  assert.equal(KOLIBRI_VERSION, '0.20.0-beta1')
+  assert.equal(extractKolibriPackageVersion('Metadata-Version: 2.1\nName: kolibri\nVersion: 0.19.5\n'), '0.19.5')
+  assert.equal(formatKolibriVersion('0.19.5'), '0.19.5')
+  assert.equal(formatKolibriVersion('0.20.0b1'), '0.20.0-beta1')
+  assert.isNull(extractKolibriPackageVersion('Metadata-Version: 2.1\nName: kolibri\n'))
+  assert.deepEqual(retainKolibriRollbackEnvironment({ environment: 'venv-old', enabled: true }, 'venv-new'), {
+    environment: 'venv-new', rollbackEnvironment: 'venv-old', enabled: true,
+  })
+  assert.equal(retainKolibriRollbackEnvironment({ environment: 'venv-new', rollbackEnvironment: 'venv-old' }, 'venv-latest').rollbackEnvironment, 'venv-old')
 })
