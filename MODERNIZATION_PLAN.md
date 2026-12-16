@@ -220,3 +220,15 @@ production stays on OFFGRID `a92ceb4` and Kolibri 0.19.5. Authenticated-LAN,
 production CSRF/gateway, OFFGRID-initiated restart and LAN-toggle behaviors
 were not verified by the assessment harness, so acceptance criteria are not
 complete. See the [5H.4G readiness report](docs/MILESTONE_5H4G_KOLIBRI_BETA_INTEGRATION_READINESS.md).
+
+## Milestone 5H.4G.1 — Final Kolibri beta integration verification
+
+Blocked for review. Source inspection found that production and isolated OFFGRID
+instances cannot run Kolibri side by side: the Kolibri gateway/backend ports
+are fixed, and the running 0.19.5 service owns them. The native installer is
+pinned to 0.19.5 and status reports that constant rather than a staged
+runtime's actual version. The actual Adonis gateway, auth/CSRF middleware and
+service lifecycle were therefore not exercised against beta1; production was
+left untouched. Existing OFFGRID Kolibri policy tests passed 7/7, but they are
+not runtime acceptance. Beta1 remains unapproved. See the
+[5H.4G.1 report](docs/MILESTONE_5H4G1_KOLIBRI_FINAL_INTEGRATION.md).
