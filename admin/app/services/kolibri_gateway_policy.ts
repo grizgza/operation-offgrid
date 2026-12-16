@@ -77,25 +77,20 @@ export function permittedBrowserRequest(input: {
   } catch { return false }
 }
 
-/**
- * Kolibri 0.19.5 builds content file URLs from a two-level numeric shard and
- * the file's 32-character checksum. Its URL_PATH_PREFIX does not prefix these
- * ContentURL paths, so thumbnail and lesson media requests use this exact
- * root-relative route on the Kolibri origin.
- */
-const KOLIBRI_CONTENT_STORAGE_PATH = /^\/content\/storage\/\d\/\d\/[a-f0-9]{32}(?:-data)?\.[0-9a-z]+$/i
+// Root-relative application URLs use the first two hexadecimal checksum
+// characters as directories. Retain the existing numeric route on both origins.
+const KOLIBRI_CONTENT_STORAGE_PATH = /^\/content\/storage\/([a-f0-9])\/([a-f0-9])\/([a-f0-9]{32})(?:-data)?\.[0-9a-z]+$/i
 
-/**
- * Newer Kolibri content renderers can emit the same checksum-addressed file
- * path below URL_PATH_PREFIX. Only the isolated ZIP gateway checks
- * this exact prefixed form; the application gateway keeps its existing route.
- */
 export function kolibriContentStoragePath(path: string, zip = false) {
   const normalized = zip
     ? path.startsWith('/kolibri/') ? path.slice('/kolibri'.length) : null
     : path
   if (normalized === null) return null
-  return KOLIBRI_CONTENT_STORAGE_PATH.test(normalized) ? path : null
+  const match = KOLIBRI_CONTENT_STORAGE_PATH.exec(normalized)
+  if (!match) return null
+  const shard = match[1] + match[2]
+  if (/^[0-9]{2}$/.test(shard)) return path
+  return !zip && match[3].startsWith(shard) ? path : null
 }
 
 export function isKolibriContentStoragePath(path: string) {
@@ -106,7 +101,7 @@ export function kolibriContentStorageRequestPath(rawPath: string, zip: boolean) 
   const path = rawPath.split('?')[0]
   // Strip the prefix for validation only. The beta application server requires it.
   if (!kolibriContentStoragePath(path, zip)) throw new Error('Invalid content path')
-  return rawPath
+  return zip ? rawPath : '/kolibri' + rawPath
 }
 
 export function scopedKolibriCookie(value: string) {

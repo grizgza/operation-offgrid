@@ -69,13 +69,26 @@ test('Kolibri content storage thumbnails use a narrowly scoped same-origin read 
   }
 })
 
+test('local hexadecimal thumbnail shards reach the prefixed application store only', ({ assert }) => {
+  const path = '/content/storage/1/c/1c3514cb2dbcb9b2a88a4a3ff4f2452f.png'
+  const request = { ...base, path, referer: base.own + '/' }
+  assert.isTrue(permittedBrowserRequest(request))
+  assert.equal(kolibriContentStorageRequestPath(path + '?download=0', false), '/kolibri' + path + '?download=0')
+  assert.isFalse(permittedBrowserRequest({ ...request, method: 'POST', origin: base.own }))
+  assert.isFalse(permittedBrowserRequest({ ...request, referer: base.parent }))
+  assert.isNull(kolibriContentStoragePath('/kolibri' + path, true))
+  for (const shard of ['1/d', '1/g', '1/%63', '1/..']) {
+    assert.isFalse(permittedBrowserRequest({ ...request, path: path.replace('1/c', shard) }))
+  }
+})
+
 test('isolated ZIP gateway accepts only prefixed checksum content paths and maps them to the content store', ({ assert }) => {
   const zip = { ...base, zip: true, own: 'http://192.168.1.4:39252', path: '/kolibri/content/storage/9/0/9030c90bccb46fa2107494ce6513b19a.h5p' }
   const mapped = '/content/storage/9/0/9030c90bccb46fa2107494ce6513b19a.h5p'
   assert.equal(kolibriContentStoragePath(zip.path, true), zip.path)
   assert.equal(kolibriContentStorageRequestPath(zip.path + '?download=0', true), zip.path + '?download=0')
   assert.throws(() => kolibriContentStorageRequestPath(mapped, true))
-  assert.equal(kolibriContentStorageRequestPath(mapped, false), mapped)
+  assert.equal(kolibriContentStorageRequestPath(mapped, false), zip.path)
   for (const prefix of ['../', '%2e%2e/', '%252e%252e%252f']) {
     assert.isFalse(permittedBrowserRequest({ ...zip, path: zip.path.replace('9/0/', prefix), fetchSite: 'same-origin' }))
   }
