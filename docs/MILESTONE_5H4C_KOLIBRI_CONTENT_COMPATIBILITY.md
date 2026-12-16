@@ -53,6 +53,20 @@ and frame-ancestor policy remain unchanged. No global CSP, CORS, CSRF,
 authentication, or frame protections were relaxed. OFFGRID credentials are
 still passed only to the OFFGRID authorization endpoint, not to Kolibri.
 
+## Differential compatibility checks
+
+| Configuration | Observation |
+| --- | --- |
+| Native Kolibri backend from Termux | A request to the private `127.0.0.2:39253` backend for the same checksum path returned `404 Not Found` with Kolibri headers. This listener remained private and was not exposed to LAN clients. |
+| Production gateway as a top-level browser page | Opening `/kolibri/` from a separate top-level Chrome tab returned the existing `403 Cross-origin gateway request rejected`. The route is intentionally constrained to its trusted application origin and parent workspace. |
+| Embedded OFFGRID Education workspace | Android Chrome loaded the Education shell and Kolibri sign-in page over LAN. Mac Chrome loaded the authenticated Kolibri Library inside the workspace, displaying an empty learner Library and an internet-required remote catalog. The observed checksum request returned the same upstream `404` as the private backend. |
+
+The differential confirms the gateway was the source of the missing-resource
+`403` behavior, while the named checksum file is absent from Kolibri's local
+store. No installed lesson package was available to compare rendering across
+all three configurations. The gateway's intentional top-level restriction is
+preserved.
+
 ## Focused verification
 
 | Area | Result |
@@ -92,15 +106,34 @@ milestone. The pre-existing isolated ZIP security and playback tests documented
 in 5H.1B remain useful supplemental evidence, not a substitute for testing the
 user's installed lessons.
 
-## Deployment and outstanding validation
+## Deployment and physical verification
 
-The source correction and its tests are complete. Deployment, physical Android
-Chrome rendering with the user's installed content, cold-cache offline lesson
-verification, and post-deployment application-health/SQLite checks remain
-pending until the checksum-verified Termux rollback deployment is completed.
-The existing deployment uses the prior source revision as the rollback
-source. No production content has been modified.
+Revision `a92ceb4` was deployed to the Moto G Power (2026) on December 15,
+2026. The source archive checksum was verified in Termux. The Android build
+reused the installed ARM64 dependencies. Its first attempt hit Node's default
+1 GiB heap limit before the existing release was stopped. A retry with a 2 GiB
+V8 heap completed in 48.23 seconds. The deployment then stopped the prior
+managed release, started the new release, passed the application health check,
+and reported `SQLITE_INTEGRITY=ok`. The previous source remains at
+`nomad-src-5h4b-8eb0427` as the rollback source. No package or OS upgrades were
+made.
 
-The Mac browser session currently uses the LAN workspace. Physical Android
-Chrome and the user's downloaded lesson package should be checked after the
-new revision is deployed. No screenshot is claimed for an unverified lesson.
+Android Chrome opened the deployed Education workspace over LAN and rendered
+the embedded Kolibri home facility and sign-in page. Mac Chrome over LAN
+rendered the authenticated Kolibri Library. It displayed the user's empty
+Library and the remote catalog's internet requirement. The direct top-level
+Kolibri gateway navigation was rejected by the existing origin policy. That
+behavior is consistent with the protected embedded-workspace architecture.
+The application health endpoint returned HTTP 200 over LAN.
+
+Focused LAN checks to the observed `/content/storage/4/5/457c808d652e79dc1b510838530943ac.png`
+path returned the upstream Kolibri 404 page for an unauthenticated same-origin
+read, confirming the gateway forwarded the request. A POST and a cross-site
+GET both returned gateway HTTP 403. The separately isolated ZIP gateway and
+backend configuration were unchanged. The backend remains bound to
+`127.0.0.2`; no direct Kolibri backend listener was opened to the LAN.
+
+Cold-cache offline rendering, lesson interaction, progress persistence, and
+end-to-end thumbnail/media playback could not be verified because the current
+learner Library has no downloaded lesson files. No WAN or mobile-data settings
+were changed. No screenshot is claimed for local content that is not installed.
