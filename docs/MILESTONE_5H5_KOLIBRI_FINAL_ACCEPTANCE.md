@@ -52,7 +52,7 @@ The original passwordless LAN configuration remains unchanged. No credentials we
 
 ## Missing thumbnails
 
-The additionally reported PNG `0b40fb11bfe3156ae08c95bd9500fdc1.png` is absent as a complete file from the configured content store. Read-only inspection found only `0/b/0b40fb11bfe3156ae08c95bd9500fdc1.png.chunks` at 131,072 bytes. The native backend returned 404 for the complete file path. This confirms an incomplete content transfer for this asset, rather than a hexadecimal shard rejection. The prior three missing PNGs also returned 404, and available inspection showed no complete local files. Their upstream availability and import completeness remain unknown. A fourth local PNG under a hexadecimal shard returned 200 after the prefix correction. My Juffrou renders, so missing thumbnails are nonblocking for the confirmed Mac reader flow. No content files were modified.
+Corrected by [5H.5A](MILESTONE_5H5A_KOLIBRI_CONTENT_INTEGRITY.md). The 131,072-byte stat value describes a cache directory. Its SQLite metadata alone does not prove an interrupted transfer. Studio served the four PNGs at their canonical paths. The prefixed remote paths returned 404. The user subsequently verified downloaded Chif 5 playback from Library, with a separate failure in Downloads.
 
 ## Staging inventory
 
