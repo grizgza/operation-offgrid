@@ -185,3 +185,13 @@ before resource transfer. The deployed application remains `a92ceb4`. Real
 resource playback, completed SD downloads and cold-cache offline playback
 remain unverified pending a reviewed Kolibri/Studio schema-compatible release.
 See the [5H.4D report](docs/MILESTONE_5H4D_KOLIBRI_REMOTE_LIBRARY_COMPATIBILITY.md).
+
+## Milestone 5H.4E — Kolibri upstream content schema compatibility
+
+Upstream review complete; production Kolibri 0.19.5 remains unchanged. Its
+schema registry rejects Studio schema 6 before import. Official Kolibri
+0.20.0-beta0 source declares schemas 5–7 supported, but no stable 0.20 release
+was available and no prerelease runtime/content playback test was performed.
+Real import, Termux Python 3.14, SD placement, and offline playback remain open
+for a disposable evaluation after an approved stable release. See the
+[5H.4E report](docs/MILESTONE_5H4E_KOLIBRI_SCHEMA_COMPATIBILITY.md).
