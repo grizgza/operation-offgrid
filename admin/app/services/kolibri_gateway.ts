@@ -50,7 +50,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, zip: boolean) {
     const app = 'http://' + host + ':' + KOLIBRI_PORT
     const rawPath = req.url ?? ''
     const path = rawPath.split('?')[0]
-    const contentStorage = !zip && isKolibriContentStoragePath(path)
+    const contentStorage = isKolibriContentStoragePath(path)
     if (!permittedBrowserRequest({
       method: req.method ?? '', origin: req.headers.origin, referer: req.headers.referer,
       fetchSite: req.headers['sec-fetch-site'] as string | undefined,
@@ -78,7 +78,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, zip: boolean) {
     }
     if (cookies) headers.cookie = cookies
     const upstream = request({
-      host: '127.0.0.2', port: zip ? KOLIBRI_ZIP_BACKEND_PORT : KOLIBRI_BACKEND_PORT,
+      host: '127.0.0.2', port: zip && !contentStorage ? KOLIBRI_ZIP_BACKEND_PORT : KOLIBRI_BACKEND_PORT,
       method: req.method, path: rawPath, headers, timeout: 30000,
     }, (reply) => {
       const output: Record<string, string | string[]> = { 'referrer-policy': 'strict-origin', 'x-content-type-options': 'nosniff' }
@@ -91,10 +91,10 @@ async function handle(req: IncomingMessage, res: ServerResponse, zip: boolean) {
       if (location) {
         try {
           const target = new URL(location, own + rawPath)
-          const allowedRedirect = zip
-            ? target.pathname.startsWith('/zip-lab/')
-            : contentStorage
-              ? isKolibriContentStoragePath(target.pathname)
+          const allowedRedirect = contentStorage
+            ? isKolibriContentStoragePath(target.pathname)
+            : zip
+              ? target.pathname.startsWith('/zip-lab/')
               : target.pathname.startsWith('/kolibri/')
           if (target.origin !== own || !allowedRedirect) throw new Error()
           output.location = target.pathname + target.search + target.hash

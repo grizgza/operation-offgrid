@@ -54,7 +54,10 @@ test('Kolibri content storage thumbnails use a narrowly scoped same-origin read 
   assert.isFalse(permittedBrowserRequest({ ...base, path, referer: base.parent + '/education', fetchDest: 'image' }))
   assert.isFalse(permittedBrowserRequest({ ...base, path, fetchSite: 'cross-site' }))
   assert.isFalse(permittedBrowserRequest({ ...base, path, method: 'POST', origin: base.own, fetchSite: 'same-origin' }))
-  assert.isFalse(permittedBrowserRequest({ ...base, zip: true, path, own: 'http://192.168.1.4:39252', fetchSite: 'same-origin' }))
+  const zip = { ...base, zip: true, path, own: 'http://192.168.1.4:39252' }
+  assert.isTrue(permittedBrowserRequest({ ...zip, fetchSite: 'same-origin', fetchDest: 'image' }))
+  assert.isFalse(permittedBrowserRequest({ ...zip, method: 'POST', origin: zip.own, fetchSite: 'same-origin' }))
+  assert.isFalse(permittedBrowserRequest({ ...zip, fetchSite: 'cross-site' }))
   for (const invalid of [
     '/content/storage/../secret',
     '/content/storage/4/5/not-a-checksum.png',
