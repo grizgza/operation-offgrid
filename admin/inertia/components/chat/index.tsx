@@ -12,6 +12,7 @@ import { IconMenu2, IconX } from '@tabler/icons-react'
 import { DEFAULT_QUERY_REWRITE_MODEL } from '../../../constants/ollama'
 import { useSystemSetting } from '~/hooks/useSystemSetting'
 import { chatErrorMessage } from '~/lib/chatErrorMessage'
+import { resolveAvailableSessionModel } from '~/lib/sessionModel'
 
 interface ChatProps {
   enabled: boolean
@@ -200,14 +201,36 @@ export default function Chat({
         setMessages([])
       }
 
-      // Set the model to match the session's model if it exists and is available
-      if (sessionData?.model) {
-        setSelectedModel(sessionData.model)
+      // Old conversations can reference a model that has since been removed.
+      // Never let stale persisted IDs replace the current installed selection.
+      const availableNames = installedModels.map((model) => model.name)
+      const preferredModel = lastModelSetting?.value as string | undefined
+      const resolvedModel = resolveAvailableSessionModel(
+        sessionData?.model,
+        availableNames,
+        selectedModel,
+        preferredModel
+      )
+      if (resolvedModel) {
+        setSelectedModel(resolvedModel)
+        if (sessionData?.model !== resolvedModel) {
+          await api.updateChatSession(sessionId, { model: resolvedModel })
+          queryClient.invalidateQueries({ queryKey: ['chatSessions'] })
+        }
       }
       setMobileSidebarOpen(false)
     },
-    [installedModels, queryClient]
+    [installedModels, selectedModel, lastModelSetting, queryClient]
   )
+
+  const handleModelChange = useCallback(async (model: string) => {
+    if (!installedModels.some((item) => item.name === model)) return
+    setSelectedModel(model)
+    if (activeSessionId) {
+      await api.updateChatSession(activeSessionId, { model })
+      queryClient.invalidateQueries({ queryKey: ['chatSessions'] })
+    }
+  }, [activeSessionId, installedModels, queryClient])
 
   const handleSendMessage = useCallback(
     async (content: string) => {
@@ -414,7 +437,7 @@ export default function Chat({
                 <select
                   id="model-select"
                   value={selectedModel}
-                  onChange={(e) => setSelectedModel(e.target.value)}
+                  onChange={(e) => { void handleModelChange(e.target.value) }}
                   className="max-w-[min(14rem,48vw)] rounded-control border border-border-default bg-surface-primary px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                 >
                   {installedModels.map((model) => (

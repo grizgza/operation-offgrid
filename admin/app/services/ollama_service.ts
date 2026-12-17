@@ -19,6 +19,7 @@ import { NOMAD_API_DEFAULT_BASE_URL } from '../../constants/misc.js'
 import KVStore from '#models/kv_store'
 import { isDocker } from '#config/runtime'
 import { NativeInferenceError, NativeInferenceService } from '#services/native_inference_service'
+import { nativeChatTemplateKwargs } from '../utils/native_chat_template.js'
 
 const NOMAD_MODELS_API_PATH = '/api/v1/ollama/models'
 const MODELS_CACHE_FILE = path.join(paths.data, 'ollama-models-cache.json')
@@ -392,8 +393,10 @@ export class OllamaService {
   private async generateChat(chatRequest: ChatInput, model: string): Promise<NomadChatResponse> {
     if (!this.openai) throw new Error('AI client is not initialized.')
     const maxTokens = await this.contextBudget(chatRequest)
+    const chatTemplateKwargs = nativeChatTemplateKwargs(model)
     const response = await this.openai.chat.completions.create({
       model, messages: chatRequest.messages as ChatCompletionMessageParam[], stream: false, max_tokens: maxTokens,
+      ...(chatTemplateKwargs ? { chat_template_kwargs: chatTemplateKwargs } : {}),
     }, { signal: chatRequest.signal })
     const choice = response.choices[0]
     return { message: { content: choice.message.content ?? '', thinking: (choice.message as any).thinking ?? undefined }, done: true, model: response.model }
@@ -401,9 +404,11 @@ export class OllamaService {
 
   private async createChatStream(chatRequest: ChatInput, model: string): Promise<AsyncIterable<ChatCompletionChunk>> {
     if (!this.openai) throw new Error('AI client is not initialized.')
+    const chatTemplateKwargs = nativeChatTemplateKwargs(model)
     const stream = await this.openai.chat.completions.create({
       model, messages: chatRequest.messages as ChatCompletionMessageParam[], stream: true,
       max_tokens: await this.contextBudget(chatRequest),
+      ...(chatTemplateKwargs ? { chat_template_kwargs: chatTemplateKwargs } : {}),
     }, { signal: chatRequest.signal })
     return stream as unknown as Stream<ChatCompletionChunk>
   }
