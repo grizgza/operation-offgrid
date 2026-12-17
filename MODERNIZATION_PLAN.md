@@ -10,9 +10,9 @@ Complete. The consolidated 5L.1–5L.3 scope delivers local OFFGRID styling and 
 
 Complete. Maps and Data Tools now use shared OFFGRID section components and state-preserving fullscreen workspaces. Desktop and Moto offline checks passed. See the [5M report](docs/MILESTONE_5M_SECTION_TEMPLATE_INTEGRATION.md).
 
-## Current execution status — 2026-12-14
+## Current execution status — 2026-12-17
 
-Milestone 4D is complete through user acceptance testing. Milestones 4E Performance and Resource Optimization, 4F Document Intelligence and RAG, and 4G Final Android AI Verification are deferred. Preserve the outstanding physical Android force-kill/crash-recovery check for 4G and the uninduced low-storage device condition noted in the 4C verification record. No working AI feature has been removed or disabled.
+Milestone 4D is complete through user acceptance testing. Milestone 4E.4 deployed the optimized llama.cpp v1.2.0 ARM64/KleidiAI engine to production revision `d29d3cb`; managed health, LAN Qwen3 streaming, warm reuse, diagnostics, loopback binding and intentional idle unload were verified. Offline AI verification on Android remains pending because the available localhost Chrome session lacked authorized model access. The five-second warm-response objective is not consistent, and Qwen3.5-2B remains future compatibility work. See [4E.4 production report](docs/MILESTONE_4E4_OPTIMIZED_AI_PRODUCTION.md). Milestones 4F Document Intelligence and RAG and 4G Final Android AI Verification remain deferred. Preserve the outstanding physical Android force-kill/crash-recovery check for 4G and the uninduced low-storage device condition noted in the 4C verification record. No working AI feature has been removed or disabled.
 
 Milestone 5A is implemented, tested on macOS, and deployed to the Moto G Power (2026). Service Cards now checks Plex reachability through its saved local `/identity` endpoint and stores a unified order for all installed services, built-in destinations and custom cards in SQLite. Mixed ordering persisted across refresh and browser-initiated restart, and default ordering was restored. The Android build, additive migration, startup, health and feature routes passed; profile, credentials, SQLite integrity, storage assignments and installed content were preserved. See [Milestone 5A verification](MILESTONE_5A_SERVICE_CARDS.md).
 
