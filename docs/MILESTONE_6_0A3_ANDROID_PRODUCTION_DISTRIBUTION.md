@@ -64,9 +64,11 @@ The generated `start.sh` uses persistent paths beneath that chosen target and de
 | Archive file entries | 58,224 regular files; 58,223 covered by the internal manifest (the archive sidecar covers the entire archive) |
 | Logical extracted payload | 558,226,045 bytes (532.37 MiB) |
 | Android allocated extracted package | 731,234 KiB (714.10 MiB) |
-| Installed isolated target | 731,657 KiB (714.51 MiB) |
+| Installed isolated target | 731,605 KiB (714.46 MiB) |
 
 The archive embeds `release.json`, `runtime-platform.json`, `INSTALL.txt`, `DEPENDENCIES.txt`, `native-modules.txt` and `SHA256SUMS`. The five Node addons plus Android `esbuild` executable are all ELF64 AArch64. Their combined file size is 49,700,657 bytes (47.40 MiB). The `better-sqlite3` addon opened an in-memory database and passed SQLite integrity before packaging. Foreign-platform `better-sqlite3` prebuilds and its test extension/object intermediates are excluded.
+
+The portable intermediate measured 33,292 KiB allocated (32.51 MiB) and 14,724,161 compressed bytes (14.04 MiB). The native dependency manifest records all six ELF files, not only `.node` addons.
 
 No credentials, local configuration, database, backup, model, ZIM, ROM, map archive or other user content is included.
 
@@ -86,7 +88,7 @@ The source `node_modules` measurement is the Mac ARM64 development tree; the And
 
 The accepted 6.0A.2 macOS package measured 741.0 MiB extracted and 176.7 MiB compressed, with 61.6 MiB reported savings. Its allocated-size methodology and Darwin dependencies differ, so the Android values above should not be treated as a direct apples-to-apples replacement measurement. The Android archive is 30.16 MiB (17.1%) smaller compressed than that macOS artifact.
 
-The installer’s storage preflight estimated a 1,573 MiB temporary peak for archive + extraction stage + installed copy + safety allowance. At the final physical install, 44,674 MiB was available. The peak is a conservative estimate, not a sampled high-water measurement. A separate npm production dependency install took approximately 3 minutes during package creation; this is a one-time packaging operation, not part of the prebuilt target install.
+The installer’s storage preflight estimated a 1,572 MiB temporary peak for archive + extraction stage + installed copy + safety allowance. At the final physical install, 42,483 MiB was available. The peak is a conservative estimate, not a sampled high-water measurement. A separate npm production dependency install took approximately 3 minutes during package creation; this is a one-time packaging operation, not part of the prebuilt target install.
 
 ## Focused automated verification
 
@@ -103,15 +105,16 @@ All checks used dedicated `offgrid-prebuilt-6a3-*` Termux targets and random loo
 | Check | Result |
 |---|---|
 | Archive extraction and hashes | Pass; installer verified the archive and every internal checksum |
-| Fresh database migrations | Pass; completed in 425 ms |
+| Fresh database migrations | Pass; completed in 428 ms |
 | Service registration | Pass; 7 service rows seeded |
 | SQLite integrity | Pass (`ok`) |
 | Native dependency loading | Pass; better-sqlite3 integrity check and application startup succeeded |
+| Native modules and executable | Pass; all five `.node` addons loaded in Node; Android `esbuild` ran and reported `0.25.12` |
 | Isolated health | Pass, `{"status":"ok"}` |
 | Frontend delivery | Pass, HTTP 200 |
 | Native File Manager route `/files` | Pass, HTTP 200 |
 | Cold app startup in installer check | 6 seconds |
-| Full timed fresh install | 84 seconds, including verification, migration, seed, health checks and copy |
+| Full timed fresh install | 91 seconds, including verification, migration, seed, health checks and copy |
 | Generated launcher | `bash -n start.sh` passed; its offline launch passed |
 | Offline startup | Wi-Fi and mobile data disabled; SQLite remained `ok`, health JSON was healthy, frontend and `/files` each returned HTTP 200 |
 | Existing compatible target handling | Pass; final archive checksum verified and same-revision/ABI target recognized without changing files or database |
