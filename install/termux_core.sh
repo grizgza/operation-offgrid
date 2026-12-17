@@ -47,6 +47,13 @@ export NOMAD_ALLOW_LAN
 
 run_dir="$NOMAD_HOME/run/core"
 mkdir -p "$run_dir" "$NOMAD_LOG_PATH" "$NOMAD_HOME/redis"
+
+provision_native_llama() {
+  local artifact=${NOMAD_LLAMA_RUNTIME_ARCHIVE:-}
+  [[ -z $artifact ]] && return 0
+  [[ -f $artifact ]] || fail 'NOMAD_LLAMA_RUNTIME_ARCHIVE was set but the archive is missing.'
+  bash "$repo_dir/install/install_native_llama_termux.sh" "$artifact"
+}
 restart_cleanup() {
   local status=$?
   if [[ $action == restart ]]; then
@@ -192,6 +199,7 @@ case "$action" in
     npm run build || fail 'Production build failed; inspect the first error above.'
     node build/ace.js migration:run --force
     node build/ace.js db:seed
+    provision_native_llama
     printf 'Core built and initialized. Run start, then open the Command Center.\n'
     ;;
   admin-setup)

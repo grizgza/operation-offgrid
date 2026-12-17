@@ -196,7 +196,7 @@ export default class SettingsController {
           nativeModel: nativeModel ?? 'qwen2.5-1.5b-instruct-q4_k_m.gguf',
           nativeEmbeddingModel: nativeEmbeddingModel ?? 'nomic-embed-text-v1.5.Q4_K_M.gguf',
           nativeContext: nativeContext ?? 512,
-          nativeThreads: nativeThreads ?? 2,
+          nativeThreads: nativeThreads ?? 1,
           nativeIdleSeconds: nativeIdleSeconds ?? 300,
           nativeMemoryReserveMb: nativeMemoryReserveMb ?? 512,
           nativeModelsPath: paths.models,

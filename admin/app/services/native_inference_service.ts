@@ -14,7 +14,7 @@ const LOOPBACK = '127.0.0.1'
 const DEFAULT_MODEL = 'qwen2.5-1.5b-instruct-q4_k_m.gguf'
 const DEFAULT_EMBEDDING_MODEL = 'nomic-embed-text-v1.5.Q4_K_M.gguf'
 const DEFAULT_CONTEXT = 512
-const DEFAULT_THREADS = 2
+const DEFAULT_THREADS = 1
 const DEFAULT_IDLE_SECONDS = 300
 const DEFAULT_MEMORY_RESERVE_MB = 512
 const execFileAsync = promisify(execFile)
@@ -126,7 +126,9 @@ export class NativeInferenceService {
   }
 
   private async executable(): Promise<string> {
-    const candidates = [path.join(paths.binaries, 'llama-server')]
+    // Keep the approved inference runtime app-managed and stable across source
+    // releases; Termux's package binary remains an untouched fallback.
+    const candidates = [path.join(paths.root, 'bin', 'llama-server'), path.join(paths.binaries, 'llama-server')]
     if (process.env.PREFIX) candidates.push(path.join(process.env.PREFIX, 'bin', 'llama-server'))
     for (const candidate of (process.env.PATH || '').split(path.delimiter)) {
       if (candidate) candidates.push(path.join(candidate, 'llama-server'))
@@ -248,6 +250,7 @@ export class NativeInferenceService {
       const port = await this.port()
       const args = [
         '--model', model.file, '--host', LOOPBACK, '--port', String(port), '--threads', String(config.threads),
+        '--threads-batch', String(config.threads), '--batch-size', '512', '--ubatch-size', '512',
         '--ctx-size', String(config.context), '--parallel', '1', '--alias', model.name,
         '--n-gpu-layers', '0', '--no-webui', '--no-context-shift',
       ]
