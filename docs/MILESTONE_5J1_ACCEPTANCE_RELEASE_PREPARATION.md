@@ -53,14 +53,93 @@ Result: **9 tests passed**. Coverage includes:
 port 3333; the first sandboxed attempt was denied, and the same focused command
 passed when run with the authorized local-network permission.
 
+## Acceptance package and isolated Android verification
+
+The Android ARM64 Termux package was built on the Moto from the portable
+package at source revision `accdde5d9b1872f1750451f09076be4df1ae064e`.
+Provenance reports Node `v24.23.0`, npm `12.2.3`, Node module ABI `137`, and
+Termux ARM64/Bionic native builds. The archive is
+`dist/android-arm64/offgrid-android-arm64-5j1-accdde5.tar.gz`, 150,400,032
+bytes (143.4 MiB), SHA-256
+`b1f3fb69eacedba000d6b9285bf35b26820d4866b74ca2de23c3f73609cbbf48`.
+The archive validator verified 58,233 files, 58,232 embedded checksums and
+554,388,089 payload bytes (528.4 MiB). The Termux package directory occupied
+727,505 KiB (710.5 MiB) on device. Six Android ARM64/Bionic native artifacts
+were recorded, including `better-sqlite3`; native SQLite integrity and
+Android esbuild loading passed during packaging. Archive path/symlink checks
+and the recorded archive checksum passed.
+
+The package was installed only into the disposable runtime
+`~/offgrid-5j1-acceptance-d79d1e3`, using app port 18087 and Redis port 16382.
+No production runtime path or port was used. Database migrations completed in
+495 ms and service seeding succeeded. Focused endpoint results were HTTP 200
+for health, Command Center, native File Manager page and roots, Easy Setup,
+login CSS/JavaScript, theme tokens, and both supplied logos. The Command
+Center returned two seeded services; SQLite `integrity_check` returned `ok`.
+The isolated supervisor reported Redis, web and worker as running. The installer
+created a disposable administrator credential solely to render the protected
+login page; it was not a production credential.
+
+Mac Chrome headless 160 was connected to the physical device's isolated
+loopback app through a temporary ADB forward. Screenshots were captured in
+both themes at 360, 390, 768, 1024, 1440 and 1920 px. At each width, document
+and body widths matched the viewport with no horizontal overflow. A 390×560
+compact viewport also remained usable. The 12 screenshots are in
+[`docs/screenshots/5j1-login/`](screenshots/5j1-login/). Local login styles,
+script, tokens and logo endpoints each returned HTTP 200. This is a desktop
+browser check of the Android build; physical Android Chrome interaction and
+virtual-keyboard behavior remain pending.
+
+The user-supplied logo rendering, login authentication behavior, and Plex
+implementation are included in application source revision `accdde5`. Later
+commits contain focused tests, screenshots and acceptance documentation only;
+the archive includes the application changes but not those later test/docs
+files.
+
+The isolated runtime has been stopped and removed after verification.
+
+### Read-only production preflight
+
+The production environment was verified from foreground Termux without
+printing credentials. The web process and worker both run from
+`~/nomad-src-ai-4e4-d29d3cb/admin`; the production data root is
+`~/nomad-m2b`, and both process environments point to
+`~/nomad-m2b/data/nomad.db` and the private `~/.nomad_env`. The environment
+file is mode 600. The supplied production revision `d29d3cb` matches the
+active source directory name. Termux does not have Git installed, so this
+physical check could not independently run `git rev-parse`. The active
+installation has no `current` or `releases` symlink layout; the prebuilt
+installer remains fresh-runtime-only and must not be used to update it.
+
+Production health returned HTTP 200, and the 46 MiB production database passed
+SQLite `integrity_check` (`ok`, 29 tables). Authentication and LAN access are
+both enabled; no password hash or session material was emitted. Node is
+v24.23.0 on Android ARM64 with ABI 137. The expected web, worker and Redis
+processes were present. The internal-shared, Android-shared and removable
+`FF72-BBDE` storage assignments all reported present and read/write. At the
+time of inspection, internal shared storage had 33 GiB free and the removable
+volume had 53 GiB free. The backup tree contained retained Kolibri 5H.4H
+trial/pre-upgrade snapshots and native AI recovery material; this was a
+presence check, not a new checksum/restore exercise.
+
+The physical offline test disabled Wi-Fi and mobile data while installing and
+starting a second disposable runtime from the verified local archive. Health,
+Command Center, File Manager, Easy Setup, login CSS, the theme logo and SQLite
+integrity all passed without network access; the managed services stopped
+cleanly and the disposable runtime was removed. Wi-Fi and mobile data were
+restored to enabled, Wi-Fi reconnected, and production LAN health returned
+HTTP 200. No production process, database, account, setting or content was
+changed.
+
 ### Acceptance still pending
 
-These automated tests do not substitute for live browser/device presentation
-checks. No reachable Plex server, deliberately unreachable server, timeout,
-offline-LAN browser, or light/dark browser screenshot was exercised in this
-verification. Those remain for consolidated acceptance. The code path uses
-only the saved local Plex address and does not require internet access, but
-offline LAN presentation is not claimed as physically verified here.
+The automated Plex tests do not substitute for live browser/device checks. No
+reachable Plex server, deliberately unreachable server, timeout or offline-LAN
+browser presentation was exercised; those remain for consolidated acceptance.
+For login, headless Mac Chrome rendered both themes at the six requested widths
+and measured no horizontal overflow. Physical Android Chrome interaction,
+password-toggle operation in a live browser, and virtual-keyboard behavior
+remain pending. Login uses only same-origin local assets.
 
 No production deployment or service restart was performed. The existing 5J.1
 production approval gate remains in force.
