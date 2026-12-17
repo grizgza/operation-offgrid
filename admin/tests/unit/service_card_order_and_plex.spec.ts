@@ -92,3 +92,44 @@ test('Plex checks are cached for 60 seconds, deduplicated, force-refreshable, an
   assert.equal(calls, 4, 'a changed configured address invalidates the previous result')
   clearPlexAvailabilityCache()
 })
+
+test('Plex unavailable and timed-out outcomes remain muted and bounded', async ({ assert }) => {
+  clearPlexAvailabilityCache()
+  let now = 50_000
+  let calls = 0
+  const unavailable = { status: 'offline' as const, message: 'Plex did not respond within the 3-second check limit.' }
+
+  const first = await getCachedPlexAvailability(73, 'http://192.168.1.73:32400/', async () => {
+    calls++
+    return unavailable
+  }, false, () => now)
+  const cached = await getCachedPlexAvailability(73, 'http://192.168.1.73:32400/', async () => {
+    calls++
+    return { status: 'online' as const }
+  }, false, () => now)
+  assert.equal(first.status, 'offline')
+  assert.equal(cached.message, unavailable.message)
+  assert.equal(calls, 1, 'unavailable server results are cached too')
+
+  const home = await (await import('node:fs/promises')).readFile(new URL('../../inertia/pages/home.tsx', import.meta.url), 'utf8')
+  const backend = await (await import('node:fs/promises')).readFile(new URL('../../app/services/plex_availability_service.ts', import.meta.url), 'utf8')
+  assert.match(home, /axios\.post\([^\n]+timeout: 3000/)
+  assert.match(home, /unavailable: \{ label: 'Unavailable', dot: 'bg-state-error\/70' \}/)
+  assert.match(home, /unknown: \{ label: 'Unknown', dot: 'bg-text-muted' \}/)
+  assert.match(home, /min-h-11/)
+  assert.match(backend, /const checkTimeoutMs = 3000/)
+  assert.match(backend, /requestBudgetMs = checkTimeoutMs - \(Date\.now\(\) - checkStartedAt\)/)
+  assert.match(backend, /request\.on\('timeout'/)
+  assert.match(backend, /headers: \{ Accept: 'application\/xml,text\/xml;q=0\.9', 'Cache-Control': 'no-cache' \}/)
+  assert.notInclude(backend, 'X-Plex-Token')
+  assert.notInclude(backend, 'Authorization:')
+
+  now += plexAvailabilityCacheTtlMs + 1
+  const expired = await getCachedPlexAvailability(73, 'http://192.168.1.73:32400/', async () => {
+    calls++
+    return { status: 'online' as const }
+  }, false, () => now)
+  assert.equal(expired.status, 'online', 'an expired unreachable result is retried')
+  assert.equal(calls, 2)
+  clearPlexAvailabilityCache()
+})
