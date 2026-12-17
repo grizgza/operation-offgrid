@@ -85,7 +85,7 @@ def validate_archive(path):
             digest = hashlib.sha256()
             capture = (
                 member.name.endswith(".node")
-                or member.name.endswith("/bin/esbuild")
+                or member.name.endswith("/node_modules/@esbuild/android-arm64/bin/esbuild")
                 or member.size <= 8 * 1024 * 1024
                 and (
                     member.name.endswith(".json")
@@ -126,7 +126,7 @@ def validate_archive(path):
     if addon is None or not elf_is_android_arm64(addon):
         raise ValueError("better-sqlite3 is not a verified Android ARM64 ELF addon")
     for name, data in small_files.items():
-        if (name.endswith(".node") or name.endswith("/bin/esbuild")) and not elf_is_android_arm64(data):
+        if (name.endswith(".node") or name.endswith("/node_modules/@esbuild/android-arm64/bin/esbuild")) and not elf_is_android_arm64(data):
             raise ValueError(f"non-Android ARM64 native dependency included: {name}")
     native_manifest = small_files["native-modules.txt"].decode("utf-8")
     for name in ("node_modules/@esbuild/android-arm64/bin/esbuild", "node_modules/better-sqlite3/build/Release/better_sqlite3.node"):
