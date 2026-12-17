@@ -11,6 +11,7 @@ test('libzim native loader failures are distinguished from corrupt archive error
     const error = Object.assign(new Error('native binding unavailable'), { code })
     assert.equal(isUnavailableOptionalLibzim(error), true)
   }
+  assert.equal(isUnavailableOptionalLibzim(new Error('Could not locate the bindings file. Tried:')), true)
   assert.equal(isUnavailableOptionalLibzim(new Error('invalid archive')), false)
 })
 
