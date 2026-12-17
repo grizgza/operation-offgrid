@@ -18,7 +18,7 @@ export default function EasySetupWizardComplete() {
       {!isOnline && (
         <Alert
           title="No Internet Connection"
-          message="It looks like you're not connected to the internet. Installing apps and downloading content will require an internet connection."
+          message="You are offline. New software and content downloads need an internet connection; existing local features remain available."
           type="warning"
           variant="solid"
           className="mb-8"
@@ -26,7 +26,7 @@ export default function EasySetupWizardComplete() {
       )}
       <div className="max-w-7xl mx-auto px-4 py-8">
         <div className="bg-surface-primary rounded-md shadow-md p-6">
-          <StyledSectionHeader title="App Installation Activity" className=" mb-4" />
+          <StyledSectionHeader title="Service and Download Activity" className=" mb-4" />
           <InstallActivityFeed
             activity={installActivity}
             className="!shadow-none border-desert-stone-light border"
@@ -34,13 +34,19 @@ export default function EasySetupWizardComplete() {
           <ActiveDownloads withHeader />
           <Alert
             title="Running in the Background"
-            message='Feel free to leave this page at any time - your app installs and downloads will continue in the background! Please note, the Information Library (if installed) may be unavailable until all initial downloads complete.'
+            message='You can leave this page while submitted downloads continue in the background. The Information Library may be unavailable until its selected archives finish downloading.'
             type="info"
             variant="solid"
             className='mt-12'
           />
           <div className="flex justify-center mt-8 pt-4 border-t border-desert-stone-light">
-            <div className="flex space-x-4">
+            <div className="flex flex-wrap justify-center gap-3">
+              <StyledButton onClick={() => router.visit('/settings/apps')} icon="IconSettings">
+                Manage service setup
+              </StyledButton>
+              <StyledButton onClick={() => router.visit('/easy-setup')} icon="IconRefresh">
+                Add more content
+              </StyledButton>
               <StyledButton onClick={() => router.visit('/home')} icon="IconHome">
                 Go to Home
               </StyledButton>

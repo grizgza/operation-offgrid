@@ -510,6 +510,11 @@ class API {
     })()
   }
 
+  async updateStorageAssignments(assignments: Record<string, string[]>) {
+    const response = await this.client.post('/storage', { assignments })
+    return response.data
+  }
+
   async getSystemServices() {
     return catchInternal(async () => {
       const response = await this.client.get<Array<ServiceSlim>>('/system/services')
