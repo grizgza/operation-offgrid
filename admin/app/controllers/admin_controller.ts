@@ -9,24 +9,23 @@ let windowStart = 0
 let attempts = 0
 
 export default class AdminController {
-  async show({ request, response, session }: HttpContext) {
+  private async renderLogin({ request, response, view }: Pick<HttpContext, 'request' | 'response' | 'view'>, error?: string, status = 200) {
+    response.header('Cache-Control', 'no-store')
+    response.header('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; connect-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'")
+    response.header('X-Content-Type-Options', 'nosniff')
+    const html = await view.render('login', { csrfToken: request.csrfToken, error })
+    return response.status(status).header('Content-Type', 'text/html; charset=utf-8').send(html)
+  }
+
+  async show({ request, response, session, view }: HttpContext) {
     const settings = await readAccessSettings()
     if (!settings.authEnabled || session.get('administrator') === settings.revision) {
       return response.redirect('/home')
     }
-    response.header('Cache-Control', 'no-store')
-    response.header('Content-Security-Policy', "default-src 'none'; form-action 'self'; frame-ancestors 'none'")
-    return response.header('Content-Type', 'text/html; charset=utf-8').send(`<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Operation OFFGRID administrator</title><h1>Operation OFFGRID administrator</h1>
-<form method="post" action="/login">
-<input type="hidden" name="_csrf" value="${request.csrfToken}">
-<label>Password <input type="password" name="password" autocomplete="current-password" required></label>
-<button>Sign in</button></form>
-</html>`)
+    return this.renderLogin({ request, response, view })
   }
 
-  async login({ request, response, session }: HttpContext) {
+  async login({ request, response, session, view }: HttpContext) {
     const settings = await readAccessSettings()
     if (!settings.authEnabled) return response.redirect('/home')
     const now = Date.now()
@@ -35,12 +34,12 @@ export default class AdminController {
       windowStart = now
     }
     if (attempts >= 10) {
-      return response.header('Retry-After', String(Math.ceil((windowStart + attemptWindow - now) / 1000)))
-        .status(429).send('Too many sign-in attempts. Try again shortly.')
+      response.header('Retry-After', String(Math.ceil((windowStart + attemptWindow - now) / 1000)))
+      return this.renderLogin({ request, response, view }, 'Too many sign-in attempts. Try again shortly.', 429)
     }
     attempts++
     if (!(await verifyAdministrator(request.input('password'), settings.passwordHash))) {
-      return response.unauthorized('Invalid credentials. Return to /login to try again.')
+      return this.renderLogin({ request, response, view }, 'The password did not match. Check it and try again.', 401)
     }
     session.regenerate()
     session.put('administrator', settings.revision)

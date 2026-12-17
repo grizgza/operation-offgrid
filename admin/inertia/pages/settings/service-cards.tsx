@@ -272,9 +272,9 @@ export default function ServiceCardsPage({ cards: initialCards, detectedLanIp, s
           </label>
           <div className="flex flex-col gap-2 text-sm">
             <label className="flex items-center gap-2"><input type="checkbox" checked={draft.openInNewTab} onChange={(event) => update('openInNewTab', event.target.checked)} /> Open in a new browser tab</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={draft.availabilityIndicator} onChange={(event) => update('availabilityIndicator', event.target.checked)} /> Show an on-demand availability check</label>
+            <label className="flex items-center gap-2"><input type="checkbox" disabled={draft.plexTemplate} checked={draft.availabilityIndicator} onChange={(event) => update('availabilityIndicator', event.target.checked)} /> Enable availability check for this card</label>
           </div>
-          <p className="text-xs text-text-secondary">Availability is checked only when you press the card's Check button. Plex uses the protected Operation OFFGRID API to check the local `/identity` endpoint without a Plex token; other custom links are checked by your browser and may be limited by browser security. Operation OFFGRID does not poll in the background.</p>
+          <p className="text-xs text-text-secondary">Plex reachability is checked when Command Center opens and cached for one minute. Use Check now on the Plex card to refresh immediately. It reuses the protected Operation OFFGRID `/identity` check without a Plex token; a reachable server is not a playback test. For other custom cards, enable the checkbox to show a browser-based check. Checks do not poll in the background.</p>
           <div className="flex gap-2">
             <button type="submit" disabled={saving} className="rounded bg-brand-primary px-4 py-2 font-semibold text-on-primary disabled:opacity-50">{saving ? 'Saving…' : 'Save card'}</button>
             <button type="button" onClick={() => setDraft(null)} className="rounded border border-border-subtle px-4 py-2">Cancel</button>

@@ -62,6 +62,8 @@ async function resolvePrivateHost(hostname: string) {
 }
 
 export async function checkPlexIdentity(rawUrl: string): Promise<PlexAvailability> {
+  const checkStartedAt = Date.now()
+  const checkTimeoutMs = 3000
   let configured: URL
   try { configured = new URL(rawUrl) } catch {
     return { status: 'offline', message: 'The saved Plex address is invalid. Edit the Plex card and enter its local web address.' }
@@ -79,6 +81,11 @@ export async function checkPlexIdentity(rawUrl: string): Promise<PlexAvailabilit
     addresses = await resolvePrivateHost(configured.hostname)
   } catch (error) {
     return { status: 'offline', message: error instanceof Error ? error.message : 'The Plex host could not be resolved safely.' }
+  }
+
+  const requestBudgetMs = checkTimeoutMs - (Date.now() - checkStartedAt)
+  if (requestBudgetMs <= 0) {
+    return { status: 'offline', message: 'Plex address resolution exceeded the 3-second availability check limit. Check the local address and DNS.' }
   }
 
   const target = new URL(configured.origin)
@@ -109,7 +116,7 @@ export async function checkPlexIdentity(rawUrl: string): Promise<PlexAvailabilit
       method: 'GET', path: '/identity',
       headers: { Accept: 'application/xml,text/xml;q=0.9', 'Cache-Control': 'no-cache' },
       lookup: pinnedLookup,
-      timeout: 2500,
+      timeout: Math.min(2500, requestBudgetMs),
     }, (response) => {
       const status = response.statusCode ?? 0
       if (status !== 200) {
@@ -131,10 +138,10 @@ export async function checkPlexIdentity(rawUrl: string): Promise<PlexAvailabilit
     request.on('error', () => finish({
       status: 'offline',
       message: timedOut
-        ? 'Plex did not respond within 2.5 seconds. Check that the server is awake and reachable on the local network.'
+        ? 'Plex did not respond within the 3-second check limit. Check that the server is awake and reachable on the local network.'
         : 'Could not connect to Plex on the local network. Check the server address, port 32400, and Wi-Fi connection.',
     }))
-    totalTimer = setTimeout(() => { timedOut = true; request.destroy(new Error('timeout')) }, 2500)
+    totalTimer = setTimeout(() => { timedOut = true; request.destroy(new Error('timeout')) }, requestBudgetMs)
     request.end()
   })
 }

@@ -31,6 +31,21 @@ test('Command Center keeps the persisted mixed-card order and existing service a
   assert.match(registry, /system:notes/)
 })
 
+test('Plex status checks begin after render and keep manual refresh plus the Open action available', async ({ assert }) => {
+  const home = await readFile(new URL('../../inertia/pages/home.tsx', import.meta.url), 'utf8')
+  const cache = await readFile(new URL('../../inertia/lib/plex_availability.ts', import.meta.url), 'utf8')
+  const card = await readFile(new URL('../../inertia/components/DashboardServiceCard.tsx', import.meta.url), 'utf8')
+
+  assert.match(home, /useEffect\(\(\) => \{[\s\S]*?checkAvailability\(card\)[\s\S]*?\}, \[props\.system\.customCards, checkAvailability\]\)/)
+  assert.match(home, /axios\.post\([^\n]+timeout: 3000/)
+  assert.match(home, /Check now/)
+  assert.match(home, /plexStateStyles/)
+  assert.match(card, /Open \{label\}/)
+  assert.match(cache, /const CACHE_TTL_MS = 60_000/)
+  assert.match(cache, /inFlight\.get\(requestKey\)/)
+  assert.match(cache, /prior\.address !== address/)
+})
+
 test('shared brand navigation uses approved theme logos and retains accessible navigation controls', async ({ assert }) => {
   const logo = await readFile(new URL('../../inertia/components/BrandLogo.tsx', import.meta.url), 'utf8')
   const sidebar = await readFile(new URL('../../inertia/components/StyledSidebar.tsx', import.meta.url), 'utf8')

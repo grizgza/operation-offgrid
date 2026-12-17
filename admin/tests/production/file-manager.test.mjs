@@ -194,6 +194,27 @@ test('isolated production File Manager authenticates and streams multi-megabyte 
   const html = await loginPage.text()
   const token = html.match(/name="_csrf" value="([^"]+)"/)?.[1]
   assert.ok(token, 'login page exposes its session CSRF token')
+  assert.match(html, /Welcome back/)
+  assert.match(html, /operation-offgrid-light-transparent\.png/)
+  assert.match(html, /operation-offgrid-dark-transparent\.png/)
+  assert.match(html, /data-password-toggle/)
+  assert.match(html, /href="\/branding\/offgrid-tokens\.css"/)
+  assert.match(loginPage.headers.get('content-security-policy'), /script-src 'self'/)
+  assert.match(loginPage.headers.get('content-security-policy'), /form-action 'self'/)
+  assert.equal(loginPage.headers.get('cache-control'), 'no-store')
+  for (const asset of ['/login.css', '/login.js', '/branding/offgrid-tokens.css', '/branding/operation-offgrid-light-transparent.png', '/branding/operation-offgrid-dark-transparent.png']) {
+    const response = await request(asset)
+    assert.equal(response.status, 200, `${asset} is served locally for offline login`)
+  }
+  const failedLogin = await request('/login', {
+    auth: true,
+    remember: true,
+    method: 'POST',
+    headers: { 'Origin': origin, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ password: 'incorrect password', _csrf: token }),
+  })
+  assert.equal(failedLogin.status, 401)
+  assert.match(await failedLogin.text(), /The password did not match/)
   const login = await request('/login', {
     auth: true,
     remember: true,

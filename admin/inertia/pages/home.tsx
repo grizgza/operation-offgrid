@@ -4,7 +4,7 @@ import {
 } from '@tabler/icons-react'
 import axios from 'axios'
 import { Head, Link, router, usePage } from '@inertiajs/react'
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import AppLayout from '~/layouts/AppLayout'
 import { getServiceLink } from '~/lib/navigation'
 import { ServiceSlim } from '../../types/services'
@@ -15,6 +15,7 @@ import Alert from '~/components/Alert'
 import { SERVICE_NAMES } from '../../constants/service_names'
 import { STATIC_DASHBOARD_CARDS } from '~/lib/dashboard_card_registry'
 import DashboardServiceCard from '~/components/DashboardServiceCard'
+import { getCachedPlexAvailability } from '~/lib/plex_availability'
 
 interface DashboardItem {
   key: string
@@ -49,6 +50,22 @@ type CustomCard = {
 type AvailabilityResult = {
   status: 'checking' | 'online' | 'offline' | 'authentication_required' | 'error'
   message?: string
+  address?: string
+}
+
+type PlexState = 'checking' | 'available' | 'unavailable' | 'unknown'
+
+function plexState(result?: AvailabilityResult): PlexState {
+  if (!result) return 'unknown'
+  if (result.status === 'checking') return 'checking'
+  return result.status === 'online' ? 'available' : 'unavailable'
+}
+
+const plexStateStyles: Record<PlexState, { label: string; dot: string }> = {
+  checking: { label: 'Checking', dot: 'bg-text-muted' },
+  available: { label: 'Available', dot: 'bg-state-success' },
+  unavailable: { label: 'Unavailable', dot: 'bg-state-error/70' },
+  unknown: { label: 'Unknown', dot: 'bg-text-muted' },
 }
 
 export default function Home(props: {
@@ -146,17 +163,20 @@ export default function Home(props: {
   const order = new Map(props.system.dashboardOrder.map((key, index) => [key, index]))
   items.sort((a, b) => (order.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.key) ?? Number.MAX_SAFE_INTEGER) || a.displayOrder - b.displayOrder)
 
-  async function checkAvailability(card: CustomCard) {
-    setAvailability((current) => ({ ...current, [card.id]: { status: 'checking' } }))
+  const checkAvailability = useCallback(async (card: CustomCard, force = false) => {
+    setAvailability((current) => ({ ...current, [card.id]: { status: 'checking', address: card.url } }))
     if (card.name.trim().toLowerCase() === 'plex') {
       try {
-        const response = await axios.post(`/api/custom-service-cards/${card.id}/check-availability`)
-        setAvailability((current) => ({ ...current, [card.id]: response.data.result }))
+        const result = await getCachedPlexAvailability(card.id, card.url, async () => {
+          const response = await axios.post(`/api/custom-service-cards/${card.id}/check-availability`, undefined, { timeout: 3000 })
+          return response.data.result as AvailabilityResult
+        }, force)
+        setAvailability((current) => ({ ...current, [card.id]: { ...result, address: card.url } }))
       } catch (error) {
         const message = axios.isAxiosError(error) && typeof error.response?.data?.error === 'string'
           ? error.response.data.error
           : 'Operation OFFGRID could not check Plex. Confirm access and try again.'
-        setAvailability((current) => ({ ...current, [card.id]: { status: 'error', message } }))
+        setAvailability((current) => ({ ...current, [card.id]: { status: 'error', message, address: card.url } }))
       }
       return
     }
@@ -173,7 +193,15 @@ export default function Home(props: {
     } finally {
       window.clearTimeout(timeout)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    for (const card of props.system.customCards) {
+      if (card.name.trim().toLowerCase() === 'plex') {
+        void checkAvailability(card)
+      }
+    }
+  }, [props.system.customCards, checkAvailability])
 
   return (
     <AppLayout>
@@ -214,7 +242,8 @@ export default function Home(props: {
         {items.map((item) => {
           const cardId = item.key.startsWith('custom:') ? Number(item.key.slice(7)) : null
           const customCard = cardId === null ? null : props.system.customCards.find((card) => card.id === cardId)
-          const liveAvailability = cardId === null ? undefined : availability[cardId]
+          const savedAvailability = cardId === null ? undefined : availability[cardId]
+          const liveAvailability = customCard && savedAvailability?.address !== customCard.url ? undefined : savedAvailability
           const reportedStatus = item.serviceStatus ?? liveAvailability?.status ?? (item.availabilityIndicator ? 'not-checked' : undefined)
           const note = item.availabilityStatus
           const isEasySetup = item.label === 'Easy Setup'
@@ -231,13 +260,22 @@ export default function Home(props: {
               note={isEasySetup && shouldHighlightEasySetup ? 'Recommended first step' : note}
               customAccent={item.accentColor}
             >
-            {customCard?.availabilityIndicator && <div>
-              <button type="button" onClick={() => void checkAvailability(customCard)}
+            {customCard && (customCard.name.trim().toLowerCase() === 'plex' || customCard.availabilityIndicator) && <div className="flex min-h-11 items-center justify-between gap-2 rounded-b-card border-x border-b border-border-subtle bg-surface-secondary px-3 py-1.5">
+              {customCard.name.trim().toLowerCase() === 'plex' ? <>
+                <span className="inline-flex min-w-0 items-center gap-2 text-xs text-text-secondary" role="status" aria-live="polite">
+                  <span aria-hidden="true" title="Reachability only; playback has not been verified." className={`size-2 shrink-0 rounded-full ${plexStateStyles[plexState(liveAvailability)].dot}`} />
+                  <span>{plexStateStyles[plexState(liveAvailability)].label}</span>
+                </span>
+                <button type="button" onClick={() => void checkAvailability(customCard, true)}
+                  disabled={liveAvailability?.status === 'checking'}
+                  className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-control px-2 text-xs font-medium text-text-secondary hover:bg-interactive-hover hover:text-text-primary disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">
+                  <IconCheck className="size-3" /> Check now
+                </button>
+              </> : <button type="button" onClick={() => void checkAvailability(customCard)}
                 disabled={availability[customCard.id]?.status === 'checking'}
-                className="min-h-10 w-full rounded-b-card border-x border-b border-border-subtle bg-surface-secondary px-4 py-2 text-left text-sm font-medium text-text-secondary hover:bg-interactive-hover hover:text-text-primary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">
-                <IconCheck className="size-3" /> Check availability
-              </button>
-              {availability[customCard.id]?.message && <p className="rounded-b-card border-x border-b border-border-subtle bg-surface-primary px-4 py-2 text-xs text-text-secondary" role="status">{availability[customCard.id]?.message}</p>}
+                className="min-h-8 w-full rounded-control text-left text-sm font-medium text-text-secondary hover:text-text-primary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">
+                <IconCheck className="mr-1 inline size-3" /> Check availability
+              </button>}
             </div>}
             </DashboardServiceCard>
           </div>

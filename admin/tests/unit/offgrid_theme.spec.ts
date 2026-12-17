@@ -19,7 +19,8 @@ function contrast(first: string, second: string): number {
 }
 
 test('OFFGRID design tokens provide the approved light and dark palettes and readable action pairs', async ({ assert }) => {
-  const css = await readFile(new URL('../../inertia/css/app.css', import.meta.url), 'utf8')
+  const css = await readFile(new URL('../../inertia/css/app.css', import.meta.url), 'utf8') + '\n' +
+    await readFile(new URL('../../public/branding/offgrid-tokens.css', import.meta.url), 'utf8')
   const light = declarations(css, ':root')
   const dark = declarations(css, ':root[data-theme="dark"]')
 
@@ -116,7 +117,8 @@ test('OFFGRID identity metadata uses the supplied transparent assets and preserv
 })
 
 test('shared styles expose optional local contours, reduced motion, focus, and scoped control defaults', async ({ assert }) => {
-  const css = await readFile(new URL('../../inertia/css/app.css', import.meta.url), 'utf8')
+  const css = await readFile(new URL('../../inertia/css/app.css', import.meta.url), 'utf8') + '\n' +
+    await readFile(new URL('../../public/branding/offgrid-tokens.css', import.meta.url), 'utf8')
   const contour = await readFile(new URL('../../public/branding/topographic-contours.svg', import.meta.url), 'utf8')
   const button = await readFile(new URL('../../inertia/components/StyledButton.tsx', import.meta.url), 'utf8')
   const sidebar = await readFile(new URL('../../inertia/components/StyledSidebar.tsx', import.meta.url), 'utf8')
