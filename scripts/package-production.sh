@@ -4,6 +4,7 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 app="$repo/admin"
 out=${1:-"$repo/dist/offgrid-production"}
+[[ "$out" == /* ]] || out="$repo/$out"
 portable_only=${PORTABLE_ONLY:-0}
 [[ -d "$app/build" && -f "$app/build/package.json" ]] || { echo 'Run npm run build in admin first.' >&2; exit 2; }
 [[ "$out" != "$app" && "$out" != "$app/build" && "$out" != "$app/node_modules" ]] || { echo 'Output must be outside admin source/build/dependencies.' >&2; exit 2; }
