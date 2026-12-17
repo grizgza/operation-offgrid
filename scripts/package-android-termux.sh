@@ -11,10 +11,36 @@ command -v npm >/dev/null && command -v python >/dev/null && [[ -r "$PREFIX/incl
 mkdir -p "$(dirname "$output")"
 stage=$(mktemp -d "$(dirname "$output")/.offgrid-android.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
-tar -tzf "$input" > "$stage/archive.list"
-portable_root=$(head -n 1 "$stage/archive.list" | cut -d/ -f1)
-grep -qx "$portable_root/build/bin/server.js" "$stage/archive.list" || { echo 'Portable archive layout is invalid.' >&2; exit 2; }
-rm "$stage/archive.list"
+portable_root=$(python - "$input" <<'PY'
+import posixpath, sys, tarfile
+roots = set()
+has_server = False
+with tarfile.open(sys.argv[1], 'r|gz') as archive:
+    for item in archive:
+        name = item.name.rstrip('/')
+        parts = name.split('/')
+        if not name or name.startswith('/') or any(part in ('', '.', '..') for part in parts):
+            raise SystemExit(f'Unsafe portable archive path: {item.name}')
+        root = parts[0]
+        roots.add(root)
+        if len(roots) > 1:
+            raise SystemExit('Portable archive must have one top-level directory.')
+        if item.issym() or item.islnk():
+            if item.linkname.startswith('/'):
+                raise SystemExit(f'Absolute portable archive link: {item.name}')
+            base = posixpath.dirname(name) if item.issym() else ''
+            resolved = posixpath.normpath(posixpath.join(base, item.linkname))
+            if resolved != root and not resolved.startswith(root + '/'):
+                raise SystemExit(f'Portable archive link escapes package root: {item.name}')
+        elif not (item.isfile() or item.isdir()):
+            raise SystemExit(f'Unsupported portable archive member type: {item.name}')
+        if item.isfile() and name == f'{root}/build/bin/server.js':
+            has_server = True
+if len(roots) != 1 or not has_server:
+    raise SystemExit('Portable archive layout is invalid.')
+print(roots.pop())
+PY
+)
 tar -xzf "$input" --strip-components=1 -C "$stage"
 export npm_config_nodedir="$PREFIX"
 cd "$stage"
@@ -63,7 +89,7 @@ engines and their content are provisioned separately.
 Install with scripts/install-android-prebuilt.sh after copying this archive and its .sha256 sidecar.
 Persistent configuration and content are stored separately from this package.
 EOF
-npm ls --omit=dev --depth=0 > DEPENDENCIES.txt
+npm ls --omit=dev --depth=0 | sed '1s| .*| <Termux package root>|' > DEPENDENCIES.txt
 find build node_modules -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
 sha256sum package.json package-lock.json runtime-platform.json release.json native-modules.txt INSTALL.txt DEPENDENCIES.txt >> SHA256SUMS
 mv "$stage" "$output.dir"

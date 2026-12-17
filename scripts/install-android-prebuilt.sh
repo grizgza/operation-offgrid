@@ -32,7 +32,9 @@ if [[ -e "$target" ]]; then
   installed_revision=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).gitRevision)' "$target_meta")
   expected_abi=$(node -e 'console.log(JSON.parse(process.argv[1]).nodeModuleAbi)' "$archive_metadata")
   installed_abi=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).nodeModuleAbi)' "$target_meta")
-  [[ "$expected_revision" == "$installed_revision" && "$expected_abi" == "$installed_abi" && "$installed_abi" == "$(node -p 'process.versions.modules')" ]] || { echo 'Existing OFFGRID runtime version or Node ABI is incompatible; refusing to overwrite.' >&2; exit 2; }
+  expected_arch=$(node -e 'console.log(JSON.parse(process.argv[1]).architecture)' "$archive_metadata")
+  installed_arch=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).architecture)' "$target_meta")
+  [[ "$expected_revision" == "$installed_revision" && "$expected_abi" == "$installed_abi" && "$installed_abi" == "$(node -p 'process.versions.modules')" && "$expected_arch" == arm64 && "$installed_arch" == "$expected_arch" ]] || { echo 'Existing OFFGRID runtime version, architecture or Node ABI is incompatible; refusing to overwrite.' >&2; exit 2; }
   if [[ -f "$target_db" ]]; then
     (cd "$target/runtime" && DB_FILENAME="$target_db" node --input-type=module -e "import Database from 'better-sqlite3';const d=new Database(process.env.DB_FILENAME,{readonly:true});if(d.pragma('integrity_check',{simple:true})!=='ok')process.exit(1);d.close()")
   fi
@@ -63,6 +65,8 @@ with tarfile.open(sys.argv[1], 'r|gz') as archive:
                 raise SystemExit(f'Archive link escapes package root: {name}')
         elif item.isfile():
             allocated_kib += ((item.size + 4095) // 4096) * 4
+        elif not item.isdir():
+            raise SystemExit(f'Unsupported archive member type: {name}')
 if not roots:
     raise SystemExit('Archive is empty.')
 print(allocated_kib)
