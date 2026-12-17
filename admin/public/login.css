@@ -77,14 +77,6 @@ body {
 
 .login-heading-group { margin-bottom: 1.75rem; text-align: center; }
 
-.login-eyebrow {
-  margin: 0 0 0.45rem;
-  color: var(--text-accent);
-  font-size: 0.68rem;
-  font-weight: 750;
-  letter-spacing: 0.15em;
-}
-
 .login-heading-group h1 {
   margin: 0;
   color: var(--text-primary);

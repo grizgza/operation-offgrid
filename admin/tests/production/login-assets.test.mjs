@@ -71,5 +71,8 @@ test('login styling is token-based, local, bounded on large screens, and scroll-
   assert.match(css, /prefers-reduced-motion: reduce/)
   assert.match(view, /operation-offgrid-light-transparent\.png/)
   assert.match(view, /operation-offgrid-dark-transparent\.png/)
+  assert.match(view, /<h1 id="login-heading">Welcome back<\/h1>/)
+  assert.doesNotMatch(view, /login-eyebrow|DIGITAL BASECAMP/)
+  assert.match(view, /<span>Digital Basecamp<\/span>/)
   assert.doesNotMatch(view, /https?:\/\//)
 })
