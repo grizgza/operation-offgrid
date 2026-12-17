@@ -60,7 +60,7 @@ export const NATIVE_MODEL_CATALOG: CatalogModel[] = [
     revision: '91cad51170dc346986eccefdc2dd33a9da36ead9', license: 'Apache-2.0', licenseUrl: QWEN_LICENSE,
     sourceUrl: 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf',
     sizeBytes: 1_117_320_736, sizeLabel: '1,117,320,736 bytes', estimatedMemoryBytes: 2_400_000_000,
-    hardware: 'Recommended for the tested Moto G Power (2026); benchmarked at 512 context and 2 threads.',
+    hardware: 'Recommended for the tested Moto G Power (2026); validated at 512 context and 1 thread.',
     sha256: '6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e',
   },
   {

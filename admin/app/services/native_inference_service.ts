@@ -9,6 +9,7 @@ import { constants } from 'node:fs'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseLlamaPerformance } from '../utils/llama_performance.js'
+import { boundedRuntimeInteger } from '../utils/native_inference_config.js'
 
 const LOOPBACK = '127.0.0.1'
 const DEFAULT_MODEL = 'qwen2.5-1.5b-instruct-q4_k_m.gguf'
@@ -75,16 +76,11 @@ export class NativeInferenceService {
     return {
       model: typeof model === 'string' && model.trim() ? model.trim() : DEFAULT_MODEL,
       embeddingModel: typeof embeddingModel === 'string' && embeddingModel.trim() ? embeddingModel.trim() : DEFAULT_EMBEDDING_MODEL,
-      context: this.boundedInteger(context, DEFAULT_CONTEXT, 128, 32768),
-      threads: this.boundedInteger(threads, DEFAULT_THREADS, 1, 64),
-      idleSeconds: this.boundedInteger(idleSeconds, DEFAULT_IDLE_SECONDS, 0, 86400),
-      memoryReserveMb: this.boundedInteger(memoryReserveMb, DEFAULT_MEMORY_RESERVE_MB, 128, 65536),
+      context: boundedRuntimeInteger(context, DEFAULT_CONTEXT, 128, 32768),
+      threads: boundedRuntimeInteger(threads, DEFAULT_THREADS, 1, 64),
+      idleSeconds: boundedRuntimeInteger(idleSeconds, DEFAULT_IDLE_SECONDS, 0, 86400),
+      memoryReserveMb: boundedRuntimeInteger(memoryReserveMb, DEFAULT_MEMORY_RESERVE_MB, 128, 65536),
     }
-  }
-
-  private boundedInteger(value: unknown, fallback: number, min: number, max: number): number {
-    const parsed = typeof value === 'number' ? value : Number(value)
-    return Number.isInteger(parsed) && parsed >= min && parsed <= max ? parsed : fallback
   }
 
   /** Model names are exact GGUF basenames; paths, symlinks and arbitrary aliases are rejected. */
@@ -140,7 +136,7 @@ export class NativeInferenceService {
   }
 
   private async port() {
-    return this.boundedInteger(process.env.NOMAD_LLAMA_PORT, 11434, 1024, 65535)
+    return boundedRuntimeInteger(process.env.NOMAD_LLAMA_PORT, 11434, 1024, 65535)
   }
 
   async baseUrl() { return `http://${LOOPBACK}:${await this.port()}` }
