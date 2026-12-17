@@ -1,13 +1,13 @@
 # Milestone 4E — Native AI Inference Remediation
 
-**Development checkout base:** `9c73880`  
-**Production OFFGRID:** `f6d878a` (unchanged)  
-**Production llama.cpp:** `1.1.1`, Android AArch64, Clang 21.0.0  
+**Development checkout base:** `9c73880`
+**Deployed OFFGRID:** `2505363`
+**Production llama.cpp:** `1.1.1`, Android AArch64, Clang 21.0.0
 **Device:** Moto G Power (2026), Android 16, MediaTek MT6835
 
 ## Implemented changes
 
-The development checkout now hardens the managed llama.cpp lifecycle and makes local chat completion more predictable. These changes are not deployed to the Moto.
+The deployed release hardens the managed llama.cpp lifecycle and makes local chat completion more predictable. Revision `2505363` is active through the stable production source pointer on the Moto.
 
 - **Lifecycle serialization:** managed start, restart, model selection and shutdown use the same runtime lock. Idle unload callbacks carry a generation/deadline and revalidate both under that lock, preventing an old queued timeout from unloading a model after new work has started.
 - **Readiness before reuse:** an existing child PID is no longer treated as sufficient readiness. Reuse waits for the loopback health endpoint and active model registry to agree before submitting inference.
@@ -19,11 +19,25 @@ The development checkout now hardens the managed llama.cpp lifecycle and makes l
 
 The existing loopback-only listener, one-request inference slot, installed GGUF files, chat/session storage, embeddings and Ollama-compatible routes are preserved. No Kolibri or unrelated service code was changed.
 
+## Deployment and focused physical verification
+
+Deployment preflight confirmed the production environment file and `NOMAD_HOME=~/nomad-m2b`, the expected active source, healthy HTTP 200, ARM64 Node 24, and the existing SQLite native module. The deployment retained the prior active source and recovery release. The source archive and production build were SHA-256 checked. An initial archive check rejected a macOS `._build` metadata member before the release switch; the build archive was regenerated without those metadata entries and passed validation. No rollback was needed or performed. The supported core stop/start procedure switched the stable pointer to the new source; the existing llama.cpp binary was retained.
+
+The post-deploy checks found:
+
+- App health returned HTTP 200 before and after the release switch. Deployment log recorded SQLite `integrity_check=ok`, zero foreign-key violations, unchanged chat tables, and unchanged hashes for all installed GGUF files. The database contained zero chat sessions and zero messages at deployment time, so there was no existing conversation to open in this database snapshot.
+- Both installed chat models (`qwen2.5-1.5b-instruct-q4_k_m.gguf`, `Qwen3-1.7B-Q4_K_M.gguf`) and the Nomic embedding model remained registered and available through the installed-model endpoint. The model files were not modified.
+- One automated streamed Qwen2.5 response completed successfully. End-to-end time was **121.9 seconds**, with first visible content at **89.8 seconds**. Runtime diagnostics recorded 52.4 seconds to server readiness, a 79-token prompt, 2.12 prompt-evaluation tokens/sec, and 69.4 seconds inside the request after readiness. The short response was five characters and completed normally. Generation throughput was unavailable from the retained server build's emitted metrics. This does **not** show materially improved responsiveness; latency remains unacceptable.
+- One streamed request was disconnected after the SSE handshake. It was rejected once when sent without the session cookie, then accepted with the current session and CSRF token. The accepted disconnect ended with an intentional clean runtime stop; the app stayed healthy. This confirms the client disconnect path and cleanup, but does not verify cancellation after a generated token had appeared.
+- With Wi-Fi and mobile data disabled, local app health remained HTTP 200 and one Qwen2.5 streamed response completed. Offline end-to-end time was **131.7 seconds**, with first visible content at **90.6 seconds**. Both radios were restored to their previously enabled state; LAN health returned HTTP 200.
+- Runtime diagnostics are available at `/api/ollama/runtime-status`; the Settings UI now presents runtime activity, elapsed time and measured lifecycle/performance fields. The chat UI distinguishes model loading/prompt processing from generation and shows elapsed time. The native engine reports `stopped` after these checks with a clean exit; this is consistent with the preserved idle-unload setting, whose configured value was not changed. The bundled server does not expose all generation counters, so some diagnostic fields remain null.
+- A temporary ADB port forward was removed. Kolibri, its runtime and its data were not changed. No production data or recovery artifacts were deleted, and no rollback was performed.
+
 ## The reported eight-minute stall
 
-The source has no fixed 480-second request timer or retry interval. The pinned OpenAI SDK defaults were two retries and a 10-minute timeout; the native client now disables retries and bounds only the initial response-header handshake. That default does not explain a repeatable eight-minute generation after SSE headers have arrived, because the SDK clears its timer at that point. The 480-second duration is therefore **not attributed to a confirmed timeout**.
+The source has no fixed 480-second request timer or retry interval. The pinned OpenAI SDK defaults were two retries and a 10-minute timeout; the native client now disables retries and bounds only the initial response-header handshake. The previous eight-minute duration is therefore **not attributed to a confirmed timeout**. The post-deploy request confirms that startup and prompt evaluation still consume most of the wait on this device: roughly 52 seconds to readiness and another 38 seconds until the first visible content, with 2.12 prompt-evaluation tokens/sec reported. The single post-deploy sample is not a benchmark series and does not establish a general throughput rate.
 
-The user asked that baseline prompting stop. No further baseline prompt was submitted after that instruction. No post-change throughput result is claimed, and no single device-side cause is presented as proven. The changes above address confirmed lifecycle, retry, prompt-style and stream-completion weaknesses; device throughput still requires validation against an isolated Android build before a production deployment request.
+The deployed changes correct lifecycle synchronization, stale idle timer handling, readiness checks, hidden retries, request status reporting and stream finalization. They do not solve the underlying low prompt-processing throughput observed in this sample. PocketPal's reported four-second result used a different model and remains an uncontrolled comparison.
 
 ## Android engine replacement status
 
@@ -36,10 +50,6 @@ No alternative llama.cpp binary was built or installed. This Mac checkout has no
 - Focused Japa tests for Qwen3 non-thinking and stream marker/finalization behavior — 5/5 passed.
 - Runtime diagnostic parser tests — 2/2 passed.
 - `git diff --check` — passed.
-- The supported production endpoint was observed running the existing native runtime during this work. A temporary USB ADB forward used for read-only status and active-slot inspection was removed. A no-session chat stream was cancelled immediately when the user directed that baseline benchmarking stop; it did not create a conversation.
+- Development typecheck, production build, and all seven focused tests passed before deployment. The deployed runtime retained llama.cpp `1.1.1`; no engine replacement, model change, setting change, database migration or Kolibri change was made.
 
-No production deployment, backend replacement, model change, setting change, rollback or data migration was performed. Production remains OFFGRID `f6d878a` with its existing llama.cpp runtime and user data.
-
-## Next engineering step
-
-Prepare a reproducible, isolated Termux/Android ARM64 llama.cpp build and compare it with the existing sidecar using the same installed GGUFs, with build flags, CPU features, batch/context settings and memory impact recorded. Only request production deployment approval after that candidate demonstrates materially better performance and reliable lifecycle behavior without affecting the current runtime or user data.
+Known limitation: inference is still far slower than the acceptance target. The lifecycle, status, retry and cancellation work is deployed, but this milestone cannot claim responsive inference. The Android-optimized llama.cpp candidate remains unvalidated and was intentionally not substituted in this deployment.
