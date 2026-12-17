@@ -2,9 +2,9 @@
 
 ## Implemented
 
-Added `scripts/package-production.sh`. It takes the existing Adonis production build, copies it into a new isolated output directory, removes development dependency metadata, installs only locked runtime dependencies with `npm ci --omit=dev`, verifies the Node 24 runtime and loads `better-sqlite3`, then creates a compressed package. It preserves the development checkout and refuses to overwrite output. On Termux, set `npm_config_nodedir=$PREFIX` before packaging so native addons compile against the installed Node headers.
+Added `scripts/package-production.sh`. It takes the existing Adonis production build, places compiled files under the expected `build/` directory, removes development dependency metadata, source maps and copied tests, installs only locked runtime dependencies with `npm ci --omit=dev`, verifies Node 24 and loads `better-sqlite3`, records OS/architecture/Node metadata, and creates a compressed package. It preserves the development checkout and refuses to overwrite output. On Termux, set `npm_config_nodedir=$PREFIX` before packaging so native addons compile against the installed Node headers.
 
-The packaging stage strips JavaScript source maps and the copied test tree. Existing local build allocation was 36,964 KiB. Source maps occupied 1,848 KiB across 245 files and copied tests occupied 544 KiB. The measured safe package input reduction is therefore **2,392 KiB (2.34 MiB)** before archive compression. Frontend delivery assets remain local and unchanged. No CDN references were added.
+The packaging stage strips JavaScript source maps and the copied test tree. The fresh Node 24 build occupied 40,348 KiB. Source maps occupy 1,848 KiB across 245 files and copied tests occupy 544 KiB. The measured build-tree reduction is therefore **2,392 KiB (2.34 MiB)** before archive compression. Frontend delivery assets remain local and unchanged. No CDN references were added.
 
 ## Dependency decisions
 
@@ -16,20 +16,31 @@ The packaging stage strips JavaScript source maps and the copied test tree. Exis
 
 ## Verification and measured results
 
-The current Mac reports Node `v26.13.1`, while the application package requires Node 24. No Node 24 installation was present in the inspected version managers. Therefore the production package build and native module smoke test could not run here. No dependencies were downloaded or installed. The package script's Bash syntax and disposable safeguards passed. The fixture confirms it refuses an existing output without altering its sentinel, and the Node version preflight fails before creating a package on the unsupported host.
+Installed Homebrew `node@24` 24.24.0 as a keg-only version and used `/opt/homebrew/opt/node@24/bin` first in the command-local `PATH`. npm resolved to 11.21.3. Node 26 remained installed and was not force-linked. Homebrew upgraded shared `simdjson` and SQLite dependencies during installation, which temporarily broke the old Node 26 binary's linked simdjson ABI. Reinstalling Homebrew Node restored a working Node 26, now 26.15.0. The global default remains Node 26. No shell configuration changed.
 
-| Measurement | Before | After / saving |
-| --- | ---: | ---: |
-| Build tree allocation | 36,964 KiB | Package stage excludes 1,848 KiB maps and 544 KiB tests, saving 2,392 KiB before compression |
-| Development `node_modules` checkout | 781,440 KiB | Runtime-only install is specified by `npm ci --omit=dev`; exact installed size unmeasured because Node 24 is unavailable |
-| Production frontend output | 12,348 KiB `public` within build | Preserved and served locally; no asset substitution |
-| Required application/build files | Current `admin/build` allocation 36,964 KiB | Exact packaged allocation unmeasured pending Node 24 package execution |
-| Core platform and optional service packages | No isolated clean-install baseline | No projected savings claimed |
+The production build passed on Node 24.24.0. The isolated package installed 958 npm packages versus 1,218 in the full development install, excluding **260 packages**. Its production `node_modules` occupies 726,156 KiB versus 781,440 KiB for development dependencies, saving **55,284 KiB (54.0 MiB, 7.07%)**. The app and dependency trees are not hard-linked. The extracted package is **758,740 KiB (741.0 MiB)** and the compressed archive is **180,972 KiB (176.7 MiB)**. The full development dependency plus build trees total 821,788 KiB, a direct measured comparison of **63,048 KiB (61.6 MiB, 7.67%)** lower for the package. Counts are npm's installed package entries, not unique source projects.
 
-The package stage is a prototype for 6.0A.3. Its package tree is separate from persistent NOMAD_HOME data, Termux service engines, and host-specific native packages. It does not deploy or alter the Moto. Migrations remain packaged under `database/migrations` and are run by the existing startup/install process.
+| Measurement | Before | Production package | Savings |
+| --- | ---: | ---: | ---: |
+| npm package entries | 1,218 dev install | 958 runtime install | 260 entries (21.3%) |
+| Dependency allocation | 781,440 KiB | 726,156 KiB | 55,284 KiB (54.0 MiB, 7.07%) |
+| App build plus dependencies | 821,788 KiB | 758,740 KiB | 63,048 KiB (61.6 MiB, 7.67%) |
+| Compiled build tree before packaging | 40,348 KiB | 37,956 KiB after map/test removal | 2,392 KiB (2.34 MiB) |
+| Local frontend public assets | 12,348 KiB | 12,348 KiB | 0 KiB. Preserved and tested locally. |
+| Extracted distribution | Not applicable | 758,740 KiB (741.0 MiB) | Measured |
+| Compressed tar.gz | Not applicable | 180,972 KiB (176.7 MiB) | Measured |
+| Temporary packaging | One 40,348 KiB build, 781,440 KiB dev tree | Separate 758,740 KiB package and staging copy | Peak is higher during packaging; exact transient peak not measured |
+
+The production startup fixture passed against the generated package. It performed migrations and seed on a disposable database, started Redis and the app on isolated loopback ports, checked HTTP health and the Kiwix service routes, and passed SQLite integrity. It also checked frontend delivery behavior. The macOS fixture correctly reports native Kiwix as unavailable on this host. The focused fixture test passed 1/1. `scripts/test-production-package.sh`, shell syntax checks and `git diff --check` passed. The package includes migration files. The smoke test ran `migration:run` and `db:seed` successfully. The package contained 58,336 files compared with 64,244 regular files in the full development dependency tree. These counts have different scopes because the package includes the application and runtime tree, while the development count covers only `node_modules`.
+
+The package tree is separate from persistent NOMAD_HOME data and Termux services. It did not deploy to or modify the Moto.
+
+## Platform compatibility
+
+The final package is explicitly tagged for **Darwin ARM64, Node 24.24.0**. It contains macOS native files such as `better-sqlite3` prebuilds, `sharp`, `lightningcss`, Rollup and other platform-selected optional packages. It must not be installed on Android. `better-sqlite3` and `sharp` need Android/Bionic-compatible binaries or device-side builds against the exact Termux Node 24 headers. `@openzim/libzim` is optional and its install scripts were not approved by the package policy, so this host package does not establish its working behavior. The optimized llama.cpp binary, Redis, Kiwix and Copyparty are separately managed native/service packages and are not bundled into this archive. Full Android distribution integration remains for 6.0A.3.
 
 ## Remaining validation
 
-Run this on an isolated Node 24 ARM64 Termux profile before production adoption. Verify `better-sqlite3`, optional `sharp`/libzim behavior, application startup, migrations, offline asset delivery, service registration, and optional service adapters. Compare `du -sk` of the full build and runtime-only package and record compressed archive size. Keep the current Android install process unchanged until this acceptance passes.
+For 6.0A.3, produce a Termux ARM64 artifact with Node 24 and Bionic-native dependencies. Validate `better-sqlite3`, optional `sharp`/libzim behavior, startup, migration, offline asset delivery and service registration. Keep platform-independent compiled JS, templates, migration files and local frontend assets separate from native addons and optional service engines. Keep the existing Android install process unchanged until that acceptance passes.
 
 No production dependencies were removed, no service engines or data were changed, no cleanup was run, and no deployment occurred. Existing untracked user documents were preserved.

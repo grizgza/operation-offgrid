@@ -11,7 +11,8 @@ node -e "if(process.versions.node.split('.')[0] !== '24') throw Error('Productio
 mkdir -p "$(dirname "$out")"
 stage=$(mktemp -d "$(dirname "$out")/.offgrid-package.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
-cp -R "$app/build/." "$stage/"
+cp -R "$app/build" "$stage/build"
+cp "$app/build/package.json" "$stage/package.json"
 cp "$app/package-lock.json" "$stage/package-lock.json"
 node - "$stage/package.json" <<'NODE'
 const fs = require('node:fs')
@@ -22,11 +23,21 @@ delete j.prettier
 delete j.hotHook
 fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n')
 NODE
-find "$stage" -type f -name '*.map' -delete
-rm -rf "$stage/tests"
+find "$stage/build" -type f -name '*.map' -delete
+rm -rf "$stage/build/tests"
 cd "$stage"
 npm ci --omit=dev --no-audit --no-fund
 node -e "import('better-sqlite3').then(({default:DB})=>{const d=new DB(':memory:');d.close()})"
+node - "$(npm --version)" "$stage/runtime-platform.json" <<'NODE'
+const fs = require('node:fs')
+fs.writeFileSync(process.argv[3], JSON.stringify({
+  platform: process.platform,
+  architecture: process.arch,
+  node: process.version,
+  npm: process.argv[2],
+  purpose: 'platform-specific production runtime package',
+}, null, 2) + '\n')
+NODE
 mv "$stage" "$out"
 trap - EXIT
 du -sk "$out"
