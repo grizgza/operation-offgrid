@@ -4,6 +4,7 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 app="$repo/admin"
 out=${1:-"$repo/dist/offgrid-production"}
+portable_only=${PORTABLE_ONLY:-0}
 [[ -d "$app/build" && -f "$app/build/package.json" ]] || { echo 'Run npm run build in admin first.' >&2; exit 2; }
 [[ "$out" != "$app" && "$out" != "$app/build" && "$out" != "$app/node_modules" ]] || { echo 'Output must be outside admin source/build/dependencies.' >&2; exit 2; }
 [[ ! -e "$out" && ! -e "$out.tar.gz" ]] || { echo 'Refusing to overwrite an existing package output.' >&2; exit 2; }
@@ -26,20 +27,33 @@ NODE
 find "$stage/build" -type f -name '*.map' -delete
 rm -rf "$stage/build/tests"
 cd "$stage"
-npm ci --omit=dev --no-audit --no-fund
-node -e "import('better-sqlite3').then(({default:DB})=>{const d=new DB(':memory:');d.close()})"
-node - "$(npm --version)" "$stage/runtime-platform.json" <<'NODE'
+if [[ "$portable_only" != 1 ]]; then
+  npm ci --omit=dev --no-audit --no-fund
+  node -e "import('better-sqlite3').then(({default:DB})=>{const d=new DB(':memory:');d.close()})"
+fi
+SOURCE_REVISION="$(git -C "$repo" rev-parse HEAD)" \
+SOURCE_TREE_DIRTY="$(if [[ -n $(git -C "$repo" status --porcelain --untracked-files=no) ]]; then echo true; else echo false; fi)" \
+PORTABLE_ONLY="$portable_only" node - "$(npm --version)" "$stage/runtime-platform.json" <<'NODE'
 const fs = require('node:fs')
+const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+const revision = process.env.SOURCE_REVISION || 'unknown'
+const release = {
+  applicationVersion: packageJson.version,
+  gitRevision: revision,
+  sourceTreeDirty: process.env.SOURCE_TREE_DIRTY === 'true',
+}
+fs.writeFileSync('release.json', JSON.stringify(release, null, 2) + '\n')
 fs.writeFileSync(process.argv[3], JSON.stringify({
   platform: process.platform,
   architecture: process.arch,
   node: process.version,
+  nodeModuleAbi: process.versions.modules,
   npm: process.argv[2],
-  purpose: 'platform-specific production runtime package',
+  purpose: process.env.PORTABLE_ONLY === '1' ? 'portable application payload, native dependencies excluded' : 'platform-specific production runtime package',
 }, null, 2) + '\n')
 NODE
 mv "$stage" "$out"
 trap - EXIT
 du -sk "$out"
-tar -czf "$out.tar.gz" -C "$(dirname "$out")" "$(basename "$out")"
+COPYFILE_DISABLE=1 tar -czf "$out.tar.gz" -C "$(dirname "$out")" "$(basename "$out")"
 du -k "$out.tar.gz"

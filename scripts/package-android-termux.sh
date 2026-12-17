@@ -1,0 +1,73 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Convert the portable application payload into a Termux ARM64 runtime archive.
+set -euo pipefail
+[[ $# == 2 ]] || { echo "usage: $0 PORTABLE_ARCHIVE OUTPUT_ARCHIVE" >&2; exit 2; }
+input=$(realpath "$1")
+output=$(realpath -m "$2")
+[[ -f "$input" && ! -e "$output" ]] || { echo 'Input missing or output already exists.' >&2; exit 2; }
+[[ -n ${PREFIX:-} && $(uname -m) == aarch64 && $(dpkg --print-architecture) == aarch64 ]] || { echo 'Requires native ARM64 Termux.' >&2; exit 2; }
+node -e "if(process.versions.node.split('.')[0]!=='24')throw Error('Requires Node 24')"
+command -v npm >/dev/null && command -v python >/dev/null && [[ -r "$PREFIX/include/node/node.h" ]] || { echo 'Install Termux Node 24, Node headers and Python first.' >&2; exit 2; }
+mkdir -p "$(dirname "$output")"
+stage=$(mktemp -d "$(dirname "$output")/.offgrid-android.XXXXXX")
+trap 'rm -rf "$stage"' EXIT
+tar -tzf "$input" > "$stage/archive.list"
+portable_root=$(head -n 1 "$stage/archive.list" | cut -d/ -f1)
+grep -qx "$portable_root/build/bin/server.js" "$stage/archive.list" || { echo 'Portable archive layout is invalid.' >&2; exit 2; }
+rm "$stage/archive.list"
+tar -xzf "$input" --strip-components=1 -C "$stage"
+export npm_config_nodedir="$PREFIX"
+cd "$stage"
+npm ci --omit=dev --no-audit --no-fund
+node --input-type=module -e "import Database from 'better-sqlite3';const d=new Database(':memory:');if(d.pragma('integrity_check',{simple:true})!=='ok')process.exit(1);d.close()"
+# better-sqlite3 ships foreign-platform prebuilds in its npm tarball. The
+# verified Termux build/Release addon is preferred by its loader, so remove
+# the unused macOS/Linux/Windows prebuild bundle from this Android package.
+rm -rf node_modules/better-sqlite3/prebuilds
+rm -f node_modules/better-sqlite3/build/Release/test_extension.node
+rm -rf node_modules/better-sqlite3/build/Release/obj.target node_modules/better-sqlite3/build/Release/.deps
+find node_modules/better-sqlite3/build/Release -type f \( -name '*.o' -o -name '*.a' \) -delete
+python - <<'PY' > native-modules.txt
+import os, struct, sys
+found = 0
+for root, _, files in os.walk('node_modules'):
+    for name in files:
+        if not name.endswith('.node'):
+            continue
+        path = os.path.join(root, name)
+        with open(path, 'rb') as f:
+            header = f.read(20)
+        if header[:4] != b'\x7fELF' or len(header) < 20:
+            raise SystemExit(f'Unexpected non-ELF native module: {path}')
+        bits = 64 if header[4] == 2 else 32 if header[4] == 1 else 0
+        machine = struct.unpack('<H', header[18:20])[0]
+        if bits != 64 or machine != 183:
+            raise SystemExit(f'Native module is not Android ARM64: {path} (ELF{bits}, e_machine={machine})')
+        print(f'{path}\tELF{bits}\tAArch64 (Bionic build)')
+        found += 1
+if found == 0:
+    raise SystemExit('No native Node modules were found in the production dependency tree.')
+PY
+node - "$stage/runtime-platform.json" "$(npm --version)" <<'NODE'
+const fs=require('node:fs');
+const release=JSON.parse(fs.readFileSync('release.json','utf8'));
+fs.writeFileSync(process.argv[2],JSON.stringify({platform:'android',architecture:process.arch,node:process.version,nodeModuleAbi:process.versions.modules,npm:process.argv[3],termuxPrefix:process.env.PREFIX,nativeBuild:'Termux Node headers, Android ARM64/Bionic',applicationVersion:release.applicationVersion,gitRevision:release.gitRevision,sourceTreeDirty:release.sourceTreeDirty,contents:'production dependencies',},null,2)+'\n')
+NODE
+cat > INSTALL.txt <<'EOF'
+OFFGRID Android ARM64 Termux production package
+Requires official Termux on Android ARM64, Node 24, Redis, curl, Python,
+tar, sha256sum and standard Termux core utilities. The installer requires
+Node 24 headers only when building this archive; installation does not compile.
+Built with Termux Node headers and Bionic native modules. Optional service
+engines and their content are provisioned separately.
+Install with scripts/install-android-prebuilt.sh after copying this archive and its .sha256 sidecar.
+Persistent configuration and content are stored separately from this package.
+EOF
+npm ls --omit=dev --depth=0 > DEPENDENCIES.txt
+find build node_modules -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+sha256sum package.json package-lock.json runtime-platform.json release.json native-modules.txt INSTALL.txt DEPENDENCIES.txt >> SHA256SUMS
+mv "$stage" "$output.dir"
+trap - EXIT
+tar -czf "$output" -C "$(dirname "$output.dir")" "$(basename "$output.dir")"
+sha256sum "$output" | awk '{print $1}' > "$output.sha256"
+du -sk "$output.dir" "$output"
