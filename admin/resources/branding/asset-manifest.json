@@ -1,55 +1,55 @@
 {
   "identity": "Operation OFFGRID — Digital Basecamp",
-  "masterLogoVersion": "1.0",
+  "masterLogoVersion": "1.1",
   "tagline": "Always Operational.",
   "assets": [
     {
-      "variant": "dark-full-opaque",
-      "sourceName": "Offgrid Digital Basecamp Compass.png",
+      "variant": "dark-full",
+      "sourceName": "OFFGRID-logo-Dark-final.png",
       "sourcePath": "admin/resources/branding/source/operation-offgrid-master-logo-dark.png",
       "publicPath": "admin/public/branding/operation-offgrid-dark-full.png",
-      "width": 2172,
-      "height": 724,
-      "colorMode": "RGB",
-      "alpha": false,
-      "sha256": "e5af313f2fc3cb8e9ee68450a0f766a4cc962b9e7a5fa9f81707427687dbf413",
-      "usage": "Preserved approved original"
+      "width": 1694,
+      "height": 414,
+      "colorMode": "RGBA",
+      "alpha": true,
+      "sha256": "254a9ff1a0f9a6d145eeaf79803aa2fb15aa0b0e1e987501afa4645025baad1c",
+      "usage": "Current user-approved dark full lockup; retained public filename for compatibility"
     },
     {
-      "variant": "light-full-opaque",
-      "sourceName": "Light Offgrid Digital Basecamp Logo.png",
+      "variant": "light-full",
+      "sourceName": "OFFGRID-logo-Light-final.png",
       "sourcePath": "admin/resources/branding/source/operation-offgrid-master-logo-light.png",
       "publicPath": "admin/public/branding/operation-offgrid-light-full.png",
-      "width": 2172,
-      "height": 724,
-      "colorMode": "RGB",
-      "alpha": false,
-      "sha256": "163b6c4f0526d0dcc3f85400583f78a89b5295efe96723c2c6e6339f53921b45",
-      "usage": "Preserved approved original"
+      "width": 1694,
+      "height": 414,
+      "colorMode": "RGBA",
+      "alpha": true,
+      "sha256": "fb68be03ec7ef8635b7218aff1ef577b00975e38a9368b5aa7c6dfb11968109b",
+      "usage": "Current user-approved light full lockup; retained public filename for compatibility"
     },
     {
       "variant": "light-transparent-full",
-      "sourceName": "Operation Offgrid Digital Basecamp Logo-2.png",
+      "sourceName": "OFFGRID-logo-Light-final.png",
       "sourcePath": "admin/resources/branding/source/operation-offgrid-transparent-light.png",
       "publicPath": "admin/public/branding/operation-offgrid-light-transparent.png",
-      "width": 2172,
-      "height": 724,
+      "width": 1694,
+      "height": 414,
       "colorMode": "RGBA",
       "alpha": true,
-      "sha256": "a9101eb9c1e1a4b23b29a24dbdde5d083da6ed7c2fa4f768947e580ab892f70c",
-      "usage": "Shared BrandLogo on light surfaces"
+      "sha256": "fb68be03ec7ef8635b7218aff1ef577b00975e38a9368b5aa7c6dfb11968109b",
+      "usage": "Shared BrandLogo on light surfaces and the Retro Gaming library"
     },
     {
       "variant": "dark-transparent-full",
-      "sourceName": "Operation Offgrid Digital Basecamp Logo-1.png",
+      "sourceName": "OFFGRID-logo-Dark-final.png",
       "sourcePath": "admin/resources/branding/source/operation-offgrid-transparent-dark.png",
       "publicPath": "admin/public/branding/operation-offgrid-dark-transparent.png",
-      "width": 2172,
-      "height": 724,
+      "width": 1694,
+      "height": 414,
       "colorMode": "RGBA",
       "alpha": true,
-      "sha256": "196dd1b35662acf1209905eba4d9c27954d0135f4076debd445cb2538045af03",
-      "usage": "Shared BrandLogo on dark surfaces"
+      "sha256": "254a9ff1a0f9a6d145eeaf79803aa2fb15aa0b0e1e987501afa4645025baad1c",
+      "usage": "Shared BrandLogo on dark surfaces and the Retro Gaming library"
     },
     {
       "variant": "light-transparent-compass",

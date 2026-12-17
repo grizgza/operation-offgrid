@@ -36,8 +36,8 @@ test('shared brand navigation uses approved theme logos and retains accessible n
   const sidebar = await readFile(new URL('../../inertia/components/StyledSidebar.tsx', import.meta.url), 'utf8')
   const appLayout = await readFile(new URL('../../inertia/layouts/AppLayout.tsx', import.meta.url), 'utf8')
 
-  assert.match(logo, /operation-offgrid-dark-full\.png/)
-  assert.match(logo, /operation-offgrid-light-full\.png/)
+  assert.match(logo, /operation-offgrid-dark-transparent\.png/)
+  assert.match(logo, /operation-offgrid-light-transparent\.png/)
   assert.match(logo, /href="\/home"/)
   assert.match(sidebar, /aria-label="Open navigation"/)
   assert.match(sidebar, /aria-current=\{item\.current \? 'page' : undefined\}/)
