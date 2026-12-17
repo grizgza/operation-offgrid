@@ -15,6 +15,19 @@ test('llama.cpp performance parsing reports measured prompt and decode values on
   })
 })
 
+test('llama.cpp 1.2 token-count timing format is parsed for runtime diagnostics', () => {
+  const logs = [
+    'prompt eval time = 5860.07 ms / 38 tokens (154.21 ms per token, 6.48 tokens per second)',
+    'eval time = 1011.21 ms / 6 tokens (202.24 ms per token, 4.94 tokens per second)',
+  ].join('\n')
+  assert.deepEqual(parseLlamaPerformance(logs), {
+    promptTokens: 38,
+    promptTokensPerSecond: 6.48,
+    generatedTokens: 6,
+    generationTokensPerSecond: 4.94,
+  })
+})
+
 test('llama.cpp performance parsing leaves unavailable or malformed measurements empty', () => {
   assert.deepEqual(parseLlamaPerformance('server started; no request timing available'), {
     promptTokens: null,
