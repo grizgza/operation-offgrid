@@ -1,6 +1,6 @@
 # Milestone 4E.4 — Optimized Native AI Production Integration
 
-**Status: deployed to the Moto; focused acceptance is complete with the offline Android chat check still pending.**
+**Status: implementation-complete and deployed. Remaining production acceptance items are deferred to consolidated acceptance testing.**
 
 ## Deployment
 
@@ -39,8 +39,15 @@ Deployment verification exposed a lifecycle configuration bug: an unset persiste
 
 The deployment build passed compiler checks, TypeScript typecheck and production build. Focused configuration and diagnostics tests passed. The diagnostics parser suite passed 3/3. Existing Vite warnings about runtime-resolved branding SVGs and large chunks remain. A broader test invocation could not bind local sockets in the sandbox (`EPERM`); it is not represented as passing.
 
-## Remaining work
+## Deferred to consolidated acceptance testing
 
-The optimized runtime is deployed and operational; no rollback was performed or is indicated. The five-second warm-response objective is not consistently met, and runtime diagnostics still lack time-to-first-token and throughput values. Complete an authorized Android offline AI check and repeat the specific Qwen2.5, embedding, cancellation and model-switch checks through production when an authenticated session is available.
+Milestone 4E.4 is accepted as implementation-complete. The optimized engine, KleidiAI acceleration, corrected idle-timeout handling and runtime diagnostics remain deployed. No further AI benchmarking or optimization milestone is being started. The following production acceptance items remain open for the broader consolidated acceptance phase:
 
-Qwen3.5-2B is a future compatibility task, not a deployment blocker: its GGUF is not installed and it was not tested on this production runtime. Kolibri and unrelated services were not modified.
+- Android offline inference through the production interface.
+- Production Qwen2.5 compatibility.
+- Production embeddings and cancellation.
+- Remaining inference timing metrics, including time-to-first-token and throughput.
+- Sustained performance and thermal behavior.
+- Qwen3.5-2B compatibility.
+
+The approximately five-second warm-response objective is not consistently met; observed improvements remain significant, but sustained performance has not been accepted. Kolibri and unrelated services were not modified.
