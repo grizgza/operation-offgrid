@@ -1,0 +1,166 @@
+group,path,allocated_KiB,reason,symlinks,external_links,multiply_linked_files,state_name_hits,admin/node_modules_target_or_KiB,admin/build_KiB
+A,/data/data/com.termux/files/home/nomad-src-5h4h4-514b3ca,4,Empty staging directory,0,0,0,0,,
+B,/data/data/com.termux/files/home/nomad-ai-candidate-v120/llama-server,12920,Identical to managed engine. Candidate runner loses executable,,,,,,
+B,/data/data/com.termux/files/home/nomad-src-m2b-8738e9e/admin/node_modules,734892,No observed incoming reference. Loses standalone rebuild capability,,,,,,
+B,/data/data/com.termux/files/home/nomad-src-m2b/admin/node_modules,753463,No observed incoming reference. Loses standalone rebuild capability,,,,,,
+C,/data/data/com.termux/files/home/nomad-5b2-preservation,436,Preservation copy,,,,,,
+C,/data/data/com.termux/files/home/nomad-5b3-preservation,548,Preservation copy,,,,,,
+C,/data/data/com.termux/files/home/nomad-5i5-backup-4455332,38169,Preservation copy,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/kolibri-5h4h-beta1-trial-20261216T,812610,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/kolibri-5h4h-preupgrade-20261216T164843Z,543719,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/kolibri-5h4h-preupgrade-20261216T174544Z,543791,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/native-ai,12,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.5eaDTW,35054,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.NWcilN,34835,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.l5wcz5,34870,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.lTa9cv,34995,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6-next.D0xuVe,57404,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.6zVUy8,57434,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.eiHA1X,57372,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h2.3XVsXH,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h2.4Vwf65,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h2.9sEWrC,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h2.MpOWuF,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h4a.MMuxXG,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h4a.QkIZeo,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h4a.U8h0HK,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h4a.jJX2eX,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h4a.uHtFwN,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h4b.91URgW,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l.bOo7er,57364,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l2.RSh5uU,57401,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l3.kiIvMb,57387,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l4.81dT2L,57388,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m.Y5080h,57540,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m2.lZ16ps,57411,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.3MlZ9x,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.P8Dosy,23264,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.XlXokt,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.rILyPj,23264,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.tF1G3s,45884,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.ut4nPN,23260,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-label.SWbDD6,57364,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map-final.8W55qf,57401,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map.HDgilf,57518,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-nav.9Hn1eJ,57405,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-verified.FIBR3L,57364,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-explorer.VR52f1,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-explorer.wrvNPM,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.B9AC0q,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.EBLzaA,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.Pdbkla,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.lBASAe,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.uh2DzT,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.z2MeOS,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.zyoRa0,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-kiwix.ffj6L0,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-kiwix.pd8qoc,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-kiwix.ujEGzi,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-notes.xpcDSH,46716,Recovery,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/bin/llama-server,12920,Managed runtime or retained environment,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/bin/llama-server.build-info,4,Managed runtime or retained environment,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/kolibri/data,39351,Managed runtime or retained environment,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/kolibri/install.log,4,Managed runtime or retained environment,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/kolibri/service.json,4,Managed runtime or retained environment,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/kolibri/service.log,3808,Managed runtime or retained environment,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/kolibri/venv-3939321d-cc41-46b2-9d14-1db04ce22cbf,374772,Managed runtime or retained environment,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/kolibri/venv-c47d85ef-3e88-463f-a44c-7f5be92624a8,214136,Managed runtime or retained environment,,,,,,
+C,/data/data/com.termux/files/home/nomad-m2b/kolibri/venv-f78aa00c-74e2-4007-8764-27bf6e2ed360,214101,Managed runtime or retained environment,,,,,,
+C,/data/data/com.termux/files/home/nomad-src-5h4c-a92ceb4,alias,Points to nomad-src-ai-4e4-d29d3cb,,,,,,
+C,/data/data/com.termux/files/home/nomad-src-5h4c-a92ceb4-pre-5h4h4-514b3ca-release,102650,Pre-switch release,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,44798
+C,/data/data/com.termux/files/home/nomad-src-ai-4e4-d29d3cb,93602,Live process target,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,35074
+C,/data/data/com.termux/files/home/nomad-src-ai-m4e-2505363,88490,Previous production,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,35402
+C,/data/data/com.termux/files/home/nomad-src-m2b-0401f53,757239,Shared historical dependency provider,68,0,0,5,734914,6561
+C,/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d,873469,Live and backup dependency provider,74,0,0,5,793607,32799
+D,/data/data/com.termux/files/home/.cache,113472,Mixed ownership,,,,,,
+D,/data/data/com.termux/files/home/.npm,707410,Mixed npm state. Offline reuse possible,,,,,,
+D,/data/data/com.termux/files/home/nomad,456,Local data or diagnostic history. Ownership unresolved,,,,,,
+D,/data/data/com.termux/files/home/nomad-ai-benchmark,3712509,Local data or diagnostic history. Ownership unresolved,,,,,,
+D,/data/data/com.termux/files/home/nomad-ai-benchmark/Modelfile-nomic,4,Benchmark workspace. Preserve models and results,,,,,,
+D,/data/data/com.termux/files/home/nomad-ai-benchmark/Modelfile-qwen05,4,Benchmark workspace. Preserve models and results,,,,,,
+D,/data/data/com.termux/files/home/nomad-ai-benchmark/cancel.mjs,4,Benchmark workspace. Preserve models and results,,,,,,
+D,/data/data/com.termux/files/home/nomad-ai-benchmark/chat-stream-bench.mjs,4,Benchmark workspace. Preserve models and results,,,,,,
+D,/data/data/com.termux/files/home/nomad-ai-benchmark/models,3712416,Benchmark workspace. Preserve models and results,,,,,,
+D,/data/data/com.termux/files/home/nomad-ai-benchmark/ollama-models,11,Benchmark workspace. Preserve models and results,,,,,,
+D,/data/data/com.termux/files/home/nomad-ai-benchmark/results,60,Benchmark workspace. Preserve models and results,,,,,,
+D,/data/data/com.termux/files/home/nomad-ai-benchmark/stream.mjs,4,Benchmark workspace. Preserve models and results,,,,,,
+D,/data/data/com.termux/files/home/nomad-ai-candidate-v120,18700,Retain benchmark tools and log. Separate binary below,0,0,0,0,,
+D,/data/data/com.termux/files/home/nomad-ai-candidate-v120/bench-2t.log,4,Development tool or evidence,,,,,,
+D,/data/data/com.termux/files/home/nomad-ai-candidate-v120/llama-bench,5772,Development tool or evidence,,,,,,
+D,/data/data/com.termux/files/home/nomad-check-7f9b032,412,Local data or diagnostic history. Ownership unresolved,,,,,,
+D,/data/data/com.termux/files/home/nomad-check-e0d9b37,396,Local data or diagnostic history. Ownership unresolved,,,,,,
+D,/data/data/com.termux/files/home/nomad-m2b-0401f53-install.log,12,Local data or diagnostic history. Ownership unresolved,,,,,,
+D,/data/data/com.termux/files/home/nomad-m2b-8738e9e-install.log,12,Local data or diagnostic history. Ownership unresolved,,,,,,
+D,/data/data/com.termux/files/home/nomad-m2b-install-retry.log,24,Local data or diagnostic history. Ownership unresolved,,,,,,
+D,/data/data/com.termux/files/home/nomad-m2b-install.log,8,Local data or diagnostic history. Ownership unresolved,,,,,,
+D,/data/data/com.termux/files/home/nomad-shared,51,Local data or diagnostic history. Ownership unresolved,,,,,,
+D,/data/data/com.termux/files/home/nomad-src-059de9f,24454,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,7592
+D,/data/data/com.termux/files/home/nomad-src-5b2-23000c1,28092,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,9819
+D,/data/data/com.termux/files/home/nomad-src-5b2-23080bd,27017,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,8875
+D,/data/data/com.termux/files/home/nomad-src-5b3-73dc286,29301,Historical release. Unique state or restore role unverified,1,1,0,4,nomad-src-m2b-0401f53/admin/node_modules,9023
+D,/data/data/com.termux/files/home/nomad-src-5c3-5b7c471,27576,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,9135
+D,/data/data/com.termux/files/home/nomad-src-5c3-artwork-0ac67b7,28333,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,9203
+D,/data/data/com.termux/files/home/nomad-src-5c3-artwork-match,29697,Historical release. Unique state or restore role unverified,1,1,0,4,nomad-src-m2b-0401f53/admin/node_modules,9243
+D,/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v2,27744,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,9255
+D,/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v3,27756,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,9263
+D,/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix,28337,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,9203
+D,/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix-final,28620,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,9350
+D,/data/data/com.termux/files/home/nomad-src-5d4-6896dae,38800,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,14785
+D,/data/data/com.termux/files/home/nomad-src-5f4-348d014,62862,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,26816
+D,/data/data/com.termux/files/home/nomad-src-5f4-9997309,62862,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,26816
+D,/data/data/com.termux/files/home/nomad-src-5f4-c21c937,56711,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,23740
+D,/data/data/com.termux/files/home/nomad-src-5h2-3b486c2,83171,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34934
+D,/data/data/com.termux/files/home/nomad-src-5h2-c33c2db,83179,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34942
+D,/data/data/com.termux/files/home/nomad-src-5h2-d297c68,83183,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34942
+D,/data/data/com.termux/files/home/nomad-src-5h2-df88053,83183,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34942
+D,/data/data/com.termux/files/home/nomad-src-5h4a-396862f,90571,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34958
+D,/data/data/com.termux/files/home/nomad-src-5h4a-812a91d,90571,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34958
+D,/data/data/com.termux/files/home/nomad-src-5h4a-d0c5623,90571,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34958
+D,/data/data/com.termux/files/home/nomad-src-5h4a-d454464,90571,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34958
+D,/data/data/com.termux/files/home/nomad-src-5h4a-d6161a8,90571,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34958
+D,/data/data/com.termux/files/home/nomad-src-5h4b-8eb0427,91374,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34966
+D,/data/data/com.termux/files/home/nomad-src-5h4h4-514b3ca-release,90914,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,33954
+D,/data/data/com.termux/files/home/nomad-src-5h4h4-748c995,52609,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,
+D,/data/data/com.termux/files/home/nomad-src-5h4h4-f6d878a,92990,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34986
+D,/data/data/com.termux/files/home/nomad-src-5h5c-6b9fe2c,88370,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,35349
+D,/data/data/com.termux/files/home/nomad-src-5i4-49e196a,71397,Historical release. Unique state or restore role unverified,1,1,0,4,nomad-src-m2b-0401f53/admin/node_modules,29079
+D,/data/data/com.termux/files/home/nomad-src-5n-2b23038,86618,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34126
+D,/data/data/com.termux/files/home/nomad-src-5n-7de5349,86618,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34126
+D,/data/data/com.termux/files/home/nomad-src-5n-af8f40e,86618,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34126
+D,/data/data/com.termux/files/home/nomad-src-5n1-6c4b8a1,86998,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34158
+D,/data/data/com.termux/files/home/nomad-src-5n1-d712eb0,86994,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34154
+D,/data/data/com.termux/files/home/nomad-src-6e48352,24466,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,7600
+D,/data/data/com.termux/files/home/nomad-src-ai-4e4-0161b93,52384,Historical release. Unique state or restore role unverified,0,0,0,2,,
+D,/data/data/com.termux/files/home/nomad-src-ai-4e4-0161b93-r2,93602,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,35074
+D,/data/data/com.termux/files/home/nomad-src-ai-4e4-ba288f8,93586,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,35066
+D,/data/data/com.termux/files/home/nomad-src-ai-model-d3a91f5,93418,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,40374
+D,/data/data/com.termux/files/home/nomad-src-card-access,87954,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34346
+D,/data/data/com.termux/files/home/nomad-src-explorer-c9133a1,87146,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34234
+D,/data/data/com.termux/files/home/nomad-src-explorer-e48f159,87146,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34234
+D,/data/data/com.termux/files/home/nomad-src-file-sidebar,87966,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34354
+D,/data/data/com.termux/files/home/nomad-src-file-sort,87950,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34342
+D,/data/data/com.termux/files/home/nomad-src-format-57afdf1,87638,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34346
+D,/data/data/com.termux/files/home/nomad-src-format-8a3dcf2,87638,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34346
+D,/data/data/com.termux/files/home/nomad-src-format-dd5fb47,87666,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34358
+D,/data/data/com.termux/files/home/nomad-src-format-internal,87666,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34358
+D,/data/data/com.termux/files/home/nomad-src-kiwix-17c5ef1,87114,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34218
+D,/data/data/com.termux/files/home/nomad-src-kiwix-7852b89,87098,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34210
+D,/data/data/com.termux/files/home/nomad-src-kiwix-c4e87ec,87098,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34210
+D,/data/data/com.termux/files/home/nomad-src-m2b,766404,Unverified local state. Retain parent,68,0,0,5,753463,
+D,/data/data/com.termux/files/home/nomad-src-m2b-8738e9e,757197,Unverified local state. Retain parent,68,0,0,5,734892,6553
+D,/data/data/com.termux/files/home/nomad-src-m2b-e79fd43,22381,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,6589
+D,/data/data/com.termux/files/home/nomad-src-m3-1c1c5c1,22484,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,6636
+D,/data/data/com.termux/files/home/nomad-src-m3-55512dc,22544,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,6668
+D,/data/data/com.termux/files/home/nomad-src-m3-5a52373,23572,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,7180
+D,/data/data/com.termux/files/home/nomad-src-m3-7f9b032,23862,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,7316
+D,/data/data/com.termux/files/home/nomad-src-m3-935cff1,23576,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,7180
+D,/data/data/com.termux/files/home/nomad-src-m3-e0d9b37,23663,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,7224
+D,/data/data/com.termux/files/home/nomad-src-m3-eabdcf6,23576,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,7180
+D,/data/data/com.termux/files/home/nomad-src-m4b-8369887,24062,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,7396
+D,/data/data/com.termux/files/home/nomad-src-m4b-lifecycle-fix,24429,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,7584
+D,/data/data/com.termux/files/home/nomad-src-m4c-1fe098a,24234,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,7492
+D,/data/data/com.termux/files/home/nomad-src-m4c-c147ae8,13387,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,
+D,/data/data/com.termux/files/home/nomad-src-m4c-c147ae8b,24238,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-m2b-0401f53/admin/node_modules,7492
+D,/data/data/com.termux/files/home/nomad-src-map-8ceb5db,87030,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34178
+D,/data/data/com.termux/files/home/nomad-src-notes-9ff28cd,87162,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34234
+D,/data/data/com.termux/files/home/nomad-src-rb6-d307af0,82525,Historical release. Unique state or restore role unverified,1,1,0,2,nomad-src-rb6-9fdab0d/admin/node_modules,34106

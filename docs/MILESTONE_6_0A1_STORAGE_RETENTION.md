@@ -1,6 +1,6 @@
 # Milestone 6.0A.1 — Storage Optimization and Release Retention
 
-Checkpoint tag and backup branch both point to `49c0eea21a043e536d488483782e99be85b1b4c6`; production revision remains `d29d3cb`. Existing untracked user documents were preserved.
+Checkpoint tag `checkpoint-offgrid-feature-complete` and branch `backup/offgrid-feature-complete` both point to `49c0eea21a043e536d488483782e99be85b1b4c6`; production revision remains `d29d3cb`. Existing untracked user documents were preserved.
 
 ## Retention policy
 
@@ -19,32 +19,54 @@ Checkpoint tag and backup branch both point to `49c0eea21a043e536d488483782e99be
 
 `bash scripts/test-storage-retention.sh` passed disposable fixtures for dry-run output, symlink refusal, destructive-mode refusal and fixture content preservation. `bash -n` and `git diff --check` passed. No production paths were changed.
 
-## Artifact map and proposed cleanup manifest
+## Physical verification on December 17, 2026
 
-Sizes are from the accepted read-only storage audit; no new device traversal was possible in this execution. Paths below are Termux-home-relative and use the established `NOMAD_HOME=~/nomad-m2b`.
+Foreground Termux wrote a nine-byte test file in Downloads. A separate capture script used ordinary Bash redirection with overwrite protection. The inventory utility at `961b86c` ran unchanged.
 
-| Group | Exact path | Measured size | Dependencies / purpose | Proposed action and recoverable space |
-| --- | --- | ---: | --- | --- |
-| A — safe after approval | `~/nomad-src-*` individual inactive releases: **not yet path-enumerated** | Aggregate 7.3 GiB | Includes active release `~/nomad-src-ai-4e4-d29d3cb` (91.4 MiB), previous releases/builds, possible dependencies. Per-path process/link/reference and rollback mapping has not been established. | No entries qualify as safe yet. Estimated safely reclaimable: **0 GiB**. |
-| B — optional trade-off | `~/.npm` | 690.8 MiB | Package cache; offline reinstall may need network. | Candidate only after package-cache validity review; up to 690.8 MiB. |
-| B — optional trade-off | `~/.cache` | 110.8 MiB | Ownership mixed/uncertain. | Not eligible until contents are classified; upper bound 110.8 MiB. |
-| B — optional trade-off | `~/nomad-ai-candidate-v120` | 18.3 MiB | Isolated optimized engine candidate; may be provenance/recovery material. | Preserve until binary provenance and production rollback dependency are verified; upper bound 18.3 MiB. |
-| C — required retention | `~/nomad-m2b`, especially `data/`, `backups/`, `kolibri/`, `config/`, `bin/` | 10.19 GiB total; backups 3.94 GiB | Active runtime, databases, user content, model files, snapshots, configuration and managed binaries. | Retain. Savings: 0. |
-| C — required retention | `~/nomad-src-ai-4e4-d29d3cb` | 91.4 MiB | Active production application source/release support. | Retain. Savings: 0. |
-| C — required pending lineage | `~/nomad-m2b/backups/` | 3.94 GiB | Recovery snapshots; database/Kolibri contents not individually mapped. | Retain all pending manifest and restore validation. Savings: 0. |
-| C — required pending runtime mapping | `~/nomad-m2b/kolibri/` | 0.807 GiB | Kolibri data and three venvs; exact active/legacy versions unresolved. | Retain all. Savings: 0. |
-| D — unknown / unresolved | `~/nomad` | 0.45 MiB | Unused default runtime; may contain prior DB/config. | Preserve pending ownership review. |
-| D — unknown / unresolved | `~/nomad-src-*` remaining 7.3 GiB aggregate | Included above | Release lineage, node_modules, backups and app references vary. | Do not remove until exact path inventory and active/reference checks are captured. |
-| D — unknown / unresolved | 5H.4H accidental extraction paths (51 top-level paths) | Up to 50.6 MiB allocation | 1,317 archive members match staging archive, but preexisting/overwritten ownership is unknown. | Preserve; no cleanup approval requested for these. |
+```bash
+bash /sdcard/Download/storage-retention.sh --dry-run > /sdcard/Download/offgrid-storage-inventory.txt 2>&1
+```
 
-The measured headline 7.3 GiB is an aggregate, not a safe-to-delete estimate. Because the release directories have not been mapped individually on-device in this run, the actionable reclaim estimate is **0 GiB currently approved**. Do not add overlapping categories or infer recoverable size from aggregate upper bounds.
+The command exited successfully. Termux completed `ls -l`, `wc -l` and `head -5` before writing a completion marker. ADB confirmed 10,394 bytes and 161 lines. The Mac copy contained the runtime header, 79 sized paths with 79 review actions, one protected alias and one protected overlap. The 76 physical release directories total **7,634,549 KiB (7.281 GiB)**. The three other sized paths were the two caches and the candidate. The alias contributes no duplicate target allocation.
 
-## Dependency findings and limits
+Separate read-only captures checked the Termux user's visible process working directories, command lines and open descriptors, shell and launcher files, runtime config references, backup shell scripts, home aliases, release trees and production tree. The supplemental checks used the same redirection method. Counts are point-in-time evidence. Android process visibility, uninspected scripts, external tooling and dormant recovery instructions can limit reference detection.
 
-Source inspection confirms OFFGRID resolves the managed inference binary from `$NOMAD_HOME/bin/llama-server` (with fallback candidates), and the production Kolibri service is managed under `$NOMAD_HOME/kolibri`; its runtime directories therefore remain protected. The audit identifies production data, backups, config and runtime directories as protected. The accepted audit measured source-release aggregate and candidate paths, but did not establish symlink/hard-link graphs or the exact per-release runtime references. The inventory script reports such findings when run in Termux; no artifact is classified redundant based solely on name or age.
+## Production and recovery dependencies
 
-The ADB device list is available, but direct ADB shell cannot read Termux-private app data. The previously established on-device Termux UI command workflow was not available to this shell invocation, so refreshed exact per-path enumeration and active process dependency checks remain a genuine limitation. This does not block the safe, non-destructive tool and fixture implementation; it blocks authorizing any deletion candidate. No cleanup, deployment, service restart, Kolibri modification or rollback occurred.
+- The production alias `~/nomad-src-5h4c-a92ceb4` resolves to `~/nomad-src-ai-4e4-d29d3cb`. Three processes referenced the target. Preserve the alias, target, previous production `~/nomad-src-ai-m4e-2505363`, and the pre-switch 5H.4C release.
+- **Keep `~/nomad-src-rb6-9fdab0d` intact.** Its 793,607 KiB dependency installation serves 40 release trees, including current and previous production, plus three Kolibri backup trees. Both pre-upgrade snapshots reference it via `app-release/admin/node_modules`. The beta trial references it via `app-release-beta1/admin/node_modules`. These backups depend on files outside their own directories.
+- Keep `~/nomad-src-m2b-0401f53`. Its 734,914 KiB dependency installation serves another 30 historical releases. The other two physical dependency installations have no observed incoming references. Two release directories lacked an admin dependency tree.
+- Preserve all of `~/nomad-m2b`, the private runtime configuration, shared Termux prefix, authorized storage and personal content. Retain every backup and all three Kolibri environments. The [upgrade record](MILESTONE_5H4H_KOLIBRI_PRODUCTION_UPGRADE.md) identifies the original verified snapshot. The migration recovery set needs compatible software, databases, configuration and content together. This check did not rehearse restoration.
+- The prior native engine artifact `~/nomad-m2b/backups/native-ai/llama-server-termux-9701e3bedb96.bin` exists (4,136 logical bytes). Preserve it and the Termux package environment. Its small size warrants checking external dependencies before relying on it for recovery. Executability was not tested.
 
-## Closeout
+## Approval manifest
 
-The inventory tool and tests are ready for review. Cleanup mode remains fail-closed. The next approval request should name specific paths and exact expected sizes only after the Termux inventory is run and recovery lineage is mapped. `PUBLIC_DOMAIN_EBOOKS_REPORT.md` and the other existing untracked documents were preserved.
+The [full manifest](6_0A1-retention-manifest.csv) lists absolute paths and allocated KiB. Paths below use `~` for `/data/data/com.termux/files/home`. Only the four individual rows below are proposed. No approval or removal has occurred.
+
+| Group | Exact target | KiB | Effect |
+| --- | --- | ---: | --- |
+| A | `~/nomad-src-5h4h4-514b3ca` | 4 | Confirmed empty staging directory. Keep its distinct `-release` sibling. |
+| B1 | `~/nomad-src-m2b/admin/node_modules` | 753,463 | Historical local installation. Rebuilding that checkout offline would require a preserved dependency copy. |
+| B2 | `~/nomad-src-m2b-8738e9e/admin/node_modules` | 734,892 | Same trade-off. Preserve the enclosing release and its build. |
+| B3 | `~/nomad-ai-candidate-v120/llama-server` | 12,920 | Matches managed SHA-256 `f7895ad85ae9c0f3454b726a7a7db00bb79afea0c49f417443199ccef4e4067d`. The isolated candidate runner would need a new copy. Preserve the benchmark executable and log. |
+
+A offers 4 KiB. B offers up to 1,501,275 KiB. Combined ceiling **1,501,279 KiB (1.43 GiB)**. No multiply linked files or outbound symlinks were observed in either proposed package provider tree or the candidate runtime. The managed executable is separate. Package contents were not compared byte for byte. B requires acceptance of the development trade-off and confirmation that local package edits and independent restoration of those installations are unnecessary.
+
+Before acting on an approved row, recheck the literal path, owner, size, links, open references and recovery role. Confirm A remains empty. For B verify the package contents against their installation records or the binary against the managed hash. Any change, unresolved ownership or reference blocks removal. Never expand approval to a parent or wildcard.
+
+**C retains production and recovery with zero proposed savings.** The five protected physical releases account for 1,915,450 KiB. The CSV includes the live alias, backups, service environments and preservation copies. Other production state, storage assignments, credentials, models, content and user documents remain protected regardless of listing.
+
+**D retains unresolved paths with zero proposed savings.** The 70 remaining nonempty release parents account for 5,719,095 KiB including B1 and B2. No whole nonempty release is proposed. Keep mixed caches, default runtime, historic installation logs, diagnostic directories, and [the 1,317 staging members](5H4H4-staging-inventory.csv) with uncertain prior ownership. The latter's earlier upper bound was 50.6 MiB. The 3,712,509 KiB `~/nomad-ai-benchmark` workspace belongs to the historical benchmark script. Its `models/` subtree contains four singly linked GGUF files (logical bytes below). No duplicate-content claim is made.
+
+| File under `~/nomad-ai-benchmark/models/` | Bytes |
+| --- | ---: |
+| `qwen05-q4km.gguf` | 491400032 |
+| `qwen15-q4km.gguf` | 1117320736 |
+| `qwen30-q4km.gguf` | 2104932768 |
+| `nomic-embed-q4km.gguf` | 84106624 |
+
+### Reading the manifest
+
+Parent allocations include children. Never sum the entire CSV. A dependency column holds either allocated KiB or a home-relative link target. Build sizes are included in the release. Blank cells mean unmeasured or inapplicable. External links resolve outside the tree being counted. State hits count names such as `.env`, `.git`, `storage`, `uploads` and selected database/model/archive suffixes. Hits indicate review needs and cannot establish user-data ownership. Shared Downloads capture scripts and outputs remain on the device outside the proposal.
+
+No deployment, cleanup, service restart, model execution, Kolibri change or rollback occurred. The inventory utility and previously tested fixtures were unchanged.
