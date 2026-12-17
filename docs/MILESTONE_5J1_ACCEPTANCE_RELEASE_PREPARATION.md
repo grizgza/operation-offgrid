@@ -91,10 +91,8 @@ browser check of the Android build; physical Android Chrome interaction and
 virtual-keyboard behavior remain pending.
 
 The user-supplied logo rendering, login authentication behavior, and Plex
-implementation are included in application source revision `accdde5`. Later
-commits contain focused tests, screenshots and acceptance documentation only;
-the archive includes the application changes but not those later test/docs
-files.
+implementation are included in application source revision `accdde5`. The
+login eyebrow removal is in revision `f5137e5`.
 
 The isolated runtime has been stopped and removed after verification.
 
@@ -141,5 +139,26 @@ and measured no horizontal overflow. Physical Android Chrome interaction,
 password-toggle operation in a live browser, and virtual-keyboard behavior
 remain pending. Login uses only same-origin local assets.
 
-No production deployment or service restart was performed. The existing 5J.1
-production approval gate remains in force.
+## Login eyebrow correction and production deployment
+
+The `DIGITAL BASECAMP` eyebrow immediately above **Welcome back** was removed;
+the separate branding footer remains. Commit `f5137e5` was built on the Moto
+with Node `v24.23.0` and the retained Android dependency tree. Vite required a
+temporary 3 GiB Node heap limit during the build; the setting was scoped to the
+build command and was not saved to the production environment. No dependency
+installation or database migration was run.
+
+The update switched the existing stable source alias to
+`~/nomad-src-ai-f5137e5`. The previous source at
+`~/nomad-src-ai-4e4-d29d3cb` remains intact. Production runtime data stayed at
+`~/nomad-m2b`; the private environment file checksum remained unchanged. The
+managed Redis, web and worker processes started successfully. The login route
+over LAN returned HTTP 200 and included **Welcome back** without the eyebrow
+element. LAN health returned `{"status":"ok"}`, and production SQLite
+integrity returned `ok`. No content, accounts, credentials, preferences,
+storage assignments, Kolibri state or other user data was changed.
+
+The deployment did not complete the pending interactive Plex browser checks
+or physical Android login/password-toggle/keyboard visual checks. They remain
+consolidated acceptance items; this deployment is not evidence that those
+checks passed.

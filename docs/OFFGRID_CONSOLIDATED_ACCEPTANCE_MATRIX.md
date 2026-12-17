@@ -1,13 +1,13 @@
 # OFFGRID Consolidated Acceptance Matrix
 
 This matrix distinguishes earlier recorded evidence from checks completed while
-preparing the 5J.1 acceptance release. A feature being listed as verified means
+preparing and deploying the 5J.1 acceptance release. A feature being listed as verified means
 only that the cited scope passed; it does not imply a full end-to-end retest in
 this release-preparation session.
 
 | Area | Existing verified evidence | Outstanding acceptance |
 |---|---|---|
-| Command Center and navigation | Unified dashboard ordering, service cards, theme-aware branding, and local navigation are covered by 5A and focused dashboard tests. Current Moto health and LAN Command Center availability were observed during this preparation. | Verify the release on Android Chrome and Mac Chrome after any approved deployment; confirm persisted card order and route behavior. |
+| Command Center and navigation | Unified dashboard ordering, service cards, theme-aware branding, and local navigation are covered by 5A and focused dashboard tests. The `f5137e5` production deployment passed health and managed-service checks. | Full Android Chrome and Mac Chrome route/interaction review and persisted card-order verification remain open. |
 | Information Library | Kiwix native integration and same-origin access are documented in 5H.5C and prior Kiwix reports. Existing ZIM content must remain untouched. | Recheck catalog/search/article reading offline and over LAN in the final acceptance session. |
 | Offline Maps | Local PMTiles integration and the Maps workspace have prior focused implementation and browser evidence. | Recheck assigned archives, offline rendering, and external-storage access on the target device. |
 | AI Assistant | Optimized llama.cpp 1.2.0/KleidiAI deployment and warm Qwen3 response/lifecycle behavior passed the limited 4E.4 scope. | Deferred: Android offline inference, production Qwen2.5, embeddings, cancellation, remaining timing metrics, sustained/thermal behavior, and Qwen3.5-2B. No performance benchmarks were run for 5J.1. |
@@ -21,11 +21,11 @@ this release-preparation session.
 | Custom apps and Plex | Protected Plex `/identity` check, private-LAN target validation, and card ordering were previously verified. 5J.1 adds async auto-checking, a one-minute in-memory cache, deduplication, and forced manual refresh. The focused Command Center/Plex suite passed 9/9; see the [5J.1 report](MILESTONE_5J1_ACCEPTANCE_RELEASE_PREPARATION.md). | Actual reachable/unreachable Plex browser presentation, timeout behavior against a live server, offline-LAN browser operation, and Plex-card light/dark visual review remain pending. |
 | Easy Setup | Five editable profiles, capability/status states, explicit review and storage estimates are implemented; the focused Easy Setup tests pass. | Physical Android interaction, six-width visual review, and actual service provisioning are not acceptance claims for this release preparation. |
 | Settings | Access, storage, service and appearance settings have prior route and implementation coverage. | Confirm saved theme, LAN/authentication and storage preferences after an approved deployment. |
-| Branding and themes | Latest supplied transparent logos are in shared local asset paths; token contrast and theme-selection tests pass. The isolated login page passed authentication/asset tests and rendered in headless Mac Chrome at 360, 390, 768, 1024, 1440 and 1920 px in both themes, with no horizontal overflow. Screenshots are in `docs/screenshots/5j1-login/`. | Physical Android Chrome interaction, password-toggle interaction, and virtual-keyboard behavior remain pending. |
-| LAN access and authentication | Read-only preflight confirmed production authentication and LAN access are enabled; LAN health returned HTTP 200. Production DB integrity passed. Existing session/CSRF/host controls remain in place. | Full security acceptance remains in the Education Platform and final access checklist. |
+| Branding and themes | Latest supplied transparent logos are in shared local asset paths; token contrast and theme-selection tests pass. The login page deployed at `f5137e5` no longer shows the eyebrow above Welcome back. Headless Mac Chrome rendered both themes at 360, 390, 768, 1024, 1440 and 1920 px without horizontal overflow. Screenshots are in `docs/screenshots/5j1-login/`. | Physical Android Chrome interaction, password-toggle interaction, and virtual-keyboard behavior remain pending. |
+| LAN access and authentication | Read-only preflight confirmed production authentication and LAN access are enabled. After deployment, LAN login returned HTTP 200 with the expected heading; LAN health returned HTTP 200 and SQLite integrity passed. Existing session/CSRF/host controls remain in place. | Full security acceptance remains in the Education Platform and final access checklist. |
 | Offline operation | Translation and several local services have prior offline acceptance evidence. The Android archive installed and started in a new disposable runtime with Wi-Fi and mobile data disabled; health, Command Center, File Manager, Easy Setup and local login assets returned HTTP 200, and SQLite integrity passed. Radios were restored and production LAN health returned HTTP 200. | Full application and content behavior offline remain pending consolidated acceptance. |
 | Storage management | The Moto reports internal and removable storage mounted; the read-only preflight confirmed all three configured internal-shared, Android-shared and removable `FF72-BBDE` assignments present/read-write. | Content-specific storage behavior remains subject to the service checks in the matrix. |
-| Application lifecycle | Production health returned HTTP 200 and SQLite integrity passed. The active web and worker processes use the `d29d3cb` source directory and the expected production data root. The isolated packaged runtime passed startup, migrations, seeding, managed service status and clean shutdown online and offline. | Do not use the fresh-runtime-only installer to update production: its active source/data layout does not use `current`/`releases`. No production restart was performed; user approval remains required for deployment. |
+| Application lifecycle | Source revision `f5137e5` is active through the existing stable source alias; the previous `d29d3cb` source remains retained. Managed Redis, web and worker report running; health and SQLite integrity passed after the managed restart. Production environment file remained unchanged and no migrations ran. The isolated package also passed startup online/offline. | The fresh-runtime-only installer is not an update mechanism for this source-based production layout. Broader application/service acceptance remains open. |
 
 ## Verification classes
 
@@ -33,13 +33,15 @@ this release-preparation session.
   asset tests; isolated production authentication and File Manager test; archive
   safety fixtures and archive validation.
 - **Physical Android:** current Moto identity, Android version, mounted storage,
-  available space, production health/database/access/storage status, and
-  isolated online/offline archive startup were inspected. The Android
+  available space, production health/database/access/storage status, the
+  source-based `f5137e5` build and managed restart, and isolated online/offline
+  archive startup were inspected. The Android
   acceptance archive and detailed preflight results are in the companion 5J.1
   report.
 - **Desktop browser:** headless Mac Chrome rendered the isolated Android login
-  page at all requested widths and themes. Browser checks for the live Plex
-  status remain pending.
+  page at all requested widths and themes. The production login route returned
+  HTTP 200 over LAN; visual Android browser interaction and live Plex checks
+  remain pending.
 - **iPhone:** Retro Gaming/Safari checks remain user-device dependent.
 - **Offline:** the isolated Android package started and served key routes while
   both device radios were disabled; full release/content offline acceptance
