@@ -6,6 +6,7 @@ import { ExtractZIMChunkingStrategy, ExtractZIMContentOptions, ZIMContentChunk, 
 import { randomUUID } from 'node:crypto'
 import { access } from 'node:fs/promises'
 import { isValidZimFile } from '../utils/fs.js'
+import { isUnavailableOptionalLibzim } from '../utils/optional_native.js'
 
 export class ZIMExtractionService {
 
@@ -59,7 +60,15 @@ export class ZIMExtractionService {
                 throw new Error(`ZIM file is invalid or corrupted: ${filePath}`)
             }
 
-            const { Archive } = await import('@openzim/libzim')
+            let Archive: typeof import('@openzim/libzim').Archive
+            try {
+                ;({ Archive } = await import('@openzim/libzim'))
+            } catch (error) {
+                if (isUnavailableOptionalLibzim(error)) {
+                    throw new Error('ZIM article extraction is unavailable because the optional libzim native binding is missing or incompatible with this Termux runtime.')
+                }
+                throw error
+            }
             const archive = new Archive(filePath)
 
             // Extract archive-level metadata once

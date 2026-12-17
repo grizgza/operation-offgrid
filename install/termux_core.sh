@@ -17,22 +17,59 @@ case "$action" in
   install|rebuild|admin-setup|start|stop|restart|status|diagnostics) ;;
   *) fail 'Usage: bash install/termux_core.sh {install|rebuild|admin-setup|start|stop|restart|status|diagnostics}' ;;
 esac
-if [[ $action == restart ]]; then
-  [[ $restart_token =~ ^[a-f0-9]{48}$ ]] || fail 'Invalid internal restart request.'
-  [[ -f ${NOMAD_HOME:-$HOME/nomad}/run/core/restart.request ]] || fail 'Restart request reservation is missing.'
-  [[ $(cat "${NOMAD_HOME:-$HOME/nomad}/run/core/restart.request") == "$restart_token" ]] ||
-    fail 'Restart request reservation did not match.'
+if [[ $action == install || $action == rebuild ]]; then
+  [[ ! -L ${NOMAD_HOME:-}/current ]] || fail 'This is a prebuilt release installation; rebuild it from a source checkout, not in place.'
 fi
-
-repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-cd "$repo_dir/admin"
-if [[ -f ${NOMAD_ENV_FILE:-$HOME/.nomad_env} ]]; then
-  source "${NOMAD_ENV_FILE:-$HOME/.nomad_env}"
+script_path=$(realpath "${BASH_SOURCE[0]}")
+script_dir=$(dirname -- "$script_path")
+repo_dir=$(cd -- "$script_dir/.." && pwd)
+source_admin="$repo_dir/admin"
+if [[ -n ${NOMAD_ENV_FILE:-} ]]; then
+  :
+elif [[ -f "$HOME/.nomad_env" ]]; then
+  export NOMAD_ENV_FILE="$HOME/.nomad_env"
+else
+  export NOMAD_ENV_FILE=''
 fi
-export NOMAD_ENV_FILE=${NOMAD_ENV_FILE:-"$HOME/.nomad_env"}
+if [[ -n ${NOMAD_ENV_FILE:-} ]]; then
+  [[ -f $NOMAD_ENV_FILE && -r $NOMAD_ENV_FILE ]] || fail "Configured environment file is unavailable: $NOMAD_ENV_FILE. Refusing to initialize another runtime."
+  source "$NOMAD_ENV_FILE"
+elif [[ $action != install ]]; then
+  fail 'Persistent runtime configuration is missing. Set NOMAD_ENV_FILE or use the installed runtime launcher; refusing to create an empty runtime.'
+fi
 
 export NODE_ENV=production NOMAD_SERVICE_BACKEND=native
-export NOMAD_HOME=${NOMAD_HOME:-"$HOME/nomad"}
+if [[ -n ${NOMAD_ENV_FILE:-} && -z ${NOMAD_HOME:-} ]]; then
+  fail "Configured environment file $NOMAD_ENV_FILE does not define NOMAD_HOME. Refusing to guess a runtime directory."
+fi
+if [[ -z ${NOMAD_HOME:-} ]]; then
+  [[ $action == install ]] || fail 'NOMAD_HOME is not configured. Refusing to guess a runtime directory.'
+  export NOMAD_HOME="$HOME/nomad"
+fi
+export NOMAD_HOME="$(node -p 'require("node:path").resolve(process.argv[1])' "$NOMAD_HOME")"
+if [[ $action == install && -z ${NOMAD_ENV_FILE:-} ]]; then
+  if [[ -d $NOMAD_HOME ]] && find "$NOMAD_HOME" -mindepth 1 -maxdepth 1 -print -quit | grep -q .; then
+    fail "Runtime configuration is absent and $NOMAD_HOME is not empty. Set NOMAD_ENV_FILE and NOMAD_HOME explicitly; refusing to reuse an unknown runtime."
+  fi
+  mkdir -p "$NOMAD_HOME/config"
+  export NOMAD_ENV_FILE="$NOMAD_HOME/config/runtime.env"
+  [[ ! -e $NOMAD_ENV_FILE ]] || fail "Runtime configuration already exists at $NOMAD_ENV_FILE but was not selected."
+  cat > "$NOMAD_ENV_FILE" <<EOF
+export NOMAD_HOME='$NOMAD_HOME'
+export NOMAD_ENV_FILE='$NOMAD_ENV_FILE'
+export NOMAD_STORAGE_PATH='$NOMAD_HOME/data'
+export DB_FILENAME='$NOMAD_HOME/data/nomad.db'
+export NOMAD_CONFIG_PATH='$NOMAD_HOME/config'
+export NOMAD_LOG_PATH='$NOMAD_HOME/data/logs'
+export NOMAD_SHARED_FILES_PATH='$HOME/nomad-shared'
+export NOMAD_SUPERVISOR_PATH='$script_path'
+export HOST='127.0.0.1'
+export PORT='8080'
+export REDIS_HOST='127.0.0.1'
+export REDIS_PORT='6379'
+EOF
+  chmod 600 "$NOMAD_ENV_FILE"
+fi
 export NOMAD_STORAGE_PATH=${NOMAD_STORAGE_PATH:-"$NOMAD_HOME/data"}
 export DB_FILENAME=${DB_FILENAME:-"$NOMAD_STORAGE_PATH/nomad.db"}
 export NOMAD_LOG_PATH=${NOMAD_LOG_PATH:-"$NOMAD_STORAGE_PATH/logs"}
@@ -44,14 +81,49 @@ export PORT=${PORT:-8080}
 # variables provide a migration fallback only when no saved preference exists.
 export HOST=${HOST:-127.0.0.1}
 export NOMAD_ALLOW_LAN
+export NOMAD_SUPERVISOR_PATH=${NOMAD_SUPERVISOR_PATH:-$script_path}
 
 run_dir="$NOMAD_HOME/run/core"
-mkdir -p "$run_dir" "$NOMAD_LOG_PATH" "$NOMAD_HOME/redis"
+release_dir=''
+if [[ -L "$NOMAD_HOME/current" ]]; then
+  release_dir=$(realpath "$NOMAD_HOME/current") || fail 'The active release pointer is broken.'
+  case "$release_dir" in "$NOMAD_HOME/releases/"*) ;; *) fail 'The active release pointer escapes the configured release directory.' ;; esac
+  [[ -f "$release_dir/build/bin/server.js" && -d "$release_dir/node_modules" && -f "$release_dir/runtime-platform.json" ]] ||
+    fail 'The active release is incomplete or not an OFFGRID prebuilt release.'
+  app_dir="$release_dir"
+elif [[ -e "$NOMAD_HOME/current" ]]; then
+  fail 'The active release selector is not a symbolic link.'
+elif [[ -f "$source_admin/build/bin/server.js" && -d "$source_admin/node_modules" ]]; then
+  app_dir="$source_admin"
+else
+  fail "No active release or valid source checkout was found for $NOMAD_HOME."
+fi
+if [[ -n $release_dir ]]; then
+  node - "$release_dir/runtime-platform.json" <<'NODE' || fail 'Active release does not match the installed Termux Node runtime.'
+const fs = require('node:fs')
+const m = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))
+if (m.platform !== 'android' || m.architecture !== 'arm64' || m.nodeModuleAbi !== process.versions.modules || process.versions.node.split('.')[0] !== '24') process.exit(1)
+NODE
+fi
+cd "$app_dir"
+if [[ $action == restart ]]; then
+  [[ $restart_token =~ ^[a-f0-9]{48}$ ]] || fail 'Invalid internal restart request.'
+  [[ -f "$run_dir/restart.request" ]] || fail 'Restart request reservation is missing.'
+  [[ $(cat "$run_dir/restart.request") == "$restart_token" ]] || fail 'Restart request reservation did not match.'
+fi
+if [[ $action == install || $action == rebuild ]]; then
+  mkdir -p "$run_dir" "$NOMAD_LOG_PATH" "$NOMAD_HOME/redis"
+else
+  [[ -d "$NOMAD_HOME" && -f "$DB_FILENAME" ]] ||
+    fail "Configured runtime database is missing under $NOMAD_HOME. Refusing to start an empty runtime."
+  mkdir -p "$run_dir" "$NOMAD_LOG_PATH" "$NOMAD_HOME/redis"
+fi
 
 provision_native_llama() {
   local artifact=${NOMAD_LLAMA_RUNTIME_ARCHIVE:-}
   [[ -z $artifact ]] && return 0
   [[ -f $artifact ]] || fail 'NOMAD_LLAMA_RUNTIME_ARCHIVE was set but the archive is missing.'
+  [[ -f "$repo_dir/install/install_native_llama_termux.sh" ]] || fail 'Optional native llama provisioning is available only from the source checkout.'
   bash "$repo_dir/install/install_native_llama_termux.sh" "$artifact"
 }
 restart_cleanup() {

@@ -15,6 +15,12 @@ trap 'rm -rf "$stage"' EXIT
 cp -R "$app/build" "$stage/build"
 cp "$app/build/package.json" "$stage/package.json"
 cp "$app/package-lock.json" "$stage/package-lock.json"
+mkdir -p "$stage/supervisor" "$stage/install"
+cp "$repo/install/termux_core.sh" "$stage/supervisor/termux_core.sh"
+cp "$repo/install/start_termux.sh" "$stage/supervisor/start_termux.sh"
+cp "$repo/install/stop_termux.sh" "$stage/supervisor/stop_termux.sh"
+cp "$repo/install/nomad_termux.sh" "$stage/supervisor/nomad_termux.sh"
+cp "$repo/install/install_prebuilt_termux.sh" "$stage/install/install_prebuilt_termux.sh"
 node - "$stage/package.json" <<'NODE'
 const fs = require('node:fs')
 const p = process.argv[2]

@@ -2,6 +2,26 @@
 
 Operation OFFGRID runs the Command Center, SQLite, Redis-backed downloads and administrative authentication in Termux. Optional native services are managed separately and may require their own assets, content or Android storage permissions. Use [Android testing](ANDROID_TESTING.md) for device procedures.
 
+## Android ARM64 prebuilt installation
+
+The preferred production path is the Android/Termux prebuilt package. It requires official ARM64 Termux, Node 24, Redis, Python, curl, tar, `sha256sum`, and `flock`; installation does not compile native modules. Copy the archive, its `.sha256` sidecar and the matching `install/install_prebuilt_termux.sh` to Termux. Choose a new runtime directory (the installer refuses existing paths and the current `nomad-m2b` production root):
+
+```sh
+bash ~/storage/downloads/install_prebuilt_termux.sh \
+  "$HOME/offgrid-android-arm64.tar.gz" \
+  "$HOME/offgrid-runtime"
+```
+
+The runtime contains immutable revision directories under `releases/`, a `current` release selector, and separate `config`, `data`, `logs`, `run`, `redis`, and `shared` directories. `config/runtime.env` is private and is the explicit source of persistent paths and ports. Use the installed manager for lifecycle operations:
+
+```sh
+bash "$HOME/offgrid-runtime/supervisor/nomad_termux.sh" status
+bash "$HOME/offgrid-runtime/supervisor/nomad_termux.sh" stop
+bash "$HOME/offgrid-runtime/supervisor/nomad_termux.sh" start
+```
+
+The installer prepares only a fresh runtime; it does not upgrade an existing source or production installation. Release switching and rollback remain future work. The source installer below remains the development and recovery workflow.
+
 ## macOS or Linux development host
 
 Use a maintained Node 24 LTS release, npm, Python 3, make, a C/C++ compiler and a local Redis server. macOS uses the Command Line Tools compiler. The SQLite addon compiles during installation for the installed Node runtime.

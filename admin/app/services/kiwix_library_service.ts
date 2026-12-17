@@ -1,9 +1,10 @@
 import { XMLBuilder, XMLParser } from 'fast-xml-parser'
-import { readFile, writeFile, rename, readdir } from 'fs/promises'
+import { readFile, writeFile, rename, readdir, stat } from 'fs/promises'
 import { join } from 'path'
 import { KIWIX_LIBRARY_XML_PATH, ZIM_STORAGE_PATH, ensureDirectoryExists, isValidZimFile } from '../utils/fs.js'
 import logger from '@adonisjs/core/services/logger'
 import { randomUUID } from 'node:crypto'
+import { isUnavailableOptionalLibzim } from '../utils/optional_native.js'
 
 const CONTAINER_DATA_PATH = '/data'
 const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -59,7 +60,15 @@ export class KiwixLibraryService {
         logger.warn(`[KiwixLibraryService] Skipping invalid/corrupted ZIM file: ${zimFilePath}`)
         return null
       }
-      const { Archive } = await import('@openzim/libzim')
+      let Archive: typeof import('@openzim/libzim').Archive
+      try {
+        ;({ Archive } = await import('@openzim/libzim'))
+      } catch (error) {
+        if (!isUnavailableOptionalLibzim(error)) throw error
+        const file = await stat(zimFilePath)
+        logger.warn(`[KiwixLibraryService] libzim metadata binding unavailable; using filename metadata for ${zimFilePath}. Install a compatible Termux libzim binding to restore archive artwork and rich metadata.`)
+        return { size: Math.floor(file.size / 1024) }
+      }
       const archive = new Archive(zimFilePath)
 
       const getMeta = (key: string): string | undefined => {

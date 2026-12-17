@@ -27,6 +27,8 @@ const env = await Env.create(new URL('../', import.meta.url), {
   |----------------------------------------------------------
   */
   NOMAD_HOME: Env.schema.string.optional(),
+  NOMAD_ENV_FILE: Env.schema.string.optional(),
+  NOMAD_SUPERVISOR_PATH: Env.schema.string.optional(),
   NOMAD_LOG_PATH: Env.schema.string.optional(),
   NOMAD_CONFIG_PATH: Env.schema.string.optional(),
   NOMAD_ALLOW_LAN: Env.schema.boolean.optional(),

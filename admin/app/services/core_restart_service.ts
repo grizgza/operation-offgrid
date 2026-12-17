@@ -53,7 +53,9 @@ export async function requestCoreRestart() {
 
   const prefix = process.env.PREFIX!
   const shell = join(prefix, 'bin', 'bash')
-  const script = resolve(applicationRoot, '../../install/termux_core.sh')
+  const configuredSupervisor = env.get('NOMAD_SUPERVISOR_PATH')
+  const sourceSupervisor = resolve(applicationRoot, '../../install/termux_core.sh')
+  const script = configuredSupervisor || sourceSupervisor
   const envFile = process.env.NOMAD_ENV_FILE || join(process.env.HOME || '', '.nomad_env')
   let child: ReturnType<typeof spawn>
   try {

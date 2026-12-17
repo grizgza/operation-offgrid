@@ -34,7 +34,7 @@ The web application uses a native service adapter architecture. SQLite stores ap
 
 ## Install and run
 
-Use the current repository checkout in Termux. From its root:
+For future production installations, use the verified Android ARM64 prebuilt distribution from [Milestone 6.0A.3](docs/MILESTONE_6_0A3_ANDROID_PRODUCTION_DISTRIBUTION.md) with the integrated installer in `install/install_prebuilt_termux.sh`. It creates a dedicated release-managed runtime and does not overwrite an existing installation. The source-based flow below remains available for development and recovery:
 
 ```sh
 bash install/termux_core.sh install

@@ -84,14 +84,16 @@ cat > INSTALL.txt <<'EOF'
 OFFGRID Android ARM64 Termux production package
 Requires official Termux on Android ARM64, Node 24, Redis, curl, Python,
 tar, sha256sum and standard Termux core utilities. The installer requires
-Node 24 headers only when building this archive; installation does not compile.
-Built with Termux Node headers and Bionic native modules. Optional service
-engines and their content are provisioned separately.
-Install with scripts/install-android-prebuilt.sh after copying this archive and its .sha256 sidecar.
-Persistent configuration and content are stored separately from this package.
+flock; installation does not compile native modules. Built with Termux Node
+headers and Bionic native modules. Optional service engines and their content
+are provisioned separately. Verify the adjacent .sha256 sidecar and install
+with the matching install/install_prebuilt_termux.sh script. The installer
+uses an immutable release path and a separate persistent runtime/config/data
+tree. It refuses to overwrite an existing runtime. Manage services with the
+installed supervisor/nomad_termux.sh {start|stop|restart|status} command.
 EOF
 npm ls --omit=dev --depth=0 | sed '1s| .*| <Termux package root>|' > DEPENDENCIES.txt
-find build node_modules -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+find build node_modules supervisor install -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
 sha256sum package.json package-lock.json runtime-platform.json release.json native-modules.txt INSTALL.txt DEPENDENCIES.txt >> SHA256SUMS
 mv "$stage" "$output.dir"
 trap - EXIT
