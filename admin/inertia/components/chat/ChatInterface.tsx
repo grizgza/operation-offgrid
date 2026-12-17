@@ -16,6 +16,8 @@ interface ChatInterfaceProps {
   onSendMessage: (message: string) => void
   isLoading?: boolean
   isCancelable?: boolean
+  inferenceStartedAt?: number | null
+  hasGeneratedToken?: boolean
   onStop?: () => void
   chatSuggestions?: string[]
   chatSuggestionsEnabled?: boolean
@@ -28,6 +30,8 @@ export default function ChatInterface({
   onSendMessage,
   isLoading = false,
   isCancelable = false,
+  inferenceStartedAt = null,
+  hasGeneratedToken = false,
   onStop,
   chatSuggestions = [],
   chatSuggestionsEnabled = false,
@@ -39,8 +43,20 @@ export default function ChatInterface({
   const [input, setInput] = useState('')
   const [downloadDialogOpen, setDownloadDialogOpen] = useState(false)
   const [isDownloading, setIsDownloading] = useState(false)
+  const [elapsedMs, setElapsedMs] = useState(0)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    if (!inferenceStartedAt) {
+      setElapsedMs(0)
+      return
+    }
+    const update = () => setElapsedMs(Date.now() - inferenceStartedAt)
+    update()
+    const timer = window.setInterval(update, 250)
+    return () => window.clearInterval(timer)
+  }, [inferenceStartedAt])
 
   const handleDownloadModel = async () => {
     setIsDownloading(true)
@@ -122,7 +138,7 @@ export default function ChatInterface({
                 </div>
               )}
               {/* Display bouncing dots while loading suggestions */}
-              {chatSuggestionsEnabled && chatSuggestionsLoading && <BouncingDots text="Thinking" containerClassName="mt-8" />}
+              {chatSuggestionsEnabled && chatSuggestionsLoading && <BouncingDots text="Preparing suggestions" containerClassName="mt-8" />}
               {!chatSuggestionsEnabled && (
                 <div className="mt-8 text-sm text-text-muted">
                   Need some inspiration? Enable chat suggestions in settings to get started with example prompts.
@@ -149,7 +165,11 @@ export default function ChatInterface({
               <div className="flex min-w-0 gap-3 justify-start sm:gap-4">
                 <ChatAssistantAvatar />
                 <div className="max-w-[70%] rounded-lg px-4 py-3 bg-surface-secondary text-text-primary">
-                  <BouncingDots text="Thinking" />
+                  <div role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-text-secondary">
+                    <span className="inline-block size-2 animate-pulse rounded-full bg-brand-primary" />
+                    <span>{hasGeneratedToken ? 'Generating response' : 'Loading model and processing prompt'}</span>
+                    <span className="tabular-nums text-text-muted">{(elapsedMs / 1000).toFixed(1)} s</span>
+                  </div>
                 </div>
               </div>
             )}

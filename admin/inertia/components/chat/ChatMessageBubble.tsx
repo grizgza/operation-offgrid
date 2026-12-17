@@ -114,6 +114,9 @@ export default function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
           hour: '2-digit',
           minute: '2-digit',
         })}
+        {message.responseDurationMs !== undefined && (
+          <span className="ml-2">· Response time {(message.responseDurationMs / 1000).toFixed(1)} s</span>
+        )}
       </div>
     </div>
   )

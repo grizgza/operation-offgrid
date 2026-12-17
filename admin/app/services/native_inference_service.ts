@@ -8,6 +8,7 @@ import { access, mkdir, open, readFile, readdir, rm, stat, writeFile } from 'nod
 import { constants } from 'node:fs'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { parseLlamaPerformance } from '../utils/llama_performance.js'
 
 const LOOPBACK = '127.0.0.1'
 const DEFAULT_MODEL = 'qwen2.5-1.5b-instruct-q4_k_m.gguf'
@@ -39,7 +40,25 @@ export class NativeInferenceService {
   private activeEmbedding = false
   private activeConfigKey: string | null = null
   private idleTimer: NodeJS.Timeout | null = null
+  private idleGeneration = 0
+  private idleDeadline = 0
   private lastError: string | null = null
+  private lifecyclePhase: 'stopped' | 'starting' | 'ready' | 'stopping' | 'error' = 'stopped'
+  private processStartedAt: number | null = null
+  private lastStartedAt: number | null = null
+  private lastReadyAt: number | null = null
+  private lastStartupDurationMs: number | null = null
+  private lastRequestAt: number | null = null
+  private lastRequestQueueWaitMs: number | null = null
+  private lastRequestDurationMs: number | null = null
+  private lastFirstTokenMs: number | null = null
+  private lastPromptEvalTokensPerSecond: number | null = null
+  private lastGenerationTokensPerSecond: number | null = null
+  private lastPromptTokens: number | null = null
+  private lastGeneratedTokens: number | null = null
+  private serverLog = ''
+  private lastExit: { at: string; code: number | null; signal: NodeJS.Signals | null; unexpected: boolean } | null = null
+  private readonly intentionalStops = new Set<number>()
   private shutdownRequested = false
   private readonly leasePath = path.join(paths.temp, 'native-inference.pid')
   private leaseHeld = false
@@ -209,11 +228,19 @@ export class NativeInferenceService {
     if (this.shutdownRequested) throw new NativeInferenceError('The native inference runtime is shutting down.', 503)
     if (this.startPromise) return this.startPromise
     this.startPromise = (async () => {
+      this.lifecyclePhase = 'starting'
+      const launchStartedAt = Date.now()
       const [config, model, executable] = await Promise.all([
         this.config(), this.resolveModel(modelName, embedding), this.executable(),
       ])
       const configKey = JSON.stringify({ context: config.context, threads: config.threads, reserve: config.memoryReserveMb })
-      if (this.child && this.child.exitCode === null && this.activeModel === model.name && this.activeEmbedding === embedding && this.activeConfigKey === configKey) return
+      if (this.child && this.child.exitCode === null && this.activeModel === model.name && this.activeEmbedding === embedding && this.activeConfigKey === configKey) {
+        // A live PID is not proof that llama-server finished loading the model. Wait for both
+        // its readiness endpoint and model registry before handing it another request.
+        await this.waitUntilHealthy(this.child)
+        this.lifecyclePhase = 'ready'
+        return
+      }
       if (this.child) await this.stopProcess()
       if (this.shutdownRequested) throw new NativeInferenceError('The native inference runtime is shutting down.', 503)
       await this.availableMemoryCheck(model.size, config)
@@ -227,6 +254,8 @@ export class NativeInferenceService {
       if (embedding) args.push('--embedding')
       const child = spawn(executable, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true })
       this.child = child
+      this.processStartedAt = Date.now()
+      this.lastStartedAt = this.processStartedAt
       this.activeModel = model.name
       this.activeEmbedding = embedding
       this.activeConfigKey = configKey
@@ -234,36 +263,54 @@ export class NativeInferenceService {
       let stderr = ''
       child.stderr?.on('data', (chunk: Buffer) => {
         stderr = (stderr + chunk.toString()).slice(-8192)
+        this.serverLog = (this.serverLog + chunk.toString()).slice(-32768)
       })
       this.childExit = new Promise<void>((resolve) => {
         child.once('exit', (code, signal) => {
           const unexpected = this.child === child
+          const intentional = child.pid ? this.intentionalStops.delete(child.pid) : false
+          this.lastExit = { at: new Date().toISOString(), code, signal, unexpected: unexpected && !intentional }
           if (unexpected) {
             this.child = null
             this.activeModel = null
             this.activeEmbedding = false
+            this.activeConfigKey = null
+            this.lifecyclePhase = code === 0 || signal === 'SIGTERM' || signal === 'SIGINT' ? 'stopped' : 'error'
             if (code !== 0 && code !== null) this.lastError = `llama-server exited (${code}${signal ? `, ${signal}` : ''}): ${stderr.slice(-1000)}`
             else if (code === null && signal) this.lastError = `llama-server stopped (${signal})`
             if (unexpected && (code !== 0 || signal)) logger.error({ pid: child.pid, code, signal, stderr: stderr.slice(-2000) }, '[NativeInference] llama-server exited unexpectedly')
           }
           if (!this.child) void this.releaseLease()
+          logger.info({ pid: child.pid, code, signal, unexpected: unexpected && !intentional, uptimeMs: this.processStartedAt ? Date.now() - this.processStartedAt : null }, '[NativeInference] llama-server exited')
           resolve()
         })
       })
       child.once('error', (error) => {
         this.lastError = error.message
+        this.lifecyclePhase = 'error'
         logger.error({ err: error }, '[NativeInference] Failed to start llama-server')
       })
       if (child.pid) await this.persistLease(child.pid)
       try {
         await this.waitUntilHealthy(child)
+        this.lifecyclePhase = 'ready'
+        this.lastReadyAt = Date.now()
+        this.lastStartupDurationMs = Date.now() - launchStartedAt
+        logger.info({ pid: child.pid, startupMs: this.lastStartupDurationMs, model: model.name }, '[NativeInference] llama-server ready')
       } catch (error) {
+        this.lifecyclePhase = 'error'
         this.lastError = error instanceof Error ? error.message : String(error)
         await this.stopProcess()
         throw error
       }
       logger.info(`[NativeInference] llama-server ready with ${model.name} on ${LOOPBACK}:${port}`)
-    })().finally(() => { this.startPromise = null })
+    })().catch((error) => {
+      if (this.lifecyclePhase === 'starting') {
+        this.lifecyclePhase = 'error'
+        this.lastError = error instanceof Error ? error.message : String(error)
+      }
+      throw error
+    }).finally(() => { this.startPromise = null })
     return this.startPromise
   }
 
@@ -284,29 +331,60 @@ export class NativeInferenceService {
   }
 
   private async stopProcess() {
+    this.invalidateIdleUnload()
     if (this.idleTimer) clearTimeout(this.idleTimer)
     this.idleTimer = null
     const child = this.child
-    if (!child) { await this.releaseLease(); return }
+    if (!child) { this.lifecyclePhase = 'stopped'; await this.releaseLease(); return }
     this.child = null
     this.activeModel = null
     this.activeEmbedding = false
     this.activeConfigKey = null
-    if (child.exitCode !== null) { await this.releaseLease(); return }
+    this.lifecyclePhase = 'stopping'
+    if (child.exitCode !== null) { this.lifecyclePhase = 'stopped'; await this.releaseLease(); return }
     const exited = this.childExit ?? Promise.resolve()
+    if (child.pid) this.intentionalStops.add(child.pid)
     child.kill('SIGTERM')
     const graceful = await Promise.race([exited.then(() => true), delay(5000).then(() => false)])
     if (!graceful && child.exitCode === null) {
       child.kill('SIGKILL')
       await Promise.race([exited, delay(1000)])
     }
+    this.lifecyclePhase = 'stopped'
     await this.releaseLease()
   }
 
-  private scheduleUnload(idleSeconds: number) {
+  private invalidateIdleUnload() {
+    this.idleGeneration++
+    this.idleDeadline = 0
     if (this.idleTimer) clearTimeout(this.idleTimer)
-    if (!idleSeconds) { void this.stopProcess(); return }
-    this.idleTimer = setTimeout(() => { void this.exclusive(() => this.stopProcess()) }, idleSeconds * 1000)
+    this.idleTimer = null
+  }
+
+  private recordServerTimings(logs: string) {
+    const timings = parseLlamaPerformance(logs)
+    this.lastPromptTokens = timings.promptTokens
+    this.lastPromptEvalTokensPerSecond = timings.promptTokensPerSecond
+    this.lastGeneratedTokens = timings.generatedTokens
+    this.lastGenerationTokensPerSecond = timings.generationTokensPerSecond
+  }
+
+  private scheduleUnload(idleSeconds: number) {
+    this.invalidateIdleUnload()
+    if (!idleSeconds) { void this.exclusive(() => this.stopProcess()); return }
+    const generation = this.idleGeneration
+    this.idleDeadline = Date.now() + idleSeconds * 1000
+    this.idleTimer = setTimeout(() => {
+      void this.exclusive(async () => {
+        // A timeout may already be queued behind another lifecycle operation when a new request
+        // resets it. Re-check its generation and deadline while holding the same runtime lock.
+        if (generation !== this.idleGeneration || Date.now() < this.idleDeadline) return
+        this.idleTimer = null
+        this.idleDeadline = 0
+        logger.info({ pid: this.child?.pid, idleSeconds }, '[NativeInference] idle timeout reached; unloading model')
+        await this.stopProcess()
+      })
+    }, idleSeconds * 1000)
     this.idleTimer.unref()
   }
 
@@ -324,29 +402,55 @@ export class NativeInferenceService {
   }
 
   async withModel<T>(model: string | undefined, embedding: boolean, work: (url: string, model: string) => Promise<T>): Promise<T> {
+    const queuedAt = Date.now()
     return this.exclusive(async () => {
       if (this.shutdownRequested) throw new NativeInferenceError('The native inference runtime is shutting down.', 503)
-      if (this.idleTimer) clearTimeout(this.idleTimer)
-      this.idleTimer = null
+      const queueWaitMs = Date.now() - queuedAt
+      this.invalidateIdleUnload()
       const resolved = await this.resolveModel(model, embedding)
       await this.start(resolved.name, embedding)
+      const requestStartedAt = Date.now()
+      this.lastRequestAt = requestStartedAt
+      this.lastRequestQueueWaitMs = queueWaitMs
+      this.serverLog = ''
       try { return await work(await this.baseUrl(), resolved.name) }
-      finally { this.scheduleUnload((await this.config()).idleSeconds) }
+      finally {
+        this.lastRequestDurationMs = Date.now() - requestStartedAt
+        this.recordServerTimings(this.serverLog)
+        this.scheduleUnload((await this.config()).idleSeconds)
+      }
     })
   }
 
   withModelStream<T>(model: string | undefined, embedding: boolean, work: (url: string, model: string) => Promise<AsyncIterable<T>>): AsyncIterable<T> {
     const service = this
     return (async function* () {
+      const queuedAt = Date.now()
       const release = await service.acquire()
       try {
         if (service.shutdownRequested) throw new NativeInferenceError('The native inference runtime is shutting down.', 503)
-        if (service.idleTimer) clearTimeout(service.idleTimer)
-        service.idleTimer = null
+        const queueWaitMs = Date.now() - queuedAt
+        service.invalidateIdleUnload()
         const resolved = await service.resolveModel(model, embedding)
         await service.start(resolved.name, embedding)
-        const stream = await work(await service.baseUrl(), resolved.name)
-        for await (const item of stream) yield item
+        const requestStartedAt = Date.now()
+        service.lastRequestAt = requestStartedAt
+        service.lastRequestQueueWaitMs = queueWaitMs
+        service.lastFirstTokenMs = null
+        service.serverLog = ''
+        try {
+          const stream = await work(await service.baseUrl(), resolved.name)
+          for await (const item of stream) {
+            if (service.lastFirstTokenMs === null && item && typeof item === 'object' && ('message' in item)) {
+              const message = (item as { message?: { content?: string; thinking?: string } }).message
+              if (message?.content || message?.thinking) service.lastFirstTokenMs = Date.now() - requestStartedAt
+            }
+            yield item
+          }
+        } finally {
+          service.lastRequestDurationMs = Date.now() - requestStartedAt
+          service.recordServerTimings(service.serverLog)
+        }
       } finally {
         service.scheduleUnload((await service.config()).idleSeconds)
         release()
@@ -360,6 +464,25 @@ export class NativeInferenceService {
     return {
       available: Boolean(binary), running: Boolean(this.child && this.child.exitCode === null), healthy,
       host: LOOPBACK, port: await this.port(), model: this.activeModel,
+      lifecycle: {
+        phase: this.lifecyclePhase,
+        pid: this.child?.pid ?? null,
+        processStartedAt: this.processStartedAt ? new Date(this.processStartedAt).toISOString() : null,
+        processUptimeMs: this.processStartedAt && this.child ? Date.now() - this.processStartedAt : null,
+        lastStartedAt: this.lastStartedAt ? new Date(this.lastStartedAt).toISOString() : null,
+        lastReadyAt: this.lastReadyAt ? new Date(this.lastReadyAt).toISOString() : null,
+        lastStartupDurationMs: this.lastStartupDurationMs,
+        idleUnloadInMs: this.idleDeadline ? Math.max(0, this.idleDeadline - Date.now()) : null,
+        lastRequestAt: this.lastRequestAt ? new Date(this.lastRequestAt).toISOString() : null,
+        lastRequestQueueWaitMs: this.lastRequestQueueWaitMs,
+        lastRequestDurationMs: this.lastRequestDurationMs,
+        lastFirstTokenMs: this.lastFirstTokenMs,
+        lastPromptTokens: this.lastPromptTokens,
+        lastPromptEvalTokensPerSecond: this.lastPromptEvalTokensPerSecond,
+        lastGeneratedTokens: this.lastGeneratedTokens,
+        lastGenerationTokensPerSecond: this.lastGenerationTokensPerSecond,
+        lastExit: this.lastExit,
+      },
       version: binary ? await this.version().catch(() => null) : null,
       error: this.lastError,
       installedModels: (await this.listModels()).map(({ name, size }) => ({
@@ -392,13 +515,13 @@ export class NativeInferenceService {
     })
   }
 
-  async startConfigured() { await this.start((await this.config()).model) }
-  async restart() { await this.exclusive(async () => { await this.stopProcess(); await this.startConfigured() }) }
+  private async startConfiguredUnlocked() { await this.start((await this.config()).model) }
+  async startConfigured() { await this.exclusive(() => this.startConfiguredUnlocked()) }
+  async restart() { await this.exclusive(async () => { await this.stopProcess(); await this.startConfiguredUnlocked() }) }
   /** Stop active generation before the HTTP server drains its open response sockets. */
   interruptForShutdown() {
     this.shutdownRequested = true
-    if (this.idleTimer) clearTimeout(this.idleTimer)
-    this.idleTimer = null
+    this.invalidateIdleUnload()
     this.child?.kill('SIGTERM')
   }
   async shutdown() { await this.exclusive(() => this.stopProcess()) }

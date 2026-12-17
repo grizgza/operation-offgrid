@@ -35,6 +35,8 @@ export default function Chat({
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [selectedModel, setSelectedModel] = useState<string>('')
   const [isStreamingResponse, setIsStreamingResponse] = useState(false)
+  const [inferenceStartedAt, setInferenceStartedAt] = useState<number | null>(null)
+  const [hasGeneratedToken, setHasGeneratedToken] = useState(false)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const streamAbortRef = useRef<AbortController | null>(null)
 
@@ -269,6 +271,9 @@ export default function Chat({
         streamAbortRef.current = abortController
 
         setIsStreamingResponse(true)
+        const responseStartedAt = Date.now()
+        setInferenceStartedAt(responseStartedAt)
+        setHasGeneratedToken(false)
 
         const assistantMsgId = `msg-${Date.now()}-assistant`
         let isFirstChunk = true
@@ -285,9 +290,9 @@ export default function Chat({
               if (chunkThinking.length > 0 && thinkingStartTime === null) {
                 thinkingStartTime = Date.now()
               }
-              if (isFirstChunk) {
+              if (chunkContent.length > 0 || chunkThinking.length > 0) setHasGeneratedToken(true)
+              if (isFirstChunk && (chunkContent.length > 0 || chunkThinking.length > 0 || done)) {
                 isFirstChunk = false
-                setIsStreamingResponse(false)
                 setMessages((prev) => [
                   ...prev,
                   {
@@ -296,9 +301,10 @@ export default function Chat({
                     content: chunkContent,
                     thinking: chunkThinking,
                     timestamp: new Date(),
-                    isStreaming: true,
+                    isStreaming: !done,
                     isThinking: chunkThinking.length > 0 && chunkContent.length === 0,
                     thinkingDuration: undefined,
+                    responseDurationMs: done ? Date.now() - responseStartedAt : undefined,
                   },
                 ])
               } else {
@@ -318,6 +324,7 @@ export default function Chat({
                         isStreaming: !done,
                         isThinking: isThinkingPhase,
                         thinkingDuration: thinkingDuration ?? undefined,
+                        responseDurationMs: done ? Date.now() - responseStartedAt : m.responseDurationMs,
                       }
                       : m
                   )
@@ -352,7 +359,14 @@ export default function Chat({
             })
           }
         } finally {
+          // An abort can close the stream before its terminal event; remove the cursor even
+          // when the user stops before the last SSE chunk arrives.
+          setMessages((prev) => prev.map((message) => message.id === assistantMsgId
+            ? { ...message, isStreaming: false }
+            : message))
           setIsStreamingResponse(false)
+          setInferenceStartedAt(null)
+          setHasGeneratedToken(false)
           streamAbortRef.current = null
         }
 
@@ -467,6 +481,8 @@ export default function Chat({
           onSendMessage={handleSendMessage}
           isLoading={isStreamingResponse || chatMutation.isPending}
           isCancelable={isStreamingResponse}
+          inferenceStartedAt={inferenceStartedAt}
+          hasGeneratedToken={hasGeneratedToken}
           onStop={handleStopResponse}
           chatSuggestions={chatSuggestions}
           chatSuggestionsEnabled={suggestionsEnabled}

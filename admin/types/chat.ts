@@ -7,6 +7,7 @@ export interface ChatMessage {
   thinking?: string
   isThinking?: boolean
   thinkingDuration?: number
+  responseDurationMs?: number
 }
 
 export interface ChatSession {

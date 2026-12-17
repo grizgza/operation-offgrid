@@ -76,12 +76,7 @@ export const RAG_CONTEXT_LIMITS: { maxParams: number; maxResults: number; maxTok
 
 export const SYSTEM_PROMPTS = {
   default: `
- Format all responses using markdown for better readability. Vanilla markdown or GitHub-flavored markdown is preferred.
- - Use **bold** and *italic* for emphasis.
- - Use code blocks with language identifiers for code snippets.
- - Use headers (##, ###) to organize longer responses.
- - Use bullet points or numbered lists for clarity.
- - Use tables when presenting structured data.
+Answer the user's question directly and concisely by default. For simple questions, give the direct answer without a heading or extra explanation unless requested. Use Markdown formatting only when it makes a longer answer easier to read. Do not add a heading, equation block, or summary to a one-line answer.
 `,
   rag_context: (context: string) => `
 You have access to relevant information from the knowledge base. This context has been retrieved based on semantic similarity to the user's question.

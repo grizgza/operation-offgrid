@@ -109,6 +109,8 @@ export default function ModelsPage(props: {
   const [nativeEmbeddingModel, setNativeEmbeddingModel] = useState(props.models.settings.nativeEmbeddingModel)
   const [nativeContext, setNativeContext] = useState(props.models.settings.nativeContext)
   const [nativeThreads, setNativeThreads] = useState(props.models.settings.nativeThreads)
+  const runtimeLifecycle = props.models.settings.nativeStatus?.lifecycle
+  const seconds = (value?: number | null) => typeof value === 'number' ? `${(value / 1000).toFixed(1)} s` : '—'
   const [nativeIdleSeconds, setNativeIdleSeconds] = useState(props.models.settings.nativeIdleSeconds)
   const [nativeMemoryReserveMb, setNativeMemoryReserveMb] = useState(props.models.settings.nativeMemoryReserveMb)
   const [importingModel, setImportingModel] = useState(false)
@@ -389,6 +391,19 @@ export default function ModelsPage(props: {
                 <p className="text-sm text-text-muted">
                   Runtime: {props.models.settings.nativeStatus?.available ? props.models.settings.nativeStatus.version || 'available' : 'llama-server not found'} · Listener: {props.models.settings.nativeStatus?.host || '127.0.0.1'}:{props.models.settings.nativeStatus?.port || 11434} · State: {props.models.settings.nativeStatus?.running ? props.models.settings.nativeStatus.healthy ? 'healthy' : 'starting/unhealthy' : 'unloaded'}
                 </p>
+                <details className="rounded-control border border-border-subtle bg-surface-secondary px-3 py-2 text-sm text-text-secondary">
+                  <summary className="cursor-pointer font-medium text-text-primary">Inference diagnostics</summary>
+                  <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+                    <div><dt className="text-text-muted">Lifecycle / PID</dt><dd>{runtimeLifecycle?.phase ?? '—'} / {runtimeLifecycle?.pid ?? '—'}</dd></div>
+                    <div><dt className="text-text-muted">Process uptime</dt><dd>{seconds(runtimeLifecycle?.processUptimeMs)}</dd></div>
+                    <div><dt className="text-text-muted">Request queue wait</dt><dd>{seconds(runtimeLifecycle?.lastRequestQueueWaitMs)}</dd></div>
+                    <div><dt className="text-text-muted">Last response duration</dt><dd>{seconds(runtimeLifecycle?.lastRequestDurationMs)}</dd></div>
+                    <div><dt className="text-text-muted">First generated content</dt><dd>{seconds(runtimeLifecycle?.lastFirstTokenMs)}</dd></div>
+                    <div><dt className="text-text-muted">Prompt evaluation</dt><dd>{runtimeLifecycle?.lastPromptTokens ?? '—'} tokens · {runtimeLifecycle?.lastPromptEvalTokensPerSecond ?? '—'} tokens/s</dd></div>
+                    <div><dt className="text-text-muted">Generation</dt><dd>{runtimeLifecycle?.lastGeneratedTokens ?? '—'} tokens · {runtimeLifecycle?.lastGenerationTokensPerSecond ?? '—'} tokens/s</dd></div>
+                    <div><dt className="text-text-muted">Idle unload in</dt><dd>{seconds(runtimeLifecycle?.idleUnloadInMs)}</dd></div>
+                  </dl>
+                </details>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <label className="block text-sm text-text-primary">Default chat model
                     <select className="mt-1 w-full rounded-md border border-border-subtle bg-surface-primary px-3 py-2" value={nativeModel} onChange={(e) => { setNativeModel(e.target.value); updateSettingMutation.mutate({ key: 'ai.nativeModel', value: e.target.value }) }}>

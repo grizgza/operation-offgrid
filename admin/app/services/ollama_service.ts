@@ -20,6 +20,7 @@ import KVStore from '#models/kv_store'
 import { isDocker } from '#config/runtime'
 import { NativeInferenceError, NativeInferenceService } from '#services/native_inference_service'
 import { nativeChatTemplateKwargs } from '../utils/native_chat_template.js'
+import { normalizeChatStream } from '../utils/normalize_chat_stream.js'
 
 const NOMAD_MODELS_API_PATH = '/api/v1/ollama/models'
 const MODELS_CACHE_FILE = path.join(paths.data, 'ollama-models-cache.json')
@@ -326,7 +327,10 @@ export class OllamaService {
   public async chat(chatRequest: ChatInput): Promise<NomadChatResponse> {
     if (await this.usesNativeInference()) {
       return this.nativeInference.withModel(chatRequest.model, false, async (url, model) => {
-        this.openai = new OpenAI({ apiKey: 'nomad', baseURL: `${url}/v1` })
+        // A local generation should never be silently replayed after a 5xx or connection
+        // failure. Bound only the initial HTTP handshake; once SSE headers arrive, let the
+        // stream finish or be cancelled by the originating client.
+        this.openai = new OpenAI({ apiKey: 'nomad', baseURL: `${url}/v1`, maxRetries: 0, timeout: 120_000 })
         return this.generateChat(chatRequest, model)
       })
     }
@@ -363,7 +367,7 @@ export class OllamaService {
   public async chatStream(chatRequest: ChatInput): Promise<AsyncIterable<NomadChatStreamChunk>> {
     if (await this.usesNativeInference()) {
       const native = this.nativeInference.withModelStream(chatRequest.model, false, async (url, model) => {
-        this.openai = new OpenAI({ apiKey: 'nomad', baseURL: `${url}/v1` })
+        this.openai = new OpenAI({ apiKey: 'nomad', baseURL: `${url}/v1`, maxRetries: 0, timeout: 120_000 })
         return this.createChatStream(chatRequest, model)
       })
       return this.normalizeStream(native)
@@ -394,8 +398,11 @@ export class OllamaService {
     if (!this.openai) throw new Error('AI client is not initialized.')
     const maxTokens = await this.contextBudget(chatRequest)
     const chatTemplateKwargs = nativeChatTemplateKwargs(model)
+    const sampler = { temperature: 0.7, top_p: 0.95, top_k: 40, min_p: 0.05 } as any
     const response = await this.openai.chat.completions.create({
       model, messages: chatRequest.messages as ChatCompletionMessageParam[], stream: false, max_tokens: maxTokens,
+      // Keep the native defaults aligned with PocketPal's conservative sampling profile.
+      ...sampler,
       ...(chatTemplateKwargs ? { chat_template_kwargs: chatTemplateKwargs } : {}),
     }, { signal: chatRequest.signal })
     const choice = response.choices[0]
@@ -405,9 +412,11 @@ export class OllamaService {
   private async createChatStream(chatRequest: ChatInput, model: string): Promise<AsyncIterable<ChatCompletionChunk>> {
     if (!this.openai) throw new Error('AI client is not initialized.')
     const chatTemplateKwargs = nativeChatTemplateKwargs(model)
+    const sampler = { temperature: 0.7, top_p: 0.95, top_k: 40, min_p: 0.05 } as any
     const stream = await this.openai.chat.completions.create({
       model, messages: chatRequest.messages as ChatCompletionMessageParam[], stream: true,
       max_tokens: await this.contextBudget(chatRequest),
+      ...sampler,
       ...(chatTemplateKwargs ? { chat_template_kwargs: chatTemplateKwargs } : {}),
     }, { signal: chatRequest.signal })
     return stream as unknown as Stream<ChatCompletionChunk>
@@ -425,71 +434,7 @@ export class OllamaService {
   }
 
   private normalizeStream(stream: AsyncIterable<ChatCompletionChunk>): AsyncIterable<NomadChatStreamChunk> {
-
-    // Returns how many trailing chars of `text` could be the start of `tag`
-    function partialTagSuffix(tag: string, text: string): number {
-      for (let len = Math.min(tag.length - 1, text.length); len >= 1; len--) {
-        if (text.endsWith(tag.slice(0, len))) return len
-      }
-      return 0
-    }
-
-    async function* normalize(): AsyncGenerator<NomadChatStreamChunk> {
-      // Stateful parser for <think>...</think> tags that may be split across chunks.
-      // Ollama provides thinking natively via delta.thinking; OpenAI-compatible backends
-      // (LM Studio, llama.cpp, etc.) embed them inline in delta.content.
-      let tagBuffer = ''
-      let inThink = false
-
-      for await (const chunk of stream) {
-        const delta = chunk.choices[0]?.delta
-        const nativeThinking: string = (delta as any)?.thinking ?? ''
-        const rawContent: string = delta?.content ?? ''
-
-        // Parse <think> tags out of the content stream
-        tagBuffer += rawContent
-        let parsedContent = ''
-        let parsedThinking = ''
-
-        while (tagBuffer.length > 0) {
-          if (inThink) {
-            const closeIdx = tagBuffer.indexOf('</think>')
-            if (closeIdx !== -1) {
-              parsedThinking += tagBuffer.slice(0, closeIdx)
-              tagBuffer = tagBuffer.slice(closeIdx + 8)
-              inThink = false
-            } else {
-              const hold = partialTagSuffix('</think>', tagBuffer)
-              parsedThinking += tagBuffer.slice(0, tagBuffer.length - hold)
-              tagBuffer = tagBuffer.slice(tagBuffer.length - hold)
-              break
-            }
-          } else {
-            const openIdx = tagBuffer.indexOf('<think>')
-            if (openIdx !== -1) {
-              parsedContent += tagBuffer.slice(0, openIdx)
-              tagBuffer = tagBuffer.slice(openIdx + 7)
-              inThink = true
-            } else {
-              const hold = partialTagSuffix('<think>', tagBuffer)
-              parsedContent += tagBuffer.slice(0, tagBuffer.length - hold)
-              tagBuffer = tagBuffer.slice(tagBuffer.length - hold)
-              break
-            }
-          }
-        }
-
-        yield {
-          message: {
-            content: parsedContent,
-            thinking: nativeThinking + parsedThinking,
-          },
-          done: chunk.choices[0]?.finish_reason !== null && chunk.choices[0]?.finish_reason !== undefined,
-        }
-      }
-    }
-
-    return normalize()
+    return normalizeChatStream(stream)
   }
 
   private async usesNativeInference() {
