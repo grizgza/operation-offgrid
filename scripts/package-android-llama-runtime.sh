@@ -18,5 +18,5 @@ install -m 644 "$INSTALL_DIR/share/licenses/llama.cpp/LICENSE" "$STAGE/licenses/
 install -m 644 "$INSTALL_DIR/share/licenses/kleidiai/LICENSES/Apache-2.0.txt" "$STAGE/licenses/kleidiai/LICENSES/Apache-2.0.txt"
 install -m 644 "$INSTALL_DIR/share/licenses/kleidiai/LICENSES/BSD-3-Clause.txt" "$STAGE/licenses/kleidiai/LICENSES/BSD-3-Clause.txt"
 mkdir -p "$(dirname "$OUT")"
-tar -czf "$OUT" -C "$STAGE" llama-server build-info.txt licenses/llama.cpp/LICENSE licenses/kleidiai/LICENSES/Apache-2.0.txt licenses/kleidiai/LICENSES/BSD-3-Clause.txt
+COPYFILE_DISABLE=1 tar -czf "$OUT" -C "$STAGE" llama-server build-info.txt licenses/llama.cpp/LICENSE licenses/kleidiai/LICENSES/Apache-2.0.txt licenses/kleidiai/LICENSES/BSD-3-Clause.txt
 sha256sum "$OUT"
