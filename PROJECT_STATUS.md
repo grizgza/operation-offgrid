@@ -379,3 +379,15 @@ Watch, Practice and Create. Android and cold-cache offline acceptance remain
 pending. Chif 5 passes from Library but fails from Downloads. Session
 invalidation and other outstanding security/lifecycle checks remain open.
 Overall Education Platform acceptance is incomplete. See [5H.5C report](docs/MILESTONE_5H5C_KOLIBRI_REMOTE_URL_PRODUCTION.md).
+
+### Imported native Qwen3 model availability
+
+The imported `Qwen3-1.7B-Q4_K_M.gguf` is supported by the Moto's llama.cpp
+1.1.1 runtime and is registered as an available chat model. Commit `d3a91f5`
+fixes stale saved model IDs in existing conversations and requests Qwen3's
+embedded non-thinking template mode by default for native chat. The correction
+is deployed to the Moto; streamed replies, health HTTP 200, SQLite integrity,
+typecheck and build passed. The profile remains at 512 context/two threads/one
+request. Qwen3 used about 1.72 GiB RSS during a physical load, above the prior
+Qwen2.5-1.5B benchmark. Thinking-enabled inference and precise Qwen3 throughput
+remain unverified. See [the Qwen3 availability report](docs/IMPORTED_QWEN3_MODEL_AVAILABILITY.md).
