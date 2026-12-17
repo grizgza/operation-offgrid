@@ -22,6 +22,8 @@ bash "$HOME/offgrid-runtime/supervisor/nomad_termux.sh" start
 
 The installer prepares only a fresh runtime; it does not upgrade an existing source or production installation. Release switching and rollback remain future work. The source installer below remains the development and recovery workflow.
 
+The installed runtime stores persistent paths and settings in `config/runtime.env`; managed commands refuse to guess a replacement runtime when that configuration or its database is missing. Use the installed `supervisor/nomad_termux.sh` wrapper for interactive lifecycle commands. OFFGRID application-initiated restarts use the private token-checked helper configured by the installer. Milestone 6.0A.4 records the physical isolated install, restart, integrity, and offline results in [the installer integration report](docs/MILESTONE_6_0A4_PRODUCTION_INSTALLER_INTEGRATION.md). This prototype has not replaced the production installation.
+
 ## macOS or Linux development host
 
 Use a maintained Node 24 LTS release, npm, Python 3, make, a C/C++ compiler and a local Redis server. macOS uses the Command Line Tools compiler. The SQLite addon compiles during installation for the installed Node runtime.
