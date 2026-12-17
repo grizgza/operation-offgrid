@@ -386,7 +386,7 @@ export default function ModelsPage(props: {
               <StyledSectionHeader title="Native llama.cpp Runtime" className="mt-8 mb-4" />
               <div className="bg-surface-primary rounded-lg border-2 border-border-subtle p-6 space-y-4">
                 <p className="text-sm text-text-secondary">
-                  CPU inference runs locally through the existing AI API. Manage GGUF files here or import a compatible local model. The default profile uses one model, 512 context tokens and two threads.
+                  CPU inference runs locally through the existing AI API. Manage GGUF files here or import a compatible local model. The validated default profile uses one model, 512 context tokens and one thread.
                 </p>
                 <p className="text-sm text-text-muted">
                   Runtime: {props.models.settings.nativeStatus?.available ? props.models.settings.nativeStatus.version || 'available' : 'llama-server not found'} · Listener: {props.models.settings.nativeStatus?.host || '127.0.0.1'}:{props.models.settings.nativeStatus?.port || 11434} · State: {props.models.settings.nativeStatus?.running ? props.models.settings.nativeStatus.healthy ? 'healthy' : 'starting/unhealthy' : 'unloaded'}
