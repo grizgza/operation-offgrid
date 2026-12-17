@@ -58,21 +58,22 @@ import os, struct, sys
 found = 0
 for root, _, files in os.walk('node_modules'):
     for name in files:
-        if not name.endswith('.node'):
-            continue
         path = os.path.join(root, name)
         with open(path, 'rb') as f:
             header = f.read(20)
-        if header[:4] != b'\x7fELF' or len(header) < 20:
-            raise SystemExit(f'Unexpected non-ELF native module: {path}')
+        if header[:4] != b'\x7fELF':
+            continue
+        if len(header) < 20:
+            raise SystemExit(f'Truncated ELF dependency: {path}')
         bits = 64 if header[4] == 2 else 32 if header[4] == 1 else 0
         machine = struct.unpack('<H', header[18:20])[0]
-        if bits != 64 or machine != 183:
-            raise SystemExit(f'Native module is not Android ARM64: {path} (ELF{bits}, e_machine={machine})')
-        print(f'{path}\tELF{bits}\tAArch64 (Bionic build)')
+        if bits != 64 or header[5] != 1 or machine != 183:
+            raise SystemExit(f'Native dependency is not Android ARM64: {path} (ELF{bits}, e_machine={machine})')
+        kind = 'Node addon' if name.endswith('.node') else 'native executable/library'
+        print(f'{path}\t{kind}\tELF{bits}\tAArch64 (Termux/Android)')
         found += 1
 if found == 0:
-    raise SystemExit('No native Node modules were found in the production dependency tree.')
+    raise SystemExit('No native Android ELF dependencies were found in the production dependency tree.')
 PY
 node - "$stage/runtime-platform.json" "$(npm --version)" <<'NODE'
 const fs=require('node:fs');

@@ -83,11 +83,15 @@ def validate_archive(path):
             if stream is None:
                 raise ValueError(f"cannot read package member: {member.name}")
             digest = hashlib.sha256()
-            capture = member.size <= 8 * 1024 * 1024 and (
-                member.name.endswith(".json")
-                or member.name.endswith(".txt")
-                or member.name.endswith(".node")
-                or member.name == f"{root}/SHA256SUMS"
+            capture = (
+                member.name.endswith(".node")
+                or member.name.endswith("/bin/esbuild")
+                or member.size <= 8 * 1024 * 1024
+                and (
+                    member.name.endswith(".json")
+                    or member.name.endswith(".txt")
+                    or member.name == f"{root}/SHA256SUMS"
+                )
             )
             content = bytearray() if capture else None
             while chunk := stream.read(1024 * 1024):
@@ -122,8 +126,12 @@ def validate_archive(path):
     if addon is None or not elf_is_android_arm64(addon):
         raise ValueError("better-sqlite3 is not a verified Android ARM64 ELF addon")
     for name, data in small_files.items():
-        if name.endswith(".node") and not elf_is_android_arm64(data):
-            raise ValueError(f"non-Android native addon included: {name}")
+        if (name.endswith(".node") or name.endswith("/bin/esbuild")) and not elf_is_android_arm64(data):
+            raise ValueError(f"non-Android ARM64 native dependency included: {name}")
+    native_manifest = small_files["native-modules.txt"].decode("utf-8")
+    for name in ("node_modules/@esbuild/android-arm64/bin/esbuild", "node_modules/better-sqlite3/build/Release/better_sqlite3.node"):
+        if name not in native_manifest:
+            raise ValueError(f"platform-specific native dependency missing from manifest: {name}")
 
     manifest = small_files["SHA256SUMS"].decode("utf-8").splitlines()
     checked = 0
