@@ -1,13 +1,14 @@
 # Milestone 5J.3 — Offline, LAN, Security and Storage Acceptance
 
-**Status:** Partial acceptance. Standalone offline UI and storage registry checks
-passed; true WAN-isolated LAN, several authenticated content checks, and a
-post-radio-cycle Kolibri LAN listener remain open.
+**Status:** Partial acceptance, accepted to proceed to 5J.4. Standalone offline
+UI, storage registry, and Kolibri LAN recovery checks passed. True WAN-isolated
+LAN is deferred because no suitable test network is available; remaining
+physical playback/security checks carry forward.
 
 **Production release:** `f5137e5` (source-based Moto installation)
 **Repository checkpoint:** `afe283c`
 **Device:** Moto G Power (2026), Android 16
-**Date:** December 17, 2026
+**Date:** December 18, 2026
 
 ## Baseline and production state
 
@@ -15,9 +16,10 @@ The running Node application process was in the existing `f5137e5` source
 release directory and used persistent runtime root `~/nomad-m2b`. The device
 reported two Termux-owned Node processes (web application and worker), and
 Redis was listening on loopback. `/api/health` returned HTTP 200 over the
-device LAN after connectivity was restored. The runtime SQLite integrity check
-returned `ok`. No service restart, migration, application deployment, database
-write, or user-content change was performed.
+device LAN after connectivity was restored. A later read-only check returned
+`ok` for the OFFGRID database and Kolibri's primary and supporting SQLite
+databases. No application deployment, rollback, content change, or storage
+assignment change was performed.
 
 Production Access settings are **authentication enabled**, **LAN enabled**,
 password present, and **passwordless LAN disabled**. The active application
@@ -64,9 +66,10 @@ the device loopback Kolibri gateway, not an Internet host. This verifies the
 sampled UI asset path, not every optional service workflow.
 
 The original radio settings were restored afterward: airplane mode off,
-Wi-Fi enabled, and mobile-data setting enabled. The temporary Chrome debugging
-forward and task-created inventory/screenshot files were removed. No test
-files were written into user content locations.
+Wi-Fi enabled, and mobile-data setting enabled. Wi-Fi remained active for the
+recovery in 5J.3A; no second radio cycle was performed. Temporary Chrome/ADB
+forwards and task-created files were removed. No test files were written into
+user content locations.
 
 ## LAN and authentication security
 
@@ -78,10 +81,10 @@ was rejected with HTTP 403. Direct TCP connections to Redis (6379), llama
 were refused. These checks show that the app is intentionally reachable while
 private native backends are not directly exposed.
 
-No credentials were read, changed, or recorded. The Mac browser client was
-unauthenticated; therefore authenticated LAN access, an authenticated
-mutation/CSRF round-trip, passwordless LAN behavior, and session invalidation
-of previously exposed sessions are **not accepted by this pass**. Source
+No credentials were read, changed, or recorded. The project owner later
+confirmed that the Education Platform loaded in Mac Chrome over LAN after the
+Kolibri gateway recovery. An authenticated mutation/CSRF round-trip,
+passwordless LAN behavior, and LAN disable/re-enable remain untested. Source
 review confirmed that CORS is disabled, application origin/Host checks are
 strict, and cross-site mutation/Fetch Metadata protections remain in place.
 Focused storage, file-manager and Kolibri integration tests passed 51/51,
@@ -92,23 +95,36 @@ inconclusive: its health setup timed out, and a later selected case depended
 on setup state from an omitted test. No production service was touched by that
 harness attempt; it is not counted as a pass or a production security result.
 
-### Kolibri LAN listener after Wi-Fi restoration
+### Kolibri LAN listener recovery (5J.3A)
 
-After the offline radio cycle, the app listener remained on `0.0.0.0:8080`,
-but both educational gateway listeners (`39251` and `39252`) were bound to
-loopback (`127.0.0.1`). The Kolibri native backend remained on loopback
-(`127.0.0.2:39253`). Mac LAN connections to 39251/39252 were refused, although
-the embedded Kolibri login route remained available from the Moto itself.
+After the offline radio cycle, both educational gateway listeners (`39251` and
+`39252`) were bound to loopback and Mac LAN connections were refused. With
+Wi-Fi active, the owner explicitly authorized one managed Kolibri restart.
+Before it, Access settings showed authentication and LAN enabled, the app
+listened on `0.0.0.0:8080`, health returned HTTP 200, and OFFGRID reported
+Kolibri installed/running/healthy at `0.20.0-beta1`. No retry was made.
 
-This matches the previously documented network-transition limitation: after
-Wi-Fi returns, the gateway can remain loopback-bound until a supported managed
-Kolibri restart. This pass did not determine which internal transition caused
-the binding to change. No restart was attempted because an automatic approval
-review blocked the production restart control as briefly disruptive and not
-explicitly authorized. The review's required next action is owner approval for
-one managed Kolibri restart. Until that is done, Education over LAN is not
-accepted and should be rechecked afterward. No gateway security policy was
-weakened.
+After that single restart, Kolibri returned to running/healthy at
+`0.20.0-beta1`. Both gateways listened on the current Wi-Fi address
+`192.168.50.54` as well as their loopback addresses. The Kolibri native
+application and ZIP backends remained on `127.0.0.2:39253` and
+`127.0.0.2:39252`; Redis and inference remained loopback-bound. Mac Chrome
+direct LAN checks reached both gateway ports. The owner confirmed that the
+Education Platform loads from Mac Chrome over LAN.
+
+Post-restart, requests to the Kolibri frame, checksum-addressed content and
+isolated ZIP gateway without an OFFGRID session returned HTTP 401. A
+cross-origin request returned HTTP 403. Direct access to the Kolibri native
+backend and other private service ports remained blocked. The OFFGRID health
+endpoint remained HTTP 200. A read-only Termux check confirmed the installed
+Kolibri metadata version `0.20.0b1`, the remote-URL patch marker in the active
+managed environment, and an exact match between its patch helper and the
+deployed release helper. The existing patched beta runtime is therefore still
+active; no upgrade, reinstall, rollback or content import occurred.
+
+This verifies recovery through the supported control, but not automatic
+listener recovery after network changes. That reliability improvement is
+deferred to Milestone 7C. No gateway policy was weakened.
 
 The user confirmed no suitable isolated Wi-Fi network is available. No router
 or household network setting was changed. Consequently true WAN-isolated LAN
@@ -120,21 +136,33 @@ WAN is unavailable from both clients. Then verify Command Center, local assets,
 File Manager, Kolibri and representative local content from that second
 client.
 
-## Kolibri security boundaries
+## Kolibri security boundaries and exposed-session disposition
 
 The OFFGRID Education page and its localhost Kolibri authentication frame
-loaded while offline. The application continued to keep Kolibri's native
-backend on loopback. Current LAN attempts to the two gateway ports were refused
-because their listener was loopback-only after the Wi-Fi cycle; this prevented
-fresh remote authorization and content checks.
+loaded while offline. After the approved restart, the owner confirmed the
+Education page loads from Mac Chrome over LAN. The native Kolibri backend
+remained loopback-only, while gateway authorization and cross-origin rejection
+were confirmed with focused requests.
 
 Existing source and focused tests verify OFFGRID session authorization,
 Host/Origin checks, cookie separation, read-only checksum-content routing,
-restricted educational ZIP routes, and the separate sandbox origin. The
-previously exposed session invalidation remains unverified. No cookies, tokens,
-or Kolibri account data appear in this report. Android learner sign-in, lesson
-rendering, H5P interaction, learner progress, and cold-cache offline playback
-remain open; the Android frame was at Kolibri's sign-in page.
+restricted educational ZIP routes, and the separate sandbox origin.
+
+The previously exposed OFFGRID cookie was not read, correlated, or replayed.
+The installed session configuration uses a file store with a two-hour age; the
+store rejects session data whose last modification exceeds that age when the
+session is read. The exposed request was over 30 hours old at this review, and
+the owner had said they were not signed in to OFFGRID on Mac Chrome. Under that
+expiry policy the exposed OFFGRID session is expired, absent an intervening
+use that refreshed it; no such use was reported. The owner separately
+confirmed signing out of and back into Kolibri in Mac Chrome, which invalidated
+the old Kolibri login session. An XSRF value alone does not authenticate a
+request. No global secret rotation or credential change was necessary or
+performed. No credential, cookie or token value appears in this report.
+
+Android learner sign-in, lesson rendering, H5P interaction, learner progress,
+and cold-cache offline playback remain open; the Android frame was at
+Kolibri's sign-in page.
 
 ## Unified storage registry
 
@@ -186,15 +214,16 @@ targeted review, not a full packet capture of every service.
 | Database integrity | SQLite check `ok`; no database changes were made. |
 | Standalone offline UI | All twelve sampled first-party routes loaded with cache disabled; detailed exceptions above. |
 | Actual offline content | Local MapLibre canvas passed; other content/playback checks use cited prior evidence or remain open. |
-| LAN auth/security | Unauthenticated redirect, protected API 401, invalid Host 403, direct private backend ports refused. Authenticated LAN/CSRF mutation and session invalidation remain open. |
-| Educational gateway | Local Android iframe passed; gateway LAN access currently blocked by loopback binding after radio cycle. Managed restart awaits approval. |
-| Storage | Registry locations available/writable and capacity de-duplicated; focused tests 51/51. No production writes. |
+| LAN auth/security | Unauthenticated redirect, protected API 401, invalid Host 403, direct private backend ports refused. Owner confirmed authenticated Education page loading; exposed OFFGRID session expired under server TTL, and Kolibri session was logged out. CSRF mutation, passwordless LAN and LAN toggles remain open. |
+| Educational gateway | One approved managed restart restored 192.168.50.54 gateway listeners; native Kolibri backends stayed loopback-bound. Owner confirmed Education loads in Mac Chrome. No-session requests returned 401; cross-origin request returned 403. |
+| Storage | Registry locations available/writable and capacity de-duplicated; focused tests 51/51. No user files or assignments changed. |
 | WAN-isolated LAN | Blocked: no suitable isolated WLAN/second-client setup; no infrastructure changes made. |
-| Production changes | None. No deploy, rollback, data/content change, service restart, or Kolibri modification. |
+| Production changes | One user-approved managed Kolibri restart only; the service remained enabled with existing settings. No app deploy, upgrade, reinstall, rollback, storage assignment change or content change. |
 
-5J.3 is **partial**. It is ready to proceed to 5J.4 for the source-only mobile
-header correction and consolidation, while the true WAN-isolated LAN,
-authenticated LAN/session checks, Android Kolibri learner-content test, and
-the two owner/network-dependent items remain explicit acceptance gates. Do not
-mark full consolidated acceptance until those items are completed or explicitly
-deferred by the project owner.
+5J.3 remains **partial** and is accepted to proceed to 5J.4. True WAN-isolated
+LAN is deferred because a suitable test network is unavailable. Automatic
+Kolibri LAN listener recovery after network changes is deferred to Milestone
+7C. Android educational playback, learner progress, live CSRF mutation,
+LAN-disable/re-enable, and iPhone checks carry into 5J.4 or their assigned
+milestones. The 51 focused test passes and previously verified offline
+functionality remain accepted; no additional broad suite was run.
