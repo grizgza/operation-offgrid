@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a signed, non-activating update rehearsal package from one Termux release."""
 from __future__ import annotations
-import argparse, hashlib, json, os, pathlib, subprocess, tarfile, tempfile
+import argparse, hashlib, json, os, pathlib, re, subprocess, tarfile, tempfile
 
 def digest(path: pathlib.Path) -> str:
     h = hashlib.sha256()
@@ -15,10 +15,15 @@ def main() -> None:
     p.add_argument("--release", required=True, type=pathlib.Path)
     p.add_argument("--runtime", required=True, type=pathlib.Path)
     p.add_argument("--revision", required=True)
+    p.add_argument("--build-id", required=True, help="Unique isolated rehearsal build identity.")
     p.add_argument("--out", required=True, type=pathlib.Path)
     p.add_argument("--private-key", required=True, type=pathlib.Path)
     p.add_argument("--public-key", required=True, type=pathlib.Path)
     a = p.parse_args()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,79}", a.revision):
+        raise SystemExit("Release revision must be a safe single-component identifier.")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,79}", a.build_id):
+        raise SystemExit("Build ID must be a safe single-component identifier.")
     release, root = a.release.resolve(strict=True), a.runtime.resolve(strict=True)
     metadata = json.loads((release / "release.json").read_text())
     descriptor = json.loads((root / "offgrid-runtime.json").read_text())
@@ -42,6 +47,13 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="offgrid-6b3a-package-") as td:
         tmp = pathlib.Path(td)
         payload = tmp / "payload.tar.gz"
+        build_metadata = tmp / "offgrid-build.json"
+        build_metadata.write_text(json.dumps({
+            "buildId": a.build_id,
+            "releaseRevision": a.revision,
+            "sourceRevision": str(metadata.get("gitRevision", "unknown")),
+            "purpose": "isolated-6b3b-activation-rehearsal",
+        }, sort_keys=True, separators=(",", ":")) + "\n")
         with tarfile.open(payload, "w:gz", compresslevel=6) as tar:
             for path in entries:
                 rel = path.relative_to(release).as_posix()
@@ -55,6 +67,11 @@ def main() -> None:
                     files.append({"path": rel, "size": path.stat().st_size, "sha256": digest(path)})
                 else:
                     raise SystemExit(f"Unsupported release entry: {rel}")
+            if "offgrid-build.json" in {x["path"] for x in files} or "offgrid-build.json" in {x["path"] for x in links}:
+                raise SystemExit("Source release already contains the reserved rehearsal metadata path.")
+            tar.add(build_metadata, arcname="offgrid-build.json", recursive=False)
+            files.append({"path": "offgrid-build.json", "size": build_metadata.stat().st_size,
+                          "sha256": digest(build_metadata)})
         manifest = {
             "format": 1, "version": str(metadata.get("version") or metadata.get("packageVersion") or "unknown"), "revision": a.revision,
             "sourceRevision": str(metadata.get("gitRevision", "unknown")),
