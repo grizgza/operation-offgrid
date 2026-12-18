@@ -4,6 +4,17 @@ This guide installs an existing OFFGRID Android ARM64 package as a new,
 isolated Termux runtime. It does not replace an existing installation or
 include optional service engines and user content.
 
+The current locally validated package was built from source revision
+`85f4c82d27f029b8990f8556a549f9def9fd72f2` for Termux ARM64 / Node 24 ABI 137.
+It is 150,437,578 bytes (143.5 MiB) compressed; its SHA-256 is
+`c986c740156ae0000ac7a0a34443862c3de0bfe2703704baf1a781633b104eaa`. The
+archive was validated but this exact artifact was not installed. The retained
+local artifact is
+`dist/android-arm64/6a4a/offgrid-android-arm64-6a4a-85f4c82.tar.gz` and is not
+a Git-hosted release. Obtain the archive, its matching adjacent
+checksum sidecar, and installer launcher from the same trusted release source;
+never pair files from different revisions.
+
 ## Files and prerequisites
 
 Obtain these three matching files and put them in Termux's `Downloads` folder:
@@ -20,6 +31,14 @@ missing Termux packages after confirmation. It does not run a system upgrade,
 replace an existing Node/Python/Redis installation, compile the application,
 or download npm dependencies. If Node is present but incompatible, setup stops
 and explains the expected version.
+
+Allow at least **2 GiB free on internal storage** before installation. For
+the current 143.5 MiB archive, the installer's calculated temporary-space
+preflight is about 1,563 MiB; the 2 GiB recommendation allows additional room
+for filesystem variation. The check runs again against live available space.
+This space excludes optional service engines and downloaded content. A map,
+ZIM, GGUF model, education channel, language pack, ROM library or other user
+collection needs its own selected download space plus any extraction overhead.
 
 If Termux has not been granted access to shared storage, run
 `termux-setup-storage` in Termux and accept the Android permission prompt. This
@@ -89,11 +108,15 @@ runtime. Service engines and their content are provisioned separately.
   data. A saved but unavailable content folder remains unavailable; it is not
   redirected to a different volume.
 
-The isolated installation has been verified on a Moto G Power (2026), Android
-16, Termux ARM64 and Node 24.23.0/ABI 137. Offline application startup was not
-physically tested because disabling network radios would interrupt the active
-production LAN. See the [6A.2 report](MILESTONE_6A2_SIMPLIFIED_INSTALLATION.md)
-for measured package and verification details.
+An earlier isolated installation was verified on a Moto G Power (2026), Android
+16, Termux ARM64 and Node 24.23.0/ABI 137. The 6A.4 isolated `75aac4c` runtime
+also started and restarted successfully offline. Full installation with
+radios disabled and without a reachable prerequisite package repository was
+not tested. See the [6A.2 report](MILESTONE_6A2_SIMPLIFIED_INSTALLATION.md)
+and [6A.4 report](MILESTONE_6A4_FINAL_INSTALLATION_FOOTPRINT.md) for measured
+package and verification details. The latest `85f4c82` archive was built and
+its checksums/native dependencies were validated, but was not installed; its
+offline start is therefore unverified.
 
 ## Optional services and content
 
@@ -103,6 +126,15 @@ service capabilities and content, checks catalog/storage information, and
 submits selected content downloads after explicit confirmation. Selecting a
 service does not install its engine. Use that service's Settings page to
 install or update the engine, then check its actual installed/running status.
+
+Easy Setup's Core, Essential, Digital Basecamp, Expedition and Custom profiles
+select capabilities and guidance; they do not create different application
+packages or automatically install optional engines/content. Nothing is
+selected for download solely because a profile was chosen. Review each
+catalog item, destination and size before confirmation. The known five-ZIM
+Essential sample was 20.6 MiB on disk, estimated as 22.0 MiB by catalog; it
+was an explicit selection, not a profile default. Catalog totals can omit
+items with unknown size and do not include all engine/extraction overhead.
 
 Download content only to a configured, available destination with enough free
 space. Preserve saved assignments when a volume is unavailable; do not
@@ -116,3 +148,23 @@ loading screen was not reproducible and has no confirmed root cause. Fresh
 provisioning of several optional engines and true-offline operation remain
 unverified; the Easy Setup `IconCpu` correction is awaiting production
 deployment.
+
+The 6A.4 archive includes the `IconCpu` source correction, but production
+remains on `a35452f`; the correction is not deployed until a separately
+approved production release.
+
+## Common installation errors
+
+| Message or condition | Action |
+|---|---|
+| Node/platform/ABI is incompatible | Stop. Use official ARM64 Termux with Node 24 / ABI 137. The installer will not replace another Node runtime. |
+| Archive checksum does not match | Do not install. Re-copy the archive and the matching `.sha256` sidecar from the same release. |
+| Destination already exists | Choose a new empty path under Termux HOME. This fresh installer refuses to overwrite any existing runtime. |
+| Insufficient storage | Keep at least 2 GiB free for the core install, then rerun the live preflight. Leave more room for selected optional engines/content; preserve recovery data. |
+| Termux cannot read Downloads | Run `termux-setup-storage` in Termux and accept the Android storage prompt, then retry. |
+| A required package is missing | Review the exact package list. If approved, install only those prerequisites via Termux `pkg`; a package repository connection may be required. |
+| Health check fails | Preserve the printed runtime and its private install log; do not point the installer at production or delete the failed directory. Diagnose that isolated target first. |
+
+This procedure creates a fresh isolated runtime. It is not a supported upgrade
+or migration method for the existing production installation. Existing-release
+upgrade and recovery remain deferred to Milestone 6B.
