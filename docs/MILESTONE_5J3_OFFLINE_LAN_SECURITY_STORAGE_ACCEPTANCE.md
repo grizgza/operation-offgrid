@@ -87,6 +87,10 @@ strict, and cross-site mutation/Fetch Metadata protections remain in place.
 Focused storage, file-manager and Kolibri integration tests passed 51/51,
 including traversal/symlink boundaries and gateway origin/session policy.
 These tests do not substitute for authenticated physical LAN acceptance.
+An attempted filtered run of the isolated production core harness was
+inconclusive: its health setup timed out, and a later selected case depended
+on setup state from an omitted test. No production service was touched by that
+harness attempt; it is not counted as a pass or a production security result.
 
 ### Kolibri LAN listener after Wi-Fi restoration
 
