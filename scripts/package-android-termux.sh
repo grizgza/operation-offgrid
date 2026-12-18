@@ -42,6 +42,7 @@ print(roots.pop())
 PY
 )
 tar -xzf "$input" --strip-components=1 -C "$stage"
+cp "$stage/install/ANDROID_INSTALL.txt" "$stage/INSTALL.txt"
 export npm_config_nodedir="$PREFIX"
 cd "$stage"
 npm ci --omit=dev --no-audit --no-fund
@@ -85,18 +86,6 @@ const fs=require('node:fs');
 const release=JSON.parse(fs.readFileSync('release.json','utf8'));
 fs.writeFileSync(process.argv[2],JSON.stringify({platform:'android',architecture:process.arch,node:process.version,nodeModuleAbi:process.versions.modules,npm:process.argv[3],termuxPrefix:process.env.PREFIX,nativeBuild:'Termux Node headers, Android ARM64/Bionic',applicationVersion:release.applicationVersion,gitRevision:release.gitRevision,sourceTreeDirty:release.sourceTreeDirty,contents:'production dependencies',},null,2)+'\n')
 NODE
-cat > INSTALL.txt <<'EOF'
-OFFGRID Android ARM64 Termux production package
-Requires official Termux on Android ARM64, Node 24, Redis, curl, Python,
-tar, sha256sum and standard Termux core utilities. The installer requires
-flock; installation does not compile native modules. Built with Termux Node
-headers and Bionic native modules. Optional service engines and their content
-are provisioned separately. Verify the adjacent .sha256 sidecar and install
-with the matching install/install_prebuilt_termux.sh script. The installer
-uses an immutable release path and a separate persistent runtime/config/data
-tree. It refuses to overwrite an existing runtime. Manage services with the
-installed supervisor/nomad_termux.sh {start|stop|restart|status} command.
-EOF
 npm ls --omit=dev --depth=0 | sed '1s| .*| <Termux package root>|' > DEPENDENCIES.txt
 find build node_modules supervisor install -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
 sha256sum package.json package-lock.json runtime-platform.json release.json native-modules.txt INSTALL.txt DEPENDENCIES.txt >> SHA256SUMS

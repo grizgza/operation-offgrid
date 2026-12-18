@@ -22,6 +22,9 @@ cp "$repo/install/start_termux.sh" "$stage/supervisor/start_termux.sh"
 cp "$repo/install/stop_termux.sh" "$stage/supervisor/stop_termux.sh"
 cp "$repo/install/nomad_termux.sh" "$stage/supervisor/nomad_termux.sh"
 cp "$repo/install/install_prebuilt_termux.sh" "$stage/install/install_prebuilt_termux.sh"
+cp "$repo/install/prebuilt_install_lib.sh" "$stage/install/prebuilt_install_lib.sh"
+cp "$repo/install/install_offgrid_termux.sh" "$stage/install/install_offgrid_termux.sh"
+cp "$repo/install/ANDROID_INSTALL.txt" "$stage/install/ANDROID_INSTALL.txt"
 node - "$stage/package.json" <<'NODE'
 const fs = require('node:fs')
 const p = process.argv[2]

@@ -112,6 +112,8 @@ def validate_archive(path):
                 or member.name.endswith("/supervisor/termux_core.sh")
                 or member.name.endswith("/supervisor/nomad_termux.sh")
                 or member.name.endswith("/install/install_prebuilt_termux.sh")
+                or member.name.endswith("/install/prebuilt_install_lib.sh")
+                or member.name.endswith("/install/install_offgrid_termux.sh")
                 or member.size <= 8 * 1024 * 1024
                 and (
                     member.name.endswith(".json")
@@ -134,7 +136,7 @@ def validate_archive(path):
     if len(roots) != 1:
         raise ValueError("archive must have one top-level runtime directory")
     root = roots.pop()
-    for required in ("runtime-platform.json", "release.json", "package.json", "SHA256SUMS", "native-modules.txt", "DEPENDENCIES.txt", "supervisor/termux_core.sh", "supervisor/nomad_termux.sh", "install/install_prebuilt_termux.sh"):
+    for required in ("runtime-platform.json", "release.json", "package.json", "SHA256SUMS", "native-modules.txt", "DEPENDENCIES.txt", "INSTALL.txt", "supervisor/termux_core.sh", "supervisor/nomad_termux.sh", "install/install_prebuilt_termux.sh", "install/prebuilt_install_lib.sh", "install/install_offgrid_termux.sh", "install/ANDROID_INSTALL.txt"):
         if required not in small_files:
             raise ValueError(f"required package file is absent: {required}")
     runtime = json.loads(small_files["runtime-platform.json"])

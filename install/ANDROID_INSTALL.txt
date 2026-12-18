@@ -1,0 +1,26 @@
+OFFGRID Android ARM64 Termux package
+
+Prerequisites: official Termux on Android ARM64, Node 24 / ABI 137, Redis,
+curl, Python, tar, sha256sum, util-linux flock and Termux core utilities.
+The friendly installer can offer to install missing Termux packages after
+confirmation. It never runs a full system upgrade. The target install does not
+run a source build, npm install or native compilation.
+
+Keep the Android archive, its .sha256 sidecar, and
+install/install_offgrid_termux.sh together in Termux Downloads. Run:
+
+  bash ~/storage/downloads/install_offgrid_termux.sh \
+    ~/storage/downloads/offgrid-android-arm64.tar.gz
+
+The installer checks prerequisites, archive integrity, available storage,
+destination and ports, and asks before creating a new runtime. Private isolated
+storage discovery is the default; shared Termux storage requires explicit
+consent. The installer never overwrites an existing runtime.
+
+Manage only the selected runtime with:
+
+  bash RUNTIME/supervisor/nomad_termux.sh {start|stop|restart|status|diagnostics}
+
+The application starts at the local address printed by the installer. It does
+not change authentication or LAN settings. Optional service engines and their
+content are provisioned separately.
