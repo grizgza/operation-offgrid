@@ -1,11 +1,12 @@
 # Milestone 6A.3 — Optional Service Provisioning and Easy Setup Acceptance
 
 **Disposition: CONDITIONAL PASS.** Easy Setup completed one isolated content
-provisioning flow and several optional-service checks. Core behavior and Kiwix
-content access passed. CyberChef installed but its workspace did not finish
-initializing. Other engines/content were intentionally not installed where
-there was no suitably small fixture or an authorized isolated destination.
-Production remained unchanged.
+provisioning flow and several optional-service checks. Core behavior, Kiwix
+content access, and CyberChef initialization plus four representative
+operations passed in Android Chrome after follow-up. The exact cause of the
+earlier CyberChef loading screen was not established. Other engines/content
+were intentionally not installed where there was no suitably small fixture or
+an authorized isolated destination. Production remained unchanged.
 
 ## Baseline and isolation
 
@@ -61,7 +62,7 @@ downloads service reported no active jobs after completion.
 | Service/content | Result | Device evidence |
 | --- | --- | --- |
 | Kiwix / Information Library | **PASS, isolated sample** | Started from Settings on port 18082. Five ZIMs appeared with titles; FreeCodeCamp opened and rendered its welcome/article list in Android Chrome. Kiwix reported `lanPort: null`. The final status was stopped and port 18082 was absent before the isolated runtime shutdown. |
-| CyberChef 11.7.0 | **INSTALL PASS; workspace conditional** | Settings installed pinned version 11.7.0; isolated files occupied 81,884 KiB (about 80.0 MiB). The same-origin frame returned HTTP 200 with the expected HTML and security headers. After more than a minute, the workspace still showed “Loading CyberChef…” and the embedded page “Decompressing malware…”. Actual operation execution is not accepted; cause remains undetermined. |
+| CyberChef 11.7.0 | **PASS, focused Android check** | The pinned install was compared read-only with production: both contain the same 135 files and matching SHA-256 inventory (about 80.0 MiB). After an isolated-runtime restart, Android Chrome rendered all 506 operations. Local HTML, JS, CSS, fonts and images loaded with expected MIME types; no failed requests or JavaScript exceptions were observed. Base64 encode/decode, SHA-256, and JSON formatting returned expected output. The prior “Decompressing malware…” screen was not reproducible; its exact cause is unknown. No production files or CSP were changed. |
 | EmulatorJS 4.2.3 | **Review only** | API reported available version 4.2.3, not installed; no authorized disposable ROM fixture or isolated ROM location was available. No emulator package or ROM was downloaded. |
 | Offline Translation | **Review only** | Bergamot 0.4.9 was available but not installed; no usable authorized translation-model destination was configured in this isolated profile. No engine or language pack was installed. |
 | Offline Maps | **Review only** | Catalog loaded and selection/review UI was exercised. No PMTiles fixture existed in the repository; the smallest displayed regional collections were hundreds of MiB to GiB. No map was downloaded or assignment changed. |
@@ -119,6 +120,36 @@ and test port 18082 was absent. Production health remained HTTP 200 afterward.
 The existing isolated package, ZIMs, CyberChef files, backups and configuration
 were retained. Other existing isolated runtimes were not stopped.
 
+### 6A.3A follow-up evidence
+
+The isolated CyberChef workspace was opened again after restarting only the
+isolated OFFGRID runtime. The initial loading/decompression screen disappeared
+and remained usable through focused browser verification. A read-only compare
+found production and isolated CyberChef 11.7.0 file inventories identical
+(135 files; matching per-file hashes). The pinned archive is SHA-256 checked
+by `native_cyberchef.ts`, extraction checks the entry point and required files,
+and the installed worker-enabled bundle initialized in Chrome. Therefore
+archive damage, incomplete extraction, a persistent asset-path/MIME failure,
+and a reproducible CSP or browser exception were not supported by evidence.
+The transient screen's cause remains undetermined; no speculative application
+or CSP change was made.
+
+The browser check executed locally: `OFFGRID` encoded to
+`T0ZGR1JJRA==`, that value decoded to `OFFGRID`, SHA-256 produced
+`b728e01ff9e26d28c0613ec7d93020eb63399aa61f01ea5f14cee09a418258d4`, and a
+sample JSON object was formatted into an indented structure. Asset requests
+were local to the isolated host; no external dependency was required. No
+operation data was sent to a remote service.
+
+The `IconCpu` import fix remains present in the Easy Setup source. The
+production packager builds from `admin/build`, which is generated from that
+source, so future packages built from this source include the correction. The
+currently accepted production revision/package (`a35452f`) predates the fix;
+deployment remains pending. The isolated runtime was stopped with its managed
+supervisor after verification: Redis, web and worker reported no managed
+process, isolated health became unavailable, and production `/api/health`
+remained HTTP 200. No production release, service or data was changed.
+
 No radios or production LAN settings were changed. This was not a true offline
 test. Catalogs and packages depend on upstream access until cached. Offline
 operation still depends on previously provisioned local assets, engines,
@@ -127,10 +158,13 @@ deferred to 6D.
 
 ## Focused readiness for 6A.4
 
-The isolated Easy Setup content plan and ZIM provisioning path are usable, and
-Kiwix can display/read installed content. However, acceptance remains
-conditional because the CyberChef workspace initialization, maps, translation
-pack and EmulatorJS workflows, and the requested failure/interruption matrix
-were not fully verified. Follow up on CyberChef's embedded decompression state
-and use small disposable fixtures for the remaining engine provisioning
-acceptance. No production release is authorized or implied by this report.
+The isolated Easy Setup content plan and ZIM provisioning path are usable,
+Kiwix can display/read installed content, and CyberChef now initializes and
+passes its focused browser checks. Acceptance remains conditional because fresh
+provisioning of EmulatorJS/ROMs, translation packs, maps, and AI models was not
+physically exercised, and the optional-engine failure/interruption matrix is
+incomplete. These are acceptance gaps, not confirmed defects. Offline startup
+and content use were not tested with radios disabled. The `IconCpu` correction
+still awaits production deployment. 6A.4 may proceed as a conditional
+acceptance milestone with those gaps carried forward; no production release is
+authorized or implied by this report.

@@ -108,7 +108,11 @@ Download content only to a configured, available destination with enough free
 space. Preserve saved assignments when a volume is unavailable; do not
 substitute a different location without reviewing the assignment. Large map
 regions, ROMs and AI models are separate optional downloads. See the
-[6A.3 report](MILESTONE_6A3_OPTIONAL_SERVICE_PROVISIONING.md) for physical
-results and limits. That acceptance was conditional: a small Kiwix sample
-downloaded and opened, while the CyberChef workspace remained on its
-initialization screen and several other engine workflows were review-only.
+[6A.3 report](MILESTONE_6A3_OPTIONAL_SERVICE_PROVISIONING.md) and
+[6A.3A follow-up](MILESTONE_6A3A_PROVISIONING_REMEDIATION.md) for physical
+results and limits. The isolated Android Chrome CyberChef 11.7.0 workspace now
+initializes and passed focused Base64, SHA-256 and JSON operations. Its earlier
+loading screen was not reproducible and has no confirmed root cause. Fresh
+provisioning of several optional engines and true-offline operation remain
+unverified; the Easy Setup `IconCpu` correction is awaiting production
+deployment.
