@@ -12,10 +12,19 @@ install/install_offgrid_termux.sh together in Termux Downloads. Run:
   bash ~/storage/downloads/install_offgrid_termux.sh \
     ~/storage/downloads/offgrid-android-arm64.tar.gz
 
+If Termux has not been granted access to shared Downloads, run
+`termux-setup-storage` in Termux once and accept Android's permission prompt.
+This grants Termux access to the shared Downloads folder; the recommended
+private OFFGRID runtime does not inherit that folder or removable-storage roots.
+
 The installer checks prerequisites, archive integrity, available storage,
 destination and ports, and asks before creating a new runtime. Private isolated
 storage discovery is the default; shared Termux storage requires explicit
-consent. The installer never overwrites an existing runtime.
+consent. Missing Termux packages are listed and installed only after an explicit
+prompt; the installer never runs `pkg upgrade` or replaces an existing Node,
+Python or Redis installation. If prerequisites are already installed, setup
+uses only the local archive and does not download application dependencies. The
+installer never overwrites an existing runtime.
 
 Manage only the selected runtime with:
 

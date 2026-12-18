@@ -4,7 +4,10 @@ set -euo pipefail
 [[ $# == 2 ]] || { echo 'Usage: refresh-android-installer-package.sh VERIFIED_ANDROID_ARCHIVE NEW_ARCHIVE' >&2; exit 2; }
 repo=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 input=$(realpath "$1")
-output=$(realpath -m "$2")
+requested_output=$2
+mkdir -p -- "$(dirname -- "$requested_output")"
+output_parent=$(cd -- "$(dirname -- "$requested_output")" && pwd -P)
+output="$output_parent/$(basename -- "$requested_output")"
 [[ -f $input && -f "$input.sha256" ]] || { echo 'Input archive and adjacent SHA-256 sidecar are required.' >&2; exit 2; }
 [[ $input != "$output" && ! -e $output && ! -e "$output.dir" && ! -e "$output.sha256" ]] || { echo 'Output must be a new path; existing files are preserved.' >&2; exit 2; }
 expected=$(awk 'NR==1 {print $1}' "$input.sha256")
@@ -55,7 +58,7 @@ NODE
   sha256sum package.json package-lock.json runtime-platform.json release.json native-modules.txt INSTALL.txt DEPENDENCIES.txt >> SHA256SUMS
 )
 mv "$runtime" "$output.dir"
-COPYFILE_DISABLE=1 tar -czf "$output" -C "$parent" "$(basename "$output.dir")"
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$output" -C "$parent" "$(basename "$output.dir")"
 sha256sum "$output" | awk '{print $1}' > "$output.sha256"
 printf 'Installer package refreshed without rebuilding application dependencies.\n'
 printf 'Application revision: %s\nInstaller revision: %s\nArchive: %s\n' \
