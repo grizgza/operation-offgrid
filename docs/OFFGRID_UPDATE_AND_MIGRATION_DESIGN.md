@@ -95,3 +95,9 @@ Display current and candidate version/revision, signer/digest, compatibility res
 6. Submit exact revisions, artifact signature/hash, path map, migration/recovery plan and stop conditions for separate deployment approval.
 
 **6B.2:** isolated staging/journal prototype and failure-injection fixtures. **6B.3:** cloned source-to-prebuilt compatibility and restore rehearsal. **6B.4:** Settings interface. **6C:** complete backup/restore drill. Production adoption requires all gates and separate owner approval. No automatic rollback or cleanup.
+
+## 6B.2 prototype result
+
+The fixture-only implementation and 18 focused checks are documented in [Milestone 6B.2](MILESTONE_6B2_STAGED_UPDATE_ENGINE.md). It verifies signed local package validation, separate source-shaped/prebuilt-shaped fixture activation, SQLite WAL-aware paired checkpointing, explicit activation, health checking, transaction persistence, and explicit recovery. It refuses all non-temporary runtime roots and requires a fixture descriptor, so this result is not production updater readiness.
+
+Production key/config precedence and the Adonis migration ledger remain unknown; the real source checkout is outside the configured runtime root; and the production Termux supervisor/native module path was not exercised. Proceed to 6B.3 only with cloned isolated state, safe discovery of these compatibility facts, and the real Android supervisor. Keep production deployment NO-GO until those gates pass and separately authorized.
