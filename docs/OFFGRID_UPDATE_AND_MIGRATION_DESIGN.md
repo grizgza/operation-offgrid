@@ -1,0 +1,97 @@
+# OFFGRID Update and Migration Design
+
+This design baseline builds on [Milestone 6B.1](MILESTONE_6B1_UPDATE_ARCHITECTURE.md). It is not a production update implementation. 6B.2 should prove transaction behavior in disposable fixtures; 6B.3 should rehearse existing-install compatibility; 6B.4 may add a user-facing interface after backend acceptance.
+
+## Invariants
+
+1. Releases are immutable after validation and never extracted over running code.
+2. Mutable state, credentials, optional services and user content are outside replaceable releases.
+3. The updater resolves configured production paths; it never guesses a default or creates a replacement production database.
+4. Package verification and extraction finish before managed service interruption.
+5. A health failure does not silently roll back. It records `recovery-required` and waits for explicit authorization.
+6. Application code and database schema remain a compatible pair. Code-only rollback is unsafe after a mutating migration.
+7. Core app updates never copy, upgrade, or remove optional service runtimes or user libraries.
+8. Local signed packages work without GitHub or internet access.
+
+## Target release layout
+
+Keep the established Termux user and stable supervisor. A future layout can add release selection under the existing runtime root:
+
+```text
+$NOMAD_HOME/
+  current -> releases/<revision>
+  releases/<revision>/       # immutable compiled app and runtime dependencies
+  update/transaction.json    # private durable phase record
+  backups/                   # protected recovery artifacts
+  config/                    # persistent env/config/secrets
+  data/                      # SQLite and application data
+  redis/                     # Redis persistence
+  services/                  # optional service metadata/config/runtime links
+  run/ logs/
+```
+
+This is a target, not a directive to move data. Production currently has source releases outside `$NOMAD_HOME`, an external `$HOME/.nomad_env`, and persistent state inside `$NOMAD_HOME`. The fresh-install prototype's `config/runtime.env` must not be assumed to exist in production. The one-time adapter must preserve current paths and must not create another production root.
+
+## Protected state
+
+Keep the SQLite database and WAL/SHM sidecars; migration ledger; effective `APP_KEY`; environment and private configuration; session/auth and LAN settings; Redis persistence/queues; storage registry and authorization roots; service definitions and custom cards; supervisor/restart records; logs required for diagnostics; optional service runtimes (Kolibri, optimized llama.cpp/KleidiAI, Kiwix, Copyparty, CyberChef, EmulatorJS and translation); and all user content (models, ZIM, PMTiles, ROMs/artwork, books/progress, notes/attachments, language packs, education data and external storage). Preserve prior source releases, prebuilt archives, checksums, snapshots and rollback records until separately reviewed.
+
+Only versioned application code, generated frontend/backend assets, declared migrations, production dependencies and release metadata are candidates for replacement. Identify mutable files presently inside release directories before treating them as removable.
+
+## Signed package contract
+
+A canonical manifest should carry product/release version, full source revision, build ID/provenance, Android ARM64/Bionic/Termux target, Node range and native module ABI, native module identities/hashes, minimum supervisor version, Termux prerequisites, archive and per-file hashes, schema from/to, migration identifiers, supported upgrade paths, persistent path contract, optional-service compatibility, required space, release notes, issue/expiry/revocation metadata and signer key ID.
+
+SHA-256 protects against accidental corruption, not malicious replacement of both package and sidecar. Sign canonical manifest bytes with Ed25519 or minisign. Bundle only trusted public keys and key IDs with the verifier. Keep private signing keys offline and out of Git, packages, Termux and device configuration. Plan overlap for key rotation and offline revocation. Reject invalid signatures, unknown keys, unsupported schema paths, missing hashes, unsafe paths/links, incompatible ABI and ambiguous metadata.
+
+## Transaction record and activation
+
+Write a mode-600 transaction record with no secrets. Include format, random transaction ID, old/new revision, package digest, absolute runtime/DB paths, before/after schema markers, checkpoint ID, phase and timestamps. Write to a temporary file, fsync it, atomically rename it, then fsync the parent directory.
+
+Phases: `validated → extracting → staged → checkpointing → checkpoint-verified → quiescing → migrating → migrated → activating → starting → health-checking → complete`. Any failure or interruption becomes `recovery-required`. Staging is never active. The current symlink must point only to a complete verified release. A successful transaction requires health, DB integrity, migration-ledger verification and focused acceptance before its final durable journal write.
+
+On supervisor startup, inspect any nonterminal transaction, validate the active pointer and DB pairing, and refuse to report ready until reconciled. Recovery must not switch releases automatically. It presents old/new release, migration state, checkpoint and supported choices, then requires an explicit action.
+
+## Migration and recovery protocol
+
+1. Verify configured root, active revision, environment/config, key source, DB integrity/ledger, Redis, storage assignments, external roots, available space and recovery destination.
+2. Validate and stage the signed package while current app is active.
+3. Acquire the existing operation lock and stop only managed web/worker writers. Redis and unrelated services remain running unless evidence requires otherwise.
+4. Make a consistent SQLite checkpoint using SQLite backup API or equivalent WAL-aware procedure, not a blind copy of the main DB. Snapshot the exact configuration and effective key with restrictive permissions. Verify integrity and available restore space.
+5. Record schema before, apply only declared migrations from the staged release (never seed an existing DB), and verify migration IDs/schema and SQLite integrity.
+6. Atomically select new code, start via the stable supervisor, and validate health and schema-aware core behavior.
+7. Mark complete only after checks pass and record is durable; retain prior release/checkpoint.
+
+Before a DB change, switching to old code can be safe only after explicit recovery. Once schema/data changes, restore the paired DB/config checkpoint and old code together. Never open a migrated DB with old code speculatively. If keeping the migrated DB, use code compatible with its schema. Full backup/restore tooling and drills belong to 6C, but verified checkpointing is mandatory before any migration.
+
+## Interruption behavior
+
+| Phase interrupted | Safe behavior |
+|---|---|
+| Validation/extraction | Leave old release active; record failure/incomplete stage; do not execute or automatically delete ambiguous files. |
+| Checkpointing | Do not quiesce until checkpoint is verified. |
+| Shutdown | Do not migrate while web/worker writers may remain; verify PIDs and lock. |
+| Migration | Preserve checkpoint and record; require recovery if partially applied. |
+| Activation/start/health | Preserve both releases and checkpoint; do not auto-switch back; mark recovery required. |
+| Journal write/power loss | Reconcile last durable phase with actual symlink and schema; fail closed on mismatch. |
+
+Archive validation/extraction occurs before interruption. Keep downtime to quiescing, checkpointing, migration, activation and health verification. Never permit old and new code to write the same DB concurrently.
+
+## Storage planning
+
+Measured 6A.4 Android artifact: **143.5 MiB compressed**, **528.7 MiB logical**, **710.5 MiB allocated after extraction**. Budget free space for the local archive (if retained), one staged extracted release, measured consistent DB/config checkpoint, temporary metadata/logs and at least a 10% safety margin. Keep active and previous release. Use one staging tree and rename it into place; do not create a second extracted copy. Measure actual allocated size and checkpoint on target filesystem. Do not copy content collections or automatically clear caches. Abort before service quiescence when exact space cannot be established.
+
+## Minimal future Settings UI (6B.4)
+
+Display current and candidate version/revision, signer/digest, compatibility results with reasons, release notes, migration impact, expected interruption, free and required storage, explicit confirmation, current phase/progress, update history, active/previous release, checkpoint verification and recovery availability. Support local archive import and offline verification. No automatic polling or background update. Distinguish validated, staged, maintenance, health-verified, recovery-required and complete.
+
+## Source-to-prebuilt migration gates
+
+1. Secret-safe identification of effective key/config precedence, runtime paths, DB migration ledger, storage assignments, Node/ABI and service dependencies.
+2. Build an authenticated Android package; rehearse using cloned DB/config in isolated Termux without production ports or services.
+3. Implement explicit path adapter preserving `$HOME/nomad-m2b`, `$HOME/.nomad_env`, DB, Redis and service paths; never seed a replacement DB.
+4. Validate authentication/session, CSRF, storage registry and optional services affected by packaging. The known optional `@openzim/libzim` binding limitation needs a Kiwix gate.
+5. Inject interruption at every journal phase and prove paired app/DB/config restore; measure peak storage and downtime.
+6. Submit exact revisions, artifact signature/hash, path map, migration/recovery plan and stop conditions for separate deployment approval.
+
+**6B.2:** isolated staging/journal prototype and failure-injection fixtures. **6B.3:** cloned source-to-prebuilt compatibility and restore rehearsal. **6B.4:** Settings interface. **6C:** complete backup/restore drill. Production adoption requires all gates and separate owner approval. No automatic rollback or cleanup.
