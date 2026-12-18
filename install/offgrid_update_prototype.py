@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Isolated-only staged update prototype for OFFGRID (Milestone 6B.2).
 
-This program intentionally accepts only disposable fixture runtimes located
-under the OS temporary directory and marked fixtureOnly=true. It is not a
-production updater and has no production service or path integration.
+This program accepts only disposable fixture runtimes under OS temporary
+directories or positively marked, isolated Termux test runtimes. It has no
+production mode and cannot target a production installation.
 """
 from __future__ import annotations
 
@@ -84,24 +84,60 @@ def under(path: Path, parent: Path) -> bool:
         return False
 
 
-def fixture_runtime(root_arg: str, fixture_flag: bool) -> tuple[Path, dict]:
-    if not fixture_flag:
-        fail("This prototype is fixture-only; pass --fixture-only explicitly.")
+def fixture_runtime(root_arg: str, fixture_flag: bool, android_test_flag: bool = False,
+                    runtime_id: str | None = None) -> tuple[Path, dict]:
+    if fixture_flag == android_test_flag:
+        fail("Select exactly one explicit target mode: --fixture-only or --android-test-only.")
     root = Path(root_arg).expanduser()
     if root.is_symlink():
         fail("Runtime root cannot be a symlink.")
     root = root.resolve(strict=True)
-    tmp_roots = {Path(tempfile.gettempdir()).resolve(), Path("/tmp").resolve(), Path("/private/tmp").resolve()}
-    if not any(under(root, candidate) for candidate in tmp_roots):
-        fail("Fixture runtime must be inside the OS temporary directory.")
-    if root.name in {"nomad", "nomad-m2b"} or root.name.startswith("nomad-src-"):
-        fail("Protected production/source runtime name is not accepted.")
+    if fixture_flag:
+        tmp_roots = {Path(tempfile.gettempdir()).resolve(), Path("/tmp").resolve(), Path("/private/tmp").resolve()}
+        if not any(under(root, candidate) for candidate in tmp_roots):
+            fail("Fixture runtime must be inside the OS temporary directory.")
+    else:
+        home = Path(os.environ.get("HOME", "")).resolve(strict=True)
+        prefix = Path(os.environ.get("PREFIX", ""))
+        if (os.uname().machine not in {"aarch64", "arm64"} or not prefix.is_dir()
+                or prefix.name != "usr" or not (prefix / "bin/termux-info").is_file()):
+            fail("Android test target requires a native ARM64 Termux environment.")
+        if root.parent != home or not root.name.startswith("offgrid-update-6b3a-"):
+            fail("Android test runtime must be a dedicated offgrid-update-6b3a-* child of Termux HOME.")
+        if not runtime_id or not re.fullmatch(r"6b3a-[a-f0-9-]{12,64}", runtime_id):
+            fail("Android test targeting requires its explicit unique runtime ID.")
+        marker = read_json(root / ".offgrid-isolated-test.json")
+        if marker.get("runtimeId") != runtime_id or marker.get("canonicalRoot") != str(root):
+            fail("Android test marker identity or canonical path does not match the requested target.")
+        if marker.get("productionTargetingDisabled") is not True or marker.get("mode") != "isolated-android-test":
+            fail("Android test marker does not positively disable production targeting.")
     descriptor = read_json(root / "offgrid-runtime.json")
-    if descriptor.get("format") != 1 or descriptor.get("fixtureOnly") is not True:
-        fail("Runtime is not a format-1 disposable fixture.")
+    expected_flag = descriptor.get("fixtureOnly") is True if fixture_flag else (
+        descriptor.get("isolatedAndroidTestOnly") is True and descriptor.get("productionTargetingDisabled") is True
+        and descriptor.get("runtimeId") == runtime_id and descriptor.get("canonicalRoot") == str(root))
+    if descriptor.get("format") != 1 or not expected_flag:
+        fail("Runtime is not a positively marked format-1 isolated target.")
     if descriptor.get("installType") not in {"source", "prebuilt"}:
         fail("Fixture installType must be source or prebuilt.")
+    if not fixture_flag:
+        protected = marker.get("protectedPaths")
+        if not isinstance(protected, list) or not protected:
+            fail("Android test marker must enumerate protected production paths.")
+        for item in protected:
+            protected_path = Path(str(item)).resolve(strict=False)
+            if under(root, protected_path) or under(protected_path, root):
+                fail("Isolated target overlaps a protected production/source path.")
+        runtime_paths(root, descriptor)
+        for rel in descriptor.get("contentRoots", []):
+            path = root / safe_relative(str(rel), "authorized content root")
+            if path.is_symlink() or not under(path.resolve(strict=True), root):
+                fail("An authorized content root is missing or escapes the isolated runtime.")
     return root, descriptor
+
+
+def resolve_runtime(args: argparse.Namespace) -> tuple[Path, dict]:
+    return fixture_runtime(args.runtime, getattr(args, "fixture_only", False),
+                           getattr(args, "android_test_only", False), getattr(args, "runtime_id", None))
 
 
 def safe_relative(value: str, label: str) -> PurePosixPath:
@@ -172,10 +208,10 @@ def effective_key(config_path: Path) -> str:
 def verify_signature(manifest_path: Path, signature_path: Path, public_key: Path) -> None:
     if not public_key.is_file() or public_key.is_symlink():
         fail("Trusted public signing key is unavailable or unsafe.")
-    openssl = os.environ.get("OFFGRID_OPENSSL", "openssl")
+    verifier = "const c=require('node:crypto'),f=require('node:fs');"
+    verifier += "const ok=c.verify(null,f.readFileSync(process.argv[1]),f.readFileSync(process.argv[3]),f.readFileSync(process.argv[2]));process.exit(ok?0:1);"
     result = subprocess.run(
-        [openssl, "pkeyutl", "-verify", "-pubin", "-inkey", str(public_key), "-rawin",
-         "-in", str(manifest_path), "-sigfile", str(signature_path)],
+        ["node", "-e", verifier, str(manifest_path), str(signature_path), str(public_key)],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
     )
     if result.returncode != 0:
@@ -194,8 +230,10 @@ def read_outer_package(archive: Path, trusted_key: Path) -> tuple[dict, Path, Pa
             expected = {"manifest.json", "manifest.sig", "payload.tar.gz"}
             if len(members) != len(expected) or set(names) != expected or any(not m.isfile() for m in members):
                 fail("Update container must contain only manifest.json, manifest.sig and payload.tar.gz.")
+            limits = {"manifest.json": 32 * 1024 * 1024, "manifest.sig": 4096,
+                      "payload.tar.gz": 512 * 1024 * 1024}
             for name in expected:
-                if names[name].size > (512 * 1024 * 1024 if name == "payload.tar.gz" else 1024 * 1024):
+                if names[name].size > limits[name]:
                     fail("Update container member exceeds the prototype size limit.")
                 extracted = tf.extractfile(names[name])
                 if extracted is None:
@@ -405,13 +443,39 @@ def verify_payload(payload_path: Path, manifest: dict, destination: Path) -> Non
             rel = safe_relative(name, "archive member")
             if member.isdir():
                 continue
-            if not member.isfile():
-                fail("Prototype accepts regular files only; links and special files are rejected.")
+            if not (member.isfile() or member.issym()):
+                fail("Hard links and special files are rejected; only regular files and internal relative symlinks are accepted.")
             if name in actual:
                 fail("Duplicate archive member.")
             actual[name] = {"size": member.size, "member": member}
-        if set(actual) != set(records):
-            fail("Payload file set differs from the signed manifest.")
+        link_records = {str(safe_relative(str(x["path"]), "payload symlink")): x
+                        for x in manifest["package"].get("symlinks", [])}
+        if len(link_records) != len(manifest["package"].get("symlinks", [])):
+            fail("Duplicate payload symlink record.")
+        archive_links = {name for name, item in actual.items() if item["member"].issym()}
+        if archive_links != set(link_records):
+            fail("Payload symlink set differs from the signed manifest.")
+        if set(actual) != set(records) | set(link_records):
+            fail("Payload file and symlink sets differ from the signed manifest.")
+        if set(records) & set(link_records):
+            fail("Payload file and symlink paths overlap.")
+        for link_name, info in link_records.items():
+            member = actual[link_name]["member"]
+            if not isinstance(info.get("target"), str) or info["target"] != member.linkname or not info["target"] or PurePosixPath(info["target"]).is_absolute():
+                fail(f"Symlink target mismatch or absolute target: {link_name}")
+            parts = list(PurePosixPath(link_name).parent.parts)
+            for part in PurePosixPath(info["target"]).parts:
+                if part == "..":
+                    if not parts:
+                        fail(f"Symlink target escapes package: {link_name}")
+                    parts.pop()
+                elif part not in {"", "."}:
+                    parts.append(part)
+            resolved_name = "/".join(parts)
+            if not resolved_name or resolved_name in link_records or any(name.startswith(link_name + "/") for name in set(records) | set(link_records)):
+                fail(f"Symlink target or parent topology is unsafe: {link_name}")
+            if not any(resolved_name == file or file.startswith(resolved_name + "/") for file in records):
+                fail(f"Symlink target is not an included regular file or directory: {link_name}")
         destination.mkdir(mode=0o700, parents=True, exist_ok=False)
         for name, record in records.items():
             member = actual[name]["member"]
@@ -429,6 +493,14 @@ def verify_payload(payload_path: Path, manifest: dict, destination: Path) -> Non
             os.chmod(out, 0o500 if member.mode & 0o111 else 0o400)
             if sha256(out) != record["sha256"]:
                 fail(f"Payload digest mismatch: {name}")
+        for link_name, info in link_records.items():
+            out = destination.joinpath(*PurePosixPath(link_name).parts)
+            out.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            os.symlink(info["target"], out)
+        for link_name in link_records:
+            out = destination.joinpath(*PurePosixPath(link_name).parts)
+            if not under(out.resolve(strict=True), destination.resolve()):
+                fail(f"Extracted symlink escapes staging directory: {link_name}")
     for module in manifest.get("nativeModules", []):
         probe = subprocess.run(["node", "-e", "require(process.argv[1])", module], cwd=destination,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
@@ -450,7 +522,7 @@ def active_transactions(root: Path) -> list[Path]:
 
 
 def command_prepare(args: argparse.Namespace) -> None:
-    root, descriptor = fixture_runtime(args.runtime, args.fixture_only)
+    root, descriptor = resolve_runtime(args)
     paths = runtime_paths(root, descriptor)
     key = effective_key(paths["keyFile"])
     if len(key) < 32:
@@ -461,6 +533,7 @@ def command_prepare(args: argparse.Namespace) -> None:
         fail("Database schema and fixture runtime metadata disagree.")
     lockfd = lock_runtime(root)
     scratch = None
+    txpath: Path | None = None
     try:
         if active_transactions(root):
             fail("A nonterminal update transaction already exists for this runtime.")
@@ -482,7 +555,8 @@ def command_prepare(args: argparse.Namespace) -> None:
         staged.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         txpath = root / "update" / "transactions" / f"{txid}.json"
         transaction = {
-            "format": 1, "fixtureOnly": True, "updateId": txid, "targetRuntime": str(root),
+            "format": 1, "fixtureOnly": descriptor.get("fixtureOnly") is True,
+            "runtimeId": descriptor.get("runtimeId"), "updateId": txid, "targetRuntime": str(root),
             "installType": descriptor["installType"], "previousRevision": descriptor["revision"],
             "previousPointer": str(active.relative_to(root)), "proposedRevision": manifest["revision"],
             "archiveSha256": sha256(Path(args.archive).resolve()), "manifestSha256": sha256(scratch / "manifest.json"),
@@ -514,6 +588,17 @@ def command_prepare(args: argparse.Namespace) -> None:
         print(f"Verified recovery checkpoint: {checkpoint['path']}")
         print(f"Calculated required bytes: {required}; available bytes: {free}")
         print("No application service was stopped; activation requires a separate explicit command.")
+    except Exception:
+        if txpath is not None and txpath.is_file():
+            try:
+                failed = read_json(txpath)
+                if failed.get("phase") not in {"prepared", "complete", "cancelled"}:
+                    failed["phase"] = "failed-preparation"
+                    failed["updatedAt"] = int(time.time())
+                    write_json_atomic(txpath, failed)
+            except Exception:
+                pass
+        raise
     finally:
         if scratch:
             shutil.rmtree(scratch, ignore_errors=True)
@@ -527,13 +612,20 @@ def load_transaction(root: Path, update_id: str) -> tuple[Path, dict]:
         fail("Update ID must be a UUID.")
     path = root / "update" / "transactions" / f"{update_id}.json"
     tx = read_json(path)
-    if tx.get("fixtureOnly") is not True or tx.get("targetRuntime") != str(root):
-        fail("Transaction does not belong to this fixture runtime.")
+    if tx.get("targetRuntime") != str(root) or tx.get("runtimeId") != descriptor_runtime_id(root):
+        fail("Transaction does not belong to this explicitly marked isolated runtime.")
     return path, tx
 
 
+def descriptor_runtime_id(root: Path) -> str | None:
+    try:
+        return read_json(root / "offgrid-runtime.json").get("runtimeId")
+    except UpdateError:
+        return None
+
+
 def command_activate(args: argparse.Namespace) -> None:
-    root, descriptor = fixture_runtime(args.runtime, args.fixture_only)
+    root, descriptor = resolve_runtime(args)
     lockfd = lock_runtime(root)
     try:
         txpath, tx = load_transaction(root, args.update_id)
@@ -629,7 +721,7 @@ def command_activate(args: argparse.Namespace) -> None:
 
 
 def command_cancel(args: argparse.Namespace) -> None:
-    root, _ = fixture_runtime(args.runtime, args.fixture_only)
+    root, _ = resolve_runtime(args)
     lockfd = lock_runtime(root)
     try:
         txpath, tx = load_transaction(root, args.update_id)
@@ -665,7 +757,7 @@ def restore_checkpoint(root: Path, descriptor: dict, paths: dict[str, Path], che
 
 
 def command_recover(args: argparse.Namespace) -> None:
-    root, descriptor = fixture_runtime(args.runtime, args.fixture_only)
+    root, descriptor = resolve_runtime(args)
     lockfd = lock_runtime(root)
     try:
         txpath, tx = load_transaction(root, args.update_id)
@@ -699,7 +791,7 @@ def command_recover(args: argparse.Namespace) -> None:
 
 
 def command_status(args: argparse.Namespace) -> None:
-    root, descriptor = fixture_runtime(args.runtime, args.fixture_only)
+    root, descriptor = resolve_runtime(args)
     print(f"Fixture runtime: {root} ({descriptor['installType']})")
     pointer = root / safe_relative(descriptor["activePointer"], "active pointer")
     try:
@@ -720,26 +812,37 @@ def parser() -> argparse.ArgumentParser:
     prepare.add_argument("--runtime", required=True)
     prepare.add_argument("--archive", required=True)
     prepare.add_argument("--trusted-key", required=True)
-    prepare.add_argument("--fixture-only", action="store_true", required=True)
+    for command in (prepare,):
+        target = command.add_mutually_exclusive_group(required=True)
+        target.add_argument("--fixture-only", action="store_true")
+        target.add_argument("--android-test-only", action="store_true")
+        command.add_argument("--runtime-id")
     activate = sub.add_parser("activate", help="Activate a staged fixture update after explicit confirmation.")
     activate.add_argument("--runtime", required=True)
     activate.add_argument("--update-id", required=True)
     activate.add_argument("--confirm", required=True)
-    activate.add_argument("--fixture-only", action="store_true", required=True)
+    _add_target_mode(activate)
     cancel = sub.add_parser("cancel", help="Cancel a prepared update without deleting its evidence.")
     cancel.add_argument("--runtime", required=True)
     cancel.add_argument("--update-id", required=True)
     cancel.add_argument("--confirm-cancel", required=True)
-    cancel.add_argument("--fixture-only", action="store_true", required=True)
+    _add_target_mode(cancel)
     recover = sub.add_parser("recover", help="Restore a recovery-required disposable fixture transaction.")
     recover.add_argument("--runtime", required=True)
     recover.add_argument("--update-id", required=True)
     recover.add_argument("--confirm-restore", required=True)
-    recover.add_argument("--fixture-only", action="store_true", required=True)
+    _add_target_mode(recover)
     status = sub.add_parser("status", help="Read fixture release and transaction state.")
     status.add_argument("--runtime", required=True)
-    status.add_argument("--fixture-only", action="store_true", required=True)
+    _add_target_mode(status)
     return p
+
+
+def _add_target_mode(command: argparse.ArgumentParser) -> None:
+    target = command.add_mutually_exclusive_group(required=True)
+    target.add_argument("--fixture-only", action="store_true")
+    target.add_argument("--android-test-only", action="store_true")
+    command.add_argument("--runtime-id")
 
 
 def main() -> int:

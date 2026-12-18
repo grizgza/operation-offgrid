@@ -1,6 +1,6 @@
 # OFFGRID Update and Migration Design
 
-This design baseline builds on [Milestone 6B.1](MILESTONE_6B1_UPDATE_ARCHITECTURE.md). It is not a production update implementation. 6B.2 should prove transaction behavior in disposable fixtures; 6B.3 should rehearse existing-install compatibility; 6B.4 may add a user-facing interface after backend acceptance.
+This design baseline builds on [Milestone 6B.1](MILESTONE_6B1_UPDATE_ARCHITECTURE.md). It is not a production update implementation. 6B.2 proved transaction behavior in disposable fixtures; 6B.3A exercised isolated Android Termux staging and compatibility; 6B.3B must rehearse activation and paired recovery before any production update is considered; 6B.4 may add a user-facing interface after backend acceptance.
 
 ## Invariants
 
@@ -94,10 +94,18 @@ Display current and candidate version/revision, signer/digest, compatibility res
 5. Inject interruption at every journal phase and prove paired app/DB/config restore; measure peak storage and downtime.
 6. Submit exact revisions, artifact signature/hash, path map, migration/recovery plan and stop conditions for separate deployment approval.
 
-**6B.2:** isolated staging/journal prototype and failure-injection fixtures. **6B.3:** cloned source-to-prebuilt compatibility and restore rehearsal. **6B.4:** Settings interface. **6C:** complete backup/restore drill. Production adoption requires all gates and separate owner approval. No automatic rollback or cleanup.
+**6B.2:** isolated staging/journal prototype and failure-injection fixtures. **6B.3A:** actual isolated Android Termux compatibility, managed supervisor, signed staging and checkpoint verification. **6B.3B:** isolated activation and paired restore rehearsal, including source-to-prebuilt path adaptation. **6B.4:** Settings interface. **6C:** complete backup/restore drill. Production adoption requires all gates and separate owner approval. No automatic rollback or cleanup.
 
 ## 6B.2 prototype result
 
 The fixture-only implementation and 18 focused checks are documented in [Milestone 6B.2](MILESTONE_6B2_STAGED_UPDATE_ENGINE.md). It verifies signed local package validation, separate source-shaped/prebuilt-shaped fixture activation, SQLite WAL-aware paired checkpointing, explicit activation, health checking, transaction persistence, and explicit recovery. It refuses all non-temporary runtime roots and requires a fixture descriptor, so this result is not production updater readiness.
 
-Production key/config precedence and the Adonis migration ledger remain unknown; the real source checkout is outside the configured runtime root; and the production Termux supervisor/native module path was not exercised. Proceed to 6B.3 only with cloned isolated state, safe discovery of these compatibility facts, and the real Android supervisor. Keep production deployment NO-GO until those gates pass and separately authorized.
+At the 6B.2 checkpoint, production key/config precedence, the Adonis migration ledger, and the production Termux supervisor/native module path were unverified. The 6B.3A report now records those facts from read-only inspection and the isolated Android rehearsal. A source-to-prebuilt adapter for the real production paths, optional-service compatibility, and activation plus paired restore rehearsal remain open. Keep production update NO-GO until those gates pass and deployment is separately authorized.
+
+## 6B.3A isolated Android compatibility result
+
+The physical Moto rehearsal is documented in [Milestone 6B.3A](MILESTONE_6B3A_ANDROID_UPDATE_COMPATIBILITY.md). The actual Android ARM64 package installed in a separate marked Termux runtime, used Node 24.23.0 / ABI 137, loaded `better-sqlite3`, and passed managed start/restart/stop and loopback health checks. Production configuration was inspected without revealing values: `.nomad_env` selects `$HOME/nomad-m2b`; the effective key is `$NOMAD_HOME/config/app-key` (mode `0600`); the application migration ledger is `adonis_schema` with 33 entries; production SQLite integrity and HTTP health passed.
+
+The updater now has an explicit Android-test-only target guarded by runtime identity, canonical path, marker, and protected-path checks; production targeting remains disabled. Its signed package verifier safely handles the actual package’s internal symlinks and uses Node built-in Ed25519 verification. A signed package was prepared and checkpointed in isolation, then cancelled before activation as required. The current pointer did not change. Focused updater tests passed 20/20; the isolated runtime and checkpoint are retained for 6B.3B. No production service or state was changed.
+
+6B.3A does not prove activation or restore. Production migration remains NO-GO until 6B.3B tests paired application/database/config restoration, the production path adapter and optional-service gates, followed by a separately approved deployment decision.

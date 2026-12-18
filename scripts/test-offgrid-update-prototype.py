@@ -60,7 +60,8 @@ def sign(manifest_bytes: bytes, output: Path) -> Path:
 def make_package(runtime: Path, revision: str = "new-release", install_type: str | None = None,
                  platform: str = "android", node_abi: int = 137, required_bytes: int | None = None,
                  bad_health: bool = False, bad_signature: bool = False,
-                 native_modules: list[str] | None = None, unsafe_member: bool = False) -> Path:
+                 native_modules: list[str] | None = None, unsafe_member: bool = False,
+                 symlink_target: str | None = None) -> Path:
     descriptor = json.loads((runtime / "offgrid-runtime.json").read_text())
     build = TMP / f"build-{uuid.uuid4()}"
     release = build / "payload"
@@ -84,6 +85,7 @@ def make_package(runtime: Path, revision: str = "new-release", install_type: str
         "INSERT INTO schema_migrations(id) VALUES ('002-add-marker');\n"
         "PRAGMA user_version=2;\nCOMMIT;\n")
     file_entries = []
+    symlink_entries = []
     for path in sorted(p for p in release.rglob("*") if p.is_file()):
         file_entries.append({"path": path.relative_to(release).as_posix(), "size": path.stat().st_size, "sha256": digest(path)})
     with tarfile.open(build / "payload.tar.gz", "w:gz") as tar:
@@ -97,6 +99,16 @@ def make_package(runtime: Path, revision: str = "new-release", install_type: str
             tar.addfile(info, io.BytesIO(content))
             file_entries.append({"path": "../escape-fixture.txt", "size": len(content), "sha256": hashlib.sha256(content).hexdigest()})
     payload = build / "payload.tar.gz"
+    if symlink_target is not None:
+        (release / "bin").mkdir(parents=True, exist_ok=True)
+        os.symlink(symlink_target, release / "bin/server-link")
+        symlink_entries.append({"path": "bin/server-link", "target": symlink_target})
+    with tarfile.open(payload, "w:gz") as tar:
+        for path in sorted(release.rglob("*")):
+            if path.is_file() or path.is_symlink():
+                tar.add(path, arcname=path.relative_to(release).as_posix(), recursive=False)
+    # Re-sign package bytes after the optional symlink is incorporated.
+    # The regular-file inventory intentionally excludes symlink targets.
     requirements = {"platform": platform, "architecture": "arm64", "nodeMajor": 24, "nodeAbi": node_abi}
     manifest = {
         "format": 1, "version": "6b2-test", "revision": revision, "sourceRevision": "test-source-revision",
@@ -104,7 +116,8 @@ def make_package(runtime: Path, revision: str = "new-release", install_type: str
         "packageFormat": 1, "requiredRuntime": requirements,
         "supportedFrom": [{"installType": install_type or descriptor["installType"], "revision": descriptor["revision"]}],
         "database": {"schemaFrom": 1, "schemaTo": 2, "migrations": [{"id": "002-add-marker", "from": 1, "to": 2, "path": "migrations/002.sql"}]},
-        "package": {"format": 1, "sha256": digest(payload), "bytes": payload.stat().st_size, "files": file_entries},
+        "package": {"format": 1, "sha256": digest(payload), "bytes": payload.stat().st_size, "files": file_entries,
+                    "symlinks": symlink_entries},
         "storage": {"requiredBytes": required_bytes if required_bytes is not None else payload.stat().st_size + 1024 * 1024,
                     "safetyMarginBytes": 512 * 1024},
         "nativeModules": native_modules or [], "optionalServices": {"kolibri": "preserve", "llama": "preserve"},
@@ -167,7 +180,7 @@ def create_runtime(install_type: str, port: int, key_present: bool = True, bad_h
     start = root / "hooks/start.py"
     start.write_text("#!/usr/bin/env python3\nimport json,subprocess,sys\nfrom pathlib import Path\nr=Path(__file__).resolve().parents[1]\nd=json.loads((r/'offgrid-runtime.json').read_text())\ntarget=(r/d['activePointer']).resolve()\npidfile=r/'run/server.pid'\nif pidfile.exists():\n try:\n  import os;os.kill(int(pidfile.read_text()),0);raise SystemExit(0)\n except ProcessLookupError:pidfile.unlink()\np=subprocess.Popen([sys.executable,str(target/'health_server.py'),(r/'run/port').read_text()],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)\npidfile.write_text(str(p.pid))\n")
     stop = root / "hooks/stop.py"
-    stop.write_text("#!/usr/bin/env python3\nimport os,signal,time\nfrom pathlib import Path\nr=Path(__file__).resolve().parents[1]; f=r/'run/server.pid'\nif f.exists():\n try:os.kill(int(f.read_text()),signal.SIGTERM)\n except ProcessLookupError:pass\n f.unlink()\n")
+    stop.write_text("#!/usr/bin/env python3\nimport os,signal,time\nfrom pathlib import Path\nr=Path(__file__).resolve().parents[1]; f=r/'run/server.pid'\nif f.exists():\n try:\n  pid=int(f.read_text());os.kill(pid,signal.SIGTERM)\n  deadline=time.time()+3\n  while time.time()<deadline:\n   try:os.kill(pid,0)\n   except ProcessLookupError:break\n   time.sleep(.05)\n except ProcessLookupError:pass\n f.unlink()\n")
     health = root / "hooks/health.py"
     health.write_text("#!/usr/bin/env python3\nimport json,sys,urllib.request\nfrom pathlib import Path\nr=Path(__file__).resolve().parents[1];d=json.loads((r/'offgrid-runtime.json').read_text());target=(r/d['activePointer']).resolve()\nif (target/'fail-health').exists():sys.exit(1)\np=(r/'run/port').read_text()\nwith urllib.request.urlopen('http://127.0.0.1:'+p+'/api/health',timeout=2) as response:\n sys.exit(0 if response.status==200 else 1)\n")
     for hook in (start, stop, health):
@@ -245,6 +258,8 @@ def main() -> int:
     check("explicit fixture targeting rejects non-temporary runtime", _unsafe_target_rejected)
     check("cancellation before activation preserves running app and transaction evidence", _cancel_before_activation)
     check("post-migration health failure requires explicit paired recovery", _failure_then_recover)
+    check("internal relative symlink is validated and staged", lambda: _safe_symlink_prepares(source))
+    check("symlink traversal is rejected before staging", lambda: _unsafe_symlink_rejected(source))
 
     # Stop the remaining successful source and prebuilt fixture services.
     for root in (source, prebuilt):
@@ -316,7 +331,23 @@ def _prebuilt_success(root: Path, archive: Path, port: int) -> None:
 def _reject_package(root: Path, archive: Path) -> None:
     before = set((root / "update/transactions").glob("*.json"))
     cli(root, archive, expected=2)
-    assert set((root / "update/transactions").glob("*.json")) == before
+    added = set((root / "update/transactions").glob("*.json")) - before
+    assert all(json.loads(path.read_text()).get("phase") == "failed-preparation" for path in added)
+
+
+def _safe_symlink_prepares(root: Path) -> None:
+    clean = create_runtime("source", 18898)
+    archive = make_package(clean, revision=f"symlink-{uuid.uuid4().hex[:8]}", symlink_target="../build/server.txt")
+    cli(clean, archive)
+    tx = json.loads(sorted((clean / "update/transactions").glob("*.json"), key=lambda p: p.stat().st_mtime)[-1].read_text())
+    link = clean / tx["stagePath"] / "bin/server-link"
+    assert link.is_symlink() and link.read_text().startswith("release=")
+
+
+def _unsafe_symlink_rejected(root: Path) -> None:
+    clean = create_runtime("source", 18899)
+    archive = make_package(clean, revision=f"badlink-{uuid.uuid4().hex[:8]}", symlink_target="../../outside")
+    _reject_package(clean, archive)
 
 
 def _reject_tampered(root: Path, archive: Path) -> None:
