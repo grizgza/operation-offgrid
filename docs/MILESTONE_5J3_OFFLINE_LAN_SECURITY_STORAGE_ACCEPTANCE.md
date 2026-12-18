@@ -151,14 +151,15 @@ restricted educational ZIP routes, and the separate sandbox origin.
 The previously exposed OFFGRID cookie was not read, correlated, or replayed.
 The installed session configuration uses a file store with a two-hour age; the
 store rejects session data whose last modification exceeds that age when the
-session is read. The exposed request was over 30 hours old at this review, and
-the owner had said they were not signed in to OFFGRID on Mac Chrome. Under that
-expiry policy the exposed OFFGRID session is expired, absent an intervening
-use that refreshed it; no such use was reported. The owner separately
-confirmed signing out of and back into Kolibri in Mac Chrome, which invalidated
-the old Kolibri login session. An XSRF value alone does not authenticate a
-request. No global secret rotation or credential change was necessary or
-performed. No credential, cookie or token value appears in this report.
+session is read. The disclosed request was over 30 hours old at this review,
+but the corresponding session record was not inspected and intervening use
+cannot be independently ruled out. Therefore the configured expiry policy is
+not proof that this specific OFFGRID session was invalidated; session
+invalidation remains unverified. The owner separately confirmed signing out
+of and back into Kolibri in Mac Chrome. An XSRF value alone does not
+authenticate a request. No global secret rotation or credential change was
+necessary or performed. No credential, cookie or token value appears in this
+report.
 
 Android learner sign-in, lesson rendering, H5P interaction, learner progress,
 and cold-cache offline playback remain open; the Android frame was at
@@ -214,7 +215,7 @@ targeted review, not a full packet capture of every service.
 | Database integrity | SQLite check `ok`; no database changes were made. |
 | Standalone offline UI | All twelve sampled first-party routes loaded with cache disabled; detailed exceptions above. |
 | Actual offline content | Local MapLibre canvas passed; other content/playback checks use cited prior evidence or remain open. |
-| LAN auth/security | Unauthenticated redirect, protected API 401, invalid Host 403, direct private backend ports refused. Owner confirmed authenticated Education page loading; exposed OFFGRID session expired under server TTL, and Kolibri session was logged out. CSRF mutation, passwordless LAN and LAN toggles remain open. |
+| LAN auth/security | Unauthenticated redirect, protected API 401, invalid Host 403, direct private backend ports refused. Owner confirmed authenticated Education page loading; Kolibri logout/login was owner-confirmed. The OFFGRID session's configured TTL is known, but token-specific invalidation was not independently verified. CSRF mutation, passwordless LAN and LAN toggles remain open. |
 | Educational gateway | One approved managed restart restored 192.168.50.54 gateway listeners; native Kolibri backends stayed loopback-bound. Owner confirmed Education loads in Mac Chrome. No-session requests returned 401; cross-origin request returned 403. |
 | Storage | Registry locations available/writable and capacity de-duplicated; focused tests 51/51. No user files or assignments changed. |
 | WAN-isolated LAN | Blocked: no suitable isolated WLAN/second-client setup; no infrastructure changes made. |
