@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import hashlib
+import fcntl
 import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -25,6 +27,7 @@ KEY = TMP / "fixture-ed25519-private.pem"
 PUB = TMP / "fixture-ed25519-public.pem"
 OPENSSL = os.environ.get("OFFGRID_OPENSSL", shutil.which("openssl") or "openssl")
 passed = 0
+CREATED_RUNTIMES: list[Path] = []
 
 
 def run(args: list[str], expected: int = 0, lock_fd: int | None = None) -> subprocess.CompletedProcess[str]:
@@ -61,7 +64,7 @@ def make_package(runtime: Path, revision: str = "new-release", install_type: str
                  platform: str = "android", node_abi: int = 137, required_bytes: int | None = None,
                  bad_health: bool = False, bad_signature: bool = False,
                  native_modules: list[str] | None = None, unsafe_member: bool = False,
-                 symlink_target: str | None = None) -> Path:
+                 symlink_target: str | None = None, migration_failure: bool = False) -> Path:
     descriptor = json.loads((runtime / "offgrid-runtime.json").read_text())
     build = TMP / f"build-{uuid.uuid4()}"
     release = build / "payload"
@@ -82,7 +85,8 @@ def make_package(runtime: Path, revision: str = "new-release", install_type: str
         "BEGIN IMMEDIATE;\n"
         "CREATE TABLE IF NOT EXISTS update_fixture_marker (value TEXT NOT NULL);\n"
         "INSERT INTO update_fixture_marker(value) VALUES ('migration-002');\n"
-        "INSERT INTO schema_migrations(id) VALUES ('002-add-marker');\n"
+        + ("THIS IS AN INVALID MIGRATION STATEMENT;\n" if migration_failure else "")
+        + "INSERT INTO schema_migrations(id) VALUES ('002-add-marker');\n"
         "PRAGMA user_version=2;\nCOMMIT;\n")
     file_entries = []
     symlink_entries = []
@@ -185,6 +189,7 @@ def create_runtime(install_type: str, port: int, key_present: bool = True, bad_h
     health.write_text("#!/usr/bin/env python3\nimport json,sys,urllib.request\nfrom pathlib import Path\nr=Path(__file__).resolve().parents[1];d=json.loads((r/'offgrid-runtime.json').read_text());target=(r/d['activePointer']).resolve()\nif (target/'fail-health').exists():sys.exit(1)\np=(r/'run/port').read_text()\nwith urllib.request.urlopen('http://127.0.0.1:'+p+'/api/health',timeout=2) as response:\n sys.exit(0 if response.status==200 else 1)\n")
     for hook in (start, stop, health):
         os.chmod(hook, 0o700)
+    CREATED_RUNTIMES.append(root)
     return root
 
 
@@ -207,6 +212,36 @@ def wait_health(port: int, wanted: bool, timeout: float = 5):
             return
         time.sleep(0.05)
     raise AssertionError(f"health on {port} did not become {wanted}")
+
+
+def stop_fixture_runtime(root: Path) -> None:
+    """Stop the fixture normally; signal only its own process if health remains."""
+    pidfile = root / "run/server.pid"
+    pid = int(pidfile.read_text()) if pidfile.is_file() and pidfile.read_text().strip().isdigit() else None
+    port = int((root / "run/port").read_text())
+    stop = root / "hooks/stop.py"
+    if stop.is_file():
+        subprocess.run([str(stop)], cwd=root, check=False, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=5)
+    if not health(port):
+        return
+    if pid is None:
+        raise AssertionError(f"fixture health remained on {port} without its recorded PID")
+    owner = subprocess.run(["lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn"],
+                           text=True, capture_output=True, check=False)
+    if owner.returncode != 0 or f"n{root.resolve()}" not in owner.stdout.splitlines():
+        raise AssertionError(f"refusing to signal PID {pid}; its working directory is not the fixture root")
+    os.kill(pid, signal.SIGTERM)
+    deadline = time.time() + 3
+    while time.time() < deadline and health(port):
+        time.sleep(0.05)
+    if health(port):
+        owner = subprocess.run(["lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn"],
+                               text=True, capture_output=True, check=False)
+        if owner.returncode != 0 or f"n{root.resolve()}" not in owner.stdout.splitlines():
+            raise AssertionError(f"refusing forced stop of PID {pid}; fixture ownership could not be reconfirmed")
+        os.kill(pid, signal.SIGKILL)
+        wait_health(port, False, timeout=3)
 
 
 def main() -> int:
@@ -258,12 +293,16 @@ def main() -> int:
     check("explicit fixture targeting rejects non-temporary runtime", _unsafe_target_rejected)
     check("cancellation before activation preserves running app and transaction evidence", _cancel_before_activation)
     check("post-migration health failure requires explicit paired recovery", _failure_then_recover)
+    check("interrupted extraction and checkpoint preparation remain inactive and are journaled", _prepare_interruptions)
+    check("migration SQL failure preserves old release and paired checkpoint without automatic restore", _migration_failure_requires_review)
+    check("activation interruptions retain transaction phase, old release, checkpoint, and lock safety", _activation_interruptions)
+    check("incompatible live schema is rejected before transaction or staging", _incompatible_live_schema_rejected)
     check("internal relative symlink is validated and staged", lambda: _safe_symlink_prepares(source))
     check("symlink traversal is rejected before staging", lambda: _unsafe_symlink_rejected(source))
 
     # Stop the remaining successful source and prebuilt fixture services.
     for root in (source, prebuilt):
-        subprocess.run([str(root / "hooks/stop.py")], cwd=root, check=True)
+        stop_fixture_runtime(root)
     wait_health(18891, False)
     wait_health(18892, False)
     wait_health(18897, False)
@@ -436,8 +475,132 @@ def _failure_then_recover() -> None:
     subprocess.run([str(root / "hooks/stop.py")], cwd=root, check=True)
 
 
+def _prepare_interruptions() -> None:
+    for port, point in ((18901, "prepare-after-extraction"),
+                        (18902, "prepare-before-checkpoint"),
+                        (18903, "prepare-after-checkpoint")):
+        root = create_runtime("source", port)
+        before_pointer = (root / "source/active").resolve()
+        before_db = digest(root / "data/nomad.db")
+        before_config = digest(root / "config/runtime.env")
+        archive = make_package(root, revision=f"interrupted-{point}")
+        cli(root, archive, "--test-interrupt-after", point, expected=2)
+        transactions = list((root / "update/transactions").glob("*.json"))
+        assert len(transactions) == 1
+        tx = json.loads(transactions[0].read_text())
+        assert tx["phase"] == "failed-preparation"
+        assert (root / "source/active").resolve() == before_pointer
+        assert digest(root / "data/nomad.db") == before_db
+        assert digest(root / "config/runtime.env") == before_config
+        assert not (root / "releases" / f"interrupted-{point}").exists()
+        assert (root / tx["stagePath"]).exists()
+        if point == "prepare-after-checkpoint":
+            prep = root / "update/transactions" / tx["updateId"] / "preparation-checkpoint"
+            db = sqlite3.connect(f"file:{prep / 'database.sqlite'}?mode=ro", uri=True)
+            assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            db.close()
+
+
+def _migration_failure_requires_review() -> None:
+    root = create_runtime("source", 18904)
+    previous = (root / "source/active").resolve()
+    before_config = digest(root / "config/runtime.env")
+    before_content = digest(root / "authorized-content/do-not-change.txt")
+    archive = make_package(root, revision="migration-failure", migration_failure=True)
+    cli(root, archive)
+    tx = json.loads(next((root / "update/transactions").glob("*.json")).read_text())
+    result = run(["activate", "--runtime", str(root), "--update-id", tx["updateId"],
+                  "--confirm", f"ACTIVATE {tx['updateId']}", "--fixture-only"], expected=2)
+    tx = json.loads((root / f"update/transactions/{tx['updateId']}.json").read_text())
+    assert tx["phase"] == "recovery-required" and tx["migrationStarted"] is True
+    assert "migration" in result.stderr.lower() or "syntax" in result.stderr.lower()
+    assert (root / "source/active").resolve() == previous
+    db = sqlite3.connect(root / "data/nomad.db")
+    assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    assert db.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert db.execute("SELECT id FROM schema_migrations ORDER BY id").fetchall() == [("001-init",)]
+    assert db.execute("SELECT name FROM sqlite_master WHERE name='update_fixture_marker'").fetchone() is None
+    db.close()
+    checkpoint = root / tx["finalCheckpoint"]["path"] / "database.sqlite"
+    db = sqlite3.connect(f"file:{checkpoint}?mode=ro", uri=True)
+    assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    db.close()
+    assert digest(root / "config/runtime.env") == before_config
+    assert digest(root / "authorized-content/do-not-change.txt") == before_content
+    assert previous.is_dir()
+    # A nonterminal recovery-required journal blocks a new prepare attempt.
+    cli(root, archive, expected=2)
+
+
+def _activation_interruptions() -> None:
+    for port, point in ((18905, "activate-after-stop"),
+                        (18906, "activate-after-switch"),
+                        (18907, "activate-after-start")):
+        root = create_runtime("source", port)
+        previous = (root / "source/active").resolve()
+        before_config = digest(root / "config/runtime.env")
+        archive = make_package(root, revision=f"interrupt-{point}")
+        cli(root, archive)
+        tx = json.loads(next((root / "update/transactions").glob("*.json")).read_text())
+        run(["activate", "--runtime", str(root), "--update-id", tx["updateId"],
+             "--confirm", f"ACTIVATE {tx['updateId']}", "--fixture-only",
+             "--test-interrupt-after", point], expected=2)
+        tx = json.loads((root / f"update/transactions/{tx['updateId']}.json").read_text())
+        assert tx["phase"] == "recovery-required"
+        assert previous.is_dir()
+        checkpoint_record = tx.get("finalCheckpoint") or tx["checkpoint"]
+        checkpoint = root / checkpoint_record["path"] / "database.sqlite"
+        db = sqlite3.connect(f"file:{checkpoint}?mode=ro", uri=True)
+        assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 1
+        db.close()
+        assert digest(root / "config/runtime.env") == before_config
+        assert (root / "update/update.lock").exists()
+        # A nonterminal transaction must prevent another attempt, regardless of whether
+        # activation left the old or new pointer selected.
+        cli(root, archive, expected=2)
+        with (root / "update/update.lock").open("r+") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(lock, fcntl.LOCK_UN)
+        if point == "activate-after-stop":
+            assert (root / "source/active").resolve() == previous
+            assert not health(port)
+            assert tx.get("migrationStarted") is not True
+        else:
+            assert (root / "source/active").resolve().name == tx["proposedRevision"]
+            assert tx["migrationStarted"] is True
+            db = sqlite3.connect(root / "data/nomad.db")
+            assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            assert db.execute("PRAGMA user_version").fetchone()[0] == 2
+            db.close()
+        if point == "activate-after-start":
+            assert not health(port)
+            assert tx.get("serviceStoppedAfterFailure") is True
+        elif health(port):
+            subprocess.run([str(root / "hooks/stop.py")], cwd=root, check=True)
+
+
+def _incompatible_live_schema_rejected() -> None:
+    root = create_runtime("source", 18908)
+    db = sqlite3.connect(root / "data/nomad.db")
+    db.execute("PRAGMA user_version=9")
+    db.commit()
+    db.close()
+    archive = make_package(root, revision="incompatible-db")
+    result = cli(root, archive, expected=2)
+    assert "schema" in result.stderr.lower()
+    assert list((root / "update/transactions").glob("*.json")) == []
+    assert (root / "source/active").resolve().name == "old-source"
+
+
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
     finally:
+        # A failed assertion must not orphan any fixture process under TMP.
+        for runtime in reversed(CREATED_RUNTIMES):
+            try:
+                stop_fixture_runtime(runtime)
+            except (OSError, subprocess.SubprocessError, AssertionError, ValueError):
+                pass
         shutil.rmtree(TMP, ignore_errors=True)

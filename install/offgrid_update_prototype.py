@@ -432,6 +432,15 @@ def run_hook(root: Path, descriptor: dict, action: str) -> None:
         fail(f"Fixture {action} hook failed (exit {result.returncode}).")
 
 
+def test_interrupt(args: argparse.Namespace, point: str) -> None:
+    """Deterministic failure injection for explicitly isolated test targets only."""
+    if getattr(args, "test_interrupt_after", None) != point:
+        return
+    if not (getattr(args, "fixture_only", False) or getattr(args, "android_test_only", False)):
+        fail("Test interruption injection requires an explicitly isolated target.")
+    fail(f"Deterministic test interruption after {point}.")
+
+
 def verify_payload(payload_path: Path, manifest: dict, destination: Path) -> None:
     records = {str(safe_relative(str(x["path"]), "payload")): x for x in manifest["package"]["files"]}
     actual: dict[str, dict] = {}
@@ -569,12 +578,15 @@ def command_prepare(args: argparse.Namespace) -> None:
         transaction["updatedAt"] = int(time.time())
         write_json_atomic(txpath, transaction)
         verify_payload(payload, manifest, staged)
+        test_interrupt(args, "prepare-after-extraction")
         transaction["phase"] = "staged"
         transaction["updatedAt"] = int(time.time())
         write_json_atomic(txpath, transaction)
+        test_interrupt(args, "prepare-before-checkpoint")
         checkpoint = copy_checkpoint(root, txdir, descriptor, paths, "preparation-checkpoint")
         if checkpoint["schemaVersion"] != schema:
             fail("Prepared database checkpoint schema changed unexpectedly.")
+        test_interrupt(args, "prepare-after-checkpoint")
         (staged / "update-manifest.json").write_bytes(canonical_json(manifest))
         os.chmod(staged / "update-manifest.json", 0o400)
         transaction["checkpoint"] = checkpoint
@@ -647,6 +659,7 @@ def command_activate(args: argparse.Namespace) -> None:
         tx["updatedAt"] = int(time.time())
         write_json_atomic(txpath, tx)
         run_hook(root, descriptor, "stop")
+        test_interrupt(args, "activate-after-stop")
         tx["phase"] = "checkpointing"
         write_json_atomic(txpath, tx)
         tx["finalCheckpoint"] = copy_checkpoint(root, root / "update" / "transactions" / args.update_id, descriptor, paths, "final-checkpoint")
@@ -688,7 +701,11 @@ def command_activate(args: argparse.Namespace) -> None:
         tx["phase"] = "activated"
         tx["activatedPointer"] = str(release.relative_to(root))
         write_json_atomic(txpath, tx)
+        test_interrupt(args, "activate-after-switch")
+        tx["phase"] = "starting"
+        write_json_atomic(txpath, tx)
         run_hook(root, descriptor, "start")
+        test_interrupt(args, "activate-after-start")
         tx["phase"] = "health-checking"
         write_json_atomic(txpath, tx)
         run_hook(root, descriptor, "health")
@@ -711,6 +728,17 @@ def command_activate(args: argparse.Namespace) -> None:
             if tx.get("phase") not in {"complete", "cancelled", "recovered"}:
                 tx["phase"] = "recovery-required"
                 tx["failure"] = type(exc).__name__
+                tx["updatedAt"] = int(time.time())
+                write_json_atomic(txpath, tx)
+            # A switched release whose startup or health was interrupted must not
+            # keep serving as if activation completed. Stop only its explicitly
+            # isolated fixture service; never change the pointer or restore state.
+            if tx.get("phase") == "recovery-required" and tx.get("activatedPointer"):
+                try:
+                    run_hook(root, descriptor, "stop")
+                    tx["serviceStoppedAfterFailure"] = True
+                except Exception as stop_exc:
+                    tx["serviceStopFailure"] = type(stop_exc).__name__
                 tx["updatedAt"] = int(time.time())
                 write_json_atomic(txpath, tx)
         except Exception:
@@ -817,11 +845,17 @@ def parser() -> argparse.ArgumentParser:
         target.add_argument("--fixture-only", action="store_true")
         target.add_argument("--android-test-only", action="store_true")
         command.add_argument("--runtime-id")
+        command.add_argument("--test-interrupt-after", choices=(
+            "prepare-after-extraction", "prepare-before-checkpoint", "prepare-after-checkpoint",
+        ), help=argparse.SUPPRESS)
     activate = sub.add_parser("activate", help="Activate a staged fixture update after explicit confirmation.")
     activate.add_argument("--runtime", required=True)
     activate.add_argument("--update-id", required=True)
     activate.add_argument("--confirm", required=True)
     _add_target_mode(activate)
+    activate.add_argument("--test-interrupt-after", choices=(
+        "activate-after-stop", "activate-after-switch", "activate-after-start",
+    ), help=argparse.SUPPRESS)
     cancel = sub.add_parser("cancel", help="Cancel a prepared update without deleting its evidence.")
     cancel.add_argument("--runtime", required=True)
     cancel.add_argument("--update-id", required=True)
