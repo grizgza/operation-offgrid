@@ -129,15 +129,15 @@ restored to enabled, Wi-Fi reconnected, and production LAN health returned
 HTTP 200. No production process, database, account, setting or content was
 changed.
 
-### Acceptance still pending
+### Browser evidence and owner acceptance
 
-The automated Plex tests do not substitute for live browser/device checks. No
-reachable Plex server, deliberately unreachable server, timeout or offline-LAN
-browser presentation was exercised; those remain for consolidated acceptance.
-For login, headless Mac Chrome rendered both themes at the six requested widths
-and measured no horizontal overflow. Physical Android Chrome interaction,
-password-toggle operation in a live browser, and virtual-keyboard behavior
-remain pending. Login uses only same-origin local assets.
+The project owner manually accepted both the automatic Plex availability
+checker and the modernized login page. Their acceptance closes those two
+interface acceptance items; no additional Plex or login tests were performed
+for this closeout. The focused Plex suite and responsive login screenshots
+remain the recorded technical evidence. The reachable/unreachable live Plex
+matrix and physical Android password-toggle/virtual-keyboard interactions were
+not independently exercised, and are not represented as test passes.
 
 ## Login eyebrow correction and production deployment
 
@@ -158,7 +158,88 @@ element. LAN health returned `{"status":"ok"}`, and production SQLite
 integrity returned `ok`. No content, accounts, credentials, preferences,
 storage assignments, Kolibri state or other user data was changed.
 
-The deployment did not complete the pending interactive Plex browser checks
-or physical Android login/password-toggle/keyboard visual checks. They remain
-consolidated acceptance items; this deployment is not evidence that those
-checks passed.
+The deployment itself did not include interactive Plex browser checks or
+physical Android login/password-toggle/keyboard visual checks. The project
+owner subsequently accepted the Plex checker and modernized login page. These
+are recorded as user-accepted, not as device/browser tests that were run by
+this deployment.
+
+## Final 5J.1 acceptance review
+
+### Automatic Plex checker and login page
+
+The project owner manually accepted both. The matrix records them as
+**user-accepted**. The existing 9/9 Plex suite, 4/4 login asset tests, Node 24
+typecheck, production build, responsive desktop screenshots, and deployed LAN
+login/health responses are supporting verification. User acceptance does not
+change the distinction between those results and the live/device interactions
+that were not separately tested.
+
+### Easy Setup
+
+Easy Setup's implementation is included in the deployed `f5137e5` source.
+Its prior focused profile/catalog suite passed 4/4, and its Node 24 typecheck
+and production build passed. The 5J.1 Android isolated runtime returned HTTP
+200 for the Easy Setup page. No physical production provisioning run or
+content/service install was performed, and no separate user acceptance is
+recorded. Classify Easy Setup as **implemented and deployed; functional
+production acceptance remains open**.
+
+### Updated application branding
+
+The supplied light/dark full logos and compass icons are byte-identical to
+their source assets, are used by shared branding and browser metadata, and
+were included in `f5137e5`. Existing RB.2/RB.5 token, asset and theme tests
+passed; headless Mac Chrome reviewed both login themes at six widths, and the
+Moto deployment returned the current login page over LAN. This confirms the
+updated branding assets are deployed. It does not claim a new visual review of
+every service interface in 5J.1.
+
+### Reported theme test failures
+
+The available repository reports do not identify two failed theme test names,
+assertions, command output or a failing commit. The recorded RB.2 theme suite
+passed 3/3, the RB.5 theme/identity suite passed 4/4, and 5J.1 login theme
+asset tests passed 4/4. The login rendered in both themes at 360, 390, 768,
+1024, 1440 and 1920 pixels without horizontal overflow. Therefore the two
+reported failures are classified as **unverified reports, not confirmed
+current defects**. This closeout does not guess at their cause or claim to
+have reproduced them.
+
+### Android production distribution
+
+The Android ARM64 package remains a verified **isolated-install prototype**,
+not the production update mechanism. The retained archive was built from
+`accdde5`, is 143.4 MiB compressed, and has SHA-256
+`b1f3fb69eacedba000d6b9285bf35b26820d4866b74ca2de23c3f73609cbbf48`. It
+passed its archive validator and isolated online/offline installation checks.
+The current Moto production installation is still source-based at
+`f5137e5`. The prebuilt installer intentionally refuses to overwrite or
+upgrade that installation; staged prebuilt upgrades and rollback are not
+implemented. The archive predates `f5137e5` and does not include the final
+login eyebrow removal.
+
+### Deployment and recovery readiness
+
+The source-based deployment completed without installing dependencies or
+running migrations. Production uses `~/nomad-m2b` and the mode-600
+`~/.nomad_env`; the environment file hash was unchanged. Health, managed
+Redis/web/worker state and SQLite integrity passed after deployment. The
+previous source `~/nomad-src-ai-4e4-d29d3cb` is retained beside the active
+`~/nomad-src-ai-f5137e5`; no content, accounts, preferences, storage
+assignments or service data were changed.
+
+This provides a retained application recovery source and unchanged database
+configuration for a source-level recovery. A rollback/recovery switch was not
+rehearsed for this deployment, and the package installer does not provide
+production rollback. Treat recovery artifacts as **retained, not restore-test
+verified**. No automatic rollback was performed.
+
+### Milestone status
+
+5J.1 is **complete for the release-preparation and deployment scope**, with
+Plex and login manually accepted by the owner. Easy Setup production
+provisioning and the broader service/browser checks in the consolidated
+matrix remain open and should carry into 5J.2. The two untraceable theme
+failure reports are not a confirmed blocker; any later report should include
+the exact test name and output to classify it.
