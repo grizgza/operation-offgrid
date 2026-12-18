@@ -1,30 +1,30 @@
 # OFFGRID Consolidated Acceptance Matrix
 
 This matrix distinguishes earlier recorded evidence from checks completed in
-5J.1–5J.2. A feature being listed as verified means
+5J.1–5J.3. A feature being listed as verified means
 only that the cited scope passed; it does not imply a full end-to-end retest in
 this release-preparation session.
 
 | Area | Existing verified evidence | Outstanding acceptance |
 |---|---|---|
-| Command Center and navigation | Unified dashboard ordering, service cards, theme-aware branding, and local navigation are covered by 5A and isolated application tests. The Moto `/api/health` returned HTTP 200 through a temporary ADB forward in 5J.2. | Full authenticated Android/Mac route review and persisted card-order verification remain open. A narrow shared-header overflow at 360/390px is fixed in source but not yet deployed. |
-| Information Library | Kiwix native integration and same-origin access are documented in 5H.5C and prior Kiwix reports. Existing ZIM content remains untouched. | A small archive's Easy Setup provisioning, integrity, registration and local article workflow were not run in 5J.2. |
-| Offline Maps | Local PMTiles integration and the Maps workspace have prior focused implementation and browser evidence. | Recheck assigned archives, offline rendering, and external-storage access on the target device. |
-| AI Assistant | The isolated production API harness passed mock chat, stream, conversation persistence, cancellation and embedding checks; focused model-manager/template/stream tests passed. No performance benchmark was run. | Real Moto installed-model availability, production inference/chat, saved conversation, cancellation and embeddings remain unverified in 5J.2. Android offline, Qwen2.5, timing, sustained/thermal and Qwen3.5-2B remain deferred. |
-| Data Tools | Visual integration is recorded in 5L/5M. | Confirm file selection and offline tool behavior in consolidated acceptance. |
-| Retro Gaming | NES/SNES/Genesis/GBA offline and Android controls passed 5C.2/5C.3; portrait/fullscreen work passed 5I.5. Focused EmulatorJS/section tests passed in 5J.2. | iPhone first-launch, overlay, blank-area taps, simulated fullscreen and touch remain pending. No physical iPhone or connected iOS WebKit test harness was available. |
-| Native File Manager | Unified storage navigation, removable storage access, browser upload/download, and targeted Android checks passed 5B.3/5B.4C. Focused 5J.2 disposable tests passed special-character listing/query encoding, download, rename and deletion; traversal/symlink guards passed. | Physical browser checks for special characters were not repeated; existing Android/storage evidence remains the device acceptance. |
-| Offline Translation | Six English/Spanish/French/German directions, pivot, swap/copy/clear, and cache-disabled offline Android use passed 5D.4. | Reconfirm storage assignment and offline behavior in the final release. |
-| Books and Documents | Reader/storage picker and library reconciliation passed 5N/5N.1. The scanned-PDF compatibility test rendered two image pages on Android in 5F.1; integrated text and image-heavy PDF reading passed 5F.4. Current PDF byte-range and local-worker tests passed. | A fresh scanned-PDF render through the integrated production reader was not performed in 5J.2. Preserve the Books directory and reader state. |
-| Notes | Native Notes editor, lists/headings/links and fullscreen work are documented in 5I.2–5I.5. 5J.2 focused tests passed external-volume recovery, conflict detection, persistence and editor rules using disposable storage. | Physical browser interaction with the user's external Notes volume was not repeated. |
-| Education Platform | Production Kolibri beta content rendering is documented in 5H.5/5H.5C; user acceptance confirmed My Juffrou and Listen/Watch/Practice/Create online, and Chif 5 playback from Library. | Chif 5 from Downloads remains a user-reported failure with unconfirmed cause. Android/offline playback, learner progress, prior session invalidation, authenticated/unauthorized LAN, CSRF/Host/Origin and LAN toggles remain open. Do not treat HTTP responses as playback acceptance. |
+| Command Center and navigation | Unified dashboard ordering, service cards, theme-aware branding, and local navigation are covered by 5A and isolated tests. In 5J.3, the signed-in Moto rendered `/home` with cache disabled while Wi-Fi/mobile data were off; restored-Wi-Fi LAN `/api/health` returned HTTP 200. | Full authenticated Mac LAN route and persisted card-order verification remain open. The 5J.2 mobile header correction is source-only and not deployed. |
+| Information Library | Kiwix native integration and same-origin access are documented in 5H.5C and prior reports. The OFFGRID page rendered offline in 5J.3; no ZIM article was opened because Kiwix was stopped. Existing ZIM content was untouched. | Small archive provisioning/integrity/registration/article acceptance remains open. |
+| Offline Maps | In 5J.3 the offline Maps page rendered a non-empty MapLibre canvas (1016×1458) and requested five local map/tile resources with cache disabled. Prior PMTiles integration and browser evidence remain applicable. | A named SD archive and its external-storage access were not independently selected/tested in this pass. |
+| AI Assistant | The 5J.3 chat page rendered offline with cache disabled. Isolated harness tests cover mock chat, streaming, conversation persistence, cancellation and embeddings; focused manager/template/stream tests passed. No benchmark or new conversation was made. | Dashboard reported the native AI service stopped; real Moto offline inference, installed-model availability, cancellation and embeddings remain unverified. Qwen2.5, timing/thermal and Qwen3.5-2B remain deferred. |
+| Data Tools | In 5J.3 the OFFGRID CyberChef page and local iframe rendered offline with cache disabled; prior offline CyberChef operation evidence remains applicable. | No new file selection/operation was run in this pass. |
+| Retro Gaming | NES/SNES/Genesis/GBA offline gameplay and Android controls passed 5C.2/5C.3; portrait/fullscreen work passed 5I.5. In 5J.3 the library route rendered offline. | No game was launched in this pass. iPhone first-launch, overlay, blank-area taps, simulated fullscreen and touch remain pending. |
+| Native File Manager | Unified storage navigation, removable storage access and browser transfer passed prior physical checks. The 5J.3 native manager route rendered offline. Focused disposable tests cover special-character operations and traversal/symlink guards. | No physical upload/download was repeated in 5J.3; user content was not changed. |
+| Offline Translation | Six English/Spanish/French/German directions, pivot, swap/copy/clear, and cache-disabled offline Android use passed 5D.4. The route rendered offline in 5J.3; the microSD assignment was available/writable. | No translation was run in this pass; existing functional evidence remains. |
+| Books and Documents | Reader/storage picker and library reconciliation passed 5N/5N.1. Scanned-page rendering passed 5F.1; integrated text and image-heavy PDF reading passed 5F.4. The library route rendered offline in 5J.3; current PDF local-asset/range tests passed. | No fresh document was opened in 5J.3. Preserve the Books directory and reader state. |
+| Notes | Native Notes editor and formatting/fullscreen work are documented in 5I.2–5I.5. 5J.2 focused tests passed external-volume recovery, conflict detection and persistence using disposable storage. The Notes page rendered offline in 5J.3. | Current physical Notes assignment is internal shared storage; external-volume behavior was not physically repeated. |
+| Education Platform | User confirmed online Mac playback for My Juffrou and Listen/Watch/Practice/Create; Chif 5 works from Library. In 5J.3 the local Education page loaded the loopback Kolibri sign-in frame offline. | Android learner sign-in/content playback and session invalidation remain open. After the offline radio cycle, gateway ports 39251/39252 stayed loopback-only and were refused from LAN; managed restart awaits owner approval. Chif 5 Downloads remains unresolved. |
 | Custom apps and Plex | **User accepted.** Protected Plex `/identity` check, private-LAN target validation, and card ordering were previously verified. 5J.1 adds async auto-checking, a one-minute in-memory cache, deduplication, and forced manual refresh. The focused Command Center/Plex suite passed 9/9. The owner manually accepted this feature; see the [5J.1 report](MILESTONE_5J1_ACCEPTANCE_RELEASE_PREPARATION.md). | No 5J.1 Plex acceptance item remains. The live reachable/unreachable/timeout/offline-LAN browser scenarios were not separately tested; owner acceptance closes this UI item. |
-| Easy Setup | **Implemented and deployed** in `f5137e5`; five editable profiles and installed-service/status, storage and catalog review are in the deployed code. Profile/state/catalog-size tests pass 4/4; the isolated Android page returned HTTP 200. | Actual authenticated production provisioning, small disposable content download, storage/capacity failure and user confirmation were not tested. Keep acceptance open. |
+| Easy Setup | **Implemented and deployed** in `f5137e5`; five editable profiles and installed-service/status, storage and catalog review are in production. The route rendered offline in 5J.3 and existing helper tests pass 4/4. | Remote-catalog offline fallback was not exercised; actual provisioning/download, storage-capacity failure and confirmation remain open. |
 | Settings | Access, storage, service and appearance settings have prior route and implementation coverage. | Confirm saved theme, LAN/authentication and storage preferences after an approved deployment. |
 | Branding and themes | Latest supplied transparent logos are deployed in `f5137e5`; Plex and login are owner-accepted. Dedicated OFFGRID theme checks and Kolibri theme checks passed; the 5J.2 focused suite passed 43/43 after stale assertions were refreshed. | The two historical theme failures still have no recorded test IDs/output to map. Current runs did not reproduce a theme defect. Narrow header overflow was corrected in source and verified at seven widths; not deployed. |
-| LAN access and authentication | 5J.1 preflight confirmed production authentication and LAN enabled; login/health returned HTTP 200 then. Focused isolated tests continue to cover session, CSRF and route protections. | 5J.2 did not rerun authenticated LAN controls; comprehensive security/offline access checks are reserved for 5J.3. |
-| Offline operation | Translation and several local services have prior offline acceptance evidence. The Android archive installed and started in a new disposable runtime with Wi-Fi and mobile data disabled; health, Command Center, File Manager, Easy Setup and local login assets returned HTTP 200, and SQLite integrity passed. Radios were restored and production LAN health returned HTTP 200. | Full application and content behavior offline remain pending consolidated acceptance. |
-| Storage management | The Moto reports internal and removable storage mounted; the read-only preflight confirmed all three configured internal-shared, Android-shared and removable `FF72-BBDE` assignments present/read-write. | Content-specific storage behavior remains subject to the service checks in the matrix. |
+| LAN access and authentication | In 5J.3 auth and LAN were enabled, passwordless LAN disabled; Mac unauthenticated `/home` redirected (302), protected status API returned 401, invalid Host returned 403, and direct private backend ports were refused. | Authenticated LAN, live CSRF mutation, previous-session invalidation, LAN disable/re-enable, and authorized LAN Kolibri are not accepted. A managed Kolibri restart was blocked by automatic approval pending owner approval. |
+| Offline operation | On the live Moto, Wi-Fi and data were off, cellular had no service, Android reported no default network, and cache-disabled Chrome rendered twelve local app routes. Maps canvas and local Education iframe loaded. Radios were restored; production LAN health returned HTTP 200. Prior Translation and local-gameplay evidence was reused. | Actual AI inference, Kiwix article, Android Kolibri learner content, Books reader, Retro game launch and Easy Setup catalog fallback were not exercised in this pass. True WAN-isolated LAN remains blocked. |
+| Storage management | 5J.3 registry reported 13 authorized roots; internal shared aliases were deduplicated into one 106.7 GiB volume (32.9 GiB free), and microSD `FF72-BBDE` was 461.2 GiB (52.5 GiB free), both available/writable. Existing assignments were read and preserved; focused tests passed 51/51. | No production file operation or assignment change was performed; physical microSD removal/reconnection remains for 7D. External Notes behavior remains fixture-verified, not physically exercised. |
 | Application lifecycle | Source revision `f5137e5` is active through the existing stable source alias; the previous `d29d3cb` source remains retained. Managed Redis, web and worker report running; health and SQLite integrity passed after the managed restart. Production environment file remained unchanged and no migrations ran. The isolated package also passed startup online/offline. | The fresh-runtime-only installer is not an update mechanism for this source-based production layout. Broader application/service acceptance remains open. |
 | Android production distribution | Android ARM64 archive at `accdde5` passed archive validation and isolated online/offline startup. This is a prototype; the production Moto remains source-based at `f5137e5`. | No production upgrade path: the prebuilt installer refuses existing production/source roots, and automated staged upgrade/rollback is not implemented. The archive predates `f5137e5`. |
 | Production deployment and recovery | `f5137e5` is active, the prior `d29d3cb` source remains retained, the persistent environment file was unchanged, and no migrations or user-data changes occurred. Health and SQLite passed after the managed restart. | The previous source is retained but a recovery switch was not rehearsed for this deployment. Describe recovery readiness as retained, not restore-test verified. |
@@ -34,23 +34,32 @@ this release-preparation session.
 - **Automated:** Node 24 typecheck; focused 5J.2 unit and isolated production
   tests; 5J.1 build/login/Plex evidence remains recorded. The 5J.2 header
   correction was not built into a release.
-- **Physical Android:** read-only 5J.2 check confirmed Android 16, Wi-Fi on,
-  airplane mode off, the managed web/worker processes and HTTP 200 health via
-  ADB forwarding. Production services were not restarted. The broader 5J.1
-  preflight remains documented in its report.
+- **Physical Android:** 5J.3 verified live source release/runtime, auth and LAN
+  settings, production health, SQLite integrity, cache-disabled local page
+  routes with radios off, local Maps canvas, Education iframe, and storage
+  registry/capacity. Radio settings and the temporary Chrome debug forward
+  were restored/removed. No service was restarted.
 - **Desktop browser:** headless Mac Chrome rendered the isolated Android login
   page at all requested widths and themes. The production login route returned
   HTTP 200 over LAN. Login and Plex are owner-accepted; no further testing is
   requested for those features.
 - **iPhone:** no physical iPhone check. No automated iOS Safari harness was
   connected to the application; desktop checks do not count as iPhone pass.
-- **Offline:** the isolated Android package started and served key routes while
-  both device radios were disabled; full release/content offline acceptance
-  remains pending.
-- **Security:** focused route/auth checks are recorded; comprehensive LAN,
-  session and Kolibri security acceptance remains pending.
-- **Storage:** all configured volume assignments were present/read-write in the
-  preflight; content-specific storage acceptance remains pending.
+- **Offline:** the live production app served twelve sampled first-party routes
+  with Chrome cache disabled while Android had no active network. Several
+  service-specific flows remain open; see [5J.3 report](MILESTONE_5J3_OFFLINE_LAN_SECURITY_STORAGE_ACCEPTANCE.md).
+- **Security:** unauthenticated LAN, invalid Host and private-backend exposure
+  checks passed. Authenticated LAN/CSRF, session invalidation and live Kolibri
+  LAN authorization remain open.
+- **Storage:** live assignments, volume capacity and availability were
+  verified without changing them; focused automated boundary and registry
+  tests passed. Production file operations were not performed.
+
+5J.3 is partial, not full consolidated acceptance. True WAN-isolated LAN is
+blocked by the absence of an isolated WLAN and second client. The Kolibri LAN
+gateway remains loopback-bound after the offline Wi-Fi cycle; its supported
+restart awaits owner approval. Carry these items forward rather than treating
+page rendering or HTTP authorization results as content-playback acceptance.
 
 Deliberately deferred enhancements are not release defects. The pending checks
 above are acceptance gaps and must remain labeled as such until actually run.
