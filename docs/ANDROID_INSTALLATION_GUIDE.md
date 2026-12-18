@@ -94,3 +94,21 @@ The isolated installation has been verified on a Moto G Power (2026), Android
 physically tested because disabling network radios would interrupt the active
 production LAN. See the [6A.2 report](MILESTONE_6A2_SIMPLIFIED_INSTALLATION.md)
 for measured package and verification details.
+
+## Optional services and content
+
+The core package does not include optional service engines, language packs,
+maps, ROMs, AI models or ZIM archives. Easy Setup lets you review and select
+service capabilities and content, checks catalog/storage information, and
+submits selected content downloads after explicit confirmation. Selecting a
+service does not install its engine. Use that service's Settings page to
+install or update the engine, then check its actual installed/running status.
+
+Download content only to a configured, available destination with enough free
+space. Preserve saved assignments when a volume is unavailable; do not
+substitute a different location without reviewing the assignment. Large map
+regions, ROMs and AI models are separate optional downloads. See the
+[6A.3 report](MILESTONE_6A3_OPTIONAL_SERVICE_PROVISIONING.md) for physical
+results and limits. That acceptance was conditional: a small Kiwix sample
+downloaded and opened, while the CyberChef workspace remained on its
+initialization screen and several other engine workflows were review-only.
