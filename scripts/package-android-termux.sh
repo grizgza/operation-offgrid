@@ -46,6 +46,11 @@ export npm_config_nodedir="$PREFIX"
 cd "$stage"
 npm ci --omit=dev --no-audit --no-fund
 node --input-type=module -e "import Database from 'better-sqlite3';const d=new Database(':memory:');if(d.pragma('integrity_check',{simple:true})!=='ok')process.exit(1);d.close()"
+# Runtime packages can include their own development environment files and
+# test-only TLS keys. They are not application configuration or runtime data.
+find node_modules -type f \( -name '.env' -o -name '.env.local' -o -name '.env.test' -o -name '.env.production' \) -delete
+find node_modules -type f \( -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name '*.pfx' \) \
+  \( -path '*/test/fixtures/*' -o -path '*/tests/fixtures/*' -o -path '*/test/*/fixtures/*' \) -delete
 # better-sqlite3 ships foreign-platform prebuilds in its npm tarball. The
 # verified Termux build/Release addon is preferred by its loader, so remove
 # the unused macOS/Linux/Windows prebuild bundle from this Android package.

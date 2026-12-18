@@ -34,6 +34,15 @@ def safe_link_target(root, member_name, link_name, is_symlink):
     return resolved == root or resolved.startswith(root + "/")
 
 
+def is_private_or_test_fixture(name):
+    parts = name.split("/")
+    filename = parts[-1].lower()
+    if filename.startswith(".env") and filename != ".env.example":
+        return True
+    test_directory = any(part in ("test", "tests", "fixtures") for part in parts[:-1])
+    return test_directory and filename.endswith((".pem", ".key", ".p12", ".pfx"))
+
+
 class SafetyTests(unittest.TestCase):
     def test_accepts_package_member(self):
         self.assertTrue(safe_member("runtime/node_modules/addon.node"))
@@ -58,6 +67,18 @@ class SafetyTests(unittest.TestCase):
         self.assertFalse(safe_link_target("runtime", "runtime/node_modules/file", "../../../../escape", True))
         self.assertFalse(safe_link_target("runtime", "runtime/file", "/absolute/escape", False))
 
+    def test_rejects_private_environment_and_test_tls_material(self):
+        for value in (
+            "runtime/node_modules/libzim/.env",
+            "runtime/.env.production",
+            "runtime/node_modules/ssh2/test/fixtures/https_key.pem",
+            "runtime/node_modules/pkg/tests/fixtures/client.p12",
+        ):
+            with self.subTest(value=value):
+                self.assertTrue(is_private_or_test_fixture(value))
+        self.assertFalse(is_private_or_test_fixture("runtime/node_modules/pkg/.env.example"))
+        self.assertFalse(is_private_or_test_fixture("runtime/node_modules/pkg/certs/ca.pem"))
+
 
 def validate_archive(path):
     actual_hashes = {}
@@ -69,6 +90,8 @@ def validate_archive(path):
         for member in archive:
             if not safe_member(member.name):
                 raise ValueError(f"archive contains an unsafe member path: {member.name}")
+            if is_private_or_test_fixture(member.name):
+                raise ValueError(f"archive includes private configuration or test TLS material: {member.name}")
             root = member.name.split("/", 1)[0]
             roots.add(root)
             if len(roots) > 1:
