@@ -238,6 +238,36 @@ test('native File Manager opens author folders with commas and Unicode', async (
   }
 })
 
+test('File Manager preserves spaces, Unicode, percent signs, apostrophes and parentheses across file operations', async ({ assert }) => {
+  const state = await fixture()
+  try {
+    const originalName = "Brontë's 50% field guide (édition).txt"
+    const renamedName = "O’Connor's 25% notes (Δ).txt"
+    const content = 'special-name fixture'
+    await writeFile(join(state.internal, 'Books', originalName), content)
+
+    const query = new URLSearchParams({ rootId: 'books:internal-shared', path: originalName })
+    assert.match(query.toString(), /%25/)
+    const listing = await state.service.list({ rootId: query.get('rootId'), path: '' })
+    assert.ok(listing.entries.some((entry) => entry.name === query.get('path')))
+
+    const download = await state.service.download('books:internal-shared', query.get('path'))
+    const chunks: Buffer[] = []
+    for await (const chunk of download.stream) chunks.push(Buffer.from(chunk))
+    assert.equal(download.name, originalName)
+    assert.equal(Buffer.concat(chunks).toString('utf8'), content)
+
+    await state.service.rename('books:internal-shared', originalName, renamedName)
+    assert.equal(await readFile(join(state.internal, 'Books', renamedName), 'utf8'), content)
+    assert.deepEqual((await state.service.list({ rootId: 'books:internal-shared' })).entries.map((entry) => entry.name), [renamedName])
+
+    await state.service.remove('books:internal-shared', renamedName, true)
+    await assert.rejects(() => readFile(join(state.internal, 'Books', renamedName)))
+  } finally {
+    await rm(state.base, { recursive: true, force: true })
+  }
+})
+
 test('native File Manager rejects traversal and symlink escapes, preserves unavailable assignments and requires confirmed deletion', async ({
   assert,
 }) => {

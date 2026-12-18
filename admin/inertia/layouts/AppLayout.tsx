@@ -20,10 +20,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <header className="flex min-h-[76px] w-full items-center justify-between gap-3 border-b border-border-subtle bg-surface-primary/95 px-4 py-2 shadow-sm sm:min-h-[96px] sm:px-6">
         <BrandLogo className="h-auto w-[12.34rem] max-w-[62vw] object-contain sm:w-[15.7rem]" />
         {hasBackLink ? (
-          <Link href="/home" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-control px-3 text-sm font-semibold text-text-secondary transition-colors hover:bg-surface-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary sm:text-base">
+          <Link href="/home" aria-label="Back to Command Center" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-control px-3 text-sm font-semibold text-text-secondary transition-colors hover:bg-surface-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-primary sm:text-base">
             <IconArrowLeft aria-hidden="true" size={20} />
             <span className="hidden sm:inline">Back to Command Center</span>
-            <span className="sm:hidden">Command Center</span>
           </Link>
         ) : null}
       </header>

@@ -1,6 +1,7 @@
 # Milestone 5O — Easy Setup Modernization
 
-Status: implementation complete for review; not deployed.
+Status: implementation included in the later Moto release `f5137e5`; production
+provisioning acceptance remains open as recorded in 5J.2.
 
 Development baseline: `a62b0137ffcb3cdb9a4ea4ff8da5257479c6dc18`.
 
@@ -43,3 +44,13 @@ The build reports existing unresolved topographic SVG build-time paths and the e
 ## Files and data preservation
 
 No production deployment, database migration, runtime restart, live Kolibri/AI change, storage file movement, content deletion, cleanup or rollback occurred. Existing service assignments are only submitted if the user changes them and confirms the review. The user’s three pre-existing untracked documents are preserved and are not part of this change.
+
+## Deployment follow-up
+
+This report's implementation-time status above was accurate when 5O was
+completed. Commit `16af862` is an ancestor of the later deployed source
+revision `f5137e5`, so the modernized wizard is present on the Moto. The
+isolated 5J.1 package served the Easy Setup page successfully, and 5J.2
+re-ran its four profile/capacity helper tests. The wizard has not yet been
+accepted through an authenticated production provisioning of a disposable
+content item; no live install or content request was started during 5J.2.
