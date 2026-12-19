@@ -182,3 +182,11 @@ test('package SHA-256 validation drains the source stream instead of leaving an 
   assert.match(service, /for await \(const chunk of createReadStream\(file\)\) hash\.update\(chunk\)/)
   assert.doesNotMatch(service, /pipeline\(createReadStream\(file\),\s*new Transform/)
 })
+
+test('isolated Android updater subprocesses receive Termux HOME, not the app-private HOME', async () => {
+  const service = await readFile(serviceFile, 'utf8')
+  assert.match(service, /updaterEnvironment\(runtime: Runtime\)/)
+  assert.match(service, /if \(runtime\.mode === 'android-test-only'\) env\.HOME = dirname\(runtime\.root\)/)
+  assert.match(service, /timeout: 300_000,[\s\S]*?env: this\.updaterEnvironment\(runtime\)/)
+  assert.match(service, /\.\.\.this\.updaterEnvironment\(runtime\), OFFGRID_UPDATE_RUNTIME/)
+})

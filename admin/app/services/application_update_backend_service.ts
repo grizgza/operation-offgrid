@@ -397,6 +397,16 @@ export class ApplicationUpdateBackendService {
     return 'python3'
   }
 
+  private updaterEnvironment(runtime: Runtime) {
+    const env = { ...process.env }
+    // The app service intentionally runs with a private HOME. The Android-only
+    // updater validates that its target is directly under Termux HOME, so give
+    // that child the already-validated parent of the isolated runtime instead.
+    // Runtime identity, marker, and protected-path checks remain authoritative.
+    if (runtime.mode === 'android-test-only') env.HOME = dirname(runtime.root)
+    return env
+  }
+
   async validatePackage(packageId: string) {
     const runtime = await this.runtime()
     const { record, archive } = await this.packageRecord(runtime, packageId)
@@ -405,7 +415,7 @@ export class ApplicationUpdateBackendService {
       runtime.mode === 'android-test-only' ? '--android-test-only' : '--fixture-only']
     if (runtime.mode === 'android-test-only') args.push('--runtime-id', runtime.id)
     try {
-      const { stdout } = await execFileAsync(this.python(), args, { cwd: runtime.root, timeout: 300_000, maxBuffer: 1024 * 1024, shell: false })
+      const { stdout } = await execFileAsync(this.python(), args, { cwd: runtime.root, timeout: 300_000, maxBuffer: 1024 * 1024, shell: false, env: this.updaterEnvironment(runtime) })
       const result = JSON.parse(stdout.trim())
       if (result.archiveSha256 !== record.sha256 || result.valid !== true) throw new Error('Validation result did not match imported package.')
       return { ...result, packageId, blockers: result.storageSufficient ? [] : ['Available storage is below the signed requirement.'], signature: 'valid under isolated test-only trusted key', payloadIntegrity: 'sha256 verified', nativeModuleProbe: 'deferred to prepare; not executed during package review' }
@@ -513,7 +523,7 @@ export class ApplicationUpdateBackendService {
     const job = { format: 1, runtimeId: runtime.id, transactionId, operation, packageId: packageId ?? null,
       packageSha256: expectedDigest ?? null, authorization, phase: 'queued', createdAt: Date.now(), updatedAt: Date.now() }
     try { await writePrivate(dispatch, job, runtime.root, true) } catch { throw new UpdateApiError(409, 'An identical update operation is already queued or has run.') }
-    const env = { ...process.env, OFFGRID_UPDATE_RUNTIME: runtime.root, OFFGRID_UPDATE_RUNTIME_ID: runtime.id }
+    const env = { ...this.updaterEnvironment(runtime), OFFGRID_UPDATE_RUNTIME: runtime.root, OFFGRID_UPDATE_RUNTIME_ID: runtime.id }
     const args = [runner, '--runtime', runtime.root, '--runtime-id', runtime.id, '--operation', operation, '--transaction-id', transactionId,
       runtime.mode === 'android-test-only' ? '--android-test-only' : '--fixture-only']
     if (packageId) args.push('--package-id', packageId)
