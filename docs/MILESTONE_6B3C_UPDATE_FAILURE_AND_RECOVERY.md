@@ -2,9 +2,7 @@
 
 ## Result
 
-**PARTIAL; physical interruption correction verified; paired restoration paused for renewed approval.** The 24/24 focused host tests are reused, the Moto baseline is verified, and the actual isolated Termux runtime passed post-extraction failure and post-start interruption checks. The corrected managed stop hook stopped only the isolated service. A final pre-restore check found that the live isolated SQLite file's raw SHA-256 differs from the approved checkpoint, although full logical row contents, schema, ledger, configuration, key source, and all synthetic fixture checksums match. Following the owner's explicit condition, no restore was run pending renewed approval. Production update remains **NO-GO**. Production files, services, database, configuration, content, and release pointers were not changed.
-
-The owner’s instructions require explicit approval before restoring or rolling back even the isolated Android runtime. This report therefore does not claim physical restoration acceptance and does not run the `recover` command against the Moto.
+**PASS for the isolated Android failure and paired-recovery rehearsal; production update remains NO-GO.** The 24/24 focused host tests are reused. On the exact marked Termux test runtime, the interruption correction stopped the isolated service, and the user-authorized paired restore returned it to its previous release. SQLite integrity, full logical database contents, schema, migration ledger, configuration and effective APP_KEY, eight synthetic fixture checksums, isolated health, managed restart, transaction state, and lock release all passed. Production remained read-only and healthy. No production or Kolibri action occurred.
 
 ## Starting evidence and target
 
@@ -57,25 +55,34 @@ The corrected `scripts/termux_6b3c_failure_rehearsal.sh` ran in foreground Termu
 
 The signed package, interrupted extraction stage, candidate release, transaction records, updater copy, checkpoint and capture files remain retained. No cleanup or restore was performed.
 
-## Recovery inputs and procedure
+## Approved paired recovery and physical verification
 
-The host fixture checks validated the checkpoint database hash, size, SQLite integrity and schema; config hashes; key-source equality without emitting the value; previous-release existence; and the transaction’s failed phase. Recovery is paired: use the exact transaction’s final checkpoint, restore only its enumerated config files and database, then select its previous release. Verify integrity, ledger/schema, config/key equality, representative synthetic records, health, completed recovery journal and released lock. If a migration began, code-only rollback is unsafe. Writes made after the checkpoint could be lost.
+The owner renewed approval for the exact isolated recovery after accepting the raw SQLite-file hash difference. The target and transaction remained unchanged:
 
-The exact isolated restore command prepared in the previous approval request remains:
+| Item | Verified value |
+|---|---|
+| Isolated runtime | `$HOME/offgrid-update-6b3a-20261218-a12f-5c7d4e` / `6b3a-20261218-a12f-5c7d4e` |
+| Transaction | `8889c2ff-9d2b-4228-ab48-ec0e19a7fde3` |
+| Recovered release | `releases/6b3b-test-a9c10d2` |
+| Paired checkpoint | `update/transactions/8889c2ff-9d2b-4228-ab48-ec0e19a7fde3/final-checkpoint` |
+| Checkpoint database | 294,912 bytes; SHA-256 `4bfc41046fc57660b2d36bcc947edb6588d37f6fba2b803ffda9627e943f016d` |
+| Pre-restore evidence | `update/transactions/8889c2ff-9d2b-4228-ab48-ec0e19a7fde3/pre-restore-evidence/` (private mode 0700 directory; files mode 0600) |
 
-```sh
-python3 /data/data/com.termux/files/home/offgrid-update-6b3a-20261218-a12f-5c7d4e/update/offgrid_update_prototype_6b3c.py recover --android-test-only --runtime /data/data/com.termux/files/home/offgrid-update-6b3a-20261218-a12f-5c7d4e --runtime-id 6b3a-20261218-a12f-5c7d4e --update-id 8889c2ff-9d2b-4228-ab48-ec0e19a7fde3 --confirm-restore 'RESTORE 8889c2ff-9d2b-4228-ab48-ec0e19a7fde3'
-```
+Before restoration, the checkpoint manifest and DB checksum were revalidated. The live pre-restore DB and checkpoint had matching full logical row content; config and effective APP_KEY matched without exposing the value. The pre-restore DB, SQLite-consistent backup, sidecars when present, config, and a private integrity manifest were captured separately before invoking the single approved `recover` operation. The different raw DB hash remains unexplained; the user accepted it based on logical equivalence and integrity. No further hash-cause investigation was undertaken.
 
-It verifies the transaction checkpoint, stops only this isolated supervisor, restores the 294,912-byte database and the enumerated `config/runtime.env`, switches the active pointer to `releases/6b3b-test-a9c10d2`, then starts and health-checks the isolated service and marks only this transaction `recovered`. The command remains **unrun**. The owner required renewed approval if any precondition changed; read-only revalidation found a raw file-hash difference, so execution is paused pending renewed approval. Production `$HOME/nomad-m2b`, Kolibri, all user content, other runtimes and their services remain excluded.
+The recovery operation restored the paired database/configuration and switched only the marked isolated runtime to `6b3b-test-a9c10d2`. Its first helper stopped at an obsolete comparison against an earlier rehearsal baseline, after recovery had completed. No second restore was attempted. A separate focused verifier used the preserved pre-restore logical backup and the approved checkpoint as the comparison authorities.
 
-### Approval-boundary revalidation
+| Acceptance check | Result |
+|---|---|
+| Active release and transaction | **PASS.** Descriptor and pointer select `releases/6b3b-test-a9c10d2`; transaction is `recovered` with timestamp recorded. |
+| Database and migrations | **PASS.** `integrity_check=ok`, schema/user version 0, 33 migration rows; all table contents and row hashes match both pre-restore evidence and checkpoint. |
+| Config and APP_KEY | **PASS.** Restored `config/runtime.env` matches checkpoint and pre-restore copy, mode 0600; effective APP_KEY source and running process match, value withheld. |
+| Synthetic content | **PASS.** All eight recorded fixture checksums match. |
+| Managed runtime | **PASS.** HTTP 200 after recovery and after one managed restart; one process with the expected APP_KEY; then stopped via isolated supervisor with no runtime process remaining. |
+| Transaction and lock | **PASS.** Recovery phase remains recorded and the update lock could be acquired/released. |
+| Production | **PASS, read-only.** Health HTTP 200 and SQLite integrity `ok` before and after; no production lifecycle or data-changing command was run. |
 
-The runtime ID, root, transaction `8889c2ff-9d2b-4228-ab48-ec0e19a7fde3`, `recovery-required` phase, current candidate pointer, previous release, and checkpoint path still match the approval. The checkpoint itself still verifies at 294,912 bytes with its recorded SHA-256 `4bfc41046fc57660b2d36bcc947edb6588d37f6fba2b803ffda9627e943f016d`.
-
-However, the current live DB file is also 294,912 bytes but has SHA-256 `93884b30548754275d376572f5f628317ab8e27601051c52a4d42c1287420a70`. This differs from the checkpoint file hash. Read-only SQLite comparison found identical full row content for every table, identical 28-table schema, `user_version=0`, the same 33-row migration ledger, and `integrity_check=ok`; both report WAL journal mode. The exact reason for the physical database-file layout difference is not established. The enumerated `config/runtime.env` (1,303 bytes, mode 0600) and APP_KEY source match the checkpoint without exposing values. All eight recorded synthetic fixture checksums match. Isolated health remains stopped; production remains HTTP 200 with DB integrity `ok`.
-
-At this revalidation, Moto free storage was 22,138,732,544 bytes (20.62 GiB), Mac free storage was 23 GiB. Estimated restore peak is about 17.4 MB (twice the 294,912-byte database size, 1,303-byte config, and a 16 MiB safety allowance), with over 1 GiB required headroom available. Storage is not the blocker; the raw database hash discrepancy is why the restoration did not proceed. Since the approval explicitly required stopping if a precondition changed, ask the owner to reaffirm this exact restore after reviewing the difference.
+The exact command remains recorded in the approval trail; it is not repeated here because it has already run once. Production `$HOME/nomad-m2b`, Kolibri, user content, other runtimes and their services were excluded.
 
 ## Production preservation
 
@@ -83,12 +90,11 @@ The current Termux baseline confirms production health HTTP 200 and SQLite integ
 
 ## Remaining acceptance gaps
 
-- Physical baseline, interrupted-preparation test and interrupted-start correction are verified on actual Termux.
-- The startup interruption deliberately leaves the isolated runtime in `recovery-required`; the prototype must not be used for a production update.
-- Paired restoration of the Android isolated runtime is **paused for renewed approval** due to the live DB/checkpoint raw-hash mismatch above. No production migration/adapter, real source-code update, real OFFGRID migration, signing trust policy, or broad service compatibility is proven here.
+- The isolated physical interruption and paired recovery rehearsal is complete. The raw database file hash discrepancy remains unexplained but did not correspond to a logical data, schema, ledger, or integrity difference; it was accepted by the owner for this exact isolated restore.
+- The updater remains an isolated prototype. Production-layout adapter, a real application source transition and migration, signing trust policy, and broad service compatibility are not proven.
 
-Production update remains **NO-GO**. Milestone closeout is waiting only at the owner-approved isolated restore gate.
+Milestone 6B.3C is **PASS for its isolated Android recovery scope** and ready for 6B.3D planning. Production update remains **NO-GO** pending separate production architecture, compatibility and deployment approval.
 
 ## Storage and cleanup
 
-Mac free space decreased from 24 GiB before the milestone work to 23 GiB after local documentation/helper staging. The Moto runner measured 24,273,858,560 bytes free before packaging and 22,138,798,080 bytes after the rehearsal (2,135,060,480 bytes / 1.99 GiB consumed); latest revalidation reported 22,138,732,544 bytes (20.62 GiB). This remains above the 20-GiB warning threshold; avoid large installations or downloads. The 151,721,403-byte signed package, extracted stage/candidate, checkpoint, transaction records, updater copy, and Downloads helpers/captures are retained. The packager's private temporary directory self-cleaned. The 24-test suite removed its temporary directories and fixture processes; two task-created Python bytecode files (about 65 KiB) were removed. No production, user content, removable-storage content or existing recovery artifact was deleted. Termux-private and removable-volume totals remain unmeasured.
+Mac free space was 23 GiB before and after restoration (current `df` reading: 23 GiB). Moto free space was 22,138,732,544 bytes (20.62 GiB) at the pre-restore revalidation and 22,137,892,864 bytes (20.62 GiB) after recovery, the single managed restart, and stop: a decrease of 839,680 bytes. It remains above the 20-GiB warning threshold. The restoration's estimated peak requirement was about 17.4 MB, well within available space. No cleanup was performed. The signed package, candidate and previous release, paired checkpoint, pre-restore evidence, transaction records, updater copy, verification output and staged Downloads helpers remain retained. No production files or user content were deleted or modified. Termux-private and removable-volume totals remain unmeasured.
