@@ -12,6 +12,7 @@ APP_PORT=18088
 OUT="$DL/offgrid-6b3d-upgrade.txt"
 exec >"$OUT" 2>&1
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 echo "6B.3D GENUINE ISOLATED VERSION UPGRADE"
 echo "STARTED=$(date -Iseconds)"
 df -Pk "$HOME" | tail -1
@@ -109,16 +110,7 @@ printf '%s\n' "$PREPARE"
 UPDATE_ID=$(printf '%s\n' "$PREPARE" | sed -n 's/^Prepared isolated update //p')
 [[ "$UPDATE_ID" =~ ^[0-9a-f-]{36}$ ]] || { echo "No valid transaction ID; no activation was attempted."; exit 13; }
 echo "TRANSACTION_ID=$UPDATE_ID"
-python3 - "$ROOT" "$UPDATE_ID" "$TARGET_REV" "$BASE_REV" <<'PY'
-import json,pathlib,sys
-root=pathlib.Path(sys.argv[1]);tx=json.loads((root/'update/transactions'/f'{sys.argv[2]}.json').read_text())
-assert tx['phase']=='prepared' and tx['proposedRevision']==sys.argv[3] and tx['previousRevision']==sys.argv[4]
-assert tx['schemaBefore']==tx['schemaAfter'] and not tx.get('migrationStarted',False)
-manifest=json.loads((root/tx['stagePath']/'update-manifest.json').read_text())
-migrations=manifest['database']['migrations']
-assert migrations==[]
-print(f'PREPARED_TRANSACTION=verified; phase={tx["phase"]}; code_change={tx["previousRevision"]}->{tx["proposedRevision"]}; schema={tx["schemaBefore"]}; declared_migrations={len(migrations)}')
-PY
+python3 "$SCRIPT_DIR/termux_6b3d_transaction.py" "$ROOT" "$UPDATE_ID" "$TARGET_REV" "$BASE_REV"
 
 echo "ACTIVATION_BEGIN=$(date -Iseconds)"
 python3 "$UPDATE/offgrid_update_prototype.py" activate --android-test-only --runtime "$ROOT" --runtime-id "$RUNTIME_ID" --update-id "$UPDATE_ID" --confirm "ACTIVATE $UPDATE_ID"

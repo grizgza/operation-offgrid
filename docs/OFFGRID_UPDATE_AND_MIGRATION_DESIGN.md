@@ -81,6 +81,12 @@ Archive validation/extraction occurs before interruption. Keep downtime to quies
 
 Measured 6A.4 Android artifact: **143.5 MiB compressed**, **528.7 MiB logical**, **710.5 MiB allocated after extraction**. Budget free space for the local archive (if retained), one staged extracted release, measured consistent DB/config checkpoint, temporary metadata/logs and at least a 10% safety margin. Keep active and previous release. Use one staging tree and rename it into place; do not create a second extracted copy. Measure actual allocated size and checkpoint on target filesystem. Do not copy content collections or automatically clear caches. Abort before service quiescence when exact space cannot be established.
 
+## Settings update workspace (6B.4A)
+
+6B.4A adds a read-only Application Updates page at `/settings/application-updates` and a separate Settings navigation item; it does not replace the existing system/content update page. The page reports installed version/revision only when available, source-versus-marked-isolated runtime, fail-closed readiness, disk space, sanitized isolated journal history, and recovery/checkpoint state when supported. Production readiness, package validation, uploads, preparation, activation and recovery are unavailable; no mutation route was added. Development scenarios and the browser file-picker preview are synthetic and never upload or alter status. The UI uses the shared semantic themes and responsive Settings layout. See the 6B.4A implementation report and browser architecture.
+
+6B.4A also corrected the optional transaction field handling, made the prebuilt safety library a packaging/validation requirement, and changed the isolated state verifier to permit only the known derived `collection_manifests` cache delta while retaining exact comparisons for every user table and the migration ledger. These local corrections were not deployed or run against the physical runtime.
+
 ## Minimal future Settings UI (6B.4)
 
 Display current and candidate version/revision, signer/digest, compatibility results with reasons, release notes, migration impact, expected interruption, free and required storage, explicit confirmation, current phase/progress, update history, active/previous release, checkpoint verification and recovery availability. Support local archive import and offline verification. No automatic polling or background update. Distinguish validated, staged, maintenance, health-verified, recovery-required and complete.

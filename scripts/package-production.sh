@@ -7,6 +7,7 @@ out=${1:-"$repo/dist/offgrid-production"}
 [[ "$out" == /* ]] || out="$repo/$out"
 portable_only=${PORTABLE_ONLY:-0}
 [[ -d "$app/build" && -f "$app/build/package.json" ]] || { echo 'Run npm run build in admin first.' >&2; exit 2; }
+[[ -f "$repo/install/prebuilt_install_lib.sh" ]] || { echo 'Required prebuilt installer safety library is missing: install/prebuilt_install_lib.sh' >&2; exit 2; }
 [[ "$out" != "$app" && "$out" != "$app/build" && "$out" != "$app/node_modules" ]] || { echo 'Output must be outside admin source/build/dependencies.' >&2; exit 2; }
 [[ ! -e "$out" && ! -e "$out.tar.gz" ]] || { echo 'Refusing to overwrite an existing package output.' >&2; exit 2; }
 node -e "if(process.versions.node.split('.')[0] !== '24') throw Error('Production package requires Node 24')"

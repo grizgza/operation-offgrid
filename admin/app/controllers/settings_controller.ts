@@ -20,6 +20,7 @@ import { nativeCopyparty } from '#services/native_copyparty_service'
 import { dashboardCardOrder, visibleDashboardCards } from '#services/dashboard_card_order_service'
 import { nativeTranslation } from '#services/native_translation_service'
 import { nativeDocuments } from '#services/native_documents_service'
+import { applicationUpdateStatus } from '#services/application_update_status_service'
 
 function publicStorageState(state: Awaited<ReturnType<typeof storageLocations.snapshot>>) {
   return {
@@ -215,6 +216,13 @@ export default class SettingsController {
         latestVersion: updateInfo.latestVersion,
         currentVersion: updateInfo.currentVersion,
       },
+    })
+  }
+
+  async applicationUpdates({ inertia }: HttpContext) {
+    return inertia.render('settings/application-updates', {
+      updates: await applicationUpdateStatus.snapshot(),
+      developmentPreviewAllowed: process.env.NODE_ENV === 'development',
     })
   }
 

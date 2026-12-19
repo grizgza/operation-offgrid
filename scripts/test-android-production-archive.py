@@ -43,7 +43,27 @@ def is_private_or_test_fixture(name):
     return test_directory and filename.endswith((".pem", ".key", ".p12", ".pfx"))
 
 
+REQUIRED_PACKAGE_FILES = (
+    "runtime-platform.json", "release.json", "package.json", "SHA256SUMS", "native-modules.txt",
+    "DEPENDENCIES.txt", "INSTALL.txt", "supervisor/termux_core.sh", "supervisor/nomad_termux.sh",
+    "install/install_prebuilt_termux.sh", "install/prebuilt_install_lib.sh",
+    "install/install_offgrid_termux.sh", "install/ANDROID_INSTALL.txt",
+)
+
+
+def validate_required_package_files(files):
+    missing = [name for name in REQUIRED_PACKAGE_FILES if name not in files]
+    if missing:
+        raise ValueError(f"required package file is absent: {missing[0]}")
+
+
 class SafetyTests(unittest.TestCase):
+    def test_requires_prebuilt_installer_safety_library(self):
+        files = set(REQUIRED_PACKAGE_FILES)
+        files.remove("install/prebuilt_install_lib.sh")
+        with self.assertRaisesRegex(ValueError, "install/prebuilt_install_lib.sh"):
+            validate_required_package_files(files)
+
     def test_accepts_package_member(self):
         self.assertTrue(safe_member("runtime/node_modules/addon.node"))
 
@@ -136,9 +156,7 @@ def validate_archive(path):
     if len(roots) != 1:
         raise ValueError("archive must have one top-level runtime directory")
     root = roots.pop()
-    for required in ("runtime-platform.json", "release.json", "package.json", "SHA256SUMS", "native-modules.txt", "DEPENDENCIES.txt", "INSTALL.txt", "supervisor/termux_core.sh", "supervisor/nomad_termux.sh", "install/install_prebuilt_termux.sh", "install/prebuilt_install_lib.sh", "install/install_offgrid_termux.sh", "install/ANDROID_INSTALL.txt"):
-        if required not in small_files:
-            raise ValueError(f"required package file is absent: {required}")
+    validate_required_package_files(small_files)
     runtime = json.loads(small_files["runtime-platform.json"])
     release = json.loads(small_files["release.json"])
     package = json.loads(small_files["package.json"])

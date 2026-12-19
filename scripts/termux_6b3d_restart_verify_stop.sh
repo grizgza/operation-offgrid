@@ -27,14 +27,14 @@ curl -fsS --max-time 5 "http://127.0.0.1:$APP_PORT/api/health" >/dev/null
 echo "MANAGED_RESTART_HEALTH=HTTP 200; completed=$(date -Iseconds)"
 python3 - "$ROOT" "$RUNTIME_ID" <<'PY'
 import fcntl,hashlib,json,os,pathlib,re,sqlite3,sys
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
+from termux_6b3d_state import database_state,compare_states
 root=pathlib.Path(sys.argv[1]).resolve(strict=True);rid=sys.argv[2];baseline=json.loads((root/'update/6b3d-baseline-state.json').read_text());d=json.loads((root/'offgrid-runtime.json').read_text());m=json.loads((root/'.offgrid-isolated-test.json').read_text())
 assert d['runtimeId']==m['runtimeId']==rid and d['canonicalRoot']==m['canonicalRoot']==str(root) and d['revision']=='85f4c82d27f029b8990f8556a549f9def9fd72f2'
-c=sqlite3.connect(root/'data/nomad.db');assert c.execute('pragma integrity_check').fetchone()[0]=='ok';schema=int(c.execute('pragma user_version').fetchone()[0]);tables=sorted(x[0] for x in c.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%'"));state={}
-for t in tables:
- q='"'+t.replace('"','""')+'"';rows=[tuple(x) for x in c.execute(f'select * from {q}')];state[t]={'count':len(rows),'sha256':hashlib.sha256('\n'.join(sorted(json.dumps(x,default=lambda b:{'bytes':b.hex()} if isinstance(b,bytes) else str(b),separators=(',',':')) for x in rows)).encode()).hexdigest()}
-ledger=[str(x[0]) for x in c.execute('select name from adonis_schema order by name')];state['_migrationLedger']={'count':len(ledger),'sha256':hashlib.sha256('\n'.join(ledger).encode()).hexdigest()}
+c=sqlite3.connect(root/'data/nomad.db');assert c.execute('pragma integrity_check').fetchone()[0]=='ok';schema=int(c.execute('pragma user_version').fetchone()[0]);tables=sorted(x[0] for x in c.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%'"));ledger=[str(x[0]) for x in c.execute('select name from adonis_schema order by name')]
 note=c.execute("select id,available from native_notes where title='6B.3D upgrade fixture'").fetchone();card=c.execute("select name from custom_service_cards where name='6B.3D Synthetic Card'").fetchone();c.close()
-assert state==baseline['database'] and schema==0 and len(ledger)==33 and note and note[1]==1 and card
+comparison=compare_states(baseline['database'],database_state(root/'data/nomad.db'))
+assert comparison['preserved'] and schema==0 and len(ledger)==33 and note and note[1]==1 and card
 env=(root/'config/runtime.env').read_bytes();key=re.search(rb"(?m)^export APP_KEY=['\"]?([^'\"\n]+)",env).group(1);assert hashlib.sha256(key).hexdigest()==baseline['appKeyFingerprint']
 assert {x:hashlib.sha256((root/x).read_bytes()).hexdigest() for x in baseline['config']}==baseline['config']
 assert {x:hashlib.sha256((root/x).read_bytes()).hexdigest() for x in baseline['fixtures']}==baseline['fixtures']

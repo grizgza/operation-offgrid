@@ -10,7 +10,8 @@ import {
   IconLayoutDashboard,
   IconTerminal2,
   IconWand,
-  IconZoom
+  IconZoom,
+  IconVersions,
 } from '@tabler/icons-react'
 import { usePage } from '@inertiajs/react'
 import StyledSidebar from '~/components/StyledSidebar'
@@ -39,6 +40,12 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
       icon: IconDashboard,
       current: false,
       target: '_blank',
+    },
+    {
+      name: 'Application Updates',
+      href: '/settings/application-updates',
+      icon: IconVersions,
+      current: false,
     },
     {
       name: 'Check for Updates',

@@ -1,0 +1,180 @@
+import { Head } from '@inertiajs/react'
+import { useMemo, useState } from 'react'
+import SettingsLayout from '~/layouts/SettingsLayout'
+import StyledSectionHeader from '~/components/StyledSectionHeader'
+import { IconAlertTriangle, IconArrowUpRight, IconCheck, IconClock, IconFileUpload, IconHistory, IconLock, IconRefresh, IconShieldCheck } from '@tabler/icons-react'
+
+type Phase = 'idle' | 'validating' | 'preparing' | 'staging' | 'checkpointing' | 'ready' | 'stopping' | 'migrating' | 'activating' | 'starting' | 'health-checking' | 'complete' | 'failed' | 'recovery-required'
+type Updates = {
+  application: { version: string; revision: string | null; revisionLabel: string }
+  runtime: { kind: string; label: string; supported: boolean; explanation: string }
+  readiness: { state: string; ready: boolean; blockers: string[] }
+  signingTrust: string
+  controls: { packageSelectionEnabled: boolean; validationEnabled: boolean; activationEnabled: boolean; recoveryEnabled: boolean }
+  storage: { availableBytes: number | null; requiredBytes: number | null; requiredBytesSource: string }
+  transaction: null | { phase: Phase; updateId: string; proposedRevision: string; previousRevision: string; percent: number | null }
+  history: Array<{ updateId: string; phase: string; proposedRevision: string; completedAt?: string; updatedAt?: string }>
+  previousRelease: null | { revision: string }
+  checkpoint: null | { available: boolean; integrity: string }
+  mutationRoutesAvailable: boolean
+}
+
+type Preview = 'live' | 'ready' | 'validation' | 'progress' | 'failed' | 'recovery'
+const phases: Array<{ key: Phase; label: string }> = [
+  { key: 'validating', label: 'Validating package' }, { key: 'preparing', label: 'Preparing' },
+  { key: 'staging', label: 'Staging release' }, { key: 'checkpointing', label: 'Creating checkpoint' },
+  { key: 'ready', label: 'Ready for activation' }, { key: 'stopping', label: 'Stopping application' },
+  { key: 'migrating', label: 'Applying migrations' }, { key: 'activating', label: 'Activating release' },
+  { key: 'starting', label: 'Starting application' }, { key: 'health-checking', label: 'Verifying health' },
+  { key: 'complete', label: 'Completed' }, { key: 'failed', label: 'Failed' }, { key: 'recovery-required', label: 'Recovery required' },
+]
+const fixtureRevision = '85f4c82'
+const bytes = (value: number | null) => value == null ? 'Not reported' : `${(value / 1024 ** 3).toFixed(2)} GiB`
+
+export default function ApplicationUpdatesPage({ updates, developmentPreviewAllowed }: { updates: Updates; developmentPreviewAllowed: boolean }) {
+  const [preview, setPreview] = useState<Preview>('live')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const fixture = preview !== 'live'
+  const display = useMemo(() => {
+    const value = structuredClone(updates)
+    if (!fixture) return value
+    value.application = { version: 'Fixture 6B.4A', revision: 'fixture-current', revisionLabel: 'Development fixture only' }
+    value.runtime = { kind: 'isolated-test', label: 'Development fixture — isolated test runtime', supported: true, explanation: 'Synthetic preview data. No runtime was inspected or changed.' }
+    value.signingTrust = 'fixture-only key'
+    value.storage = { availableBytes: 8 * 1024 ** 3, requiredBytes: 700 * 1024 ** 2, requiredBytesSource: 'Synthetic development fixture.' }
+    value.previousRelease = { revision: 'fixture-previous' }
+    value.checkpoint = { available: true, integrity: 'fixture verified' }
+    value.readiness = { state: preview === 'ready' ? 'review-only' : 'blocked', ready: false, blockers: preview === 'ready' ? ['Activation is intentionally unavailable in 6B.4A.'] : ['Synthetic preview scenario; not a real signed package.'] }
+    value.history = [{ updateId: 'fixture-transaction-001', phase: preview === 'failed' ? 'failed' : 'complete', proposedRevision: fixtureRevision, completedAt: 'Development fixture timestamp' }]
+    value.transaction = preview === 'progress'
+      ? { phase: 'health-checking', updateId: 'fixture-transaction-active', proposedRevision: fixtureRevision, previousRevision: 'fixture-current', percent: 88 }
+      : preview === 'recovery'
+        ? { phase: 'recovery-required', updateId: 'fixture-transaction-recovery', proposedRevision: fixtureRevision, previousRevision: 'fixture-current', percent: 100 }
+        : null
+    return value
+  }, [updates, fixture, preview])
+
+  const currentPhase = display.transaction?.phase
+  const phaseIndex = currentPhase ? phases.findIndex((item) => item.key === currentPhase) : -1
+
+  return <SettingsLayout>
+    <Head title="Application Updates | Operation OFFGRID" />
+    <main className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-5 px-4 py-5 text-text-primary sm:px-6 lg:px-10 lg:py-8">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">System maintenance</p>
+          <h1 className="mt-1 font-display text-3xl font-bold sm:text-4xl">Application Updates</h1>
+          <p className="mt-2 max-w-3xl text-text-secondary">Review locally supplied OFFGRID releases, their compatibility evidence, and recovery state. Update checks and downloads never run automatically.</p>
+        </div>
+        <span className="inline-flex items-center gap-2 rounded-full border border-state-warning/40 bg-state-warning/10 px-3 py-1.5 text-sm font-semibold text-text-primary"><IconLock size={16}/> Read-only in this milestone</span>
+      </header>
+
+      {developmentPreviewAllowed && <section aria-label="Development-only previews" className="rounded-card border border-state-warning/50 bg-state-warning/10 p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <strong className="text-sm">Development preview scenarios</strong>
+          <span className="rounded-full bg-surface-primary px-2 py-1 text-xs font-semibold text-state-warning">Synthetic data — never live runtime status</span>
+          <label className="ml-auto flex items-center gap-2 text-sm">Scenario
+            <select value={preview} onChange={(event) => { setPreview(event.target.value as Preview); setSelectedFile(null) }} className="rounded-control border border-border-default bg-surface-primary px-3 py-2 text-text-primary">
+              {(['live', 'ready', 'validation', 'progress', 'failed', 'recovery'] as Preview[]).map((item) => <option key={item} value={item}>{item === 'live' ? 'Live read-only status' : `${item} fixture`}</option>)}
+            </select>
+          </label>
+        </div>
+      </section>}
+
+      {fixture && <div role="status" className="rounded-control border border-state-warning/50 bg-state-warning/10 p-3 text-sm">Development preview is active. Every release, transaction, storage figure, and checkpoint below is synthetic.</div>}
+
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Installed version and readiness">
+        <InfoCard title="Installed version" icon={<IconRefresh size={19}/>} value={display.application.version} detail={`Build revision: ${display.application.revision ?? 'Unknown'} · ${display.application.revisionLabel}`} />
+        <InfoCard title="Runtime" icon={<IconLock size={19}/>} value={display.runtime.label} detail={display.runtime.explanation} />
+        <InfoCard title="Update readiness" icon={<IconAlertTriangle size={19}/>} value={display.readiness.ready ? 'Ready for review' : 'Blocked'} detail={`${display.readiness.blockers.length} blocking requirement${display.readiness.blockers.length === 1 ? '' : 's'}`} />
+        <InfoCard title="Signing trust" icon={<IconShieldCheck size={19}/>} value={display.signingTrust} detail="No package signature is accepted until a trusted key and policy are configured." />
+      </section>
+
+      <section className="grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(18rem,0.7fr)]">
+        <div className="space-y-5">
+          <section className="rounded-card border border-border-subtle bg-surface-primary p-4 shadow-sm sm:p-5">
+            <StyledSectionHeader title="Select a signed update package" />
+            <p className="mb-4 text-sm text-text-secondary">The future flow will stream a bounded local archive into a private staging area. Server-side filesystem paths are never accepted from the browser.</p>
+            <label className={`flex min-h-28 cursor-not-allowed flex-col items-center justify-center gap-2 rounded-card border border-dashed border-border-default bg-surface-secondary/60 p-4 text-center ${display.controls.packageSelectionEnabled ? 'cursor-pointer' : ''}`}>
+              <IconFileUpload size={24} className="text-brand-primary" />
+              <span className="font-semibold">Choose an OFFGRID update archive</span>
+              <span className="text-xs text-text-muted">Local file picker · explicitly authorized storage picker planned</span>
+              {developmentPreviewAllowed && preview !== 'live' && <input className="sr-only" type="file" accept=".tar.gz,.offgrid-update" onChange={(event) => setSelectedFile(event.currentTarget.files?.[0] ?? null)} />}
+            </label>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+              <p className="text-text-muted">{selectedFile ? `Local preview only: ${selectedFile.name} (${(selectedFile.size / 1024 ** 2).toFixed(1)} MiB). Not uploaded or validated.` : 'No package selected.'}</p>
+              <button type="button" disabled className="rounded-control bg-interactive-disabled px-4 py-2 font-semibold text-text-muted" title="Package validation is unavailable in this read-only milestone">Validate package</button>
+            </div>
+          </section>
+
+          <section className="rounded-card border border-border-subtle bg-surface-primary p-4 shadow-sm sm:p-5">
+            <StyledSectionHeader title="Review requirements" />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <ReviewItem name="Current → replacement release" value={display.application.revision && fixture ? `fixture-current → ${fixtureRevision}` : `${display.application.revision ?? 'Unknown'} → No candidate`} state="unknown" />
+              <ReviewItem name="Signature and payload checksums" value={fixture ? 'Fixture key shown for layout only' : 'Unavailable — signing trust not configured'} state="blocked" />
+              <ReviewItem name="Platform and application compatibility" value="Not evaluated without a verified package" state="blocked" />
+              <ReviewItem name="Database migrations" value="No candidate manifest available" state="unknown" />
+              <ReviewItem name="Storage" value={`${bytes(display.storage.availableBytes)} available · ${bytes(display.storage.requiredBytes)} required`} state="unknown" />
+              <ReviewItem name="Interruption estimate" value="Not measured; report as estimate after package review" state="unknown" />
+              <ReviewItem name="Recovery checkpoint" value={display.checkpoint ? `${display.checkpoint.integrity} (fixture)` : 'No verified checkpoint information'} state={display.checkpoint ? 'ok' : 'unknown'} />
+              <ReviewItem name="Optional service compatibility" value="Not evaluated" state="blocked" />
+            </div>
+            <div className="mt-4 rounded-control border border-state-error/30 bg-state-error/5 p-3 text-sm">
+              <h3 className="font-semibold">Blocking conditions</h3>
+              <ul className="mt-2 list-disc space-y-1 pl-5">{display.readiness.blockers.map((blocker) => <li key={blocker}>{blocker}</li>)}</ul>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" disabled className="rounded-control bg-interactive-disabled px-4 py-2 font-semibold text-text-muted">Prepare update</button>
+              <button type="button" disabled className="rounded-control border border-border-default px-4 py-2 font-semibold text-text-muted">Activate update</button>
+              <span className="self-center text-xs text-text-muted">No mutation endpoint is registered in 6B.4A.</span>
+            </div>
+          </section>
+
+          <section className="rounded-card border border-border-subtle bg-surface-primary p-4 shadow-sm sm:p-5">
+            <StyledSectionHeader title="Transaction progress" />
+            {!display.transaction ? <p className="rounded-control bg-surface-secondary p-4 text-sm text-text-muted">No active update transaction was reported.</p> : <>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><strong>{display.transaction.phase.replaceAll('-', ' ')}</strong><span>{display.transaction.percent == null ? `Phase progress not reported · ID ${display.transaction.updateId}` : `${display.transaction.percent}% · ID ${display.transaction.updateId}`}</span></div>
+              {display.transaction.percent != null && <progress className="mt-3 h-2 w-full accent-primary" max={100} value={display.transaction.percent} aria-label="Update transaction progress" />}
+              {currentPhase === 'recovery-required' && <div role="alert" className="mt-3 rounded-control border border-state-error/40 bg-state-error/10 p-3 text-sm">Recovery is required. This display has no restore action; use only the separately reviewed recovery procedure with explicit authorization.</div>}
+              <ol className="mt-4 grid gap-2 sm:grid-cols-2">{phases.slice(0, 11).map((item, index) => <li key={item.key} className={`flex items-center gap-2 rounded-control border p-2 text-sm ${index < phaseIndex ? 'border-state-success/40 bg-state-success/10' : index === phaseIndex ? 'border-brand-primary/50 bg-brand-primary/10 font-semibold' : 'border-border-subtle text-text-muted'}`}>{index < phaseIndex ? <IconCheck size={16}/> : <IconClock size={16}/>} {item.label}</li>)}</ol>
+            </>}
+            <p className="mt-3 text-xs text-text-muted">Future update execution must be detached from the web process. Browser refresh or closure must not cancel it; this page will reconnect using the persistent transaction ID and journal phase.</p>
+          </section>
+        </div>
+
+        <aside className="space-y-5">
+          <section className="rounded-card border border-border-subtle bg-surface-primary p-4 shadow-sm sm:p-5">
+            <StyledSectionHeader title="Recovery and release history" />
+            <dl className="space-y-3 text-sm">
+              <Datum label="Previous release" value={display.previousRelease?.revision ?? 'Not reported'} />
+              <Datum label="Checkpoint" value={display.checkpoint ? (fixture ? 'Recorded (synthetic fixture)' : 'Recorded; integrity was not rechecked') : 'No verified checkpoint reported'} />
+              <Datum label="Checkpoint integrity" value={display.checkpoint?.integrity ?? 'Unknown'} />
+              <Datum label="Recovery action" value="Separate administrator authorization required" />
+            </dl>
+            <p className="mt-4 rounded-control bg-surface-secondary p-3 text-xs text-text-secondary">A paired restore can replace application code, database, and configuration with their checkpoint versions. Writes created after the checkpoint may be lost. No automatic rollback is performed.</p>
+            <button type="button" disabled className="mt-3 rounded-control border border-border-default px-4 py-2 text-sm font-semibold text-text-muted">Recovery controls unavailable</button>
+          </section>
+          <section className="rounded-card border border-border-subtle bg-surface-primary p-4 shadow-sm sm:p-5">
+            <StyledSectionHeader title="Recent transactions" />
+            {display.history.length === 0 ? <p className="text-sm text-text-muted">No transaction history is available for this runtime.</p> : <ul className="space-y-3">{display.history.map((item) => <li key={item.updateId} className="rounded-control border border-border-subtle p-3 text-sm"><div className="flex items-center gap-2 font-semibold"><IconHistory size={16}/>{item.phase}</div><p className="mt-1 break-all text-text-secondary">{item.proposedRevision} · {item.updateId}</p><p className="mt-1 text-xs text-text-muted">{item.completedAt ? `Completed ${item.completedAt}` : item.updatedAt ? `Last updated ${item.updatedAt}` : 'Timestamp not reported'} · {fixture ? 'synthetic fixture' : 'journal record'}</p></li>)}</ul>}
+          </section>
+          <section className="rounded-card border border-border-subtle bg-surface-secondary p-4 text-sm text-text-secondary">
+            <h2 className="font-semibold text-text-primary">Safe update boundary</h2>
+            <p className="mt-2">This workspace reads status only. It does not download releases, upload package data, activate code, migrate databases, change credentials, or restore checkpoints.</p>
+            <a href="/docs/offgrid-update-and-migration-design" className="mt-3 inline-flex items-center gap-1 font-semibold text-brand-primary">Read update architecture <IconArrowUpRight size={15}/></a>
+          </section>
+        </aside>
+      </section>
+      <footer className="border-t border-border-subtle pt-3 text-xs text-text-muted">Offline-first · Update packages are locally supplied · No scheduled update checks</footer>
+    </main>
+  </SettingsLayout>
+}
+
+function InfoCard({ title, icon, value, detail }: { title: string; icon: React.ReactNode; value: string; detail: string }) {
+  return <article className="min-w-0 rounded-card border border-border-subtle bg-surface-primary p-4 shadow-sm"><h2 className="flex items-center gap-2 text-sm font-semibold text-text-secondary">{icon}{title}</h2><p className="mt-3 break-words font-display text-xl font-bold">{value}</p><p className="mt-2 break-words text-xs leading-relaxed text-text-muted">{detail}</p></article>
+}
+function ReviewItem({ name, value, state }: { name: string; value: string; state: 'ok' | 'unknown' | 'blocked' }) {
+  const tone = state === 'ok' ? 'text-state-success' : state === 'blocked' ? 'text-state-error' : 'text-state-warning'
+  return <div className="min-w-0 rounded-control border border-border-subtle bg-surface-secondary/50 p-3"><p className="text-xs font-semibold text-text-secondary">{name}</p><p className={`mt-1 break-words text-sm ${tone}`}>{value}</p></div>
+}
+function Datum({ label, value }: { label: string; value: string }) { return <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-b border-border-subtle pb-2"><dt className="text-text-secondary">{label}</dt><dd className="text-right font-medium">{value}</dd></div> }
