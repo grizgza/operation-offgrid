@@ -11,6 +11,7 @@ import { promisify } from 'node:util'
 import type { HttpContext } from '@adonisjs/core/http'
 import { applicationRoot, paths } from '#config/runtime'
 import { readAccessSettings, verifyAdministrator } from '#services/local_credentials'
+import { resolveDeclaredPath } from '#services/declared_path'
 
 const execFileAsync = promisify(execFile)
 const PACKAGE_LIMIT = 512 * 1024 * 1024
@@ -155,7 +156,7 @@ export class ApplicationUpdateBackendService {
     for (const path of protectedPaths ?? []) {
       if (typeof path !== 'string') throw new UpdateApiError(503, 'Protected path declaration is malformed.')
       let canonical: string
-      try { canonical = await realpath(path) } catch { throw new UpdateApiError(503, 'A declared protected production path is unavailable; the update target cannot be verified.') }
+      try { canonical = await resolveDeclaredPath(path) } catch { throw new UpdateApiError(503, 'A declared protected production path cannot be resolved safely; the update target cannot be verified.') }
       if (isInside(root, canonical) || isInside(canonical, root)) throw new UpdateApiError(503, 'Isolated runtime overlaps a protected production path.')
     }
     if (!validRel(descriptor.activePointer)) throw new UpdateApiError(503, 'Runtime active release pointer is missing or unsafe.')
