@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { createWriteStream } from 'node:fs'
 import { createReadStream } from 'node:fs'
 import { lstat, mkdir, open, readFile, realpath, rename, rm, statfs, link, readdir } from 'node:fs/promises'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { Transform, type Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { spawn } from 'node:child_process'
@@ -137,8 +137,12 @@ export class ApplicationUpdateBackendService {
     const isTermux = Boolean(process.env.TERMUX_VERSION && process.env.PREFIX && process.arch === 'arm64')
     let mode: Runtime['mode']
     if (isTermux && marker.mode === 'isolated-android-test' && descriptor.isolatedAndroidTestOnly === true) {
-      const home = await realpath(process.env.HOME || '')
-      if (dirname(root) !== home || !/^offgrid-update-6b3a-[a-z0-9-]+$/i.test(root.split(sep).at(-1) ?? '')) {
+      const prefix = await realpath(process.env.PREFIX || '').catch(() => '')
+      if (!prefix || basename(prefix) !== 'usr' || basename(dirname(prefix)) !== 'files') {
+        throw new UpdateApiError(503, 'Termux runtime prefix is unavailable or ambiguous.')
+      }
+      const home = await realpath(join(dirname(prefix), 'home')).catch(() => '')
+      if (!home || dirname(root) !== home || !/^offgrid-update-6b3a-[a-z0-9-]+$/i.test(root.split(sep).at(-1) ?? '')) {
         throw new UpdateApiError(503, 'Android update target is outside the approved isolated runtime location.')
       }
       mode = 'android-test-only'

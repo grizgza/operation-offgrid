@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a signed, non-activating update rehearsal package from one Termux release."""
 from __future__ import annotations
-import argparse, hashlib, json, os, pathlib, re, subprocess, tarfile, tempfile
+import argparse, hashlib, io, json, os, pathlib, re, subprocess, tarfile, tempfile
 
 def digest(path: pathlib.Path) -> str:
     h = hashlib.sha256()
@@ -13,6 +13,8 @@ def digest(path: pathlib.Path) -> str:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--release", required=True, type=pathlib.Path)
+    p.add_argument("--overlay-build", type=pathlib.Path,
+                   help="Safely replace the base release build/ tree from a verified build-only tar.gz without copying node_modules.")
     p.add_argument("--runtime", required=True, type=pathlib.Path)
     p.add_argument("--revision", required=True)
     p.add_argument("--build-id", required=True, help="Unique isolated rehearsal build identity.")
@@ -41,7 +43,9 @@ def main() -> None:
     entries: list[pathlib.Path] = []
     for current, dirs, names in os.walk(release, followlinks=False):
         base = pathlib.Path(current)
-        dirs[:] = sorted(d for d in dirs if not (base / d).is_symlink())
+        dirs[:] = sorted(d for d in dirs if not (base / d).is_symlink() and not (a.overlay_build and base == release and d == 'build'))
+        names = [n for n in names if not (base == release and n in {'offgrid-build.json', 'update-manifest.json'}) and
+                 not (a.overlay_build and base == release and n == 'release.json')]
         entries.extend(base / n for n in names)
         entries.extend(base / d for d in dirs if (base / d).is_symlink())
     entries.sort(key=lambda x: x.relative_to(release).as_posix())
@@ -50,6 +54,36 @@ def main() -> None:
         tmp = pathlib.Path(td)
         payload = tmp / "payload.tar.gz"
         build_metadata = tmp / "offgrid-build.json"
+        release_metadata = tmp / "release.json"
+        overlay_members: list[tarfile.TarInfo] = []
+        for reserved in ("offgrid-build.json", "update-manifest.json"):
+            reserved_path = release / reserved
+            if reserved_path.is_symlink():
+                raise SystemExit(f"Source release has an unsafe symlink at reserved updater metadata path: {reserved}")
+        if a.overlay_build:
+            overlay_path = a.overlay_build.resolve(strict=True)
+            seen: set[str] = set()
+            with tarfile.open(overlay_path, "r:gz") as overlay:
+                for member in overlay.getmembers():
+                    rel = pathlib.PurePosixPath(member.name)
+                    if rel.is_absolute() or not rel.parts or rel.parts[0] != "build" or any(part in ("", ".", "..") for part in rel.parts):
+                        raise SystemExit(f"Unsafe overlay build path: {member.name}")
+                    if member.name in seen:
+                        raise SystemExit(f"Duplicate overlay build path: {member.name}")
+                    if not (member.isfile() or member.isdir()):
+                        raise SystemExit(f"Unsupported overlay build entry: {member.name}")
+                    if member.isfile() and overlay.extractfile(member) is None:
+                        raise SystemExit(f"Unreadable overlay build file: {member.name}")
+                    seen.add(member.name)
+                    overlay_members.append(member)
+            if "build/bin/server.js" not in seen or "build/resources/update/browser_update_runner.py" not in seen:
+                raise SystemExit("Overlay build is incomplete or lacks update resources.")
+        metadata_copy = dict(metadata)
+        if a.overlay_build:
+            metadata_copy["gitRevision"] = a.revision
+            metadata_copy["sourceTreeDirty"] = False
+            metadata = metadata_copy
+            release_metadata.write_text(json.dumps(metadata_copy, sort_keys=True, separators=(",", ":")) + "\n")
         build_metadata.write_text(json.dumps({
             "buildId": a.build_id,
             "releaseRevision": a.revision,
@@ -69,6 +103,24 @@ def main() -> None:
                     files.append({"path": rel, "size": path.stat().st_size, "sha256": digest(path)})
                 else:
                     raise SystemExit(f"Unsupported release entry: {rel}")
+            if a.overlay_build:
+                tar.add(release_metadata, arcname="release.json", recursive=False)
+                files.append({"path": "release.json", "size": release_metadata.stat().st_size,
+                              "sha256": digest(release_metadata)})
+                with tarfile.open(a.overlay_build, "r:gz") as overlay:
+                    for member in overlay_members:
+                        if member.isdir():
+                            tar.addfile(member)
+                            continue
+                        source = overlay.extractfile(member)
+                        if source is None:
+                            raise SystemExit(f"Unreadable overlay build file: {member.name}")
+                        tar.addfile(member, source)
+                        hasher = hashlib.sha256()
+                        with overlay.extractfile(member) as content:
+                            for block in iter(lambda: content.read(1024 * 1024), b""):
+                                hasher.update(block)
+                        files.append({"path": member.name, "size": member.size, "sha256": hasher.hexdigest()})
             if "offgrid-build.json" in {x["path"] for x in files} or "offgrid-build.json" in {x["path"] for x in links}:
                 raise SystemExit("Source release already contains the reserved rehearsal metadata path.")
             tar.add(build_metadata, arcname="offgrid-build.json", recursive=False)
@@ -99,6 +151,8 @@ def main() -> None:
                 out.add(path, arcname=name, recursive=False)
     print(f"Signed isolated update package: {a.out} ({a.out.stat().st_size} bytes)")
     print(f"Payload regular files: {len(files)}; safe internal symlinks: {len(links)}")
+    if a.overlay_build:
+        print(f"Build overlay: {a.overlay_build.resolve(strict=True)} ({len(overlay_members)} validated entries; base dependencies reused)")
     print(f"Source revision: {manifest['sourceRevision']}; target runtime revision: {descriptor['revision']}")
 
 if __name__ == "__main__":

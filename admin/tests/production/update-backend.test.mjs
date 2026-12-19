@@ -27,10 +27,31 @@ test('update API is narrow, CSRF protected by the shared middleware, and never e
   assert.match(service, /timingSafeEqual/)
   assert.match(service, /checkPrivateDirectory/)
   assert.match(service, /isSymbolicLink\(\).*unsafe permissions/)
+  assert.match(service, /realpath\(process\.env\.PREFIX/)
+  assert.match(service, /join\(dirname\(prefix\), 'home'\)/)
   assert.match(controller, /request\.request/)
   assert.match(page, /authorization\/challenges/)
   assert.match(page, /setTimeout\(poll, delay\)/)
   assert.match(page, /Inspect recovery details/)
+})
+
+test('isolated Termux eligibility derives the app home from PREFIX when service HOME is private', async (t) => {
+  const fixture = await mkdtemp(join(tmpdir(), 'offgrid-termux-home-'))
+  t.after(() => rm(fixture, { recursive: true, force: true }))
+  const prefix = join(fixture, 'com.termux', 'files', 'usr')
+  const termuxHome = join(fixture, 'com.termux', 'files', 'home')
+  const privateHome = join(termuxHome, 'offgrid-update-6b3a-test', 'private-home')
+  await mkdir(prefix, { recursive: true })
+  await mkdir(privateHome, { recursive: true })
+  const python = `from termux_runtime_paths import termux_home_from_environment; p=termux_home_from_environment(); print(p if p else 'NONE')`
+  const env = { ...process.env, PYTHONPATH: join(admin, 'resources/update'), PREFIX: prefix, TERMUX_VERSION: 'test', HOME: privateHome }
+  const valid = spawnSync('python3', ['-c', python], { encoding: 'utf8', env })
+  assert.equal(valid.status, 0, valid.stderr)
+  assert.equal(valid.stdout.trim(), await realpath(termuxHome))
+
+  const invalid = spawnSync('python3', ['-c', python], { encoding: 'utf8', env: { ...env, PREFIX: join(fixture, 'not-termux') } })
+  assert.equal(invalid.status, 0, invalid.stderr)
+  assert.equal(invalid.stdout.trim(), 'NONE')
 })
 
 test('device-local owner code is one-use, time-bound, isolated, and stored only as a verifier', async (t) => {

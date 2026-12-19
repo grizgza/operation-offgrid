@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from termux_runtime_paths import termux_home_from_environment
 
 
 def atomic_write(path: Path, value: dict) -> None:
@@ -75,7 +76,7 @@ def main() -> int:
         verify_private_directory(root, root)
     except (OSError, ValueError):
         return 2
-    home = Path(os.environ.get("HOME", "")).resolve(strict=True)
+    termux_home = termux_home_from_environment()
     marker_path, descriptor_path = root / ".offgrid-isolated-test.json", root / "offgrid-runtime.json"
     try:
         for file in (root / ".offgrid-isolated-test.json", root / "offgrid-runtime.json"):
@@ -87,7 +88,7 @@ def main() -> int:
     except (OSError, json.JSONDecodeError):
         return 2
     runtime_id = descriptor.get("runtimeId")
-    android_ok = (args.android_test_only and root.parent == home and root.name.startswith("offgrid-update-6b3a-")
+    android_ok = (args.android_test_only and termux_home is not None and root.parent == termux_home and root.name.startswith("offgrid-update-6b3a-")
                   and marker.get("mode") == "isolated-android-test" and descriptor.get("isolatedAndroidTestOnly") is True)
     fixture_base = Path(tempfile.gettempdir()).resolve()
     fixture_ok = (args.fixture_only and (root == fixture_base or fixture_base in root.parents)

@@ -11,6 +11,7 @@ import re
 import secrets
 import tempfile
 import time
+from termux_runtime_paths import termux_home_from_environment
 
 
 def fail(message: str) -> None:
@@ -76,12 +77,12 @@ def main() -> None:
         fail("runtime root cannot be a symlink")
     root = root_arg.resolve(strict=True)
     verify_private_directory(root, root)
-    home = Path(os.environ.get("HOME", "")).resolve(strict=True)
+    termux_home = termux_home_from_environment()
     marker_path = root / ".offgrid-isolated-test.json"
     runtime_path = root / "offgrid-runtime.json"
     marker = load_private(marker_path)
     runtime = load_private(runtime_path)
-    android_target = (root.parent == home and root.name.startswith("offgrid-update-6b3a-")
+    android_target = (termux_home is not None and root.parent == termux_home and root.name.startswith("offgrid-update-6b3a-")
                       and marker.get("mode") == "isolated-android-test"
                       and runtime.get("isolatedAndroidTestOnly") is True)
     temp = Path(tempfile.gettempdir()).resolve()
