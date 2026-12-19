@@ -238,7 +238,11 @@ def read_outer_package(archive: Path, trusted_key: Path) -> tuple[dict, Path, Pa
                 extracted = tf.extractfile(names[name])
                 if extracted is None:
                     fail("Update container member cannot be read.")
-                (scratch / name).write_bytes(extracted.read())
+                destination = scratch / name
+                with extracted, destination.open("xb") as output:
+                    # The signed payload can be hundreds of MiB. Stream it to
+                    # private scratch storage instead of buffering it in RAM.
+                    shutil.copyfileobj(extracted, output, length=1024 * 1024)
         manifest_path = scratch / "manifest.json"
         verify_signature(manifest_path, scratch / "manifest.sig", trusted_key)
         manifest = read_json(manifest_path)
@@ -315,8 +319,16 @@ def check_manifest(manifest: dict, descriptor: dict) -> None:
         current = item["to"]
     if current != db["schemaTo"]:
         fail("Migration sequence does not reach declared schemaTo.")
-    if not isinstance(manifest.get("optionalServices", {}), dict):
+    optional_services = manifest.get("optionalServices", {})
+    if not isinstance(optional_services, dict):
         fail("Optional service compatibility metadata is malformed.")
+    accepted_optional = {"preserve", "compatible", "not-installed", "not-applicable"}
+    for service, declaration in optional_services.items():
+        accepted_declaration = (declaration is True or
+            isinstance(declaration, str) and declaration in accepted_optional or
+            isinstance(declaration, dict) and declaration.get("status") in accepted_optional)
+        if not isinstance(service, str) or not re.fullmatch(r"[a-zA-Z0-9._-]{1,50}", service) or not accepted_declaration:
+            fail(f"Optional-service compatibility is unresolved for: {service}.")
     provenance = manifest.get("releaseProvenance")
     if not isinstance(provenance, dict) or not all(provenance.get(key) for key in ("kind", "keyId")):
         fail("Release provenance/signing key identity is missing.")
@@ -441,7 +453,8 @@ def test_interrupt(args: argparse.Namespace, point: str) -> None:
     fail(f"Deterministic test interruption after {point}.")
 
 
-def verify_payload(payload_path: Path, manifest: dict, destination: Path) -> None:
+def verify_payload(payload_path: Path, manifest: dict, destination: Path,
+                   probe_native_modules: bool = True) -> None:
     records = {str(safe_relative(str(x["path"]), "payload")): x for x in manifest["package"]["files"]}
     actual: dict[str, dict] = {}
     with tarfile.open(payload_path, "r:gz") as tf:
@@ -510,6 +523,11 @@ def verify_payload(payload_path: Path, manifest: dict, destination: Path) -> Non
             out = destination.joinpath(*PurePosixPath(link_name).parts)
             if not under(out.resolve(strict=True), destination.resolve()):
                 fail(f"Extracted symlink escapes staging directory: {link_name}")
+    # Package review verifies signed paths and bytes but never executes code
+    # from an uploaded archive. The established prepare step performs the
+    # native load probe after signature verification and explicit preparation.
+    if not probe_native_modules:
+        return
     for module in manifest.get("nativeModules", []):
         probe = subprocess.run(["node", "-e", "require(process.argv[1])", module], cwd=destination,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
@@ -530,7 +548,20 @@ def active_transactions(root: Path) -> list[Path]:
     return out
 
 
+def browser_authorization(args: argparse.Namespace) -> dict[str, str] | None:
+    grant_id = getattr(args, "authorization_id", None)
+    session_hash = getattr(args, "authorization_session_hash", None)
+    if grant_id is None and session_hash is None:
+        return None
+    if not isinstance(grant_id, str) or not re.fullmatch(r"[a-f0-9]{32}", grant_id):
+        fail("Browser authorization ID is missing or invalid.")
+    if not isinstance(session_hash, str) or not re.fullmatch(r"[a-f0-9]{64}", session_hash):
+        fail("Browser authorization session binding is missing or invalid.")
+    return {"grantId": grant_id, "sessionHash": session_hash}
+
+
 def command_prepare(args: argparse.Namespace) -> None:
+    authorization = browser_authorization(args)
     root, descriptor = resolve_runtime(args)
     paths = runtime_paths(root, descriptor)
     key = effective_key(paths["keyFile"])
@@ -557,7 +588,7 @@ def command_prepare(args: argparse.Namespace) -> None:
         free = shutil.disk_usage(root).free
         if free < int(manifest["storage"]["requiredBytes"]):
             fail("Insufficient free storage for archive, stage and recovery checkpoint.")
-        txid = str(uuid.uuid4())
+        txid = str(uuid.UUID(args.update_id)) if args.update_id else str(uuid.uuid4())
         txdir = root / "update" / "transactions" / txid
         txdir.mkdir(mode=0o700, parents=True)
         staged = root / "releases" / f".staging-{txid}"
@@ -573,6 +604,8 @@ def command_prepare(args: argparse.Namespace) -> None:
             "schemaAfter": manifest["database"]["schemaTo"], "createdAt": int(time.time()), "updatedAt": int(time.time()),
             "requiredStorageBytes": manifest["storage"]["requiredBytes"],
         }
+        if authorization:
+            transaction["browserAuthorization"] = authorization
         write_json_atomic(txpath, transaction)
         transaction["phase"] = "extracting"
         transaction["updatedAt"] = int(time.time())
@@ -617,6 +650,66 @@ def command_prepare(args: argparse.Namespace) -> None:
         os.close(lockfd)
 
 
+def command_validate(args: argparse.Namespace) -> None:
+    """Validate a signed package without changing the runtime or executing it."""
+    root, descriptor = resolve_runtime(args)
+    paths = runtime_paths(root, descriptor)
+    active = current_target(root, paths["activePointer"])
+    schema = db_schema(paths["databasePath"], str(descriptor.get("migrationTable", "")))
+    if schema != descriptor.get("schemaVersion"):
+        fail("Database schema and runtime metadata disagree.")
+    supplied_archive = Path(args.archive).expanduser()
+    if supplied_archive.is_symlink():
+        fail("Package archive cannot be a symlink.")
+    archive = supplied_archive.resolve(strict=True)
+    if not under(archive, root):
+        fail("Package must be a regular file inside the isolated runtime package area.")
+    manifest, scratch, payload = read_outer_package(archive, Path(args.trusted_key).resolve(strict=True))
+    review_dir = Path(tempfile.mkdtemp(prefix="offgrid-update-review-"))
+    os.chmod(review_dir, 0o700)
+    try:
+        check_manifest(manifest, descriptor)
+        payload_bytes = sum(int(item["size"]) for item in manifest["package"]["files"])
+        db_bytes = paths["databasePath"].stat().st_size
+        config_bytes = sum((root / item).stat().st_size for item in descriptor["configFiles"])
+        calculated = archive.stat().st_size + payload_bytes + db_bytes + config_bytes + int(manifest["storage"].get("safetyMarginBytes", 16 * 1024 * 1024))
+        if int(manifest["storage"]["requiredBytes"]) < calculated:
+            fail("Signed requiredStorageBytes is lower than the calculated package/stage/checkpoint requirement.")
+        free = shutil.disk_usage(root).free
+        # Extraction is into private temporary storage only after signature and
+        # compatibility checks; no candidate code is loaded or executed here.
+        verify_payload(payload, manifest, review_dir / "payload", probe_native_modules=False)
+        result = {
+            "valid": True,
+            "currentRevision": descriptor["revision"],
+            "candidateRevision": manifest["revision"],
+            "sourceRevision": manifest["sourceRevision"],
+            "version": manifest["version"],
+            "platform": manifest["platform"],
+            "architecture": manifest["architecture"],
+            "nodeMajor": manifest["nodeMajor"],
+            "nodeAbi": manifest["nodeAbi"],
+            "schemaFrom": manifest["database"]["schemaFrom"],
+            "schemaTo": manifest["database"]["schemaTo"],
+            "migrations": [{"id": item["id"], "from": item["from"], "to": item["to"]} for item in manifest["database"]["migrations"]],
+            "nativeModules": manifest.get("nativeModules", []),
+            "nativeModuleProbe": "deferred to prepare; package contents were not executed during review",
+            "optionalServices": {name: (value.get("status") if isinstance(value, dict) else "preserve" if value is True else value)
+                                 for name, value in manifest.get("optionalServices", {}).items()},
+            "requiredStorageBytes": manifest["storage"]["requiredBytes"],
+            "calculatedMinimumBytes": calculated,
+            "availableStorageBytes": free,
+            "storageSufficient": free >= int(manifest["storage"]["requiredBytes"]),
+            "activeReleaseContained": under(active.resolve(), root),
+            "archiveSha256": sha256(archive),
+            "manifestSha256": sha256(scratch / "manifest.json"),
+        }
+        print(json.dumps(result, sort_keys=True, separators=(",", ":")))
+    finally:
+        shutil.rmtree(review_dir, ignore_errors=True)
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
 def load_transaction(root: Path, update_id: str) -> tuple[Path, dict]:
     try:
         uuid.UUID(update_id)
@@ -637,6 +730,7 @@ def descriptor_runtime_id(root: Path) -> str | None:
 
 
 def command_activate(args: argparse.Namespace) -> None:
+    authorization = browser_authorization(args)
     root, descriptor = resolve_runtime(args)
     lockfd = lock_runtime(root)
     try:
@@ -655,7 +749,13 @@ def command_activate(args: argparse.Namespace) -> None:
             fail("Transaction stage identity does not match its signed release.")
         if not stage.is_dir() or stage.is_symlink():
             fail("Staged release is missing or unsafe.")
+        checkpoint_bytes = paths["databasePath"].stat().st_size + sum((root / item).stat().st_size for item in descriptor["configFiles"])
+        checkpoint_bytes += 16 * 1024 * 1024
+        if shutil.disk_usage(root).free < checkpoint_bytes:
+            fail("Insufficient free storage for the final paired recovery checkpoint; service was not stopped.")
         tx["phase"] = "quiescing"
+        if authorization:
+            tx["activationAuthorization"] = authorization
         tx["updatedAt"] = int(time.time())
         write_json_atomic(txpath, tx)
         run_hook(root, descriptor, "stop")
@@ -725,7 +825,14 @@ def command_activate(args: argparse.Namespace) -> None:
     except Exception as exc:
         try:
             txpath, tx = load_transaction(root, args.update_id)
-            if tx.get("phase") not in {"complete", "cancelled", "recovered"}:
+            if tx.get("phase") == "prepared":
+                # Preflight rejection occurs before quiescing; keep the staged
+                # transaction available for review/cancellation and do not
+                # label a healthy runtime as requiring recovery.
+                tx["lastActivationError"] = type(exc).__name__
+                tx["updatedAt"] = int(time.time())
+                write_json_atomic(txpath, tx)
+            elif tx.get("phase") not in {"complete", "cancelled", "recovered"}:
                 tx["phase"] = "recovery-required"
                 tx["failure"] = type(exc).__name__
                 tx["updatedAt"] = int(time.time())
@@ -749,6 +856,7 @@ def command_activate(args: argparse.Namespace) -> None:
 
 
 def command_cancel(args: argparse.Namespace) -> None:
+    authorization = browser_authorization(args)
     root, _ = resolve_runtime(args)
     lockfd = lock_runtime(root)
     try:
@@ -758,6 +866,8 @@ def command_cancel(args: argparse.Namespace) -> None:
         if tx.get("phase") not in {"validated", "extracting", "staged", "prepared"}:
             fail("Cancellation is allowed only before activation starts.")
         tx["phase"] = "cancelled"
+        if authorization:
+            tx["cancellationAuthorization"] = authorization
         tx["updatedAt"] = int(time.time())
         write_json_atomic(txpath, tx)
         print("Update cancelled before activation; staging and transaction evidence were preserved.")
@@ -840,6 +950,9 @@ def parser() -> argparse.ArgumentParser:
     prepare.add_argument("--runtime", required=True)
     prepare.add_argument("--archive", required=True)
     prepare.add_argument("--trusted-key", required=True)
+    prepare.add_argument("--update-id")
+    prepare.add_argument("--authorization-id")
+    prepare.add_argument("--authorization-session-hash")
     for command in (prepare,):
         target = command.add_mutually_exclusive_group(required=True)
         target.add_argument("--fixture-only", action="store_true")
@@ -852,6 +965,8 @@ def parser() -> argparse.ArgumentParser:
     activate.add_argument("--runtime", required=True)
     activate.add_argument("--update-id", required=True)
     activate.add_argument("--confirm", required=True)
+    activate.add_argument("--authorization-id")
+    activate.add_argument("--authorization-session-hash")
     _add_target_mode(activate)
     activate.add_argument("--test-interrupt-after", choices=(
         "activate-after-stop", "activate-after-switch", "activate-after-start",
@@ -860,6 +975,8 @@ def parser() -> argparse.ArgumentParser:
     cancel.add_argument("--runtime", required=True)
     cancel.add_argument("--update-id", required=True)
     cancel.add_argument("--confirm-cancel", required=True)
+    cancel.add_argument("--authorization-id")
+    cancel.add_argument("--authorization-session-hash")
     _add_target_mode(cancel)
     recover = sub.add_parser("recover", help="Restore a recovery-required disposable fixture transaction.")
     recover.add_argument("--runtime", required=True)
@@ -869,6 +986,11 @@ def parser() -> argparse.ArgumentParser:
     status = sub.add_parser("status", help="Read fixture release and transaction state.")
     status.add_argument("--runtime", required=True)
     _add_target_mode(status)
+    validate = sub.add_parser("validate", help="Validate a signed package without changing runtime state.")
+    validate.add_argument("--runtime", required=True)
+    validate.add_argument("--archive", required=True)
+    validate.add_argument("--trusted-key", required=True)
+    _add_target_mode(validate)
     return p
 
 
@@ -882,7 +1004,7 @@ def _add_target_mode(command: argparse.ArgumentParser) -> None:
 def main() -> int:
     args = parser().parse_args()
     try:
-        {"prepare": command_prepare, "activate": command_activate, "cancel": command_cancel,
+        {"prepare": command_prepare, "validate": command_validate, "activate": command_activate, "cancel": command_cancel,
          "recover": command_recover, "status": command_status}[args.command](args)
         return 0
     except (UpdateError, OSError, sqlite3.Error, tarfile.TarError, subprocess.SubprocessError, ValueError, KeyError) as exc:

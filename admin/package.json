@@ -7,7 +7,7 @@
   "author": "Crosstalk Solutions, LLC",
   "scripts": {
     "start": "node bin/server.js",
-    "build": "node ace build",
+    "build": "node ace build && node scripts/copy-update-resources.mjs",
     "dev": "node ace serve --hmr",
     "test": "node ace test",
     "lint": "eslint .",

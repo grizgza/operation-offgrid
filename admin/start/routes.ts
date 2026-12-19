@@ -33,6 +33,7 @@ import RagController from '#controllers/rag_controller'
 import SettingsController from '#controllers/settings_controller'
 import SystemController from '#controllers/system_controller'
 import CollectionUpdatesController from '#controllers/collection_updates_controller'
+import ApplicationUpdatesController from '#controllers/application_updates_controller'
 import ZimController from '#controllers/zim_controller'
 import router from '@adonisjs/core/services/router'
 import transmit from '@adonisjs/transmit/services/main'
@@ -41,6 +42,16 @@ transmit.registerRoutes()
 router.get('/login', [AdminController, 'show'])
 router.post('/login', [AdminController, 'login'])
 router.get('/information-library', [NativeKiwixController, 'library'])
+router.get('/api/application-updates/status', [ApplicationUpdatesController, 'status'])
+router.post('/api/application-updates/authorization/challenges', [ApplicationUpdatesController, 'challenge'])
+router.post('/api/application-updates/authorization/grants', [ApplicationUpdatesController, 'grant'])
+router.put('/api/application-updates/packages', [ApplicationUpdatesController, 'upload'])
+router.post('/api/application-updates/packages/:id/validate', [ApplicationUpdatesController, 'validate'])
+router.post('/api/application-updates/transactions', [ApplicationUpdatesController, 'prepare'])
+router.get('/api/application-updates/transactions/:id', [ApplicationUpdatesController, 'transaction'])
+router.get('/api/application-updates/transactions/:id/recovery', [ApplicationUpdatesController, 'recovery'])
+router.post('/api/application-updates/transactions/:id/activate', [ApplicationUpdatesController, 'activate'])
+router.post('/api/application-updates/transactions/:id/cancel', [ApplicationUpdatesController, 'cancel'])
 router.get('/kiwix-content', [NativeKiwixController, 'proxy'])
 router.get('/kiwix-content/*', [NativeKiwixController, 'proxy'])
 router.get('/settings/kiwix', [NativeKiwixController, 'page'])

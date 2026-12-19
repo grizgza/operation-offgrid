@@ -1,45 +1,50 @@
 # OFFGRID Browser Update Architecture
 
-**Status after 6B.4A:** interface is a read-only view over the existing isolated updater journal. Production update remains **NO-GO**. No browser route in 6B.4A prepares, activates, migrates, or restores an installation.
+**Status after 6B.4B:** local and disposable-fixture backend integration is implemented. Production update remains **NO-GO**. No production update, deployment, rollback or recovery path is enabled.
 
-## Existing implementation and boundary
+## Boundary and routes
 
-The staged updater remains the sole update engine. It verifies signed package metadata and payload hashes, checks runtime identity and storage, stages an immutable release, writes a durable transaction journal, makes a paired database/configuration checkpoint, and supports explicit recovery. The browser must call that engine through a narrowly scoped adapter in a later milestone; it must not reimplement package validation or transaction state.
+The existing `install/offgrid_update_prototype.py` remains the sole update engine. The backend never reimplements package signatures, migrations, staged release switching or paired restore. Runtime eligibility is independently checked on each operation. It permits only a positively marked fixture under the OS temp directory in development, or the explicitly marked `~/offgrid-update-6b3a-*` Android test runtime with protected production paths. Production/source layouts, missing markers, path ambiguity, trust mismatch, external active pointers and unsafe private metadata fail closed.
 
-`GET /settings/application-updates` renders Settings → Application Updates. Server props include the installed version, an optional trusted runtime revision, runtime classification, free space, a fail-closed readiness state, and—only for a positively marked isolated runtime—a bounded, allowlisted summary of transaction journal records. It does not reveal absolute paths, raw journal contents, key material, or credentials. Malformed/unreadable journal files are omitted. The source-based production layout is explicitly unsupported by the staged updater.
+The application registers these routes, under existing session/admin/Origin/Host/CSRF middleware:
 
-No `/api/application-updates` mutation routes are registered. Package selection, validation, preparation, activation, and recovery controls are disabled. A browser file picker is present only in the development preview and never uploads its selected file. Release, storage, transaction, and recovery fixtures are visibly labeled synthetic.
+| Method and route | Behavior |
+| --- | --- |
+| `GET /api/application-updates/status` | Sanitized transaction/job list, active identity and isolated capability. |
+| `POST /api/application-updates/authorization/challenges` | Short-lived browser-session-bound operation challenge. |
+| `POST /api/application-updates/authorization/grants` | Fresh admin password or local device-owner code plus exact action confirmation. |
+| `PUT /api/application-updates/packages` | Bounded stream to private, generated-name staging. |
+| `POST /api/application-updates/packages/:id/validate` | Signature/payload/compatibility/migration/storage review without executing candidate code. |
+| `POST /api/application-updates/transactions` | Detached preparation using the existing updater. |
+| `GET /api/application-updates/transactions/:id` | Durable journal plus active detached-job phase. |
+| `POST /api/application-updates/transactions/:id/activate` | Separately authorized detached activation. |
+| `POST /api/application-updates/transactions/:id/cancel` | Separately authorized pre-activation cancellation. |
+| `GET /api/application-updates/transactions/:id/recovery` | Sanitized checkpoint, phase and post-checkpoint write-loss information only. |
 
-## Proposed 6B.4B API contract
+There is deliberately no browser restoration endpoint. The page reports actual server capability and fails closed for the source-based installation; disabled controls are supplementary only.
 
-All paths below are proposals, not implemented endpoints.
+## Package path and detached execution
 
-| Method and path | Purpose | Boundary |
-| --- | --- | --- |
-| `GET /api/application-updates/status` | Installed identity, readiness blockers, disk space and current transaction. | Read-only; same sanitized DTO as the page. |
-| `POST /api/application-updates/packages` | Stream a user-selected archive into a private, bounded incoming area. | No archive-sized buffering; enforce size/rate/free-space limits while streaming; server generates opaque package ID; no caller-provided filesystem path. |
-| `POST /api/application-updates/packages/:id/validate` | Verify signature, checksums, platform, compatibility, migrations, optional services and storage. | No activation; bind result to package digest and runtime ID. |
-| `POST /api/application-updates/transactions` | Ask the existing updater to prepare and checkpoint a reviewed package. | Detached supervisor job; exclusive lock; idempotency key and package digest. |
-| `GET /api/application-updates/transactions/:id` | Resume status by durable journal. | Allowlisted phase and progress only; no raw logs or paths. |
-| `POST /api/application-updates/transactions/:id/activate` | Explicitly authorize activation after review. | Separate step-up authorization, CSRF/Host checks, fresh readiness recheck and one-use grant. |
-| `POST /api/application-updates/transactions/:id/recover` | Explicitly choose an updater-supported paired recovery action. | Separate approval; show exact code/database/config changes and post-checkpoint write-loss warning first. |
+The browser must select a local archive. The server does not accept caller filesystem paths, file URLs or storage paths. Upload requires an octet-stream request with `Content-Length`, is capped at 512 MiB, streams to disk while hashing, and checks available space before and periodically during transfer with a 256 MiB reserve. Staging and metadata must be private and contained; symlink aliases are rejected. Identical package digests reuse the already staged archive.
 
-An explicitly authorized OFFGRID storage location may be offered through a server-side storage ID and validated relative path from the storage registry. Do not accept arbitrary path strings. The browser-local file picker is the default offline workflow. There are no scheduled checks or automatic internet downloads.
+Validation invokes the existing updater with fixed argv and `shell: false`. It validates signature, archive layout, hashes, compatibility, migration sequence, optional-service declarations and required storage, then extracts for hash verification only into private temporary storage. It does not run uploaded code. Preparation repeats digest and storage checks, and records the authorization grant ID/session fingerprint in the journal.
 
-## Transaction and reconnect model
+The detached Python runner accepts only `prepare`, `activate`, and `cancel`, revalidates runtime and job identity, requires matching authorization metadata, uses a single-operation lock, and invokes only the bundled updater with fixed arguments. Job phase is durable so a page reload or web-process exit does not interrupt the operation. Queue contention is a recorded failure, not a stuck spinner. The browser follows queued/running job state when the updater journal still says `prepared`, polls with bounded backoff only during an active job, and stops when preparation is ready or no active job remains. Success is based on transaction state, not reconnection alone.
 
-Map journal phases without inventing progress: `validated`/`extracting` → Validating; `staged` → Staged; `prepared` → Ready for review; `checkpointing`/`checkpoint-verified` → Creating/verifying checkpoint; `quiescing` → Stopping application; `migrating`/`migrated` → Applying/verifying migrations; `activated` → Activating; `starting` → Starting; `health-checking` → Verifying health; `complete` → Completed; `failed-preparation` → Failed; `recovery-required` → Recovery required; `recovered` → Recovered. When the updater does not record byte-level progress, display the phase and elapsed time rather than a fabricated percentage.
+Build output includes the two version-controlled Python helpers under `build/resources/update`, which the compiled service uses.
 
-The updater must run as a supervisor-managed detached process, not as an Adonis request or worker task. Closing the browser only closes observation. The supervisor persists a mode-restricted journal before returning the transaction ID. After the web process restarts, the browser polls the read-only status endpoint with bounded backoff and reconnects by transaction ID; it must not start a second update. The existing browser-managed application restart pattern is reusable only for reconnection, not as the update executor.
+## Owner authorization and trade-offs
 
-## Administrator authorization design for review
+When administrator password protection is enabled, each challenge requires a fresh password matching the current administrator session. With passwordless login, a local helper prints a random one-use code only in the device owner's Termux terminal; the server stores only its salted verifier. Both modes require an OFFGRID browser session, exact typed action confirmation, a two-minute expiry, scoped grant, single use and session-cookie hash binding. Challenges and password attempts are rate-limited; rejected one-time codes consume after five attempts. Raw cookies, password values, one-time code and grant token are not written to transaction/job logs. The journal keeps only grant ID and a session fingerprint.
 
-Passwordless LAN access is never update authorization. Before any mutation exists, provision an explicit update-administrator credential through a local on-device console (independent of ordinary LAN passwordless access). Each activation/recovery action requires recent step-up verification and a single-use grant scoped to the canonical runtime ID, operation, transaction ID and reviewed package digest, with a short expiry. Store only a verifier for the credential; never return it or write it to logs. Keep the existing login/session lifetime unchanged.
+The current LAN may use plain HTTP. The local code establishes that a local Termux action occurred; it cannot hide the subsequent browser request, cookie or grant from an on-path network observer. This is a known transport limitation, not solved by this integration. No authentication, LAN, session lifetime, CSRF, Host or Origin protections were changed. Production remains blocked pending a transport and production-path/trust design.
 
-Every mutation must also use existing CSRF validation, strict Host/origin checks, the global administrator role, canonical runtime identity verification, exclusive update lock and a fresh compatibility/storage check. Reject requests if the active root or transaction changes after review. Rate-limit failed step-up attempts and redact archives, credentials, APP_KEY, signing secrets, cookies and raw paths from logs. Recovery review must state that restoring the paired database/config checkpoint loses writes made after its creation. There is no automatic rollback.
+## Transaction, recovery and user interface
 
-## Readiness and migration gates
+The page renders installed/runtime status, signing trust, storage, candidate compatibility and migration summary, optional-service gate, blocking conditions, transaction progress/history, previous release and checkpoint state. It includes clearly synthetic development scenarios for readiness, progress, failure and recovery review. These previews are not live status. In a real source runtime the package picker and mutation actions remain disabled.
 
-The supported isolated marker is necessary but not sufficient for readiness. A candidate is blocked unless a production trust key is configured, signature and every payload hash pass, ABI/platform and source-to-prebuilt path compatibility are proven, migrations are declared and sequential, required disk plus safety margin is available, a verified paired checkpoint can be created, the lock is available, and optional-service compatibility is resolved. Unknown is a blocker, never a pass. The present production source layout has no supported path adapter or production signer and therefore has no update controls.
+Recovery information never exposes absolute paths, raw journal content, credentials, APP_KEY or signing secrets. It explains that restoring a paired checkpoint can lose later writes. Restoration remains manual through a separately reviewed procedure; there is no automatic rollback.
 
-Complete production path/config/key/database adaptation, signing-key provisioning, explicit update authorization, bounded archive streaming, storage preflight, detached supervisor integration, optional-service gates, schema-changing migration drill and paired recovery drill before requesting a production deployment approval. Retain old release and recovery artifacts; cleanup is a separate approval-gated action.
+## Remaining production gates
+
+Before any production update can be proposed: implement and verify an adapter for the current `$HOME/nomad-m2b` plus `$HOME/.nomad_env` source layout; define production signer/key provisioning and revocation; decide transport confidentiality for remote owner authorization; perform live auth/CSRF/Host/Origin and unauthenticated-request tests; prove optional-service compatibility, source-to-prebuilt migration, preflight storage and paired recovery on the production-shaped path; and obtain separate deployment approval. Keep old releases, snapshots and content until an explicitly approved retention decision.

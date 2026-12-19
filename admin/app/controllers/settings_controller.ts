@@ -21,6 +21,7 @@ import { dashboardCardOrder, visibleDashboardCards } from '#services/dashboard_c
 import { nativeTranslation } from '#services/native_translation_service'
 import { nativeDocuments } from '#services/native_documents_service'
 import { applicationUpdateStatus } from '#services/application_update_status_service'
+import { applicationUpdateBackend } from '#services/application_update_backend_service'
 
 function publicStorageState(state: Awaited<ReturnType<typeof storageLocations.snapshot>>) {
   return {
@@ -220,8 +221,31 @@ export default class SettingsController {
   }
 
   async applicationUpdates({ inertia }: HttpContext) {
+    const updates = await applicationUpdateStatus.snapshot()
+    const capability = await applicationUpdateBackend.capability()
     return inertia.render('settings/application-updates', {
-      updates: await applicationUpdateStatus.snapshot(),
+      updates: {
+        ...updates,
+        runtime: {
+          ...updates.runtime,
+          supported: capability.eligible,
+          kind: capability.kind,
+          label: capability.eligible ? 'Isolated update test runtime' : updates.runtime.label,
+          explanation: capability.reason ?? 'Browser update operations are enabled only for this positively identified disposable test runtime.',
+          runtimeId: capability.runtimeId,
+          revision: capability.revision,
+        },
+        readiness: {
+          state: capability.eligible ? 'eligible-test-runtime' : 'blocked',
+          ready: capability.eligible,
+          blockers: capability.eligible ? [] : [capability.reason ?? 'Runtime is not eligible for update testing.'],
+        },
+        signingTrust: capability.signingTrust,
+        authorizationMode: capability.authorizationMode,
+        controls: { packageSelectionEnabled: capability.eligible, validationEnabled: capability.eligible,
+          activationEnabled: capability.eligible, recoveryEnabled: false },
+        mutationRoutesAvailable: capability.eligible,
+      },
       developmentPreviewAllowed: process.env.NODE_ENV === 'development',
     })
   }

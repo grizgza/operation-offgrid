@@ -26,6 +26,8 @@ os.chmod(TMP, 0o700)
 KEY = TMP / "fixture-ed25519-private.pem"
 PUB = TMP / "fixture-ed25519-public.pem"
 OPENSSL = os.environ.get("OFFGRID_OPENSSL", shutil.which("openssl") or "openssl")
+BROWSER_AUTHORIZATION_ID = "a" * 32
+BROWSER_SESSION_HASH = "b" * 64
 passed = 0
 CREATED_RUNTIMES: list[Path] = []
 
@@ -194,7 +196,9 @@ def create_runtime(install_type: str, port: int, key_present: bool = True, bad_h
 
 
 def cli(root: Path, archive: Path, *extra: str, expected: int = 0, lock_fd: int | None = None):
-    return run(["prepare", "--runtime", str(root), "--archive", str(archive), "--trusted-key", str(PUB), "--fixture-only", *extra], expected, lock_fd)
+    return run(["prepare", "--runtime", str(root), "--archive", str(archive), "--trusted-key", str(PUB),
+                "--authorization-id", BROWSER_AUTHORIZATION_ID, "--authorization-session-hash", BROWSER_SESSION_HASH,
+                "--fixture-only", *extra], expected, lock_fd)
 
 
 def health(port: int) -> bool:
@@ -323,6 +327,7 @@ def _prepare_preserves(root: Path, archive: Path, content_hash: str, port: int) 
     cli(root, archive)
     tx = json.loads(next((root / "update/transactions").glob("*.json")).read_text())
     assert tx["phase"] == "prepared"
+    assert tx["browserAuthorization"] == {"grantId": BROWSER_AUTHORIZATION_ID, "sessionHash": BROWSER_SESSION_HASH}
     assert tx["checkpoint"]["schemaVersion"] == 1
     checkpoint = root / tx["checkpoint"]["path"] / "database.sqlite"
     snapshot = sqlite3.connect(f"file:{checkpoint}?mode=ro", uri=True)
@@ -337,10 +342,12 @@ def _prepare_preserves(root: Path, archive: Path, content_hash: str, port: int) 
 
 
 def _activate_success(root: Path, update_id: str, port: int, old_pointer: Path) -> None:
-    run(["activate", "--runtime", str(root), "--update-id", update_id, "--confirm", f"ACTIVATE {update_id}", "--fixture-only"])
+    run(["activate", "--runtime", str(root), "--update-id", update_id, "--confirm", f"ACTIVATE {update_id}",
+         "--authorization-id", BROWSER_AUTHORIZATION_ID, "--authorization-session-hash", BROWSER_SESSION_HASH, "--fixture-only"])
     wait_health(port, True)
     tx = json.loads((root / f"update/transactions/{update_id}.json").read_text())
     assert tx["phase"] == "complete" and tx["healthVerified"] is True
+    assert tx["activationAuthorization"] == {"grantId": BROWSER_AUTHORIZATION_ID, "sessionHash": BROWSER_SESSION_HASH}
     db = sqlite3.connect(root / "data/nomad.db")
     assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     assert db.execute("PRAGMA user_version").fetchone()[0] == 2
