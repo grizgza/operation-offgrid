@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
-import { chmod, lstat, mkdtemp, mkdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, lstat, mkdtemp, mkdir, open, readFile, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -15,6 +15,23 @@ const pageFile = join(admin, 'inertia/pages/settings/application-updates.tsx')
 const authHelper = join(admin, 'resources/update/issue_browser_authorization.py')
 const runner = join(admin, 'resources/update/browser_update_runner.py')
 const privateJson = async (path, value) => writeFile(path, `${JSON.stringify(value)}\n`, { mode: 0o600 })
+
+test('exclusive update records use Android-compatible create-if-absent writes', async (t) => {
+  const service = await readFile(serviceFile, 'utf8')
+  assert.match(service, /if \(exclusive\)[\s\S]*?open\(file, 'wx', 0o600\)/)
+  assert.doesNotMatch(service, /\blink\(/, 'Android app-private storage denies hard links')
+
+  const fixture = await mkdtemp(join(tmpdir(), 'offgrid-exclusive-update-record-'))
+  t.after(() => rm(fixture, { recursive: true, force: true }))
+  const file = join(fixture, 'challenge.json')
+  const first = await open(file, 'wx', 0o600)
+  await first.writeFile('{"operation":"package-import"}\n')
+  await first.sync()
+  await first.close()
+  assert.equal((await stat(file)).mode & 0o777, 0o600)
+  await assert.rejects(open(file, 'wx', 0o600), { code: 'EEXIST' })
+  assert.equal(await readFile(file, 'utf8'), '{"operation":"package-import"}\n')
+})
 
 test('update API is narrow, CSRF protected by the shared middleware, and never exposes recovery mutation', async () => {
   const [routes, service, controller, page] = await Promise.all([routeFile, serviceFile, controllerFile, pageFile].map((p) => readFile(p, 'utf8')))

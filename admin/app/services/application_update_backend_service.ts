@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import { createReadStream } from 'node:fs'
-import { lstat, mkdir, open, readFile, realpath, rename, rm, statfs, link, readdir } from 'node:fs/promises'
+import { lstat, mkdir, open, readFile, realpath, rename, rm, statfs, readdir } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { Transform, type Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -89,14 +89,31 @@ async function regularJson(file: string) {
 
 async function writePrivate(file: string, data: unknown, root: string, exclusive = false) {
   await ensurePrivateDirectory(dirname(file), root)
+  if (exclusive) {
+    // Android/Termux denies hard links in its app-private filesystem. Create the
+    // final, private name atomically with O_EXCL instead. Callers do not publish
+    // the random challenge or dispatch ID until this write has been synced and
+    // closed; a crash leaves an unusable record that fails closed on retry.
+    let handle: Awaited<ReturnType<typeof open>> | undefined
+    let created = false
+    try {
+      handle = await open(file, 'wx', 0o600)
+      created = true
+      await handle.writeFile(serializable(data))
+      await handle.sync()
+      await handle.close()
+      handle = undefined
+    } catch (error) {
+      await handle?.close().catch(() => {})
+      if (created) await rm(file, { force: true }).catch(() => {})
+      throw error
+    }
+    return
+  }
   const temp = `${file}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`
   const handle = await open(temp, 'wx', 0o600)
   try { await handle.writeFile(serializable(data)); await handle.sync() } finally { await handle.close() }
-  if (exclusive) {
-    try { await link(temp, file); await rm(temp) } catch (error) { await rm(temp, { force: true }); throw error }
-  } else {
-    await rename(temp, file)
-  }
+  await rename(temp, file)
 }
 
 async function lock(root: string) {

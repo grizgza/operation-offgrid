@@ -14,7 +14,7 @@ TOOLS="$HOME/storage/downloads/package_android_update_test.py"
 BUILD_ID="6b4c-browser-candidate-${TARGET:0:7}"
 ARCHIVE_LABEL=$(basename "$ARCHIVE" .tar.gz)
 OUT="$HOME/storage/downloads/offgrid-6b4c-candidate-package-${TARGET:0:7}-${ARCHIVE_LABEL}.txt"
-PACKAGE="$SD/offgrid-6b4c-browser-candidate-${TARGET:0:7}.tar.gz"
+PACKAGE="$SD/offgrid-6b4c-browser-candidate-${TARGET:0:7}-${ARCHIVE_LABEL}.tar.gz"
 APP_PORT=18088
 [[ ! -e "$OUT" && ! -e "$PACKAGE" && -f "$ARCHIVE" && -f "$TOOLS" ]] || { echo 'Refusing unexpected output or missing candidate inputs.' >&2; exit 2; }
 exec >"$OUT" 2>&1
@@ -86,15 +86,15 @@ python3 "$TOOLS" --release "$(realpath "$ROOT/current")" --overlay-build "$ARCHI
   --out "$PACKAGE" --private-key "$PRIVATE_KEY" --public-key "$PUBLIC_KEY"
 sha256sum "$PACKAGE" > "$PACKAGE.sha256"
 sha256sum -c "$PACKAGE.sha256"
-python3 - "$PACKAGE" "$ROOT" "$TARGET" <<'PY'
+python3 - "$PACKAGE" "$ROOT" "$TARGET" "$BASE" <<'PY'
 import hashlib,json,pathlib,sys,tarfile
-p=pathlib.Path(sys.argv[1]);root=pathlib.Path(sys.argv[2]);target=sys.argv[3]
+p=pathlib.Path(sys.argv[1]);root=pathlib.Path(sys.argv[2]);target,base=sys.argv[3:]
 with tarfile.open(p,'r:gz') as outer:
     manifest=json.load(outer.extractfile('manifest.json'))
     payload=outer.extractfile('payload.tar.gz').read()
 assert hashlib.sha256(payload).hexdigest()==manifest['package']['sha256']
 assert manifest['revision']==target and manifest['sourceRevision']==target
-assert manifest['supportedFrom']==[{'installType':'prebuilt','revision':'628da82eb5d52ecda720e9d1ee8e66843f5ad1cf'}]
+assert manifest['supportedFrom']==[{'installType':'prebuilt','revision':base}]
 assert manifest['database']['migrations']==[] and manifest['database']['schemaFrom']==manifest['database']['schemaTo']==0
 with tarfile.open(fileobj=__import__('io').BytesIO(payload),mode='r:gz') as t:
     release=json.load(t.extractfile('release.json'))
