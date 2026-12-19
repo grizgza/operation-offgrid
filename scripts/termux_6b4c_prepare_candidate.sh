@@ -12,7 +12,8 @@ TARGET="$1" BASE="$2" ARCHIVE="$3" EXPECTED="$4"
 [[ "$TARGET" =~ ^[a-f0-9]{40}$ && "$BASE" =~ ^[a-f0-9]{40}$ && "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
 TOOLS="$HOME/storage/downloads/package_android_update_test.py"
 BUILD_ID="6b4c-browser-candidate-${TARGET:0:7}"
-OUT="$HOME/storage/downloads/offgrid-6b4c-candidate-package-${TARGET:0:7}.txt"
+ARCHIVE_LABEL=$(basename "$ARCHIVE" .tar.gz)
+OUT="$HOME/storage/downloads/offgrid-6b4c-candidate-package-${TARGET:0:7}-${ARCHIVE_LABEL}.txt"
 PACKAGE="$SD/offgrid-6b4c-browser-candidate-${TARGET:0:7}.tar.gz"
 APP_PORT=18088
 [[ ! -e "$OUT" && ! -e "$PACKAGE" && -f "$ARCHIVE" && -f "$TOOLS" ]] || { echo 'Refusing unexpected output or missing candidate inputs.' >&2; exit 2; }
