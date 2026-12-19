@@ -30,6 +30,13 @@ test('Application Updates stays distinct while exposing only the narrow update A
   assert.match(shield, /csrf:\s*\{\s*enabled: true/)
 })
 
+test('device-local authorization warns against entering update codes over unencrypted LAN HTTP', async () => {
+  const page = await readFile(pageFile, 'utf8')
+  assert.match(page, /browserUpdateEnabled && display\.authorizationMode === 'device-local-code'/)
+  assert.match(page, /Use Android Chrome on this device with the isolated loopback runtime/)
+  assert.match(page, /Never enter a one-time update code through unencrypted LAN HTTP/)
+})
+
 test('live readiness fails closed without isolated runtime markers and trusted signing configuration', async () => {
   const service = await readFile(backendFile, 'utf8')
   const controller = await readFile(controllerFile, 'utf8')

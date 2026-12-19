@@ -186,6 +186,10 @@ export default function ApplicationUpdatesPage({ updates, developmentPreviewAllo
         <span className="inline-flex items-center gap-2 rounded-full border border-state-warning/40 bg-state-warning/10 px-3 py-1.5 text-sm font-semibold text-text-primary"><IconLock size={16}/> {browserUpdateEnabled ? 'Isolated test runtime only' : 'Read-only · production updates blocked'}</span>
       </header>
 
+      {browserUpdateEnabled && display.authorizationMode === 'device-local-code' && <div role="note" className="rounded-control border border-state-warning/40 bg-state-warning/10 p-3 text-sm text-text-primary">
+        Update authorization is device-local. Use Android Chrome on this device with the isolated loopback runtime. Never enter a one-time update code through unencrypted LAN HTTP.
+      </div>}
+
       {developmentPreviewAllowed && <section aria-label="Development-only previews" className="rounded-card border border-state-warning/50 bg-state-warning/10 p-4">
         <div className="flex flex-wrap items-center gap-3">
           <strong className="text-sm">Development preview scenarios</strong>
