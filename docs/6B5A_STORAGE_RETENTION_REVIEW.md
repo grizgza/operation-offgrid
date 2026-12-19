@@ -6,7 +6,7 @@ Read-only Moto inventory captured in foreground Termux on 2026-12-19. No artifac
 
 | Volume | Before | After | Notes |
 |---|---:|---:|---|
-| Mac development volume | 14.84 GiB free, previously captured, rounded | 14,588,532 KiB free in final `df -Pk` (~13.91 GiB) | Below 20 GiB; no large build was initiated. Reused existing `admin/node_modules` and `admin/build`. |
+| Mac development volume | 14.84 GiB free, previously captured, rounded | 14,597,832 KiB free in final `df -Pk` (~13.92 GiB) | Below 20 GiB; no large build was initiated. Reused existing `admin/node_modules` and `admin/build`. |
 | Moto internal/shared (Termux userdata) | 14,149,644 KiB (~13.49 GiB) | 14,149,620 KiB (~13.49 GiB) | Below 20 GiB warning, above 10 GiB floor. Same underlying volume aliases; do not sum. |
 | Moto microSD `FF72-BBDE` | 53,783,680 KiB (~51.26 GiB) | 53,783,680 KiB | No changes. |
 
@@ -32,15 +32,15 @@ This task added the compatibility planner, helper/test, and documentation to the
 
 Production database `nomad-m2b/data/nomad.db` was 47,775,744 bytes, with WAL 20,632 and SHM 32,768 bytes; read-only integrity was `ok`, Adonis migration ledger had 33 rows. APP_KEY file exists at `nomad-m2b/config/app-key`, mode 0600; its contents and fingerprint are intentionally omitted. Backups under `nomad-m2b/backups` are protected; latest prior measured allocation is approximately 4.0 GiB. Do not delete based on aggregate size.
 
-### Potentially removable only after a separate exact-path approval (B)
+### Conditional future cleanup candidates (currently D; reconsider as B only after checks and separate approval)
 
 **Current safe-to-remove estimate: 0 bytes.** No path meets the dependency, ownership, byte-identity and recovery proof needed to propose removal as safe now.
 
-| Candidate family | Exact inventory reference and current measured amount | Why not currently safe |
+| Exact paths | Current measured amount | Why not currently safe; reclassification condition |
 |---|---|---|
-| Duplicate source dependency trees | `/home/nomad-src-m2b` 766,404 KiB; `/home/nomad-src-m2b-0401f53` 757,239 KiB; `/home/nomad-src-m2b-8738e9e` 757,197 KiB. Combined 2,280,840 KiB (~2.175 GiB). | They each contain `admin/node_modules`; no production CWD was observed, but rollback/archive references and exact package lock compatibility were not proven. They are not safe-cleanup candidates yet. |
-| Android package archives/extractions | `offgrid-android-arm64-*.tar.gz` and matching `.dir` paths in `$HOME`; see exact inventory in `docs/evidence/6b5a-production-inventory.txt` (captured from Termux). Individual archives are ~147–163 MiB; extracted trees ~727–759 MiB. | Multiple versions may be unique install/recovery artifacts. No cleanup approval and no complete reference/hash manifest. |
-| Old isolated prebuilt test trees | `/home/offgrid-prebuilt-*`, `/home/offgrid-runtime-6a4*`, exact names/sizes in captured inventory. | Acceptance/recovery dependency has not been cleared; some are evidence for later milestones. |
+| `/data/data/com.termux/files/home/nomad-src-m2b`; `/data/data/com.termux/files/home/nomad-src-m2b-0401f53`; `/data/data/com.termux/files/home/nomad-src-m2b-8738e9e` | 766,404 KiB; 757,239 KiB; 757,197 KiB (2,280,840 KiB total, ~2.175 GiB) | Each contains `admin/node_modules`; no production CWD was observed, but rollback/archive references and exact package lock compatibility were not proven. Keep D until those checks establish a specific tree has no active or required recovery reference. |
+| The exact `offgrid-android-arm64-*.tar.gz` and matching `.dir` paths enumerated below | Each archive 147–163 MiB; each extracted tree 727–759 MiB | Multiple versions may be unique installation/recovery artifacts. Keep D until manifest/hash and recovery references are mapped. |
+| Exact `/data/data/com.termux/files/home/offgrid-prebuilt-*` and `/data/data/com.termux/files/home/offgrid-runtime-6a4*` paths enumerated below | About 4 KiB–742,174 KiB per root | Acceptance/recovery dependency has not been cleared; keep D until milestone evidence no longer depends on each path. |
 | Downloaded package copies | `/home/storage/downloads/*`; exact duplicate copies may exist, but the present helper was scoped to runtime/deployment trees. | Do not infer duplicates from names. Need exact hash and recovery-reference check for each. |
 
 These are proposals for a future review only. Do not move archives to microSD just to make cleanup appear safe: transfer, staged, executable and recovery paths have distinct trust and filesystem requirements.
@@ -100,7 +100,7 @@ Moto currently has about 13.49 GiB free, 6.51 GiB below the 20 GiB target and 3.
 | Cleanup class | Proposed paths | Reclaimable estimate now |
 |---|---|---:|
 | A — safe after approval | None established | 0 |
-| B — optional trade-off | Historical source dependency trees and package/extraction families above, only after exact reference/hash audit and separate approval | Not counted |
+| B — optional trade-off | None classified at this time. Some D paths above may be reconsidered only after exact reference/hash audit and separate approval. | 0 counted |
 | C — retain | Production, content, recovery, current dependencies, active isolated acceptance roots | 0 |
 | D — unresolved | Unmarked fixture, historical source trees, caches, user Downloads and removable content | 0 |
 
