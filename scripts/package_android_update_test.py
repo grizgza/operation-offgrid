@@ -16,6 +16,8 @@ def main() -> None:
     p.add_argument("--runtime", required=True, type=pathlib.Path)
     p.add_argument("--revision", required=True)
     p.add_argument("--build-id", required=True, help="Unique isolated rehearsal build identity.")
+    p.add_argument("--purpose", default="isolated-android-update-test",
+                   help="Purpose recorded in the signed test build metadata.")
     p.add_argument("--out", required=True, type=pathlib.Path)
     p.add_argument("--private-key", required=True, type=pathlib.Path)
     p.add_argument("--public-key", required=True, type=pathlib.Path)
@@ -52,7 +54,7 @@ def main() -> None:
             "buildId": a.build_id,
             "releaseRevision": a.revision,
             "sourceRevision": str(metadata.get("gitRevision", "unknown")),
-            "purpose": "isolated-6b3b-activation-rehearsal",
+            "purpose": a.purpose,
         }, sort_keys=True, separators=(",", ":")) + "\n")
         with tarfile.open(payload, "w:gz", compresslevel=6) as tar:
             for path in entries:

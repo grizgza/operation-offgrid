@@ -1,0 +1,22 @@
+6B.3D GENUINE ISOLATED VERSION UPGRADE
+STARTED=2026-12-18T23:10:08-05:00
+/dev/block/dm-71   111851488 90501468  20813152      82% /storage/emulated/0/Android/obb
+CANDIDATE_PACKAGE_SHA256=c986c740156ae0000ac7a0a34443862c3de0bfe2703704baf1a781633b104eaa
+BASELINE_HEALTH=HTTP 200; BASELINE_REVISION=a35452f499538117374483e21d0d40764a9324a6
+UPDATE_PREFLIGHT=free_bytes:21312659456; target_archive_bytes:150437578; candidate_unpacked_bytes:554397263; estimated_peak_bytes:3209669682; projected_free_bytes:18102989774
+CANDIDATE_EXTRACTED=/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/update/candidate-source/offgrid-android-arm64-6a4a-85f4c82.tar.gz.dir; revision=85f4c82d27f029b8990f8556a549f9def9fd72f2
+Signed isolated update package: /data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/update/offgrid-6b3d-genuine-update.tar.gz (151532915 bytes)
+Payload regular files: 58234; safe internal symlinks: 59
+Source revision: 85f4c82d27f029b8990f8556a549f9def9fd72f2; target runtime revision: a35452f499538117374483e21d0d40764a9324a6
+/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/update/offgrid-6b3d-genuine-update.tar.gz: OK
+Prepared isolated update ea362879-d5c6-4ed5-a212-cad6bdc7c935
+Runtime fixture: /data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931 (prebuilt)
+Release: a35452f499538117374483e21d0d40764a9324a6 -> 85f4c82d27f029b8990f8556a549f9def9fd72f2
+Staged path: releases/.staging-ea362879-d5c6-4ed5-a212-cad6bdc7c935
+Verified recovery checkpoint: update/transactions/ea362879-d5c6-4ed5-a212-cad6bdc7c935/preparation-checkpoint
+Calculated required bytes: 722942384; available bytes: 20016025600
+No application service was stopped; activation requires a separate explicit command.
+TRANSACTION_ID=ea362879-d5c6-4ed5-a212-cad6bdc7c935
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+KeyError: 'migrationStarted'

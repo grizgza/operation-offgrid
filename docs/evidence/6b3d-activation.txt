@@ -1,0 +1,21 @@
+ACTIVATION_PREFLIGHT=2026-12-18T23:17:12-05:00
+/dev/block/dm-71   111851488 92585568  18729052      84% /storage/emulated/0/Android/obb
+/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/update/offgrid-6b3d-genuine-update.tar.gz: OK
+ISOLATED_TARGET=PASS root=/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931; runtime_id=6b3a-20261218-6b3d-44ac931; active=a35452f499538117374483e21d0d40764a9324a6; production excluded
+PREPARED_TRANSACTION=PASS id=ea362879-d5c6-4ed5-a212-cad6bdc7c935; revisions=a35452f499538117374483e21d0d40764a9324a6->85f4c82d27f029b8990f8556a549f9def9fd72f2; phase=prepared; migrations=0; paired preparation checkpoint retained
+PACKAGE=PASS signed package sha256=57486c436120d8ead6bd71c5b32ea988cc9704bc41eb920761a107dfb6503586; payload integrity rechecked by prepare
+BASELINE_APP=PASS health=200; SQLite integrity=ok
+ACTIVATION_START=2026-12-18T23:17:13-05:00
+Fixture update completed: a35452f499538117374483e21d0d40764a9324a6 -> 85f4c82d27f029b8990f8556a549f9def9fd72f2
+Previous release retained: releases/a35452f499538117374483e21d0d40764a9324a6
+Database schema verified: 0 -> 0
+ACTIVATION_END=2026-12-18T23:17:38-05:00
+UPGRADE=PASS revision=85f4c82d27f029b8990f8556a549f9def9fd72f2; prior release retained=true; transaction=ea362879-d5c6-4ed5-a212-cad6bdc7c935; phase=complete; lock_released=true
+SQLITE=PASS integrity=ok; schema=0; migration_ledger=33; logical table state identical; schema-changing migrations=none
+IDENTITY=PASS APP_KEY fingerprint preserved (value withheld); runtime configuration unchanged; note_id=e11ddb32-82d9-59bc-a336-3be1211028fc; custom service card preserved
+CONTENT=PASS three synthetic file checksums unchanged; storage assignments and authorized Notes/Books roots retained in isolated config
+CHECKPOINT=update/transactions/ea362879-d5c6-4ed5-a212-cad6bdc7c935/final-checkpoint; previous release=releases/a35452f499538117374483e21d0d40764a9324a6
+FOCUSED_HTTP=PASS health=200; routes=notes,files,easy-setup; synthetic note visible
+2341040	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931
+ACTIVATION_FINISHED=2026-12-18T23:17:44-05:00
+/dev/block/dm-71   111851488 92585932  18728688      84% /storage/emulated/0/Android/obb

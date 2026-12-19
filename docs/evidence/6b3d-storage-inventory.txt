@@ -1,0 +1,25 @@
+CAPTURED=2026-12-18T23:33:07-05:00
+DEVICE=aarch64
+TERMUX_PRIVATE_FILESYSTEM
+Filesystem       1024-blocks     Used Available Capacity Mounted on
+/dev/block/dm-71   111851488 92588284  18726336      84% /storage/emulated/0/Android/obb
+ANDROID_SHARED_FILESYSTEM
+Filesystem     1024-blocks     Used Available Capacity Mounted on
+/dev/fuse        111851488 92588284  18726336      84% /storage/emulated
+ISOLATED_RELEASES_AND_CHECKPOINTS_KiB
+727501	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/releases/a35452f499538117374483e21d0d40764a9324a6
+736497	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/releases/85f4c82d27f029b8990f8556a549f9def9fd72f2
+339	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/update/transactions/ea362879-d5c6-4ed5-a212-cad6bdc7c935/final-checkpoint
+876077	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/update
+19	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/shared
+2341056	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931
+RETAINED_SHARED_ARCHIVES
+ISOLATED_UPDATE_PACKAGE
+-rw-------. 1 u0_a421 u0_a421 151532915 Dec 18 23:13 /data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/update/offgrid-6b3d-genuine-update.tar.gz
+-rw-------. 1 u0_a421 u0_a421       183 Dec 18 23:13 /data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/update/offgrid-6b3d-genuine-update.tar.gz.sha256
+24c0533a70bba781fe065c2454742f5d9ff15e0d527d8be6c131267e1f8fd19e  /data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/update/offgrid-6b3d-genuine-update.tar.gz
+ISOLATED_MARKERS
+runtime_id=6b3a-20261218-6b3d-44ac931 canonical_root=/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931 revision=85f4c82d27f029b8990f8556a549f9def9fd72f2 production_targeting_disabled=True
+marker_id=6b3a-20261218-6b3d-44ac931 marker_root=/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931 production_targeting_disabled=True
+collection_manifests_schema_columns=type,spec_version,spec_data,fetched_at rows=3; values not emitted
+INVENTORY_COMPLETE

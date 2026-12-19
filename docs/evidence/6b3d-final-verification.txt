@@ -1,0 +1,12 @@
+STARTED=2026-12-18T23:29:28-05:00
+/dev/block/dm-71   111851488 92588212  18726408      84% /storage/emulated/0/Android/obb
+ISOLATED=PASS id=6b3a-20261218-6b3d-44ac931 revision=85f4c82d27f029b8990f8556a549f9def9fd72f2 health=200 SQLite=ok schema=0 ledger_entries=33
+PERSISTENCE=PASS synthetic_note=e11ddb32-82d9-59bc-a336-3be1211028fc custom_card=true config_preserved=true APP_KEY_fingerprint_preserved=true fixture_checksums=3/3
+DATABASE_TABLE_DIFFS=collection_manifests
+TRANSACTION=PASS id=ea362879-d5c6-4ed5-a212-cad6bdc7c935 phase=complete lock_released=true checkpoint=update/transactions/ea362879-d5c6-4ed5-a212-cad6bdc7c935/final-checkpoint
+PRODUCTION_READ_ONLY=PASS health=200 SQLite=ok runtime=/data/data/com.termux/files/home/nomad-m2b
+ISOLATED_STOP_BEGIN=2026-12-18T23:29:30-05:00
+curl: (7) Failed to connect to 127.0.0.1:18088 after 2 ms: Could not connect to server
+ISOLATED_STOP=PASS health unavailable; no process cwd remains under isolated root
+FINISHED=2026-12-18T23:29:38-05:00
+/dev/block/dm-71   111851488 92588164  18726456      84% /storage/emulated/0/Android/obb
