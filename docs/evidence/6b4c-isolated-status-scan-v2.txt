@@ -1,0 +1,10 @@
+RUNTIME id=6b3a-20261218-6b3d-44ac931 revision=e380522ce65948d1e880ace43d26205ed4f31d28 mode=None
+CURRENT=/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/releases/e380522ce65948d1e880ace43d26205ed4f31d28
+update/browser-jobs file=9e2091cb-0cea-4cfd-a210-f433a1c75326.activate.json operation=activate phase=submitted previous=None proposed=None failure=None updated=1797718996825
+update/browser-jobs file=9e2091cb-0cea-4cfd-a210-f433a1c75326.prepare.json operation=prepare phase=submitted previous=None proposed=None failure=None updated=1797718610513
+update/transactions file=9e2091cb-0cea-4cfd-a210-f433a1c75326.json operation=transaction phase=complete previous=d9f7052801494b5df91645a9275ab32217756b3f proposed=e380522ce65948d1e880ace43d26205ed4f31d28 failure=None updated=1797718996
+update/transactions file=f2ffd80a-1f07-4c50-8370-e649fbf89e81.json operation=transaction phase=complete previous=628da82eb5d52ecda720e9d1ee8e66843f5ad1cf proposed=d9f7052801494b5df91645a9275ab32217756b3f failure=None updated=1797705118
+update/transactions file=0aeffad9-30e5-4cb1-a726-f835cceabb0a.json operation=transaction phase=complete previous=85f4c82d27f029b8990f8556a549f9def9fd72f2 proposed=628da82eb5d52ecda720e9d1ee8e66843f5ad1cf failure=None updated=1797702893
+update/transactions file=95909cfd-0e94-4e2b-a86d-6ba457a6576b.json operation=transaction phase=failed-preparation previous=85f4c82d27f029b8990f8556a549f9def9fd72f2 proposed=628da82eb5d52ecda720e9d1ee8e66843f5ad1cf failure=None updated=1797702301
+update/transactions file=ea362879-d5c6-4ed5-a212-cad6bdc7c935.json operation=transaction phase=complete previous=a35452f499538117374483e21d0d40764a9324a6 proposed=85f4c82d27f029b8990f8556a549f9def9fd72f2 failure=None updated=1797653858
+LOCKFILE_EXISTS=True

@@ -1,0 +1,16 @@
+STARTED=2026-12-19T16:44:54-05:00
+Filesystem       1024-blocks      Used Available Capacity Mounted on
+/dev/block/dm-71   111851488  95902672  15411948      87% /storage/emulated/0/Android/obb
+/dev/fuse          111851488  95902672  15411948      87% /storage/emulated
+/dev/fuse          483572608 429640320  53932288      89% /storage/FF72-BBDE
+BASELINE=PASS id=6b3a-20261218-6b3d-44ac931 revision=d9f7052801494b5df91645a9275ab32217756b3f health=200 SQLite=ok ledger=33 config=preserved APP_KEY=fingerprint-match fixtures=3/3 prior=85f4 retained
+PRODUCTION_READ_ONLY=PASS revision=a35452f source=nomad-src-ai-a35452f pids=3 health=200
+ISOLATED_BINDING=PASS loopback_health=200 LAN=192.168.50.54:18088_unreachable
+Signed isolated update package: /storage/FF72-BBDE/Download/offgrid-6b4c-browser-candidate-e380522-offgrid-6b4c-build-overlay-e380522-v2.tar.gz (152039697 bytes)
+Payload regular files: 58524; safe internal symlinks: 59
+Build overlay: /storage/FF72-BBDE/Download/offgrid-6b4c-build-overlay-e380522-v2.tar.gz (1264 validated entries; base dependencies reused)
+Source revision: e380522ce65948d1e880ace43d26205ed4f31d28; target runtime revision: d9f7052801494b5df91645a9275ab32217756b3f
+/storage/FF72-BBDE/Download/offgrid-6b4c-browser-candidate-e380522-offgrid-6b4c-build-overlay-e380522-v2.tar.gz: OK
+CANDIDATE_PACKAGE=PASS bytes=152039697 revision=e380522ce65948d1e880ace43d26205ed4f31d28 migrations=0 build_files=1263
+PACKAGE_SHA256=bd769f06011f2a028898f58c15a87583a7e3562717dcb88797f6b9a7fdfebd1e
+FINISHED=2026-12-19T16:48:37-05:00

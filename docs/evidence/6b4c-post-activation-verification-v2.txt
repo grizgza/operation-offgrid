@@ -1,0 +1,42 @@
+CAPTURED=2026-12-19T17:33:44-05:00
+STORAGE_BEFORE
+Filesystem       1024-blocks      Used Available Capacity Mounted on
+/dev/block/dm-71   111851488  97177908  14136712      88% /storage/emulated/0/Android/obb
+/dev/fuse          111851488  97177908  14136712      88% /storage/emulated
+/dev/fuse          483572608 429788928  53783680      89% /storage/FF72-BBDE
+IDENTITY=PASS runtime=6b3a-20261218-6b3d-44ac931 revision=e380522ce65948d1e880ace43d26205ed4f31d28 mode=isolated-android-test production_disjoint=true
+TRANSACTION=PASS id=9e2091cb-0cea-4cfd-a210-f433a1c75326 phase=complete previous=d9f7052801494b5df91645a9275ab32217756b3f proposed=e380522ce65948d1e880ace43d26205ed4f31d28 health_verified=true
+RECOVERY_CHECKPOINT=PASS path=update/transactions/9e2091cb-0cea-4cfd-a210-f433a1c75326/final-checkpoint database_digest=matches bytes=294912
+DATABASE=PASS integrity=ok schema=0 ledger_rows=33 synthetic_note=present custom_card=present unexpected_logical_table_changes=0
+CONFIG=PASS files=2 APP_KEY_fingerprint=matches (value withheld)
+FIXTURES=PASS count=3 checksums=match
+RELEASE_RETENTION=PASS previous_release=d9f7052801494b5df91645a9275ab32217756b3f current=e380522ce65948d1e880ace43d26205ed4f31d28
+DATABASE_TABLES=28 collection_manifest_cache_rows=3
+{"status":"ok"}
+MANAGED_STATUS_BEFORE_RESTART
+redis: running (managed)
+web: running (managed)
+worker: running (managed)
+HTTP health: ok
+LOCK_TEST
+UPDATE_LOCK=free
+MANAGED_RESTART_BEGIN
+MANAGED_RESTART_RETURNED
+{"status":"ok"}
+MANAGED_STATUS_AFTER_RESTART
+redis: running (managed)
+web: running (managed)
+worker: running (managed)
+HTTP health: ok
+POST_RESTART=PASS revision=e380522 SQLite=ok ledger=33 synthetic_records=present config_fixtures=match update_lock=free
+STOP_ISOLATED_RUNTIME
+STOP=PASS managed supervisor stopped isolated runtime
+PRODUCTION_READ_ONLY
+PRODUCTION=PASS health=200 SQLite=ok (read-only)
+STORAGE_AFTER
+Filesystem       1024-blocks      Used Available Capacity Mounted on
+/dev/block/dm-71   111851488  97177932  14136688      88% /storage/emulated/0/Android/obb
+/dev/fuse          111851488  97177932  14136688      88% /storage/emulated
+/dev/fuse          483572608 429788928  53783680      89% /storage/FF72-BBDE
+5942595	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931
+FINISHED=2026-12-19T17:34:34-05:00

@@ -1,0 +1,116 @@
+CAPTURED=2026-12-19T12:14:32-05:00
+DEVICE=aarch64
+STORAGE_PRIVATE
+Filesystem       1024-blocks     Used Available Capacity Mounted on
+/dev/block/dm-71   111851488 92172424  19142196      83% /storage/emulated/0/Android/obb
+STORAGE_SHARED
+Filesystem     1024-blocks     Used Available Capacity Mounted on
+/dev/fuse        111851488 92172424  19142196      83% /storage/emulated
+ISOLATED_RUNTIME_SIZE_KiB
+2341056	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931
+RUNTIME_IDENTITY=PASS id=6b3a-20261218-6b3d-44ac931 marker_id=6b3a-20261218-6b3d-44ac931 root=/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931 mode=isolated-android-test production_targeting_disabled=True
+PROTECTED_PATH_0=/data/data/com.termux/files/home/nomad-m2b exists=true resolved=/data/data/com.termux/files/home/nomad-m2b overlaps_runtime=false
+PROTECTED_PATH_1=/data/data/com.termux/files/home/nomad exists=true resolved=/data/data/com.termux/files/home/nomad overlaps_runtime=false
+PROTECTED_PATH_2=/data/data/com.termux/files/home/.nomad_env exists=true resolved=/data/data/com.termux/files/home/.nomad_env overlaps_runtime=false
+PROTECTED_PATH_3=/storage/emulated/0/Books exists=false resolved=/storage/emulated/0/Books overlaps_runtime=false
+PROTECTED_PATH_4=/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-a12f-5c7d4e exists=true resolved=/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-a12f-5c7d4e overlaps_runtime=false
+PROTECTED_PATH_5=/data/data/com.termux/files/home/nomad-src-m2b exists=true resolved=/data/data/com.termux/files/home/nomad-src-m2b overlaps_runtime=false
+PROTECTED_PATH_6=/data/data/com.termux/files/home/nomad-src-m2b-8738e9e exists=true resolved=/data/data/com.termux/files/home/nomad-src-m2b-8738e9e overlaps_runtime=false
+PROTECTED_PATH_7=/data/data/com.termux/files/home/nomad-src-m2b-0401f53 exists=true resolved=/data/data/com.termux/files/home/nomad-src-m2b-0401f53 overlaps_runtime=false
+PROTECTED_PATH_8=/data/data/com.termux/files/home/nomad-src-m2b-e79fd43 exists=true resolved=/data/data/com.termux/files/home/nomad-src-m2b-e79fd43 overlaps_runtime=false
+PROTECTED_PATH_9=/data/data/com.termux/files/home/nomad-src-m3-1c1c5c1 exists=true resolved=/data/data/com.termux/files/home/nomad-src-m3-1c1c5c1 overlaps_runtime=false
+PROTECTED_PATH_10=/data/data/com.termux/files/home/nomad-src-m3-55512dc exists=true resolved=/data/data/com.termux/files/home/nomad-src-m3-55512dc overlaps_runtime=false
+PROTECTED_PATH_11=/data/data/com.termux/files/home/nomad-src-m3-5a52373 exists=true resolved=/data/data/com.termux/files/home/nomad-src-m3-5a52373 overlaps_runtime=false
+PROTECTED_PATH_12=/data/data/com.termux/files/home/nomad-src-m3-eabdcf6 exists=true resolved=/data/data/com.termux/files/home/nomad-src-m3-eabdcf6 overlaps_runtime=false
+PROTECTED_PATH_13=/data/data/com.termux/files/home/nomad-src-m3-935cff1 exists=true resolved=/data/data/com.termux/files/home/nomad-src-m3-935cff1 overlaps_runtime=false
+PROTECTED_PATH_14=/data/data/com.termux/files/home/nomad-src-m3-e0d9b37 exists=true resolved=/data/data/com.termux/files/home/nomad-src-m3-e0d9b37 overlaps_runtime=false
+PROTECTED_PATH_15=/data/data/com.termux/files/home/nomad-src-m3-7f9b032 exists=true resolved=/data/data/com.termux/files/home/nomad-src-m3-7f9b032 overlaps_runtime=false
+PROTECTED_PATH_16=/data/data/com.termux/files/home/nomad-src-m4b-8369887 exists=true resolved=/data/data/com.termux/files/home/nomad-src-m4b-8369887 overlaps_runtime=false
+PROTECTED_PATH_17=/data/data/com.termux/files/home/nomad-src-m4b-lifecycle-fix exists=true resolved=/data/data/com.termux/files/home/nomad-src-m4b-lifecycle-fix overlaps_runtime=false
+PROTECTED_PATH_18=/data/data/com.termux/files/home/nomad-src-m4c-1fe098a exists=true resolved=/data/data/com.termux/files/home/nomad-src-m4c-1fe098a overlaps_runtime=false
+PROTECTED_PATH_19=/data/data/com.termux/files/home/nomad-src-m4c-c147ae8 exists=true resolved=/data/data/com.termux/files/home/nomad-src-m4c-c147ae8 overlaps_runtime=false
+PROTECTED_PATH_20=/data/data/com.termux/files/home/nomad-src-m4c-c147ae8b exists=true resolved=/data/data/com.termux/files/home/nomad-src-m4c-c147ae8b overlaps_runtime=false
+PROTECTED_PATH_21=/data/data/com.termux/files/home/nomad-src-059de9f exists=true resolved=/data/data/com.termux/files/home/nomad-src-059de9f overlaps_runtime=false
+PROTECTED_PATH_22=/data/data/com.termux/files/home/nomad-src-6e48352 exists=true resolved=/data/data/com.termux/files/home/nomad-src-6e48352 overlaps_runtime=false
+PROTECTED_PATH_23=/data/data/com.termux/files/home/nomad-src-5b2-23080bd exists=true resolved=/data/data/com.termux/files/home/nomad-src-5b2-23080bd overlaps_runtime=false
+PROTECTED_PATH_24=/data/data/com.termux/files/home/nomad-src-5b2-23000c1 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5b2-23000c1 overlaps_runtime=false
+PROTECTED_PATH_25=/data/data/com.termux/files/home/nomad-src-5b3-73dc286 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5b3-73dc286 overlaps_runtime=false
+PROTECTED_PATH_26=/data/data/com.termux/files/home/nomad-src-5c3-5b7c471 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5c3-5b7c471 overlaps_runtime=false
+PROTECTED_PATH_27=/data/data/com.termux/files/home/nomad-src-5c3-artwork-0ac67b7 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5c3-artwork-0ac67b7 overlaps_runtime=false
+PROTECTED_PATH_28=/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix exists=true resolved=/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix overlaps_runtime=false
+PROTECTED_PATH_29=/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix-final exists=true resolved=/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix-final overlaps_runtime=false
+PROTECTED_PATH_30=/data/data/com.termux/files/home/nomad-src-5c3-artwork-match exists=true resolved=/data/data/com.termux/files/home/nomad-src-5c3-artwork-match overlaps_runtime=false
+PROTECTED_PATH_31=/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v2 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v2 overlaps_runtime=false
+PROTECTED_PATH_32=/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v3 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v3 overlaps_runtime=false
+PROTECTED_PATH_33=/data/data/com.termux/files/home/nomad-src-5d4-6896dae exists=true resolved=/data/data/com.termux/files/home/nomad-src-5d4-6896dae overlaps_runtime=false
+PROTECTED_PATH_34=/data/data/com.termux/files/home/nomad-src-5f4-c21c937 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5f4-c21c937 overlaps_runtime=false
+PROTECTED_PATH_35=/data/data/com.termux/files/home/nomad-src-5f4-348d014 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5f4-348d014 overlaps_runtime=false
+PROTECTED_PATH_36=/data/data/com.termux/files/home/nomad-src-5f4-9997309 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5f4-9997309 overlaps_runtime=false
+PROTECTED_PATH_37=/data/data/com.termux/files/home/nomad-src-5i4-49e196a exists=true resolved=/data/data/com.termux/files/home/nomad-src-5i4-49e196a overlaps_runtime=false
+PROTECTED_PATH_38=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d exists=true resolved=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d overlaps_runtime=false
+PROTECTED_PATH_39=/data/data/com.termux/files/home/nomad-src-rb6-d307af0 exists=true resolved=/data/data/com.termux/files/home/nomad-src-rb6-d307af0 overlaps_runtime=false
+PROTECTED_PATH_40=/data/data/com.termux/files/home/nomad-src-5n-2b23038 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5n-2b23038 overlaps_runtime=false
+PROTECTED_PATH_41=/data/data/com.termux/files/home/nomad-src-5n1-d712eb0 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5n1-d712eb0 overlaps_runtime=false
+PROTECTED_PATH_42=/data/data/com.termux/files/home/nomad-src-5n-af8f40e exists=true resolved=/data/data/com.termux/files/home/nomad-src-5n-af8f40e overlaps_runtime=false
+PROTECTED_PATH_43=/data/data/com.termux/files/home/nomad-src-5n-7de5349 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5n-7de5349 overlaps_runtime=false
+PROTECTED_PATH_44=/data/data/com.termux/files/home/nomad-src-5n1-6c4b8a1 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5n1-6c4b8a1 overlaps_runtime=false
+PROTECTED_PATH_45=/data/data/com.termux/files/home/nomad-src-kiwix-c4e87ec exists=true resolved=/data/data/com.termux/files/home/nomad-src-kiwix-c4e87ec overlaps_runtime=false
+PROTECTED_PATH_46=/data/data/com.termux/files/home/nomad-src-map-8ceb5db exists=true resolved=/data/data/com.termux/files/home/nomad-src-map-8ceb5db overlaps_runtime=false
+PROTECTED_PATH_47=/data/data/com.termux/files/home/nomad-src-kiwix-7852b89 exists=true resolved=/data/data/com.termux/files/home/nomad-src-kiwix-7852b89 overlaps_runtime=false
+PROTECTED_PATH_48=/data/data/com.termux/files/home/nomad-src-kiwix-17c5ef1 exists=true resolved=/data/data/com.termux/files/home/nomad-src-kiwix-17c5ef1 overlaps_runtime=false
+PROTECTED_PATH_49=/data/data/com.termux/files/home/nomad-src-explorer-c9133a1 exists=true resolved=/data/data/com.termux/files/home/nomad-src-explorer-c9133a1 overlaps_runtime=false
+PROTECTED_PATH_50=/data/data/com.termux/files/home/nomad-src-explorer-e48f159 exists=true resolved=/data/data/com.termux/files/home/nomad-src-explorer-e48f159 overlaps_runtime=false
+PROTECTED_PATH_51=/data/data/com.termux/files/home/nomad-src-notes-9ff28cd exists=true resolved=/data/data/com.termux/files/home/nomad-src-notes-9ff28cd overlaps_runtime=false
+PROTECTED_PATH_52=/data/data/com.termux/files/home/nomad-src-format-57afdf1 exists=true resolved=/data/data/com.termux/files/home/nomad-src-format-57afdf1 overlaps_runtime=false
+PROTECTED_PATH_53=/data/data/com.termux/files/home/nomad-src-format-8a3dcf2 exists=true resolved=/data/data/com.termux/files/home/nomad-src-format-8a3dcf2 overlaps_runtime=false
+PROTECTED_PATH_54=/data/data/com.termux/files/home/nomad-src-format-dd5fb47 exists=true resolved=/data/data/com.termux/files/home/nomad-src-format-dd5fb47 overlaps_runtime=false
+PROTECTED_PATH_55=/data/data/com.termux/files/home/nomad-src-format-internal exists=true resolved=/data/data/com.termux/files/home/nomad-src-format-internal overlaps_runtime=false
+PROTECTED_PATH_56=/data/data/com.termux/files/home/nomad-src-file-sidebar exists=true resolved=/data/data/com.termux/files/home/nomad-src-file-sidebar overlaps_runtime=false
+PROTECTED_PATH_57=/data/data/com.termux/files/home/nomad-src-card-access exists=true resolved=/data/data/com.termux/files/home/nomad-src-card-access overlaps_runtime=false
+PROTECTED_PATH_58=/data/data/com.termux/files/home/nomad-src-file-sort exists=true resolved=/data/data/com.termux/files/home/nomad-src-file-sort overlaps_runtime=false
+PROTECTED_PATH_59=/data/data/com.termux/files/home/nomad-src-5h2-3b486c2 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5h2-3b486c2 overlaps_runtime=false
+PROTECTED_PATH_60=/data/data/com.termux/files/home/nomad-src-5h2-c33c2db exists=true resolved=/data/data/com.termux/files/home/nomad-src-5h2-c33c2db overlaps_runtime=false
+PROTECTED_PATH_61=/data/data/com.termux/files/home/nomad-src-5h2-d297c68 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5h2-d297c68 overlaps_runtime=false
+PROTECTED_PATH_62=/data/data/com.termux/files/home/nomad-src-5h2-df88053 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5h2-df88053 overlaps_runtime=false
+PROTECTED_PATH_63=/data/data/com.termux/files/home/nomad-src-5h4a-d6161a8 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5h4a-d6161a8 overlaps_runtime=false
+PROTECTED_PATH_64=/data/data/com.termux/files/home/nomad-src-5h4b-8eb0427 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5h4b-8eb0427 overlaps_runtime=false
+PROTECTED_PATH_65=/data/data/com.termux/files/home/nomad-src-5h4a-396862f exists=true resolved=/data/data/com.termux/files/home/nomad-src-5h4a-396862f overlaps_runtime=false
+PROTECTED_PATH_66=/data/data/com.termux/files/home/nomad-src-5h4a-d454464 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5h4a-d454464 overlaps_runtime=false
+PROTECTED_PATH_67=/data/data/com.termux/files/home/nomad-src-5h4a-d0c5623 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5h4a-d0c5623 overlaps_runtime=false
+PROTECTED_PATH_68=/data/data/com.termux/files/home/nomad-src-5h4a-812a91d exists=true resolved=/data/data/com.termux/files/home/nomad-src-5h4a-812a91d overlaps_runtime=false
+PROTECTED_PATH_69=/data/data/com.termux/files/home/nomad-src-5h4h4-514b3ca exists=true resolved=/data/data/com.termux/files/home/nomad-src-5h4h4-514b3ca overlaps_runtime=false
+PROTECTED_PATH_70=/data/data/com.termux/files/home/nomad-src-5h4h4-748c995 exists=true resolved=/data/data/com.termux/files/home/nomad-src-5h4h4-748c995 overlaps_runtime=false
+PROTECTED_PATH_71=/data/data/com.termux/files/home/nomad-src-5h4h4-f6d878a exists=true resolved=/data/data/com.termux/files/home/nomad-src-5h4h4-f6d878a overlaps_runtime=false
+PROTECTED_PATH_72=/data/data/com.termux/files/home/nomad-src-ai-m4e-2505363 exists=true resolved=/data/data/com.termux/files/home/nomad-src-ai-m4e-2505363 overlaps_runtime=false
+PROTECTED_PATH_73=/data/data/com.termux/files/home/nomad-src-ai-4e4-0161b93-r2 exists=true resolved=/data/data/com.termux/files/home/nomad-src-ai-4e4-0161b93-r2 overlaps_runtime=false
+PROTECTED_PATH_74=/data/data/com.termux/files/home/nomad-src-ai-a35452f exists=true resolved=/data/data/com.termux/files/home/nomad-src-ai-a35452f overlaps_runtime=false
+PROTECTED_PATH_75=/data/data/com.termux/files/home/nomad-src-5h5c-6b9fe2c exists=true resolved=/data/data/com.termux/files/home/nomad-src-5h5c-6b9fe2c overlaps_runtime=false
+PROTECTED_PATH_76=/data/data/com.termux/files/home/nomad-src-5h4h4-514b3ca-release exists=true resolved=/data/data/com.termux/files/home/nomad-src-5h4h4-514b3ca-release overlaps_runtime=false
+PROTECTED_PATH_77=/data/data/com.termux/files/home/nomad-src-5h4c-a92ceb4-pre-5h4h4-514b3ca-release exists=true resolved=/data/data/com.termux/files/home/nomad-src-5h4c-a92ceb4-pre-5h4h4-514b3ca-release overlaps_runtime=false
+PROTECTED_PATH_78=/data/data/com.termux/files/home/nomad-src-ai-a35452f exists=true resolved=/data/data/com.termux/files/home/nomad-src-ai-a35452f overlaps_runtime=false
+PROTECTED_PATH_79=/data/data/com.termux/files/home/nomad-src-ai-model-d3a91f5 exists=true resolved=/data/data/com.termux/files/home/nomad-src-ai-model-d3a91f5 overlaps_runtime=false
+PROTECTED_PATH_80=/data/data/com.termux/files/home/nomad-src-ai-4e4-ba288f8 exists=true resolved=/data/data/com.termux/files/home/nomad-src-ai-4e4-ba288f8 overlaps_runtime=false
+PROTECTED_PATH_81=/data/data/com.termux/files/home/nomad-src-ai-4e4-0161b93 exists=true resolved=/data/data/com.termux/files/home/nomad-src-ai-4e4-0161b93 overlaps_runtime=false
+PROTECTED_PATH_82=/data/data/com.termux/files/home/nomad-src-ai-4e4-d29d3cb exists=true resolved=/data/data/com.termux/files/home/nomad-src-ai-4e4-d29d3cb overlaps_runtime=false
+PROTECTED_PATH_83=/data/data/com.termux/files/home/nomad-src-ai-f5137e5 exists=true resolved=/data/data/com.termux/files/home/nomad-src-ai-f5137e5 overlaps_runtime=false
+ACTIVE_RELEASE=PASS path=releases/85f4c82d27f029b8990f8556a549f9def9fd72f2 revision=85f4c82d27f029b8990f8556a549f9def9fd72f2
+PREVIOUS_RELEASES=2
+TRANSACTIONS=[{"id":"ea362879-d5c6-4ed5-a212-cad6bdc7c935","phase":"complete","previousRevision":"a35452f499538117374483e21d0d40764a9324a6","proposedRevision":"85f4c82d27f029b8990f8556a549f9def9fd72f2"}]
+LOCK_UPDATE_UPDATE.LOCK_EXISTS=1
+LOCK_UPDATE_BROWSER-JOBS_RUNNER.LOCK_EXISTS=0
+RUNTIME_ENV_SHA256=347c51557c50ec776fb417a55f4ed632c6309e91f6c83fa8bbcd4d72c9b2c3c5
+APP_KEY_FINGERPRINT=f5658ccd5547d5ac5f612004aa336f103b3ef3da46280930c14c33449af97b03
+6B3D_CONFIG_FIXTURES=CHECK config_files=2 fixture_files=3
+DATABASE=PASS integrity=ok schema=0 migration_entries=33 logical_tables=28
+SYNTHETIC_RECORDS=PASS note=1 custom_card=1
+BASELINE_STATE_SHA256=1b936ffb36b370a59c6cac64b35188f3d08631dc6f5588c6b071850d3063c451
+ISOLATED_WORKDIR_PROCESS_COUNT=0
+PREFLIGHT_BLOCKERS=protected-path-3-unavailable
+ISOLATED_RUNTIME_SIZE_DETAILS
+1464002	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/releases
+876415	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/update
+345	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/data
+123	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/config
+19	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931/shared
+INVENTORY_COMPLETE
+/dev/block/dm-71   111851488 92172468  19142152      83% /storage/emulated/0/Android/obb

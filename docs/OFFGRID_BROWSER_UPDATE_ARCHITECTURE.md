@@ -1,6 +1,6 @@
 # OFFGRID Browser Update Architecture
 
-**Status after 6B.4B:** local and disposable-fixture backend integration is implemented. Production update remains **NO-GO**. No production update, deployment, rollback or recovery path is enabled.
+**Status after 6B.4C:** the isolated browser workflow passed a physical Android rehearsal on the Moto. Production update remains **NO-GO**. No production update, deployment, rollback or recovery path is enabled.
 
 ## Boundary and routes
 
@@ -44,6 +44,12 @@ The current LAN may use plain HTTP. The local code establishes that a local Term
 The page renders installed/runtime status, signing trust, storage, candidate compatibility and migration summary, optional-service gate, blocking conditions, transaction progress/history, previous release and checkpoint state. It includes clearly synthetic development scenarios for readiness, progress, failure and recovery review. These previews are not live status. In a real source runtime the package picker and mutation actions remain disabled.
 
 Recovery information never exposes absolute paths, raw journal content, credentials, APP_KEY or signing secrets. It explains that restoring a paired checkpoint can lose later writes. Restoration remains manual through a separately reviewed procedure; there is no automatic rollback.
+
+## Physical isolated rehearsal (6B.4C)
+
+On the Moto, Android Chrome selected a signed test package, imported and validated it, prepared it with device-local one-use authorization, and separately confirmed activation by transaction ID. The detached runner completed the update, the browser reconnected to the durable transaction state, and the active pointer moved from `d9f7052` to `e380522`. No migrations ran. The paired checkpoint and prior release were retained. A managed restart and stop were verified. Physical same-origin CSRF, missing/malformed-grant, invalid Host/Origin, private staging route, production-runtime rejection and LAN-listener checks passed. The updater validator/runtime-home correction and regression are in commit `e380522`.
+
+The physical result covers only the marked test runtime and a test signing identity. It does not close the production source-path, signer/trust, transport confidentiality, optional-service compatibility or source-to-prebuilt migration/recovery gates. Expiry/replay/scope/concurrency edge cases reuse the focused fixture tests and were not individually repeated on the device. See [6B.4C physical report](MILESTONE_6B4C_PHYSICAL_BROWSER_UPDATE.md).
 
 ## Remaining production gates
 

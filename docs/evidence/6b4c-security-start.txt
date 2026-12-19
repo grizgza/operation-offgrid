@@ -1,0 +1,8 @@
+TARGET=isolated 6b4c runtime only
+Core healthy at http://127.0.0.1:18088
+{"status":"ok"}
+redis: running (managed)
+web: running (managed)
+worker: running (managed)
+HTTP health: ok
+STARTED=2026-12-19T17:36:20-05:00

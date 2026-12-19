@@ -1,0 +1,16 @@
+6B.4C focused physical Android security probes
+Target: loopback-only isolated runtime 6b3a-20261218-6b3d-44ac931, revision e380522.
+No cookie, session token, owner code, grant token, or sensitive header was captured.
+
+Android Chrome same-origin POST without X-XSRF-TOKEN: 403.
+Android Chrome same-origin POST with valid XSRF token and no update grant: 401.
+Android Chrome same-origin POST with valid XSRF token and malformed update grant: 401.
+Android Chrome same-origin POST naming production runtime ID, valid XSRF token, no update grant: 409 (runtime mismatch; no transaction created).
+Invalid Host request: 403.
+Cross-origin Origin and Sec-Fetch-Site request: 403.
+Private package/staging URL probes: 404.
+LAN connection to 192.168.50.54:18088: refused (no listener).
+Post-probe status showed only the existing approved transaction, complete.
+
+Existing focused tests were reused for expiry, replay, scope mismatch, concurrency,
+and protected-path cases; those cases were not repeated on the physical device.
