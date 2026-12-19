@@ -78,4 +78,3 @@ try:
 except Exception: print('PRODUCTION_HEALTH=unavailable')
 print('PRODUCTION_FILES_AND_SERVICES=read-only; no restart or mutation issued')
 PY
-cat "$OUT"

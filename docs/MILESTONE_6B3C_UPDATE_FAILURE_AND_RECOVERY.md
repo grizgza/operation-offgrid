@@ -2,7 +2,7 @@
 
 ## Result
 
-**PARTIAL; physical paired restoration is held at the explicit approval gate.** Focused failure handling and recovery-state behavior passed in disposable host fixtures. The retained Moto runtime and its paired checkpoint remain untouched by this milestone so far. Production update remains **NO-GO**. No production files, services, database, configuration, content, or release pointers were changed.
+**PARTIAL; physical interruption correction verified; paired restoration held at the explicit approval gate.** The 24/24 focused host tests are reused, the Moto baseline is verified, and the actual isolated Termux runtime passed post-extraction failure and post-start interruption checks. The corrected managed stop hook stopped only the isolated service. The isolated runtime intentionally remains `recovery-required`; no restore was run. Production update remains **NO-GO**. Production files, services, database, configuration, content, and release pointers were not changed.
 
 The owner’s instructions require explicit approval before restoring or rolling back even the isolated Android runtime. This report therefore does not claim physical restoration acceptance and does not run the `recover` command against the Moto.
 
@@ -21,7 +21,7 @@ The last verified Android target is the marked test runtime from 6B.3B:
 
 Milestone 6B.3B verified its complete transaction, DB integrity and migration ledger, effective-key/config source equality, paired final checkpoint integrity, previous-release retention, managed restart/stop, and no isolated process remaining. The rehearsal activated the same application payload with a new signed test identity; it was not a code transition or schema migration. These are prior recorded results, not a new 6B.3C physical readback.
 
-At the beginning of this milestone, Mac free space was 24 GiB and Moto shared storage was 23 GiB. `adb shell run-as com.termux id` returned `run-as: package not debuggable: com.termux`, so ADB shell cannot inspect the private Termux home. Termux's declared `RUN_COMMAND` service is installed, but Android returned `Requires permission com.termux.permission.RUN_COMMAND`; that permission was not granted. A small safe capture helper is available at `scripts/termux_6b3c_readonly_baseline.sh` and has been copied to Moto Downloads. It checks the marked runtime, pointer, transaction, previous release, paired checkpoint, database, configuration/key equality without revealing values, and production health/integrity. Run it in foreground Termux with `bash ~/storage/downloads/termux_6b3c_readonly_baseline.sh`; its output is `~/storage/downloads/offgrid-6b3c-baseline.txt`. **Current physical revalidation is pending that read-only capture.**
+At the beginning of this milestone, Mac free space was 24 GiB and Moto shared storage was 23 GiB. `adb shell run-as com.termux id` returned `run-as: package not debuggable: com.termux`, so ADB shell cannot inspect the private Termux home. Termux's declared `RUN_COMMAND` service is installed, but Android returned `Requires permission com.termux.permission.RUN_COMMAND`; that permission was not granted. The user ran `scripts/termux_6b3c_readonly_baseline.sh` in foreground Termux and its output was retrieved from `~/storage/downloads/offgrid-6b3c-baseline.txt`. It confirms runtime ID `6b3a-20261218-a12f-5c7d4e`, canonical root `$HOME/offgrid-update-6b3a-20261218-a12f-5c7d4e`, production targeting disabled, active release `6b3b-test-a9c10d2`, retained previous release, completed transaction `26a0ef2f-dd82-4ac8-944d-88ed58f57213`, cancelled transaction `7dc46e0d-731b-4b03-9e3e-07950f2752d4`, SQLite integrity `ok` (`user_version=0`, 33 ledger rows), and a verified paired checkpoint with matching config/key sources (values withheld). The isolated app was stopped/unavailable; production health was HTTP 200 and its DB integrity was `ok`. The captured text includes a harmless final `cat: input file is output file` after all checks had printed; the helper was corrected to avoid self-reading its redirected output. No recovery was performed.
 
 ## Disposable failure injection
 
@@ -42,25 +42,45 @@ The focused updater suite now passes **24/24** on the Mac in temporary fixture r
 
 The correction is in `install/offgrid_update_prototype.py`; regression coverage is in `scripts/test-offgrid-update-prototype.py`. The stop hook is used only after an activated test release cannot complete startup/health acceptance. If that stop fails, the transaction records the stop failure and remains `recovery-required`; the updater does not falsely report completion.
 
+## Physical Android failure and interruption verification
+
+The package builder initially rejected the active release's reserved `offgrid-build.json` marker. A read-only content fingerprint found one other difference between active and previous release trees: updater-owned `update-manifest.json`. Excluding these generated metadata files, the application payloads matched. The test package was built from the retained previous release; preparation writes the new transaction manifest. The first packaging attempts failed before creating an update transaction.
+
+The corrected `scripts/termux_6b3c_failure_rehearsal.sh` ran in foreground Termux on Android ARM64. It used the isolated test signing key and a signed package of 151,721,403 bytes. Results:
+
+| Physical case | Result |
+|---|---|
+| Interrupted preparation after extraction | **PASS.** Transaction `e45748a7-69d0-4301-a740-9bec3d2f2b44` is `failed-preparation`; the active pointer remained `releases/6b3b-test-a9c10d2`, and database/config/key sources matched their pretest fingerprints. |
+| Interrupted activation after managed start | **PASS.** Transaction `8889c2ff-9d2b-4228-ab48-ec0e19a7fde3` is `recovery-required`; the active pointer is `releases/6b3c-test-interrupted-startup`, while the runtime descriptor remains at `6b3b-test-a9c10d2`. `serviceStoppedAfterFailure=true`; isolated port 18087 is unavailable, supervisor status is stopped, and no process remains with a working directory under the isolated root. |
+| Paired checkpoint | **PASS.** Final checkpoint is `update/transactions/8889c2ff-9d2b-4228-ab48-ec0e19a7fde3/final-checkpoint`. Its SQLite file is 294,912 bytes, SHA-256 `4bfc41046fc57660b2d36bcc947edb6588d37f6fba2b803ffda9627e943f016d`, integrity `ok`, schema 0, and 33 migration-ledger rows. The only enumerated config file is `config/runtime.env`; its checkpoint hash verified. Live DB/config/key fingerprints still match the pretest state. |
+| Production protection | **PASS, read-only.** Production remained HTTP 200 with SQLite integrity `ok`; no production lifecycle command ran. |
+
+The signed package, interrupted extraction stage, candidate release, transaction records, updater copy, checkpoint and capture files remain retained. No cleanup or restore was performed.
+
 ## Recovery inputs and procedure
 
 The host fixture checks validated the checkpoint database hash, size, SQLite integrity and schema; config hashes; key-source equality without emitting the value; previous-release existence; and the transaction’s failed phase. Recovery is paired: use the exact transaction’s final checkpoint, restore only its enumerated config files and database, then select its previous release. Verify integrity, ledger/schema, config/key equality, representative synthetic records, health, completed recovery journal and released lock. If a migration began, code-only rollback is unsafe. Writes made after the checkpoint could be lost.
 
-No recovery operation was run against the Moto. Before that operation, the user must approve the exact isolated target, failed transaction, current release/database phase, proposed previous release and checkpoint, expected changes/data loss, and confirmation that production/Kolibri are excluded. The currently recorded Android transaction is already `complete` from 6B.3B; a recovery scenario needs a new isolated failed transaction. It must not repurpose or mutate that completed acceptance record. A safe physical restore rehearsal therefore requires a separately identified cloned test runtime or explicit approval for a new failure transaction and the exact paired restore, after a current read-only baseline is captured.
+The following is the exact isolated restore command prepared by the helper; it has **not** been run:
+
+```sh
+python3 /data/data/com.termux/files/home/offgrid-update-6b3a-20261218-a12f-5c7d4e/update/offgrid_update_prototype_6b3c.py recover --android-test-only --runtime /data/data/com.termux/files/home/offgrid-update-6b3a-20261218-a12f-5c7d4e --runtime-id 6b3a-20261218-a12f-5c7d4e --update-id 8889c2ff-9d2b-4228-ab48-ec0e19a7fde3 --confirm-restore 'RESTORE 8889c2ff-9d2b-4228-ab48-ec0e19a7fde3'
+```
+
+It verifies the transaction checkpoint, stops only this isolated supervisor, restores the 294,912-byte database and the enumerated `config/runtime.env`, switches the active pointer to `releases/6b3b-test-a9c10d2`, then starts and health-checks the isolated service and marks only this transaction `recovered`. The DB remains at schema 0 with 33 ledger rows. Pretest and post-interruption DB/config/key fingerprints match the checkpoint; no test data loss was observed. Any isolated DB/config writes after the checkpoint would be replaced. The isolated test runtime contains no user content. The command does not delete the candidate release, package, failed-preparation evidence or checkpoint. Production `$HOME/nomad-m2b`, Kolibri, all user content, other runtimes and their services are excluded. **Wait for separate explicit approval before running it.**
 
 ## Production preservation
 
-No production command, service restart, migration, release switch, credential operation, or database write was run. The latest prior read-only evidence recorded health HTTP 200 and SQLite integrity `ok` at production revision `a35452f499538117374483e21d0d40764a9324a6`. This milestone did not independently recheck those endpoints because Termux’s private runtime is not readable through ADB shell. Production remains recorded at `a35452f`; no change is authorized by 6B.3C.
+The current Termux baseline confirms production health HTTP 200 and SQLite integrity `ok` read-only. The physical rehearsal does not invoke production service commands or write under `$HOME/nomad-m2b`; production remains recorded at revision `a35452f499538117374483e21d0d40764a9324a6`. Kolibri and production remain outside the isolated runtime. No production deployment is authorized by 6B.3C.
 
 ## Remaining acceptance gaps
 
-- Current physical verification of the 6B.3B runtime identity, active/previous releases, transaction records, APP_KEY/config comparison, DB/ledger and checkpoint is pending foreground Termux access.
-- No pre-activation failure injection has yet been run on Android; the new deterministic injection suite ran in disposable Mac fixtures.
-- No migration or interrupted activation has run on the Moto. The existing Android acceptance runtime must not be left in a failure phase without a separately approved paired restore.
+- Physical baseline, interrupted-preparation test and interrupted-start correction are verified on actual Termux.
+- The startup interruption deliberately leaves the isolated runtime in `recovery-required`; the prototype must not be used for a production update.
 - Paired restoration of the Android isolated runtime is **not authorized yet**. No production migration/adapter, real source-code update, real OFFGRID migration, signing trust policy, or broad service compatibility is proven here.
 
-The next action is to capture the read-only Moto baseline. If the owner wants physical restore evidence, prepare a distinct test runtime and request approval for that exact target and paired restore before executing it. Production update remains **NO-GO**.
+Production update remains **NO-GO**. Milestone closeout is waiting only at the owner-approved isolated restore gate.
 
 ## Storage and cleanup
 
-Mac free space was 24 GiB before and after local fixture work. Moto shared storage was 23 GiB before and after the helper transfer. The helper is 5,212 bytes and remains in Downloads because this milestone prohibits destructive cleanup. The 24-test suite removed its temporary directories and fixture processes; two task-created Python bytecode files (about 65 KiB) were removed. No Android runtime, archive, checkpoint, production content, removable-storage content, or user file was deleted. Termux-private and removable-volume sizes remain unmeasured pending foreground access. Device acceptance output, if captured, is also retained pending closeout.
+Mac free space decreased from 24 GiB before the milestone work to 23 GiB after local documentation/helper staging. The Moto runner measured 24,273,858,560 bytes free before packaging and 22,138,798,080 bytes after the rehearsal (2,135,060,480 bytes / 1.99 GiB consumed); rounded `df` reports 21 GiB free. This remains above the 20-GiB warning threshold by about 0.61 GiB; avoid further large installations or downloads. The 151,721,403-byte signed package, extracted stage/candidate, checkpoint, transaction records, updater copy, and Downloads helpers/captures are retained. The packager's private temporary directory self-cleaned. The 24-test suite removed its temporary directories and fixture processes; two task-created Python bytecode files (about 65 KiB) were removed. No production, user content, removable-storage content or existing recovery artifact was deleted. Termux-private and removable-volume totals remain unmeasured.
