@@ -1,0 +1,1026 @@
+CAPTURED=2026-12-19T18:22:19-05:00
+TERMUX_HOME=/data/data/com.termux/files/home
+NODE_VERSION=v24.23.0
+NODE_PATH=/data/data/com.termux/files/usr/bin/node
+NPM_VERSION=12.2.3
+REDIS_VERSION=Redis server
+SPACE_BEFORE
+Filesystem       1024-blocks      Used Available Capacity Mounted on
+/dev/block/dm-71   111851488  97164976  14149644      88% /storage/emulated/0/Android/obb
+/dev/fuse          111851488  97164976  14149644      88% /storage/emulated
+/dev/fuse          483572608 429788928  53783680      89% /storage/FF72-BBDE
+ENV_FILE=/data/data/com.termux/files/home/.nomad_env exists=yes
+CONFIGURED_NOMAD_HOME=/data/data/com.termux/files/home/nomad-m2b
+PRODUCTION_ROOT_CANONICAL=/data/data/com.termux/files/home/nomad-m2b
+PRODUCTION_ROOT_LINK=none
+ENV_ASSIGNMENT_NAMES=NOMAD_HOME,
+PATH drwx------. 13 u0_a421 u0_a421 3452 Dec 17 01:29 /data/data/com.termux/files/home/nomad-m2b REAL=/data/data/com.termux/files/home/nomad-m2b
+ABSENT=/data/data/com.termux/files/home/nomad-m2b/current
+ABSENT=/data/data/com.termux/files/home/nomad-m2b/active
+PATH drwx------. 3 u0_a421 u0_a421 3452 Dec 17 15:48 /data/data/com.termux/files/home/nomad-m2b/config REAL=/data/data/com.termux/files/home/nomad-m2b/config
+PATH drwx------. 10 u0_a421 u0_a421 3452 Dec 17 22:52 /data/data/com.termux/files/home/nomad-m2b/data REAL=/data/data/com.termux/files/home/nomad-m2b/data
+PATH drwx------. 3 u0_a421 u0_a421 3452 Dec 19 18:14 /data/data/com.termux/files/home/nomad-m2b/redis REAL=/data/data/com.termux/files/home/nomad-m2b/redis
+PATH drwx------. 3 u0_a421 u0_a421 3452 Dec  9 16:54 /data/data/com.termux/files/home/nomad-m2b/services REAL=/data/data/com.termux/files/home/nomad-m2b/services
+PATH drwx------. 53 u0_a421 u0_a421 4096 Dec 17 01:29 /data/data/com.termux/files/home/nomad-m2b/backups REAL=/data/data/com.termux/files/home/nomad-m2b/backups
+ABSENT=/data/data/com.termux/files/home/nomad-m2b/update
+PRODUCTION_ROOT_ENTRIES
+d /data/data/com.termux/files/home/nomad-m2b/backups 4096 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/kolibri-5h4h-beta1-trial-20261216T 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/kolibri-5h4h-preupgrade-20261216T164843Z 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/kolibri-5h4h-preupgrade-20261216T174544Z 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/native-ai 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.5eaDTW 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.NWcilN 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.l5wcz5 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.lTa9cv 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6-next.D0xuVe 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.6zVUy8 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.eiHA1X 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h2.3XVsXH 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h2.4Vwf65 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h2.9sEWrC 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h2.MpOWuF 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h4a.MMuxXG 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h4a.QkIZeo 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h4a.U8h0HK 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h4a.jJX2eX 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h4a.uHtFwN 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h4b.91URgW 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l.bOo7er 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l2.RSh5uU 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l3.kiIvMb 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l4.81dT2L 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m.Y5080h 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m2.lZ16ps 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.3MlZ9x 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.P8Dosy 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.XlXokt 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.rILyPj 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.tF1G3s 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.ut4nPN 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-label.SWbDD6 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map-final.8W55qf 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map.HDgilf 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-nav.9Hn1eJ 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-verified.FIBR3L 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-explorer.VR52f1 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-explorer.wrvNPM 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.B9AC0q 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.EBLzaA 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.Pdbkla 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.lBASAe 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.uh2DzT 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.z2MeOS 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.zyoRa0 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-kiwix.ffj6L0 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-kiwix.pd8qoc 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-kiwix.ujEGzi 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/backups/offgrid-notes.xpcDSH 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/bin 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/cache 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/config 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/config/sessions 503808 bytes
+d /data/data/com.termux/files/home/nomad-m2b/data 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/data/custom-service-icons 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/data/cyberchef 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/data/emulatorjs 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/data/kb_uploads 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/data/logs 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/data/maps 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/data/models 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/data/zim 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/kolibri 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/kolibri/data 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/kolibri/venv-3939321d-cc41-46b2-9d14-1db04ce22cbf 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/kolibri/venv-c47d85ef-3e88-463f-a44c-7f5be92624a8 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/kolibri/venv-f78aa00c-74e2-4007-8764-27bf6e2ed360 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/redis 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/redis/appendonlydir 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/run 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/run/copyparty 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/run/core 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/run/kiwix 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/services 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/services/copyparty 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/share 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/share/licenses 3452 bytes
+d /data/data/com.termux/files/home/nomad-m2b/tmp 3452 bytes
+f /data/data/com.termux/files/home/nomad-m2b/bin/llama-server 13209720 bytes
+f /data/data/com.termux/files/home/nomad-m2b/bin/llama-server.build-info 215 bytes
+f /data/data/com.termux/files/home/nomad-m2b/config/administrator 332 bytes
+f /data/data/com.termux/files/home/nomad-m2b/config/app-key 65 bytes
+f /data/data/com.termux/files/home/nomad-m2b/config/credential-lock.sqlite 4096 bytes
+f /data/data/com.termux/files/home/nomad-m2b/config/file-sharing.json 88 bytes
+f /data/data/com.termux/files/home/nomad-m2b/config/storage-locations.json 6086 bytes
+f /data/data/com.termux/files/home/nomad-m2b/data/nomad.db 47775744 bytes
+f /data/data/com.termux/files/home/nomad-m2b/data/nomad.db-shm 32768 bytes
+f /data/data/com.termux/files/home/nomad-m2b/data/nomad.db-wal 20632 bytes
+f /data/data/com.termux/files/home/nomad-m2b/data/ollama-models-cache.json 1455319 bytes
+f /data/data/com.termux/files/home/nomad-m2b/kolibri/install.log 1325 bytes
+f /data/data/com.termux/files/home/nomad-m2b/kolibri/service.json 201 bytes
+f /data/data/com.termux/files/home/nomad-m2b/kolibri/service.log 3934919 bytes
+f /data/data/com.termux/files/home/nomad-m2b/m2b-baseline.json 184 bytes
+f /data/data/com.termux/files/home/nomad-m2b/redis/dump.rdb 133047 bytes
+f /data/data/com.termux/files/home/nomad-m2b/run/ai-models-before-4e4.txt 158 bytes
+f /data/data/com.termux/files/home/nomad-m2b/tmp/265e523b-771d-4f16-907f-15d22a5934da 3621002 bytes
+f /data/data/com.termux/files/home/nomad-m2b/tmp/31084e91-813b-4fd2-9bb4-cea9dcc5dd2c 6601156 bytes
+f /data/data/com.termux/files/home/nomad-m2b/tmp/5cfadbd7-a79b-4376-bcef-c74553922a0c 9749408 bytes
+f /data/data/com.termux/files/home/nomad-m2b/tmp/6eb6bde2-f5e5-40aa-a87f-46ec9e5b2037 127 bytes
+f /data/data/com.termux/files/home/nomad-m2b/tmp/b7efc0f8-8745-4340-8dbd-3e4d9f7087db 6601156 bytes
+f /data/data/com.termux/files/home/nomad-m2b/tmp/c75015b7-4203-4a17-85a1-e5924a5b98a3 4537782 bytes
+f /data/data/com.termux/files/home/nomad-m2b/tmp/cd9aad69-941e-4a68-88d2-50f6cc1f4a45 6601156 bytes
+PRODUCTION_SCOPED_SIZES_KIB
+10661444	/data/data/com.termux/files/home/nomad-m2b
+du: cannot access '/data/data/com.termux/files/home/nomad-m2b/releases': No such file or directory
+du: cannot access '/data/data/com.termux/files/home/nomad-m2b/update': No such file or directory
+SOURCE_CHECKOUTS
+SOURCE=/data/data/com.termux/files/home/nomad-src-059de9f REAL=/data/data/com.termux/files/home/nomad-src-059de9f REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+7592	/data/data/com.termux/files/home/nomad-src-059de9f/admin/build
+0	/data/data/com.termux/files/home/nomad-src-059de9f/admin/node_modules
+24454	/data/data/com.termux/files/home/nomad-src-059de9f
+SOURCE=/data/data/com.termux/files/home/nomad-src-5b2-23000c1 REAL=/data/data/com.termux/files/home/nomad-src-5b2-23000c1 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+9819	/data/data/com.termux/files/home/nomad-src-5b2-23000c1/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5b2-23000c1/admin/node_modules
+28092	/data/data/com.termux/files/home/nomad-src-5b2-23000c1
+SOURCE=/data/data/com.termux/files/home/nomad-src-5b2-23080bd REAL=/data/data/com.termux/files/home/nomad-src-5b2-23080bd REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+8875	/data/data/com.termux/files/home/nomad-src-5b2-23080bd/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5b2-23080bd/admin/node_modules
+27017	/data/data/com.termux/files/home/nomad-src-5b2-23080bd
+SOURCE=/data/data/com.termux/files/home/nomad-src-5b3-73dc286 REAL=/data/data/com.termux/files/home/nomad-src-5b3-73dc286 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+9023	/data/data/com.termux/files/home/nomad-src-5b3-73dc286/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5b3-73dc286/admin/node_modules
+29301	/data/data/com.termux/files/home/nomad-src-5b3-73dc286
+SOURCE=/data/data/com.termux/files/home/nomad-src-5c3-5b7c471 REAL=/data/data/com.termux/files/home/nomad-src-5c3-5b7c471 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+9135	/data/data/com.termux/files/home/nomad-src-5c3-5b7c471/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5c3-5b7c471/admin/node_modules
+27576	/data/data/com.termux/files/home/nomad-src-5c3-5b7c471
+SOURCE=/data/data/com.termux/files/home/nomad-src-5c3-artwork-0ac67b7 REAL=/data/data/com.termux/files/home/nomad-src-5c3-artwork-0ac67b7 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+9203	/data/data/com.termux/files/home/nomad-src-5c3-artwork-0ac67b7/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5c3-artwork-0ac67b7/admin/node_modules
+28333	/data/data/com.termux/files/home/nomad-src-5c3-artwork-0ac67b7
+SOURCE=/data/data/com.termux/files/home/nomad-src-5c3-artwork-match REAL=/data/data/com.termux/files/home/nomad-src-5c3-artwork-match REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+9243	/data/data/com.termux/files/home/nomad-src-5c3-artwork-match/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5c3-artwork-match/admin/node_modules
+29697	/data/data/com.termux/files/home/nomad-src-5c3-artwork-match
+SOURCE=/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v2 REAL=/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v2 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+9255	/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v2/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v2/admin/node_modules
+27744	/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v2
+SOURCE=/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v3 REAL=/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v3 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+9263	/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v3/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v3/admin/node_modules
+27756	/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v3
+SOURCE=/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix REAL=/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+9203	/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix/admin/node_modules
+28337	/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix
+SOURCE=/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix-final REAL=/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix-final REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+9350	/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix-final/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix-final/admin/node_modules
+28620	/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix-final
+SOURCE=/data/data/com.termux/files/home/nomad-src-5d4-6896dae REAL=/data/data/com.termux/files/home/nomad-src-5d4-6896dae REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+14785	/data/data/com.termux/files/home/nomad-src-5d4-6896dae/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5d4-6896dae/admin/node_modules
+38800	/data/data/com.termux/files/home/nomad-src-5d4-6896dae
+SOURCE=/data/data/com.termux/files/home/nomad-src-5f4-348d014 REAL=/data/data/com.termux/files/home/nomad-src-5f4-348d014 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+26816	/data/data/com.termux/files/home/nomad-src-5f4-348d014/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5f4-348d014/admin/node_modules
+62862	/data/data/com.termux/files/home/nomad-src-5f4-348d014
+SOURCE=/data/data/com.termux/files/home/nomad-src-5f4-9997309 REAL=/data/data/com.termux/files/home/nomad-src-5f4-9997309 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+26816	/data/data/com.termux/files/home/nomad-src-5f4-9997309/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5f4-9997309/admin/node_modules
+62862	/data/data/com.termux/files/home/nomad-src-5f4-9997309
+SOURCE=/data/data/com.termux/files/home/nomad-src-5f4-c21c937 REAL=/data/data/com.termux/files/home/nomad-src-5f4-c21c937 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+23740	/data/data/com.termux/files/home/nomad-src-5f4-c21c937/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5f4-c21c937/admin/node_modules
+56711	/data/data/com.termux/files/home/nomad-src-5f4-c21c937
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h2-3b486c2 REAL=/data/data/com.termux/files/home/nomad-src-5h2-3b486c2 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34934	/data/data/com.termux/files/home/nomad-src-5h2-3b486c2/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5h2-3b486c2/admin/node_modules
+83171	/data/data/com.termux/files/home/nomad-src-5h2-3b486c2
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h2-c33c2db REAL=/data/data/com.termux/files/home/nomad-src-5h2-c33c2db REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34942	/data/data/com.termux/files/home/nomad-src-5h2-c33c2db/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5h2-c33c2db/admin/node_modules
+83179	/data/data/com.termux/files/home/nomad-src-5h2-c33c2db
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h2-d297c68 REAL=/data/data/com.termux/files/home/nomad-src-5h2-d297c68 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34942	/data/data/com.termux/files/home/nomad-src-5h2-d297c68/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5h2-d297c68/admin/node_modules
+83183	/data/data/com.termux/files/home/nomad-src-5h2-d297c68
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h2-df88053 REAL=/data/data/com.termux/files/home/nomad-src-5h2-df88053 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34942	/data/data/com.termux/files/home/nomad-src-5h2-df88053/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5h2-df88053/admin/node_modules
+83183	/data/data/com.termux/files/home/nomad-src-5h2-df88053
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h4a-396862f REAL=/data/data/com.termux/files/home/nomad-src-5h4a-396862f REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34958	/data/data/com.termux/files/home/nomad-src-5h4a-396862f/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5h4a-396862f/admin/node_modules
+90571	/data/data/com.termux/files/home/nomad-src-5h4a-396862f
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h4a-812a91d REAL=/data/data/com.termux/files/home/nomad-src-5h4a-812a91d REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34958	/data/data/com.termux/files/home/nomad-src-5h4a-812a91d/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5h4a-812a91d/admin/node_modules
+90571	/data/data/com.termux/files/home/nomad-src-5h4a-812a91d
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h4a-d0c5623 REAL=/data/data/com.termux/files/home/nomad-src-5h4a-d0c5623 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34958	/data/data/com.termux/files/home/nomad-src-5h4a-d0c5623/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5h4a-d0c5623/admin/node_modules
+90571	/data/data/com.termux/files/home/nomad-src-5h4a-d0c5623
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h4a-d454464 REAL=/data/data/com.termux/files/home/nomad-src-5h4a-d454464 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34958	/data/data/com.termux/files/home/nomad-src-5h4a-d454464/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5h4a-d454464/admin/node_modules
+90571	/data/data/com.termux/files/home/nomad-src-5h4a-d454464
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h4a-d6161a8 REAL=/data/data/com.termux/files/home/nomad-src-5h4a-d6161a8 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34958	/data/data/com.termux/files/home/nomad-src-5h4a-d6161a8/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5h4a-d6161a8/admin/node_modules
+90571	/data/data/com.termux/files/home/nomad-src-5h4a-d6161a8
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h4b-8eb0427 REAL=/data/data/com.termux/files/home/nomad-src-5h4b-8eb0427 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34966	/data/data/com.termux/files/home/nomad-src-5h4b-8eb0427/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5h4b-8eb0427/admin/node_modules
+91374	/data/data/com.termux/files/home/nomad-src-5h4b-8eb0427
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h4c-a92ceb4 REAL=/data/data/com.termux/files/home/nomad-src-ai-a35452f REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+30318	/data/data/com.termux/files/home/nomad-src-5h4c-a92ceb4/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5h4c-a92ceb4/admin/node_modules
+0	/data/data/com.termux/files/home/nomad-src-5h4c-a92ceb4
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h4c-a92ceb4-pre-5h4h4-514b3ca-release REAL=/data/data/com.termux/files/home/nomad-src-5h4c-a92ceb4-pre-5h4h4-514b3ca-release REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+44798	/data/data/com.termux/files/home/nomad-src-5h4c-a92ceb4-pre-5h4h4-514b3ca-release/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5h4c-a92ceb4-pre-5h4h4-514b3ca-release/admin/node_modules
+102650	/data/data/com.termux/files/home/nomad-src-5h4c-a92ceb4-pre-5h4h4-514b3ca-release
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h4h4-514b3ca REAL=/data/data/com.termux/files/home/nomad-src-5h4h4-514b3ca REV=git-unavailable BRANCH=branch-unavailable
+4	/data/data/com.termux/files/home/nomad-src-5h4h4-514b3ca
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h4h4-514b3ca-release REAL=/data/data/com.termux/files/home/nomad-src-5h4h4-514b3ca-release REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+33954	/data/data/com.termux/files/home/nomad-src-5h4h4-514b3ca-release/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5h4h4-514b3ca-release/admin/node_modules
+90914	/data/data/com.termux/files/home/nomad-src-5h4h4-514b3ca-release
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h4h4-748c995 REAL=/data/data/com.termux/files/home/nomad-src-5h4h4-748c995 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+52609	/data/data/com.termux/files/home/nomad-src-5h4h4-748c995
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h4h4-f6d878a REAL=/data/data/com.termux/files/home/nomad-src-5h4h4-f6d878a REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34986	/data/data/com.termux/files/home/nomad-src-5h4h4-f6d878a/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5h4h4-f6d878a/admin/node_modules
+92990	/data/data/com.termux/files/home/nomad-src-5h4h4-f6d878a
+SOURCE=/data/data/com.termux/files/home/nomad-src-5h5c-6b9fe2c REAL=/data/data/com.termux/files/home/nomad-src-5h5c-6b9fe2c REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+35349	/data/data/com.termux/files/home/nomad-src-5h5c-6b9fe2c/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5h5c-6b9fe2c/admin/node_modules
+88370	/data/data/com.termux/files/home/nomad-src-5h5c-6b9fe2c
+SOURCE=/data/data/com.termux/files/home/nomad-src-5i4-49e196a REAL=/data/data/com.termux/files/home/nomad-src-5i4-49e196a REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+29079	/data/data/com.termux/files/home/nomad-src-5i4-49e196a/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5i4-49e196a/admin/node_modules
+71397	/data/data/com.termux/files/home/nomad-src-5i4-49e196a
+SOURCE=/data/data/com.termux/files/home/nomad-src-5n-2b23038 REAL=/data/data/com.termux/files/home/nomad-src-5n-2b23038 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34126	/data/data/com.termux/files/home/nomad-src-5n-2b23038/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5n-2b23038/admin/node_modules
+86618	/data/data/com.termux/files/home/nomad-src-5n-2b23038
+SOURCE=/data/data/com.termux/files/home/nomad-src-5n-7de5349 REAL=/data/data/com.termux/files/home/nomad-src-5n-7de5349 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34126	/data/data/com.termux/files/home/nomad-src-5n-7de5349/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5n-7de5349/admin/node_modules
+86618	/data/data/com.termux/files/home/nomad-src-5n-7de5349
+SOURCE=/data/data/com.termux/files/home/nomad-src-5n-af8f40e REAL=/data/data/com.termux/files/home/nomad-src-5n-af8f40e REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34126	/data/data/com.termux/files/home/nomad-src-5n-af8f40e/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5n-af8f40e/admin/node_modules
+86618	/data/data/com.termux/files/home/nomad-src-5n-af8f40e
+SOURCE=/data/data/com.termux/files/home/nomad-src-5n1-6c4b8a1 REAL=/data/data/com.termux/files/home/nomad-src-5n1-6c4b8a1 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34158	/data/data/com.termux/files/home/nomad-src-5n1-6c4b8a1/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5n1-6c4b8a1/admin/node_modules
+86998	/data/data/com.termux/files/home/nomad-src-5n1-6c4b8a1
+SOURCE=/data/data/com.termux/files/home/nomad-src-5n1-d712eb0 REAL=/data/data/com.termux/files/home/nomad-src-5n1-d712eb0 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34154	/data/data/com.termux/files/home/nomad-src-5n1-d712eb0/admin/build
+0	/data/data/com.termux/files/home/nomad-src-5n1-d712eb0/admin/node_modules
+86994	/data/data/com.termux/files/home/nomad-src-5n1-d712eb0
+SOURCE=/data/data/com.termux/files/home/nomad-src-6e48352 REAL=/data/data/com.termux/files/home/nomad-src-6e48352 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+7600	/data/data/com.termux/files/home/nomad-src-6e48352/admin/build
+0	/data/data/com.termux/files/home/nomad-src-6e48352/admin/node_modules
+24466	/data/data/com.termux/files/home/nomad-src-6e48352
+SOURCE=/data/data/com.termux/files/home/nomad-src-ai-4e4-0161b93 REAL=/data/data/com.termux/files/home/nomad-src-ai-4e4-0161b93 REV=git-unavailable BRANCH=branch-unavailable
+52384	/data/data/com.termux/files/home/nomad-src-ai-4e4-0161b93
+SOURCE=/data/data/com.termux/files/home/nomad-src-ai-4e4-0161b93-r2 REAL=/data/data/com.termux/files/home/nomad-src-ai-4e4-0161b93-r2 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+35074	/data/data/com.termux/files/home/nomad-src-ai-4e4-0161b93-r2/admin/build
+0	/data/data/com.termux/files/home/nomad-src-ai-4e4-0161b93-r2/admin/node_modules
+93602	/data/data/com.termux/files/home/nomad-src-ai-4e4-0161b93-r2
+SOURCE=/data/data/com.termux/files/home/nomad-src-ai-4e4-ba288f8 REAL=/data/data/com.termux/files/home/nomad-src-ai-4e4-ba288f8 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+35066	/data/data/com.termux/files/home/nomad-src-ai-4e4-ba288f8/admin/build
+0	/data/data/com.termux/files/home/nomad-src-ai-4e4-ba288f8/admin/node_modules
+93586	/data/data/com.termux/files/home/nomad-src-ai-4e4-ba288f8
+SOURCE=/data/data/com.termux/files/home/nomad-src-ai-4e4-d29d3cb REAL=/data/data/com.termux/files/home/nomad-src-ai-4e4-d29d3cb REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+35074	/data/data/com.termux/files/home/nomad-src-ai-4e4-d29d3cb/admin/build
+0	/data/data/com.termux/files/home/nomad-src-ai-4e4-d29d3cb/admin/node_modules
+93602	/data/data/com.termux/files/home/nomad-src-ai-4e4-d29d3cb
+SOURCE=/data/data/com.termux/files/home/nomad-src-ai-a35452f REAL=/data/data/com.termux/files/home/nomad-src-ai-a35452f REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+30318	/data/data/com.termux/files/home/nomad-src-ai-a35452f/admin/build
+0	/data/data/com.termux/files/home/nomad-src-ai-a35452f/admin/node_modules
+81605	/data/data/com.termux/files/home/nomad-src-ai-a35452f
+SOURCE=/data/data/com.termux/files/home/nomad-src-ai-f5137e5 REAL=/data/data/com.termux/files/home/nomad-src-ai-f5137e5 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+31330	/data/data/com.termux/files/home/nomad-src-ai-f5137e5/admin/build
+0	/data/data/com.termux/files/home/nomad-src-ai-f5137e5/admin/node_modules
+83593	/data/data/com.termux/files/home/nomad-src-ai-f5137e5
+SOURCE=/data/data/com.termux/files/home/nomad-src-ai-m4e-2505363 REAL=/data/data/com.termux/files/home/nomad-src-ai-m4e-2505363 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+35402	/data/data/com.termux/files/home/nomad-src-ai-m4e-2505363/admin/build
+0	/data/data/com.termux/files/home/nomad-src-ai-m4e-2505363/admin/node_modules
+88490	/data/data/com.termux/files/home/nomad-src-ai-m4e-2505363
+SOURCE=/data/data/com.termux/files/home/nomad-src-ai-model-d3a91f5 REAL=/data/data/com.termux/files/home/nomad-src-ai-model-d3a91f5 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+40374	/data/data/com.termux/files/home/nomad-src-ai-model-d3a91f5/admin/build
+0	/data/data/com.termux/files/home/nomad-src-ai-model-d3a91f5/admin/node_modules
+93418	/data/data/com.termux/files/home/nomad-src-ai-model-d3a91f5
+SOURCE=/data/data/com.termux/files/home/nomad-src-card-access REAL=/data/data/com.termux/files/home/nomad-src-card-access REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34346	/data/data/com.termux/files/home/nomad-src-card-access/admin/build
+0	/data/data/com.termux/files/home/nomad-src-card-access/admin/node_modules
+87954	/data/data/com.termux/files/home/nomad-src-card-access
+SOURCE=/data/data/com.termux/files/home/nomad-src-explorer-c9133a1 REAL=/data/data/com.termux/files/home/nomad-src-explorer-c9133a1 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34234	/data/data/com.termux/files/home/nomad-src-explorer-c9133a1/admin/build
+0	/data/data/com.termux/files/home/nomad-src-explorer-c9133a1/admin/node_modules
+87146	/data/data/com.termux/files/home/nomad-src-explorer-c9133a1
+SOURCE=/data/data/com.termux/files/home/nomad-src-explorer-e48f159 REAL=/data/data/com.termux/files/home/nomad-src-explorer-e48f159 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34234	/data/data/com.termux/files/home/nomad-src-explorer-e48f159/admin/build
+0	/data/data/com.termux/files/home/nomad-src-explorer-e48f159/admin/node_modules
+87146	/data/data/com.termux/files/home/nomad-src-explorer-e48f159
+SOURCE=/data/data/com.termux/files/home/nomad-src-file-sidebar REAL=/data/data/com.termux/files/home/nomad-src-file-sidebar REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34354	/data/data/com.termux/files/home/nomad-src-file-sidebar/admin/build
+0	/data/data/com.termux/files/home/nomad-src-file-sidebar/admin/node_modules
+87966	/data/data/com.termux/files/home/nomad-src-file-sidebar
+SOURCE=/data/data/com.termux/files/home/nomad-src-file-sort REAL=/data/data/com.termux/files/home/nomad-src-file-sort REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34342	/data/data/com.termux/files/home/nomad-src-file-sort/admin/build
+0	/data/data/com.termux/files/home/nomad-src-file-sort/admin/node_modules
+87950	/data/data/com.termux/files/home/nomad-src-file-sort
+SOURCE=/data/data/com.termux/files/home/nomad-src-format-57afdf1 REAL=/data/data/com.termux/files/home/nomad-src-format-57afdf1 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34346	/data/data/com.termux/files/home/nomad-src-format-57afdf1/admin/build
+0	/data/data/com.termux/files/home/nomad-src-format-57afdf1/admin/node_modules
+87638	/data/data/com.termux/files/home/nomad-src-format-57afdf1
+SOURCE=/data/data/com.termux/files/home/nomad-src-format-8a3dcf2 REAL=/data/data/com.termux/files/home/nomad-src-format-8a3dcf2 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34346	/data/data/com.termux/files/home/nomad-src-format-8a3dcf2/admin/build
+0	/data/data/com.termux/files/home/nomad-src-format-8a3dcf2/admin/node_modules
+87638	/data/data/com.termux/files/home/nomad-src-format-8a3dcf2
+SOURCE=/data/data/com.termux/files/home/nomad-src-format-dd5fb47 REAL=/data/data/com.termux/files/home/nomad-src-format-dd5fb47 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34358	/data/data/com.termux/files/home/nomad-src-format-dd5fb47/admin/build
+0	/data/data/com.termux/files/home/nomad-src-format-dd5fb47/admin/node_modules
+87666	/data/data/com.termux/files/home/nomad-src-format-dd5fb47
+SOURCE=/data/data/com.termux/files/home/nomad-src-format-internal REAL=/data/data/com.termux/files/home/nomad-src-format-internal REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34358	/data/data/com.termux/files/home/nomad-src-format-internal/admin/build
+0	/data/data/com.termux/files/home/nomad-src-format-internal/admin/node_modules
+87666	/data/data/com.termux/files/home/nomad-src-format-internal
+SOURCE=/data/data/com.termux/files/home/nomad-src-kiwix-17c5ef1 REAL=/data/data/com.termux/files/home/nomad-src-kiwix-17c5ef1 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34218	/data/data/com.termux/files/home/nomad-src-kiwix-17c5ef1/admin/build
+0	/data/data/com.termux/files/home/nomad-src-kiwix-17c5ef1/admin/node_modules
+87114	/data/data/com.termux/files/home/nomad-src-kiwix-17c5ef1
+SOURCE=/data/data/com.termux/files/home/nomad-src-kiwix-7852b89 REAL=/data/data/com.termux/files/home/nomad-src-kiwix-7852b89 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34210	/data/data/com.termux/files/home/nomad-src-kiwix-7852b89/admin/build
+0	/data/data/com.termux/files/home/nomad-src-kiwix-7852b89/admin/node_modules
+87098	/data/data/com.termux/files/home/nomad-src-kiwix-7852b89
+SOURCE=/data/data/com.termux/files/home/nomad-src-kiwix-c4e87ec REAL=/data/data/com.termux/files/home/nomad-src-kiwix-c4e87ec REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34210	/data/data/com.termux/files/home/nomad-src-kiwix-c4e87ec/admin/build
+0	/data/data/com.termux/files/home/nomad-src-kiwix-c4e87ec/admin/node_modules
+87098	/data/data/com.termux/files/home/nomad-src-kiwix-c4e87ec
+SOURCE=/data/data/com.termux/files/home/nomad-src-m2b REAL=/data/data/com.termux/files/home/nomad-src-m2b REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b/admin/node_modules
+766404	/data/data/com.termux/files/home/nomad-src-m2b
+SOURCE=/data/data/com.termux/files/home/nomad-src-m2b-0401f53 REAL=/data/data/com.termux/files/home/nomad-src-m2b-0401f53 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+6561	/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/build
+734914	/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+757239	/data/data/com.termux/files/home/nomad-src-m2b-0401f53
+SOURCE=/data/data/com.termux/files/home/nomad-src-m2b-8738e9e REAL=/data/data/com.termux/files/home/nomad-src-m2b-8738e9e REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-8738e9e/admin/node_modules
+6553	/data/data/com.termux/files/home/nomad-src-m2b-8738e9e/admin/build
+734892	/data/data/com.termux/files/home/nomad-src-m2b-8738e9e/admin/node_modules
+757197	/data/data/com.termux/files/home/nomad-src-m2b-8738e9e
+SOURCE=/data/data/com.termux/files/home/nomad-src-m2b-e79fd43 REAL=/data/data/com.termux/files/home/nomad-src-m2b-e79fd43 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+6589	/data/data/com.termux/files/home/nomad-src-m2b-e79fd43/admin/build
+0	/data/data/com.termux/files/home/nomad-src-m2b-e79fd43/admin/node_modules
+22381	/data/data/com.termux/files/home/nomad-src-m2b-e79fd43
+SOURCE=/data/data/com.termux/files/home/nomad-src-m3-1c1c5c1 REAL=/data/data/com.termux/files/home/nomad-src-m3-1c1c5c1 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+6636	/data/data/com.termux/files/home/nomad-src-m3-1c1c5c1/admin/build
+0	/data/data/com.termux/files/home/nomad-src-m3-1c1c5c1/admin/node_modules
+22484	/data/data/com.termux/files/home/nomad-src-m3-1c1c5c1
+SOURCE=/data/data/com.termux/files/home/nomad-src-m3-55512dc REAL=/data/data/com.termux/files/home/nomad-src-m3-55512dc REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+6668	/data/data/com.termux/files/home/nomad-src-m3-55512dc/admin/build
+0	/data/data/com.termux/files/home/nomad-src-m3-55512dc/admin/node_modules
+22544	/data/data/com.termux/files/home/nomad-src-m3-55512dc
+SOURCE=/data/data/com.termux/files/home/nomad-src-m3-5a52373 REAL=/data/data/com.termux/files/home/nomad-src-m3-5a52373 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+7180	/data/data/com.termux/files/home/nomad-src-m3-5a52373/admin/build
+0	/data/data/com.termux/files/home/nomad-src-m3-5a52373/admin/node_modules
+23572	/data/data/com.termux/files/home/nomad-src-m3-5a52373
+SOURCE=/data/data/com.termux/files/home/nomad-src-m3-7f9b032 REAL=/data/data/com.termux/files/home/nomad-src-m3-7f9b032 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+7316	/data/data/com.termux/files/home/nomad-src-m3-7f9b032/admin/build
+0	/data/data/com.termux/files/home/nomad-src-m3-7f9b032/admin/node_modules
+23862	/data/data/com.termux/files/home/nomad-src-m3-7f9b032
+SOURCE=/data/data/com.termux/files/home/nomad-src-m3-935cff1 REAL=/data/data/com.termux/files/home/nomad-src-m3-935cff1 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+7180	/data/data/com.termux/files/home/nomad-src-m3-935cff1/admin/build
+0	/data/data/com.termux/files/home/nomad-src-m3-935cff1/admin/node_modules
+23576	/data/data/com.termux/files/home/nomad-src-m3-935cff1
+SOURCE=/data/data/com.termux/files/home/nomad-src-m3-e0d9b37 REAL=/data/data/com.termux/files/home/nomad-src-m3-e0d9b37 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+7224	/data/data/com.termux/files/home/nomad-src-m3-e0d9b37/admin/build
+0	/data/data/com.termux/files/home/nomad-src-m3-e0d9b37/admin/node_modules
+23663	/data/data/com.termux/files/home/nomad-src-m3-e0d9b37
+SOURCE=/data/data/com.termux/files/home/nomad-src-m3-eabdcf6 REAL=/data/data/com.termux/files/home/nomad-src-m3-eabdcf6 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+7180	/data/data/com.termux/files/home/nomad-src-m3-eabdcf6/admin/build
+0	/data/data/com.termux/files/home/nomad-src-m3-eabdcf6/admin/node_modules
+23576	/data/data/com.termux/files/home/nomad-src-m3-eabdcf6
+SOURCE=/data/data/com.termux/files/home/nomad-src-m4b-8369887 REAL=/data/data/com.termux/files/home/nomad-src-m4b-8369887 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+7396	/data/data/com.termux/files/home/nomad-src-m4b-8369887/admin/build
+0	/data/data/com.termux/files/home/nomad-src-m4b-8369887/admin/node_modules
+24062	/data/data/com.termux/files/home/nomad-src-m4b-8369887
+SOURCE=/data/data/com.termux/files/home/nomad-src-m4b-lifecycle-fix REAL=/data/data/com.termux/files/home/nomad-src-m4b-lifecycle-fix REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+7584	/data/data/com.termux/files/home/nomad-src-m4b-lifecycle-fix/admin/build
+0	/data/data/com.termux/files/home/nomad-src-m4b-lifecycle-fix/admin/node_modules
+24429	/data/data/com.termux/files/home/nomad-src-m4b-lifecycle-fix
+SOURCE=/data/data/com.termux/files/home/nomad-src-m4c-1fe098a REAL=/data/data/com.termux/files/home/nomad-src-m4c-1fe098a REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+7492	/data/data/com.termux/files/home/nomad-src-m4c-1fe098a/admin/build
+0	/data/data/com.termux/files/home/nomad-src-m4c-1fe098a/admin/node_modules
+24234	/data/data/com.termux/files/home/nomad-src-m4c-1fe098a
+SOURCE=/data/data/com.termux/files/home/nomad-src-m4c-c147ae8 REAL=/data/data/com.termux/files/home/nomad-src-m4c-c147ae8 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+13387	/data/data/com.termux/files/home/nomad-src-m4c-c147ae8
+SOURCE=/data/data/com.termux/files/home/nomad-src-m4c-c147ae8b REAL=/data/data/com.termux/files/home/nomad-src-m4c-c147ae8b REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-m2b-0401f53/admin/node_modules
+7492	/data/data/com.termux/files/home/nomad-src-m4c-c147ae8b/admin/build
+0	/data/data/com.termux/files/home/nomad-src-m4c-c147ae8b/admin/node_modules
+24238	/data/data/com.termux/files/home/nomad-src-m4c-c147ae8b
+SOURCE=/data/data/com.termux/files/home/nomad-src-map-8ceb5db REAL=/data/data/com.termux/files/home/nomad-src-map-8ceb5db REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34178	/data/data/com.termux/files/home/nomad-src-map-8ceb5db/admin/build
+0	/data/data/com.termux/files/home/nomad-src-map-8ceb5db/admin/node_modules
+87030	/data/data/com.termux/files/home/nomad-src-map-8ceb5db
+SOURCE=/data/data/com.termux/files/home/nomad-src-notes-9ff28cd REAL=/data/data/com.termux/files/home/nomad-src-notes-9ff28cd REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34234	/data/data/com.termux/files/home/nomad-src-notes-9ff28cd/admin/build
+0	/data/data/com.termux/files/home/nomad-src-notes-9ff28cd/admin/node_modules
+87162	/data/data/com.termux/files/home/nomad-src-notes-9ff28cd
+SOURCE=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d REAL=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+32799	/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/build
+793607	/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+873469	/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d
+SOURCE=/data/data/com.termux/files/home/nomad-src-rb6-d307af0 REAL=/data/data/com.termux/files/home/nomad-src-rb6-d307af0 REV=git-unavailable BRANCH=branch-unavailable
+SOURCE_DEPS=/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d/admin/node_modules
+34106	/data/data/com.termux/files/home/nomad-src-rb6-d307af0/admin/build
+0	/data/data/com.termux/files/home/nomad-src-rb6-d307af0/admin/node_modules
+82525	/data/data/com.termux/files/home/nomad-src-rb6-d307af0
+APP_KEY_SOURCE_FINGERPRINT_ONLY
+[REDACTED]
+PROCESSES_SAFE_FIELDS
+PID=3587 COMM=redis-server EXE=/data/data/com.termux/files/usr/bin/redis-server CWD=/data/data/com.termux/files/home/nomad-m2b/redis
+PID=3610 COMM=MainThread EXE=/data/data/com.termux/files/usr/bin/node CWD=/data/data/com.termux/files/home/nomad-src-ai-a35452f/admin
+PID=3726 COMM=python EXE=/data/data/com.termux/files/usr/bin/python3.14 CWD=/data/data/com.termux/files/home/nomad-m2b/run/copyparty
+PID=3743 COMM=MainThread EXE=/data/data/com.termux/files/usr/bin/node CWD=/data/data/com.termux/files/home/nomad-src-ai-a35452f/admin
+PID=4009 COMM=python EXE=/data/data/com.termux/files/usr/bin/python3.14 CWD=/data/data/com.termux/files/home/nomad-src-ai-a35452f/admin
+PID=5391 COMM=kiwix-serve EXE=/data/data/com.termux/files/usr/bin/kiwix-serve CWD=/data/data/com.termux/files/home/offgrid-6a2-acceptance/releases/a35452f499538117374483e21d0d40764a9324a6
+PID=30776 COMM=redis-server EXE=/data/data/com.termux/files/usr/bin/redis-server CWD=/data/data/com.termux/files/home/offgrid-5j4a-isolated-f41bb00/redis
+PID=30814 COMM=MainThread EXE=/data/data/com.termux/files/usr/bin/node CWD=/data/data/com.termux/files/home/offgrid-5j4a-isolated-f41bb00/releases/f41bb001bf52d0323294116a832ebfe74887face
+PID=30861 COMM=MainThread EXE=/data/data/com.termux/files/usr/bin/node CWD=/data/data/com.termux/files/home/offgrid-5j4a-isolated-f41bb00/releases/f41bb001bf52d0323294116a832ebfe74887face
+DB_READ_ONLY_CHECK
+-rw-------. 1 u0_a421 u0_a421 47775744 Dec 17 22:52 /data/data/com.termux/files/home/nomad-m2b/data/nomad.db
+-rw-------. 1 u0_a421 u0_a421    32768 Dec 17 22:52 /data/data/com.termux/files/home/nomad-m2b/data/nomad.db-shm
+-rw-------. 1 u0_a421 u0_a421    20632 Dec 17 22:52 /data/data/com.termux/files/home/nomad-m2b/data/nomad.db-wal
+SQLITE_INTEGRITY=ok
+SQLITE_TABLES=adonis_schema,adonis_schema_versions,benchmark_results,benchmark_settings,chat_messages,chat_sessions,collection_manifests,custom_service_cards,dashboard_card_orders,emulatorjs_library_games,emulatorjs_library_preferences,installed_resources,kv_store,map_markers,native_document_reading_state,native_documents,native_notes,native_notes_fts,native_notes_fts_config,native_notes_fts_content,native_notes_fts_data,native_notes_fts_docsize,native_notes_fts_idx,native_notes_tags,services,sqlite_sequence,translation_engine_installations,translation_language_packs,wikipedia_selections
+MIGRATION_LEDGER_ROWS=33
+STORAGE_ASSIGNMENT_ROW_COUNTS=benchmark_settings:0,custom_service_cards:1,services:7
+ACTIVE_RUNTIME_PROCESS_RELEASES
+APP_PROCESS=3610 CWD=/data/data/com.termux/files/home/nomad-src-ai-a35452f/admin
+RELEASE_META_version=0.0.0
+RELEASE_META_name=project-nomad-admin
+APP_PROCESS=3743 CWD=/data/data/com.termux/files/home/nomad-src-ai-a35452f/admin
+RELEASE_META_version=0.0.0
+RELEASE_META_name=project-nomad-admin
+APP_PROCESS=30814 CWD=/data/data/com.termux/files/home/offgrid-5j4a-isolated-f41bb00/releases/f41bb001bf52d0323294116a832ebfe74887face
+RELEASE_META_gitRevision=f41bb001bf52d0323294116a832ebfe74887face
+RELEASE_META_applicationVersion=0.0.0
+RELEASE_META_version=0.0.0
+RELEASE_META_name=project-nomad-admin
+APP_PROCESS=30861 CWD=/data/data/com.termux/files/home/offgrid-5j4a-isolated-f41bb00/releases/f41bb001bf52d0323294116a832ebfe74887face
+RELEASE_META_gitRevision=f41bb001bf52d0323294116a832ebfe74887face
+RELEASE_META_applicationVersion=0.0.0
+RELEASE_META_version=0.0.0
+RELEASE_META_name=project-nomad-admin
+HEALTH=200
+BACKUP_AND_CHECKPOINT_CANDIDATES
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.lTa9cv/build/adonisrc.js.map 1907 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.lTa9cv/build/adonisrc.js 2505 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.lTa9cv/build/tailwind.config.js.map 286 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.lTa9cv/build/tailwind.config.js 294 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.lTa9cv/build/vite.config.js.map 713 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.lTa9cv/build/vite.config.js 670 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.lTa9cv/build/ace.js 201 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.lTa9cv/build/package.json 4697 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.lTa9cv/build/package-lock.json 664084 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.lTa9cv/build/NOMAD_REVISION 65 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.lTa9cv/source-files 765 bytes 2026-12-14T19:43
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.lTa9cv/storage-locations.json 1195 bytes 2026-12-13T21:01
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.lTa9cv/nomad.db 667648 bytes 2026-12-14T19:43
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.lTa9cv/build.log 9328 bytes 2026-12-14T19:44
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.5eaDTW/build/adonisrc.js.map 1907 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.5eaDTW/build/adonisrc.js 2505 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.5eaDTW/build/tailwind.config.js.map 286 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.5eaDTW/build/tailwind.config.js 294 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.5eaDTW/build/vite.config.js.map 713 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.5eaDTW/build/vite.config.js 670 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.5eaDTW/build/ace.js 201 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.5eaDTW/build/package.json 4697 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.5eaDTW/build/package-lock.json 664084 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.5eaDTW/build/NOMAD_REVISION 65 bytes 2026-12-14T16:14
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.5eaDTW/source-files 939 bytes 2026-12-14T19:45
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.5eaDTW/storage-locations.json 1195 bytes 2026-12-13T21:01
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.5eaDTW/nomad.db 667648 bytes 2026-12-14T19:45
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.5eaDTW/build.log 9164 bytes 2026-12-14T19:47
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.NWcilN/build/adonisrc.js.map 1907 bytes 2026-12-14T19:47
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.NWcilN/build/adonisrc.js 2505 bytes 2026-12-14T19:47
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.NWcilN/build/tailwind.config.js.map 286 bytes 2026-12-14T19:47
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.NWcilN/build/tailwind.config.js 294 bytes 2026-12-14T19:47
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.NWcilN/build/vite.config.js.map 713 bytes 2026-12-14T19:47
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.NWcilN/build/vite.config.js 670 bytes 2026-12-14T19:47
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.NWcilN/build/ace.js 201 bytes 2026-12-14T19:47
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.NWcilN/build/package-lock.json 664084 bytes 2026-12-14T19:47
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.NWcilN/build/package.json 4697 bytes 2026-12-14T19:47
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.NWcilN/build/NOMAD_REVISION 65 bytes 2026-12-14T19:47
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.NWcilN/source-files 230 bytes 2026-12-14T19:53
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.NWcilN/storage-locations.json 5160 bytes 2026-12-14T19:53
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.NWcilN/nomad.db 667648 bytes 2026-12-14T19:54
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.NWcilN/build.log 9164 bytes 2026-12-14T19:55
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.l5wcz5/build/adonisrc.js.map 1907 bytes 2026-12-14T19:55
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.l5wcz5/build/adonisrc.js 2505 bytes 2026-12-14T19:55
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.l5wcz5/build/tailwind.config.js.map 286 bytes 2026-12-14T19:55
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.l5wcz5/build/tailwind.config.js 294 bytes 2026-12-14T19:55
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.l5wcz5/build/vite.config.js.map 713 bytes 2026-12-14T19:55
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.l5wcz5/build/vite.config.js 670 bytes 2026-12-14T19:55
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.l5wcz5/build/ace.js 201 bytes 2026-12-14T19:55
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.l5wcz5/build/package-lock.json 664084 bytes 2026-12-14T19:55
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.l5wcz5/build/package.json 4697 bytes 2026-12-14T19:55
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.l5wcz5/build/NOMAD_REVISION 65 bytes 2026-12-14T19:55
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.l5wcz5/source-files 176 bytes 2026-12-14T20:01
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.l5wcz5/storage-locations.json 5160 bytes 2026-12-14T19:53
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.l5wcz5/nomad.db 667648 bytes 2026-12-14T20:01
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c5.l5wcz5/build.log 9164 bytes 2026-12-14T20:02
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.6zVUy8/build/adonisrc.js.map 1907 bytes 2026-12-14T20:02
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.6zVUy8/build/adonisrc.js 2505 bytes 2026-12-14T20:02
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.6zVUy8/build/tailwind.config.js.map 286 bytes 2026-12-14T20:02
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.6zVUy8/build/tailwind.config.js 294 bytes 2026-12-14T20:02
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.6zVUy8/build/vite.config.js.map 713 bytes 2026-12-14T20:02
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.6zVUy8/build/vite.config.js 670 bytes 2026-12-14T20:02
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.6zVUy8/build/ace.js 201 bytes 2026-12-14T20:02
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.6zVUy8/build/package.json 4697 bytes 2026-12-14T20:02
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.6zVUy8/build/package-lock.json 664084 bytes 2026-12-14T20:02
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.6zVUy8/build/NOMAD_REVISION 65 bytes 2026-12-14T20:02
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.6zVUy8/source-files 218 bytes 2026-12-14T21:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.6zVUy8/storage-locations.json 5750 bytes 2026-12-14T21:05
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.6zVUy8/nomad.db 23781376 bytes 2026-12-14T21:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.6zVUy8/build.log 9164 bytes 2026-12-14T21:10
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.eiHA1X/build/adonisrc.js.map 1907 bytes 2026-12-14T21:10
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.eiHA1X/build/adonisrc.js 2505 bytes 2026-12-14T21:10
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.eiHA1X/build/tailwind.config.js.map 286 bytes 2026-12-14T21:10
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.eiHA1X/build/tailwind.config.js 294 bytes 2026-12-14T21:10
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.eiHA1X/build/vite.config.js.map 713 bytes 2026-12-14T21:10
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.eiHA1X/build/vite.config.js 670 bytes 2026-12-14T21:10
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.eiHA1X/build/ace.js 201 bytes 2026-12-14T21:10
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.eiHA1X/build/package.json 4697 bytes 2026-12-14T21:10
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.eiHA1X/build/package-lock.json 664084 bytes 2026-12-14T21:10
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.eiHA1X/build/NOMAD_REVISION 65 bytes 2026-12-14T21:10
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.eiHA1X/source-files 95 bytes 2026-12-14T21:16
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.eiHA1X/storage-locations.json 5750 bytes 2026-12-14T21:05
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.eiHA1X/nomad.db 23781376 bytes 2026-12-14T21:17
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6.eiHA1X/build.log 9164 bytes 2026-12-14T21:18
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6-next.D0xuVe/build/adonisrc.js.map 1907 bytes 2026-12-14T21:18
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6-next.D0xuVe/build/adonisrc.js 2505 bytes 2026-12-14T21:18
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6-next.D0xuVe/build/tailwind.config.js.map 286 bytes 2026-12-14T21:18
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6-next.D0xuVe/build/tailwind.config.js 294 bytes 2026-12-14T21:18
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6-next.D0xuVe/build/vite.config.js.map 713 bytes 2026-12-14T21:18
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6-next.D0xuVe/build/vite.config.js 670 bytes 2026-12-14T21:18
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6-next.D0xuVe/build/ace.js 201 bytes 2026-12-14T21:18
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6-next.D0xuVe/build/package.json 4697 bytes 2026-12-14T21:18
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6-next.D0xuVe/build/package-lock.json 664084 bytes 2026-12-14T21:18
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6-next.D0xuVe/build/NOMAD_REVISION 65 bytes 2026-12-14T21:18
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6-next.D0xuVe/source-files 82 bytes 2026-12-14T21:27
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6-next.D0xuVe/storage-locations.json 5750 bytes 2026-12-14T21:05
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6-next.D0xuVe/nomad.db 23781376 bytes 2026-12-14T21:27
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5b4c6-next.D0xuVe/build.log 9164 bytes 2026-12-14T21:29
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map.HDgilf/build/adonisrc.js.map 1907 bytes 2026-12-14T21:29
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map.HDgilf/build/adonisrc.js 2505 bytes 2026-12-14T21:29
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map.HDgilf/build/tailwind.config.js.map 286 bytes 2026-12-14T21:29
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map.HDgilf/build/tailwind.config.js 294 bytes 2026-12-14T21:29
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map.HDgilf/build/vite.config.js.map 713 bytes 2026-12-14T21:29
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map.HDgilf/build/vite.config.js 670 bytes 2026-12-14T21:29
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map.HDgilf/build/ace.js 201 bytes 2026-12-14T21:29
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map.HDgilf/build/package.json 4697 bytes 2026-12-14T21:29
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map.HDgilf/build/package-lock.json 664084 bytes 2026-12-14T21:29
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map.HDgilf/build/NOMAD_REVISION 48 bytes 2026-12-14T21:29
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map.HDgilf/source-files 256 bytes 2026-12-14T21:49
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map.HDgilf/storage-locations.json 5750 bytes 2026-12-14T21:05
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map.HDgilf/nomad.db 23781376 bytes 2026-12-14T21:49
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map.HDgilf/build.log 9164 bytes 2026-12-14T21:50
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map-final.8W55qf/build/adonisrc.js.map 1907 bytes 2026-12-14T21:50
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map-final.8W55qf/build/adonisrc.js 2505 bytes 2026-12-14T21:50
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map-final.8W55qf/build/tailwind.config.js.map 286 bytes 2026-12-14T21:50
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map-final.8W55qf/build/tailwind.config.js 294 bytes 2026-12-14T21:50
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map-final.8W55qf/build/vite.config.js.map 713 bytes 2026-12-14T21:50
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map-final.8W55qf/build/vite.config.js 670 bytes 2026-12-14T21:50
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map-final.8W55qf/build/ace.js 201 bytes 2026-12-14T21:50
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map-final.8W55qf/build/package.json 4697 bytes 2026-12-14T21:50
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map-final.8W55qf/build/package-lock.json 664084 bytes 2026-12-14T21:50
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map-final.8W55qf/build/NOMAD_REVISION 48 bytes 2026-12-14T21:50
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map-final.8W55qf/source-files 37 bytes 2026-12-14T21:52
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map-final.8W55qf/storage-locations.json 5750 bytes 2026-12-14T21:05
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map-final.8W55qf/nomad.db 23781376 bytes 2026-12-14T21:52
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-map-final.8W55qf/build.log 9164 bytes 2026-12-14T21:54
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-label.SWbDD6/build/adonisrc.js.map 1907 bytes 2026-12-14T21:54
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-label.SWbDD6/build/adonisrc.js 2505 bytes 2026-12-14T21:54
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-label.SWbDD6/build/tailwind.config.js.map 286 bytes 2026-12-14T21:54
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-label.SWbDD6/build/tailwind.config.js 294 bytes 2026-12-14T21:54
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-label.SWbDD6/build/vite.config.js.map 713 bytes 2026-12-14T21:54
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-label.SWbDD6/build/vite.config.js 670 bytes 2026-12-14T21:54
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-label.SWbDD6/build/ace.js 201 bytes 2026-12-14T21:54
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-label.SWbDD6/build/package.json 4697 bytes 2026-12-14T21:54
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-label.SWbDD6/build/package-lock.json 664084 bytes 2026-12-14T21:54
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-label.SWbDD6/build/NOMAD_REVISION 48 bytes 2026-12-14T21:54
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-label.SWbDD6/source-files 41 bytes 2026-12-14T21:57
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-label.SWbDD6/storage-locations.json 5750 bytes 2026-12-14T21:05
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-label.SWbDD6/nomad.db 23781376 bytes 2026-12-14T21:57
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-label.SWbDD6/build.log 9164 bytes 2026-12-14T21:58
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-verified.FIBR3L/build/adonisrc.js.map 1907 bytes 2026-12-14T21:58
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-verified.FIBR3L/build/adonisrc.js 2505 bytes 2026-12-14T21:58
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-verified.FIBR3L/build/tailwind.config.js.map 286 bytes 2026-12-14T21:58
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-verified.FIBR3L/build/tailwind.config.js 294 bytes 2026-12-14T21:58
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-verified.FIBR3L/build/vite.config.js.map 713 bytes 2026-12-14T21:58
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-verified.FIBR3L/build/vite.config.js 670 bytes 2026-12-14T21:58
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-verified.FIBR3L/build/ace.js 201 bytes 2026-12-14T21:58
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-verified.FIBR3L/build/package.json 4697 bytes 2026-12-14T21:58
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-verified.FIBR3L/build/package-lock.json 664084 bytes 2026-12-14T21:58
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-verified.FIBR3L/build/NOMAD_REVISION 48 bytes 2026-12-14T21:58
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-verified.FIBR3L/source-files 41 bytes 2026-12-14T22:03
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-verified.FIBR3L/storage-locations.json 5750 bytes 2026-12-14T21:05
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-verified.FIBR3L/nomad.db 23781376 bytes 2026-12-14T22:03
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-verified.FIBR3L/build.log 9164 bytes 2026-12-14T22:04
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-nav.9Hn1eJ/build/adonisrc.js.map 1907 bytes 2026-12-14T22:04
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-nav.9Hn1eJ/build/adonisrc.js 2505 bytes 2026-12-14T22:04
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-nav.9Hn1eJ/build/tailwind.config.js.map 286 bytes 2026-12-14T22:04
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-nav.9Hn1eJ/build/tailwind.config.js 294 bytes 2026-12-14T22:04
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-nav.9Hn1eJ/build/vite.config.js.map 713 bytes 2026-12-14T22:04
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-nav.9Hn1eJ/build/vite.config.js 670 bytes 2026-12-14T22:04
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-nav.9Hn1eJ/build/ace.js 201 bytes 2026-12-14T22:04
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-nav.9Hn1eJ/build/package.json 4697 bytes 2026-12-14T22:04
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-nav.9Hn1eJ/build/package-lock.json 664084 bytes 2026-12-14T22:04
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-nav.9Hn1eJ/build/NOMAD_REVISION 48 bytes 2026-12-14T22:04
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-nav.9Hn1eJ/source-files 37 bytes 2026-12-14T22:08
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-nav.9Hn1eJ/storage-locations.json 5750 bytes 2026-12-14T21:05
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-nav.9Hn1eJ/nomad.db 23781376 bytes 2026-12-14T22:08
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-6-nav.9Hn1eJ/build.log 9164 bytes 2026-12-14T22:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l.bOo7er/build/adonisrc.js.map 1907 bytes 2026-12-14T22:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l.bOo7er/build/adonisrc.js 2505 bytes 2026-12-14T22:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l.bOo7er/build/tailwind.config.js.map 286 bytes 2026-12-14T22:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l.bOo7er/build/tailwind.config.js 294 bytes 2026-12-14T22:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l.bOo7er/build/vite.config.js.map 713 bytes 2026-12-14T22:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l.bOo7er/build/vite.config.js 670 bytes 2026-12-14T22:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l.bOo7er/build/ace.js 201 bytes 2026-12-14T22:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l.bOo7er/build/package.json 4697 bytes 2026-12-14T22:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l.bOo7er/build/package-lock.json 664084 bytes 2026-12-14T22:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l.bOo7er/build/NOMAD_REVISION 48 bytes 2026-12-14T22:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l.bOo7er/source-files 803 bytes 2026-12-14T22:34
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l.bOo7er/storage-locations.json 5750 bytes 2026-12-14T21:05
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l.bOo7er/nomad.db 23781376 bytes 2026-12-14T22:34
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l.bOo7er/build.log 9150 bytes 2026-12-14T22:35
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l2.RSh5uU/build/adonisrc.js.map 1907 bytes 2026-12-14T22:35
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l2.RSh5uU/build/adonisrc.js 2505 bytes 2026-12-14T22:35
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l2.RSh5uU/build/tailwind.config.js.map 286 bytes 2026-12-14T22:35
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l2.RSh5uU/build/tailwind.config.js 294 bytes 2026-12-14T22:35
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l2.RSh5uU/build/vite.config.js.map 713 bytes 2026-12-14T22:35
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l2.RSh5uU/build/vite.config.js 670 bytes 2026-12-14T22:35
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l2.RSh5uU/build/ace.js 201 bytes 2026-12-14T22:35
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l2.RSh5uU/build/package.json 4697 bytes 2026-12-14T22:35
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l2.RSh5uU/build/package-lock.json 664084 bytes 2026-12-14T22:35
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l2.RSh5uU/build/NOMAD_REVISION 48 bytes 2026-12-14T22:35
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l2.RSh5uU/source-files 120 bytes 2026-12-14T22:38
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l2.RSh5uU/storage-locations.json 5750 bytes 2026-12-14T21:05
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l2.RSh5uU/nomad.db 23781376 bytes 2026-12-14T22:39
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l2.RSh5uU/build.log 9150 bytes 2026-12-14T22:40
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l3.kiIvMb/build/adonisrc.js.map 1907 bytes 2026-12-14T22:40
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l3.kiIvMb/build/adonisrc.js 2505 bytes 2026-12-14T22:40
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l3.kiIvMb/build/tailwind.config.js.map 286 bytes 2026-12-14T22:40
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l3.kiIvMb/build/tailwind.config.js 294 bytes 2026-12-14T22:40
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l3.kiIvMb/build/vite.config.js.map 713 bytes 2026-12-14T22:40
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l3.kiIvMb/build/vite.config.js 670 bytes 2026-12-14T22:40
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l3.kiIvMb/build/ace.js 201 bytes 2026-12-14T22:40
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l3.kiIvMb/build/package.json 4697 bytes 2026-12-14T22:40
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l3.kiIvMb/build/package-lock.json 664084 bytes 2026-12-14T22:40
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l3.kiIvMb/build/NOMAD_REVISION 48 bytes 2026-12-14T22:40
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l3.kiIvMb/source-files 41 bytes 2026-12-14T22:43
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l3.kiIvMb/storage-locations.json 5750 bytes 2026-12-14T21:05
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l3.kiIvMb/nomad.db 23781376 bytes 2026-12-14T22:43
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l3.kiIvMb/build.log 9150 bytes 2026-12-14T22:44
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l4.81dT2L/build/adonisrc.js.map 1907 bytes 2026-12-14T22:44
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l4.81dT2L/build/adonisrc.js 2505 bytes 2026-12-14T22:44
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l4.81dT2L/build/tailwind.config.js.map 286 bytes 2026-12-14T22:44
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l4.81dT2L/build/tailwind.config.js 294 bytes 2026-12-14T22:44
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l4.81dT2L/build/vite.config.js.map 713 bytes 2026-12-14T22:44
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l4.81dT2L/build/vite.config.js 670 bytes 2026-12-14T22:44
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l4.81dT2L/build/ace.js 201 bytes 2026-12-14T22:44
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l4.81dT2L/build/package-lock.json 664084 bytes 2026-12-14T22:44
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l4.81dT2L/build/package.json 4697 bytes 2026-12-14T22:44
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l4.81dT2L/build/NOMAD_REVISION 48 bytes 2026-12-14T22:44
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l4.81dT2L/source-files 26 bytes 2026-12-14T22:51
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l4.81dT2L/storage-locations.json 5750 bytes 2026-12-14T21:05
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l4.81dT2L/nomad.db 23781376 bytes 2026-12-14T22:51
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5l4.81dT2L/build.log 9164 bytes 2026-12-14T22:53
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m.Y5080h/build/adonisrc.js.map 1907 bytes 2026-12-14T22:53
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m.Y5080h/build/adonisrc.js 2505 bytes 2026-12-14T22:53
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m.Y5080h/build/tailwind.config.js.map 286 bytes 2026-12-14T22:53
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m.Y5080h/build/tailwind.config.js 294 bytes 2026-12-14T22:53
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m.Y5080h/build/vite.config.js.map 713 bytes 2026-12-14T22:53
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m.Y5080h/build/vite.config.js 670 bytes 2026-12-14T22:53
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m.Y5080h/build/ace.js 201 bytes 2026-12-14T22:53
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m.Y5080h/build/package.json 4697 bytes 2026-12-14T22:53
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m.Y5080h/build/package-lock.json 664084 bytes 2026-12-14T22:53
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m.Y5080h/build/NOMAD_REVISION 48 bytes 2026-12-14T22:53
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m.Y5080h/source-files 317 bytes 2026-12-14T23:08
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m.Y5080h/storage-locations.json 5750 bytes 2026-12-14T21:05
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m.Y5080h/nomad.db 23781376 bytes 2026-12-14T23:08
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m.Y5080h/build.log 9247 bytes 2026-12-14T23:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m2.lZ16ps/build/adonisrc.js.map 1907 bytes 2026-12-14T23:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m2.lZ16ps/build/adonisrc.js 2505 bytes 2026-12-14T23:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m2.lZ16ps/build/tailwind.config.js.map 286 bytes 2026-12-14T23:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m2.lZ16ps/build/tailwind.config.js 294 bytes 2026-12-14T23:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m2.lZ16ps/build/vite.config.js.map 713 bytes 2026-12-14T23:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m2.lZ16ps/build/vite.config.js 670 bytes 2026-12-14T23:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m2.lZ16ps/build/ace.js 201 bytes 2026-12-14T23:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m2.lZ16ps/build/package.json 4697 bytes 2026-12-14T23:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m2.lZ16ps/build/package-lock.json 664084 bytes 2026-12-14T23:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m2.lZ16ps/build/NOMAD_REVISION 48 bytes 2026-12-14T23:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m2.lZ16ps/source-files 80 bytes 2026-12-14T23:16
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m2.lZ16ps/storage-locations.json 5750 bytes 2026-12-14T21:05
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m2.lZ16ps/nomad.db 23781376 bytes 2026-12-14T23:16
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5m2.lZ16ps/build.log 9247 bytes 2026-12-14T23:18
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.ut4nPN/storage-locations.json 5836 bytes 2026-12-14T23:26
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.ut4nPN/nomad.db 23781376 bytes 2026-12-14T23:38
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.rILyPj/storage-locations.json 6143 bytes 2026-12-14T23:39
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.rILyPj/nomad.db 23785472 bytes 2026-12-14T23:43
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.P8Dosy/storage-locations.json 7006 bytes 2026-12-14T23:52
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.P8Dosy/nomad.db 23785472 bytes 2026-12-14T23:52
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.tF1G3s/storage-locations.json 6101 bytes 2026-12-15T00:09
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.tF1G3s/nomad.db 46923776 bytes 2026-12-15T00:17
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.3MlZ9x/storage-locations.json 6101 bytes 2026-12-15T00:25
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.3MlZ9x/nomad.db 47775744 bytes 2026-12-15T00:28
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.XlXokt/storage-locations.json 6101 bytes 2026-12-15T00:30
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5n.XlXokt/nomad.db 47775744 bytes 2026-12-15T07:50
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-kiwix.ujEGzi/storage-locations.json 6101 bytes 2026-12-15T00:30
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-kiwix.ujEGzi/nomad.db 47775744 bytes 2026-12-15T08:04
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-kiwix.pd8qoc/storage-locations.json 6101 bytes 2026-12-15T00:30
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-kiwix.pd8qoc/nomad.db 47775744 bytes 2026-12-15T08:07
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-kiwix.ffj6L0/storage-locations.json 6101 bytes 2026-12-15T00:30
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-kiwix.ffj6L0/nomad.db 47775744 bytes 2026-12-15T08:19
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-explorer.VR52f1/storage-locations.json 6101 bytes 2026-12-15T00:30
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-explorer.VR52f1/nomad.db 47775744 bytes 2026-12-15T08:39
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-explorer.wrvNPM/storage-locations.json 6101 bytes 2026-12-15T00:30
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-explorer.wrvNPM/nomad.db 47775744 bytes 2026-12-15T08:47
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-notes.xpcDSH/storage-locations.json 6101 bytes 2026-12-15T00:30
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-notes.xpcDSH/nomad.db 47775744 bytes 2026-12-15T09:03
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.uh2DzT/storage-locations.json 6101 bytes 2026-12-15T00:30
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.uh2DzT/nomad.db 47775744 bytes 2026-12-15T09:23
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.B9AC0q/storage-locations.json 6101 bytes 2026-12-15T00:30
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.B9AC0q/nomad.db 47775744 bytes 2026-12-15T09:31
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.EBLzaA/storage-locations.json 6101 bytes 2026-12-15T00:30
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.EBLzaA/nomad.db 47775744 bytes 2026-12-15T09:43
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.Pdbkla/storage-locations.json 6101 bytes 2026-12-15T00:30
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.Pdbkla/nomad.db 47775744 bytes 2026-12-15T09:52
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.zyoRa0/storage-locations.json 6101 bytes 2026-12-15T00:30
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.zyoRa0/nomad.db 47775744 bytes 2026-12-15T10:06
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.z2MeOS/storage-locations.json 6086 bytes 2026-12-15T10:24
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.z2MeOS/nomad.db 47775744 bytes 2026-12-15T10:34
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.lBASAe/storage-locations.json 6086 bytes 2026-12-15T10:24
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-format.lBASAe/nomad.db 47775744 bytes 2026-12-15T10:58
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h2.4Vwf65/storage-locations.json 6086 bytes 2026-12-15T10:24
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h2.4Vwf65/nomad.db 47775744 bytes 2026-12-15T15:00
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h2.9sEWrC/storage-locations.json 6086 bytes 2026-12-15T10:24
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h2.9sEWrC/nomad.db 47775744 bytes 2026-12-15T15:10
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h2.3XVsXH/storage-locations.json 6086 bytes 2026-12-15T10:24
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h2.3XVsXH/nomad.db 47775744 bytes 2026-12-15T15:17
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h2.MpOWuF/storage-locations.json 6086 bytes 2026-12-15T10:24
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h2.MpOWuF/nomad.db 47775744 bytes 2026-12-15T15:38
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h4a.MMuxXG/storage-locations.json 6086 bytes 2026-12-15T10:24
+/data/data/com.termux/files/home/nomad-m2b/backups/offgrid-5h4a.MMuxXG/nomad.db 47775744 bytes 2026-12-15T16:35
+/data/data/com.termux/files/home/offgrid-android-arm64-6a3.tar.gz 166483058 bytes 2026-12-17T10:46
+/data/data/com.termux/files/home/offgrid-android-arm64-6a3-v3.tar.gz 157888975 bytes 2026-12-17T10:56
+/data/data/com.termux/files/home/offgrid-android-arm64-6a3-final.tar.gz 153594134 bytes 2026-12-17T11:35
+/data/data/com.termux/files/home/offgrid-android-arm64-6a3-final.tar.gz.sha256 65 bytes 2026-12-17T11:35
+/data/data/com.termux/files/home/offgrid-6a4c-pack/offgrid-android-arm64-6a4c.tar.gz 153452602 bytes 2026-12-17T13:49
+/data/data/com.termux/files/home/offgrid-6a4c-pack/offgrid-android-arm64-6a4c.tar.gz.sha256 65 bytes 2026-12-17T13:49
+/data/data/com.termux/files/home/offgrid-android-arm64-5j1-accdde5.tar.gz 150400032 bytes 2026-12-17T16:29
+/data/data/com.termux/files/home/offgrid-android-arm64-5j1-accdde5.tar.gz.sha256 65 bytes 2026-12-17T16:29
+/data/data/com.termux/files/home/offgrid-android-arm64-6a4a-85f4c82.tar.gz.sha256 65 bytes 2026-12-18T11:21
+/data/data/com.termux/files/home/offgrid-android-arm64-6a3.tar.gz.sha256 132 bytes 2026-12-17T10:46
+/data/data/com.termux/files/home/offgrid-android-arm64-6a3-v3.tar.gz.sha256 135 bytes 2026-12-17T10:56
+/data/data/com.termux/files/home/offgrid-android-arm64-6a3-v4.tar.gz 157858992 bytes 2026-12-17T11:06
+/data/data/com.termux/files/home/offgrid-android-arm64-6a3-v4.tar.gz.sha256 65 bytes 2026-12-17T11:06
+/data/data/com.termux/files/home/offgrid-android-arm64-6a3-final-secure.tar.gz 153824074 bytes 2026-12-17T11:46
+/data/data/com.termux/files/home/offgrid-android-arm64-6a3-final-secure.tar.gz.sha256 65 bytes 2026-12-17T11:46
+/data/data/com.termux/files/home/offgrid-android-arm64-6a3-release.tar.gz 153659774 bytes 2026-12-17T11:57
+/data/data/com.termux/files/home/offgrid-android-arm64-6a3-release.tar.gz.sha256 65 bytes 2026-12-17T11:57
+/data/data/com.termux/files/home/offgrid-6a4-pack/offgrid-android-arm64-6a4.tar.gz 153416640 bytes 2026-12-17T13:24
+/data/data/com.termux/files/home/offgrid-6a4-pack/offgrid-android-arm64-6a4.tar.gz.sha256 65 bytes 2026-12-17T13:24
+/data/data/com.termux/files/home/offgrid-6a4b-pack/offgrid-android-arm64-6a4b.tar.gz 153457353 bytes 2026-12-17T13:34
+/data/data/com.termux/files/home/offgrid-6a4b-pack/offgrid-android-arm64-6a4b.tar.gz.sha256 65 bytes 2026-12-17T13:34
+/data/data/com.termux/files/home/offgrid-android-arm64-6a4a-85f4c82.tar.gz 150437578 bytes 2026-12-18T11:21
+STORAGE_ROOT_CANDIDATES
+24454	/data/data/com.termux/files/home/nomad-src-059de9f
+28092	/data/data/com.termux/files/home/nomad-src-5b2-23000c1
+27017	/data/data/com.termux/files/home/nomad-src-5b2-23080bd
+29301	/data/data/com.termux/files/home/nomad-src-5b3-73dc286
+27576	/data/data/com.termux/files/home/nomad-src-5c3-5b7c471
+28333	/data/data/com.termux/files/home/nomad-src-5c3-artwork-0ac67b7
+29697	/data/data/com.termux/files/home/nomad-src-5c3-artwork-match
+27744	/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v2
+27756	/data/data/com.termux/files/home/nomad-src-5c3-artwork-match-v3
+28337	/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix
+28620	/data/data/com.termux/files/home/nomad-src-5c3-artwork-menu-fix-final
+38800	/data/data/com.termux/files/home/nomad-src-5d4-6896dae
+62862	/data/data/com.termux/files/home/nomad-src-5f4-348d014
+62862	/data/data/com.termux/files/home/nomad-src-5f4-9997309
+56711	/data/data/com.termux/files/home/nomad-src-5f4-c21c937
+83171	/data/data/com.termux/files/home/nomad-src-5h2-3b486c2
+83179	/data/data/com.termux/files/home/nomad-src-5h2-c33c2db
+83183	/data/data/com.termux/files/home/nomad-src-5h2-d297c68
+83183	/data/data/com.termux/files/home/nomad-src-5h2-df88053
+90571	/data/data/com.termux/files/home/nomad-src-5h4a-396862f
+90571	/data/data/com.termux/files/home/nomad-src-5h4a-812a91d
+90571	/data/data/com.termux/files/home/nomad-src-5h4a-d0c5623
+90571	/data/data/com.termux/files/home/nomad-src-5h4a-d454464
+90571	/data/data/com.termux/files/home/nomad-src-5h4a-d6161a8
+91374	/data/data/com.termux/files/home/nomad-src-5h4b-8eb0427
+0	/data/data/com.termux/files/home/nomad-src-5h4c-a92ceb4
+102650	/data/data/com.termux/files/home/nomad-src-5h4c-a92ceb4-pre-5h4h4-514b3ca-release
+4	/data/data/com.termux/files/home/nomad-src-5h4h4-514b3ca
+90914	/data/data/com.termux/files/home/nomad-src-5h4h4-514b3ca-release
+52609	/data/data/com.termux/files/home/nomad-src-5h4h4-748c995
+92990	/data/data/com.termux/files/home/nomad-src-5h4h4-f6d878a
+88370	/data/data/com.termux/files/home/nomad-src-5h5c-6b9fe2c
+71397	/data/data/com.termux/files/home/nomad-src-5i4-49e196a
+86618	/data/data/com.termux/files/home/nomad-src-5n-2b23038
+86618	/data/data/com.termux/files/home/nomad-src-5n-7de5349
+86618	/data/data/com.termux/files/home/nomad-src-5n-af8f40e
+86998	/data/data/com.termux/files/home/nomad-src-5n1-6c4b8a1
+86994	/data/data/com.termux/files/home/nomad-src-5n1-d712eb0
+24466	/data/data/com.termux/files/home/nomad-src-6e48352
+52384	/data/data/com.termux/files/home/nomad-src-ai-4e4-0161b93
+93602	/data/data/com.termux/files/home/nomad-src-ai-4e4-0161b93-r2
+93586	/data/data/com.termux/files/home/nomad-src-ai-4e4-ba288f8
+93602	/data/data/com.termux/files/home/nomad-src-ai-4e4-d29d3cb
+81605	/data/data/com.termux/files/home/nomad-src-ai-a35452f
+83593	/data/data/com.termux/files/home/nomad-src-ai-f5137e5
+88490	/data/data/com.termux/files/home/nomad-src-ai-m4e-2505363
+93418	/data/data/com.termux/files/home/nomad-src-ai-model-d3a91f5
+87954	/data/data/com.termux/files/home/nomad-src-card-access
+87146	/data/data/com.termux/files/home/nomad-src-explorer-c9133a1
+87146	/data/data/com.termux/files/home/nomad-src-explorer-e48f159
+87966	/data/data/com.termux/files/home/nomad-src-file-sidebar
+87950	/data/data/com.termux/files/home/nomad-src-file-sort
+87638	/data/data/com.termux/files/home/nomad-src-format-57afdf1
+87638	/data/data/com.termux/files/home/nomad-src-format-8a3dcf2
+87666	/data/data/com.termux/files/home/nomad-src-format-dd5fb47
+87666	/data/data/com.termux/files/home/nomad-src-format-internal
+87114	/data/data/com.termux/files/home/nomad-src-kiwix-17c5ef1
+87098	/data/data/com.termux/files/home/nomad-src-kiwix-7852b89
+87098	/data/data/com.termux/files/home/nomad-src-kiwix-c4e87ec
+766404	/data/data/com.termux/files/home/nomad-src-m2b
+757239	/data/data/com.termux/files/home/nomad-src-m2b-0401f53
+757197	/data/data/com.termux/files/home/nomad-src-m2b-8738e9e
+22381	/data/data/com.termux/files/home/nomad-src-m2b-e79fd43
+22484	/data/data/com.termux/files/home/nomad-src-m3-1c1c5c1
+22544	/data/data/com.termux/files/home/nomad-src-m3-55512dc
+23572	/data/data/com.termux/files/home/nomad-src-m3-5a52373
+23862	/data/data/com.termux/files/home/nomad-src-m3-7f9b032
+23576	/data/data/com.termux/files/home/nomad-src-m3-935cff1
+23663	/data/data/com.termux/files/home/nomad-src-m3-e0d9b37
+23576	/data/data/com.termux/files/home/nomad-src-m3-eabdcf6
+24062	/data/data/com.termux/files/home/nomad-src-m4b-8369887
+24429	/data/data/com.termux/files/home/nomad-src-m4b-lifecycle-fix
+24234	/data/data/com.termux/files/home/nomad-src-m4c-1fe098a
+13387	/data/data/com.termux/files/home/nomad-src-m4c-c147ae8
+24238	/data/data/com.termux/files/home/nomad-src-m4c-c147ae8b
+87030	/data/data/com.termux/files/home/nomad-src-map-8ceb5db
+87162	/data/data/com.termux/files/home/nomad-src-notes-9ff28cd
+873469	/data/data/com.termux/files/home/nomad-src-rb6-9fdab0d
+82525	/data/data/com.termux/files/home/nomad-src-rb6-d307af0
+10661448	/data/data/com.termux/files/home/nomad-m2b
+5942631	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931
+4112973	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-a12f-5c7d4e
+4	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-unmarked-fixture
+728934	/data/data/com.termux/files/home/offgrid-5j4a-isolated-f41bb00
+146320	/data/data/com.termux/files/home/offgrid-5j4a-release
+146592	/data/data/com.termux/files/home/offgrid-5j4a-release-a35452f
+727501	/data/data/com.termux/files/home/offgrid-5j4a-release-a35452f.dir
+4	/data/data/com.termux/files/home/offgrid-5j4a-release-a35452f.sha256
+727505	/data/data/com.termux/files/home/offgrid-5j4a-release.dir
+4	/data/data/com.termux/files/home/offgrid-5j4a-release.sha256
+728070	/data/data/com.termux/files/home/offgrid-6a1-acceptance
+835922	/data/data/com.termux/files/home/offgrid-6a2-acceptance
+881245	/data/data/com.termux/files/home/offgrid-6a4-pack
+881289	/data/data/com.termux/files/home/offgrid-6a4b-pack
+881285	/data/data/com.termux/files/home/offgrid-6a4c-pack
+147024	/data/data/com.termux/files/home/offgrid-android-arm64-5j1-accdde5.tar.gz
+727505	/data/data/com.termux/files/home/offgrid-android-arm64-5j1-accdde5.tar.gz.dir
+4	/data/data/com.termux/files/home/offgrid-android-arm64-5j1-accdde5.tar.gz.sha256
+150372	/data/data/com.termux/files/home/offgrid-android-arm64-6a3-final-secure.tar.gz
+731246	/data/data/com.termux/files/home/offgrid-android-arm64-6a3-final-secure.tar.gz.dir
+4	/data/data/com.termux/files/home/offgrid-android-arm64-6a3-final-secure.tar.gz.sha256
+150144	/data/data/com.termux/files/home/offgrid-android-arm64-6a3-final.tar.gz
+731230	/data/data/com.termux/files/home/offgrid-android-arm64-6a3-final.tar.gz.dir
+4	/data/data/com.termux/files/home/offgrid-android-arm64-6a3-final.tar.gz.sha256
+150212	/data/data/com.termux/files/home/offgrid-android-arm64-6a3-release.tar.gz
+731234	/data/data/com.termux/files/home/offgrid-android-arm64-6a3-release.tar.gz.dir
+4	/data/data/com.termux/files/home/offgrid-android-arm64-6a3-release.tar.gz.sha256
+154348	/data/data/com.termux/files/home/offgrid-android-arm64-6a3-v3.tar.gz
+741736	/data/data/com.termux/files/home/offgrid-android-arm64-6a3-v3.tar.gz.dir
+4	/data/data/com.termux/files/home/offgrid-android-arm64-6a3-v3.tar.gz.sha256
+154316	/data/data/com.termux/files/home/offgrid-android-arm64-6a3-v4.tar.gz
+741712	/data/data/com.termux/files/home/offgrid-android-arm64-6a3-v4.tar.gz.dir
+4	/data/data/com.termux/files/home/offgrid-android-arm64-6a3-v4.tar.gz.sha256
+162748	/data/data/com.termux/files/home/offgrid-android-arm64-6a3.tar.gz
+758592	/data/data/com.termux/files/home/offgrid-android-arm64-6a3.tar.gz.dir
+4	/data/data/com.termux/files/home/offgrid-android-arm64-6a3.tar.gz.sha256
+147060	/data/data/com.termux/files/home/offgrid-android-arm64-6a4a-85f4c82.tar.gz
+727521	/data/data/com.termux/files/home/offgrid-android-arm64-6a4a-85f4c82.tar.gz.dir
+4	/data/data/com.termux/files/home/offgrid-android-arm64-6a4a-85f4c82.tar.gz.sha256
+8	/data/data/com.termux/files/home/offgrid-installer-offline-5j1.sh
+5029	/data/data/com.termux/files/home/offgrid-libzim-probe
+731637	/data/data/com.termux/files/home/offgrid-prebuilt-6a3-final
+731665	/data/data/com.termux/files/home/offgrid-prebuilt-6a3-final-secure
+731605	/data/data/com.termux/files/home/offgrid-prebuilt-6a3-release
+4	/data/data/com.termux/files/home/offgrid-prebuilt-6a3-test
+742174	/data/data/com.termux/files/home/offgrid-prebuilt-6a3-test-v2
+742135	/data/data/com.termux/files/home/offgrid-prebuilt-6a3-test-v3
+8	/data/data/com.termux/files/home/offgrid-prebuilt-installer-5j1.sh
+731663	/data/data/com.termux/files/home/offgrid-runtime-6a4
+731811	/data/data/com.termux/files/home/offgrid-runtime-6a4b
+731870	/data/data/com.termux/files/home/offgrid-runtime-6a4c
+5942631	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931
+4112973	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-a12f-5c7d4e
+4	/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-unmarked-fixture
+OPTIONAL_SERVICE_PATHS
+f /data/data/com.termux/files/home/nomad-m2b/services/copyparty/copyparty-sfx.py 1208903 bytes link=
+1191	/data/data/com.termux/files/home/nomad-m2b/services
+f /data/data/com.termux/files/home/nomad-m2b/services/copyparty/copyparty-sfx.py 1208903 bytes link=
+1191	/data/data/com.termux/files/home/nomad-m2b/services
+SPACE_AFTER
+Filesystem       1024-blocks      Used Available Capacity Mounted on
+/dev/block/dm-71   111851488  97165000  14149620      88% /storage/emulated/0/Android/obb
+/dev/fuse          111851488  97165000  14149620      88% /storage/emulated
+/dev/fuse          483572608 429788928  53783680      89% /storage/FF72-BBDE
+FINISHED=2026-12-19T18:25:40-05:00

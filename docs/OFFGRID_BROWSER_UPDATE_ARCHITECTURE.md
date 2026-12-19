@@ -1,6 +1,6 @@
 # OFFGRID Browser Update Architecture
 
-**Status after 6B.4C:** the isolated browser workflow passed a physical Android rehearsal on the Moto. Production update remains **NO-GO**. No production update, deployment, rollback or recovery path is enabled.
+**Status after 6B.5A:** the isolated browser workflow passed a physical Android rehearsal on the Moto, and a separate read-only planner now recognizes the existing source-based production layout. The browser updater still rejects production layouts; no production update, deployment, rollback or recovery path is enabled. Production update remains **NO-GO**.
 
 ## Boundary and routes
 
@@ -53,4 +53,4 @@ The physical result covers only the marked test runtime and a test signing ident
 
 ## Remaining production gates
 
-Before any production update can be proposed: implement and verify an adapter for the current `$HOME/nomad-m2b` plus `$HOME/.nomad_env` source layout; define production signer/key provisioning and revocation; decide transport confidentiality for remote owner authorization; perform live auth/CSRF/Host/Origin and unauthenticated-request tests; prove optional-service compatibility, source-to-prebuilt migration, preflight storage and paired recovery on the production-shaped path; and obtain separate deployment approval. Keep old releases, snapshots and content until an explicitly approved retention decision.
+Before any production update can be proposed: evolve the 6B.5A read-only planner into a separately reviewed production migration adapter without weakening existing fixture protections; define production signer/key provisioning and revocation; decide transport confidentiality for remote owner authorization; perform live auth/CSRF/Host/Origin and unauthenticated-request tests; prove optional-service compatibility, source-to-prebuilt migration, preflight storage and paired recovery on the production-shaped path; and obtain separate deployment approval. Keep old releases, snapshots and content until an explicitly approved retention decision. See [6B.5A compatibility report](MILESTONE_6B5A_PRODUCTION_COMPATIBILITY.md) and [proposed migration plan](OFFGRID_PRODUCTION_MIGRATION_PLAN.md).

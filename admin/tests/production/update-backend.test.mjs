@@ -12,6 +12,7 @@ const serviceFile = join(admin, 'app/services/application_update_backend_service
 const controllerFile = join(admin, 'app/controllers/application_updates_controller.ts')
 const routeFile = join(admin, 'start/routes.ts')
 const pageFile = join(admin, 'inertia/pages/settings/application-updates.tsx')
+const copyResourcesFile = join(admin, 'scripts/copy-update-resources.mjs')
 const authHelper = join(admin, 'resources/update/issue_browser_authorization.py')
 const runner = join(admin, 'resources/update/browser_update_runner.py')
 const privateJson = async (path, value) => writeFile(path, `${JSON.stringify(value)}\n`, { mode: 0o600 })
@@ -50,6 +51,11 @@ test('update API is narrow, CSRF protected by the shared middleware, and never e
   assert.match(page, /authorization\/challenges/)
   assert.match(page, /setTimeout\(poll, delay\)/)
   assert.match(page, /Inspect recovery details/)
+})
+
+test('production compatibility planner is included with managed update helpers', async () => {
+  const copy = await readFile(copyResourcesFile, 'utf8')
+  assert.match(copy, /production_runtime_adapter\.py/)
 })
 
 test('isolated Termux eligibility derives the app home from PREFIX when service HOME is private', async (t) => {
