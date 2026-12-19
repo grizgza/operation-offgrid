@@ -416,9 +416,11 @@ export class ApplicationUpdateBackendService {
 
   private async fileSha256(file: string) {
     const hash = createHash('sha256')
-    await pipeline(createReadStream(file), new Transform({
-      transform(chunk, _encoding, callback) { hash.update(chunk); callback(null, chunk) },
-    }))
+    // A Transform used as the final pipeline stage must be consumed from its
+    // readable side. Here the output is intentionally discarded, so iterating
+    // the source directly avoids backpressure stalling after the transform's
+    // readable buffer fills (which otherwise leaves package validation pending).
+    for await (const chunk of createReadStream(file)) hash.update(chunk)
     return hash.digest('hex')
   }
 

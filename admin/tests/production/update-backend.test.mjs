@@ -176,3 +176,9 @@ test('validation CLI rejects a symlinked package before resolving its target', a
   assert.match(updater, /supplied_archive\.is_symlink\(\)/)
   assert.match(updater, /Validate a signed package without changing runtime state/)
 })
+
+test('package SHA-256 validation drains the source stream instead of leaving an unconsumed Transform', async () => {
+  const service = await readFile(serviceFile, 'utf8')
+  assert.match(service, /for await \(const chunk of createReadStream\(file\)\) hash\.update\(chunk\)/)
+  assert.doesNotMatch(service, /pipeline\(createReadStream\(file\),\s*new Transform/)
+})
