@@ -70,7 +70,7 @@ No `.ogb` archive, synthetic production record, isolated destination or service 
 
 ## Storage closeout
 
-Moto userdata had **13.26 GiB** free at initial ADB preflight and **13.31 GiB** at the Termux inventory; microSD remained **51.29 GiB** free. Mac had **18.30 GiB** at the earlier preflight, **17.82 GiB** at prior closeout, and **16.58 GiB** at this follow-up measurement. The additional decrease is not attributed to the small helper/documentation work; no large build/install/download was started. All readings are below the 20 GiB warning threshold. No destructive cleanup or production change occurred. The corrected **4.3 KiB** helper and **8.0 KiB** sanitized report remain in Downloads. No task-created ADB forward was left active.
+Moto userdata had **13.26 GiB** free at initial ADB preflight and **13.31 GiB** at the Termux inventory; microSD remained **51.29 GiB** free. Mac had **18.30 GiB** at the earlier preflight, **17.82 GiB** at prior closeout, **16.58 GiB** during this follow-up, and **16.55 GiB** at final closeout. The additional decrease is not attributed to the small helper/documentation work; no large build/install/download was started. All readings are below the 20 GiB warning threshold. No destructive cleanup or production change occurred. The corrected **4.3 KiB** helper and **8.0 KiB** sanitized report remain in Downloads. No task-created ADB forward was left active.
 
 ## Recommendation
 
