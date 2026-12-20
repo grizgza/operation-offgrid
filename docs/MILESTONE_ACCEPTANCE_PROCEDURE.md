@@ -24,6 +24,17 @@ Use this checklist for every deployment and major milestone. Storage management 
 4. If Moto shared storage is below 20 GiB, include a clear warning and account for storage before additional installations or downloads. Below 10 GiB, defer large operations pending explicit approval.
 5. Record storage impact and cleanup disposition in the milestone acceptance report. If the milestone has no report, include the section in its closeout documentation.
 
+## External archival
+
+Use this procedure when moving accepted, inactive OFFGRID artifacts to the external archive:
+
+1. Check the external drive identity, mount point, filesystem, free capacity, and destination existence. The target is `/Volumes/5TB HDD/Operation OFFGRID/Offgrid-Archive-Vault.sparsebundle`, mounted as `/Volumes/OFFGRID Archive`.
+2. Confirm the mounted destination is APFS, writable, and encrypted (`hdiutil info` must report the intended image as encrypted). The external HDD is unencrypted HFS+; never store sensitive archive payloads outside the encrypted vault.
+3. Fail closed if the HDD or encrypted vault is not mounted. Verify both mountpoints before every batch so an absent volume cannot turn an intended external write into an internal `/Volumes` directory.
+4. Write archives directly to the mounted vault. Preserve existing signed/checksummed archives byte-for-byte. Record exact source and destination paths, revision, size, checksum, format, dependencies, and restore instructions in the encrypted archive index and a sanitized project report.
+5. Verify every checksum and archive inventory, inspect required modes and link metadata, and perform representative restoration inside the external vault. Remove only the task-created verification extracts after preserving results.
+6. Keep source artifacts until a separate exact-path removal proposal has been approved. Archiving alone never authorizes deletion or relocation.
+
 ## Android measurement notes
 
 - Prefer read-only `df` and targeted `du`/file inventories. Measure shared storage and Termux private storage separately where access allows. Use foreground Termux capture for private paths when ADB shell cannot see them; do not bypass Android access controls.
