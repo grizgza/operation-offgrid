@@ -164,3 +164,29 @@ After reviewing that plan, run `restore` with the same arguments and add `--conf
 The restore layout contains `data/nomad.db`, `config/app-key`, `runtime.env`, `config/storage-locations.json`, included authentication configuration under `config/auth/`, and other explicitly included files under `recovered-files/<category>/`. Original storage assignments and external-reference metadata are preserved in the encrypted registry/database and a private `content-reconnection.json`. The report checks recorded locations and flags unavailable paths. External libraries (books, ROMs, media, ZIM, maps, AI/translation models, and educational content) are never copied, renamed, redirected or substituted. Reconnect them separately at their authorized original locations after review.
 
 6C.2B adds inactive Kolibri payload staging only. Redis restore, exact-version Kolibri `dbrestore`, migration/activation, fresh installation, production restoration and offline-content recovery remain outside scope and require later milestones and separate approvals. A restored state tree is recovery material, not a runnable installation until compatible application files and authorized external content are provisioned independently.
+
+## Copyparty and Redis capture descriptors (6C.2C.2)
+
+The follow-up adapter accepts Copyparty configuration and Redis empty-state evidence. Both must be described in a mode-0600 private JSON file passed with `--service-snapshots`. Do not put credentials or content in diagnostic output. The Copyparty config path is an input file; its value is encrypted in the archive and never echoed by the adapter. Include every authorized share root as an external reference; do not copy share contents.
+
+Copyparty descriptor (replace absolute paths with current, verified paths):
+
+```json
+[{
+  "id": "copyparty",
+  "installed": true,
+  "version": "1.20.29",
+  "status": "complete",
+  "runtimeRoot": "/absolute/runtime",
+  "captureRoot": "/absolute/runtime/config",
+  "capture": {"method": "offgrid-file-sharing-json", "configStable": true, "observedAt": "2026-12-20T20:00:00.000Z"},
+  "components": [{"name": "file-sharing-config", "path": "/absolute/runtime/config/file-sharing.json", "required": true}],
+  "externalReferences": [{"category": "copyparty-share-root", "path": "/absolute/assigned/share-root", "required": true}]
+}]
+```
+
+Redis descriptor is valid only after OFFGRID producers and workers have stopped and every state count is zero for each exact queue: `downloads`, `model-downloads`, `file-embeddings`, `benchmarks`, `system`, `service-updates`. Each `queueCounts` item must include `waiting`, `active`, `delayed`, `paused`, `failed`, `completed`, `waiting-children`, `prioritized`, and `repeat`, all zero; also set `cancelSignalCount: 0` and `unclassifiedKeyCount: 0`. `capture.method` must be `bullmq-empty-quiesced`, and both `appStopped` and `workersStopped` must be true. Any missing or nonzero value rejects the capture. Redis itself may stay running while queues are read. Do not flush it, raw-copy AOF/RDB, or assert empty from `DBSIZE` alone: BullMQ creates expected metadata keys. On recovery the restore plan reports `clean-reinitialize`; provision a clean persistent Redis, recreate queue metadata, then start OFFGRID and workers. This intentionally does not preserve pending/failed job payloads; a nonempty queue blocks a complete backup.
+
+The Copyparty config is restored only to `recovered-services/copyparty/config/file-sharing.json` with restrictive permissions and is not activated. The target service profile must specify the same Copyparty version. The adapter never follows symlinks or recursively captures storage roots. The Redis descriptor contains no files and does not restore AOF/RDB. Focused encryption, validation and inactive-restore tests are in the production backup/restore tests; physical queue behavior was rehearsed against a separate loopback Redis on the Moto.
+
+The production backup remains a separate, explicitly authorized operation. Use the 6C.2C.2 report's `6C.2D` procedure, re-run the CLI estimate and all queue/storage checks immediately before capture, and validate the mounted encrypted Mac vault before the second copy.

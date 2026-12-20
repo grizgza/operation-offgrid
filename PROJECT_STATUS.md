@@ -430,3 +430,8 @@ typecheck and build passed. The profile remains at 512 context/two threads/one
 request. Qwen3 used about 1.72 GiB RSS during a physical load, above the prior
 Qwen2.5-1.5B benchmark. Thinking-enabled inference and precise Qwen3 throughput
 remain unverified. See [the Qwen3 availability report](docs/IMPORTED_QWEN3_MODEL_AVAILABILITY.md).
+
+
+## Milestone 6C.2C.2 — Final service coverage and recovery readiness
+
+**CONDITIONAL PASS.** Removed only the 21 explicitly approved synthetic recovery fixture directories (11,821 KiB) after exact-path/dependency verification; the encrypted microSD bundle and required evidence remain intact. Production Redis 8.12.1/AOF and Copyparty 1.20.29 were inspected read-only. All six managed BullMQ queues had zero jobs across the captured states; a separate Termux Redis/BullMQ rehearsal detected a synthetic pending job, removed it, and returned to zero without contacting production. The backup engine now validates encrypted Copyparty config capture/inactive staging and Redis empty-queue attestation/clean reinitialization. Focused backup/restore tests pass 27/27. Qdrant remains not installed/applicable. Production health stayed HTTP 200; no production backup or service change occurred. Latest free space: Mac 14.50 GiB, Moto shared 13.58 GiB (below the 20 GiB warning), microSD 51.29 GiB. Production backup readiness is conditional on a fresh 6C.2D queue/Kolibri/storage/vault preflight and explicit production backup authorization. See [6C.2C.2](docs/MILESTONE_6C2C2_FINAL_SERVICE_COVERAGE.md), [physical recovery report](docs/MILESTONE_6C2C_PHYSICAL_ANDROID_RECOVERY.md), [backup design](docs/OFFGRID_APPLICATION_STATE_BACKUP_DESIGN.md), and [CLI guide](docs/OFFGRID_BACKUP_CLI_GUIDE.md).

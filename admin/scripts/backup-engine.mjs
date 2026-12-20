@@ -670,6 +670,7 @@ export async function inspectRestore({ filePath, passphrase, tempRoot = tmpdir()
 function restoredRelativePath(entry) {
   const original = safeRelativePath(entry.path)
   const filename = basename(original)
+  if (entry.serviceId === 'copyparty' && entry.componentId === 'file-sharing-config') return `recovered-services/copyparty/config/${filename}`
   if (entry.serviceId === 'kolibri' && typeof entry.componentId === 'string') return `recovered-services/kolibri/${entry.componentId}/${filename}`
   if (entry.serviceId === 'qdrant' && typeof entry.collectionName === 'string') return `recovered-services/qdrant/collections/${entry.collectionName}/${filename}`
   if (entry.category === 'app-key') return 'config/app-key'

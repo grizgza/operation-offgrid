@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import Database from 'better-sqlite3'
 import { createBackup, estimateBackup, verifyBackup, adapterReport, sanitizedSummary } from '../../scripts/backup-engine.mjs'
+import { prepareServiceSnapshots } from '../../scripts/service-state-adapters.mjs'
 
 const passphrase = 'synthetic-fixture-recovery-passphrase'
 let root
@@ -74,6 +75,41 @@ test('creates an encrypted versioned bundle and verifies core state, schema and 
   assert.equal(verified.externalReferenceCount, 1)
   assert.equal(verified.pairedConfigurationVerified, true)
   for (const phase of ['preflight-complete', 'sqlite-snapshot', 'archive-assembly', 'encrypt', 'verify', 'complete']) assert.ok(progressPhases.has(phase), `missing progress phase ${phase}`)
+})
+
+test('accepts Copyparty config capture and Redis clean-state evidence only when coverage is complete', async () => {
+  const configPath = join(runtime, 'config', 'file-sharing.json')
+  const configText = JSON.stringify({ enabled: true, storagePath: join(outside, 'synthetic-share') })
+  await writeFile(configPath, configText, { mode: 0o600 })
+  const queueStates = ['waiting', 'active', 'delayed', 'paused', 'failed', 'completed', 'waiting-children', 'prioritized', 'repeat']
+  const queueCounts = Object.fromEntries(['downloads', 'model-downloads', 'file-embeddings', 'benchmarks', 'system', 'service-updates'].map((name) => [name, Object.fromEntries(queueStates.map((state) => [state, 0]))]))
+  const snapshots = [
+    { id: 'copyparty', installed: true, version: '1.20.29', status: 'complete', runtimeRoot: runtime, captureRoot: join(runtime, 'config'), capture: { method: 'offgrid-file-sharing-json', configStable: true, observedAt: '2026-12-20T20:00:00.000Z' }, components: [{ name: 'file-sharing-config', path: configPath, required: true }], externalReferences: [{ category: 'copyparty-share-root', path: join(outside, 'synthetic-share'), required: true }] },
+    { id: 'redis', installed: true, version: '8.12.1', status: 'complete', capture: { method: 'bullmq-empty-quiesced', appStopped: true, workersStopped: true, observedAt: '2026-12-20T20:00:00.000Z', queueCounts, cancelSignalCount: 0, unclassifiedKeyCount: 0 }, excluded: ['Redis persistence files are not copied'] },
+  ]
+  const serviceInventory = Object.fromEntries(adapterReport().map((item) => [item.id, { installed: false }]))
+  serviceInventory.books = { installed: true, version: 'core-state-fixture' }
+  serviceInventory.copyparty = { installed: true, running: false, version: '1.20.29' }
+  serviceInventory.redis = { installed: true, running: true, version: '8.12.1' }
+  const backup = await createBackup({ ...options, serviceInventory, serviceSnapshots: snapshots, backupId: 'redis-copyparty-fixture' })
+  assert.equal(backup.completeness, 'complete')
+  const archive = await readFile(join(destination, backup.fileName))
+  assert.equal(archive.includes(Buffer.from(configText)), false)
+  const verified = await verifyBackup({ filePath: join(destination, backup.fileName), passphrase, tempRoot: root })
+  assert.equal(verified.result, 'complete-verified')
+  assert.equal(verified.serviceStatuses.find((service) => service.id === 'copyparty').status, 'complete')
+  assert.equal(verified.serviceStatuses.find((service) => service.id === 'redis').status, 'complete')
+  assert.equal(verified.serviceStatuses.find((service) => service.id === 'books').status, 'complete')
+  assert.deepEqual(verified.serviceSnapshotStatuses, [
+    { id: 'copyparty', status: 'complete', version: '1.20.29', adapterVersion: 1 },
+    { id: 'redis', status: 'complete', version: '8.12.1', adapterVersion: 1 },
+  ])
+  await assert.rejects(() => prepareServiceSnapshots([{ ...snapshots[1], capture: { ...snapshots[1].capture, queueCounts: { ...queueCounts, downloads: { ...queueCounts.downloads, active: 1 } } } }]), /nonzero or missing queue state|found or omitted queue state/i)
+  await assert.rejects(() => prepareServiceSnapshots([{ ...snapshots[0], components: [{ ...snapshots[0].components[0], path: join(runtime, 'config', 'other.json') }] }]), /file-sharing\.json/i)
+  await assert.rejects(() => prepareServiceSnapshots([{ ...snapshots[0], externalReferences: [] }]), /required external reference/i)
+  await writeFile(configPath, JSON.stringify({ enabled: true, storagePath: '/storage' }), { mode: 0o600 })
+  await assert.rejects(() => prepareServiceSnapshots([snapshots[0]]), /broad or private runtime location/i)
+  await writeFile(configPath, configText, { mode: 0o600 })
 })
 
 test('uses SQLite backup during active WAL writes and returns an integrity-checked snapshot', async () => {

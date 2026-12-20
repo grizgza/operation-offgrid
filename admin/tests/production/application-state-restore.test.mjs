@@ -269,6 +269,51 @@ test('stages Qdrant collection snapshots inactive and rejects an incompatible en
   assert.equal(result.optionalServices.find((item) => item.id === 'qdrant').activation, false)
 })
 
+test('restores Copyparty config inactive and records Redis clean reinitialization without restoring live queue files', async () => {
+  const configRoot = join(runtime, 'config')
+  const fileSharingPath = join(configRoot, 'file-sharing.json')
+  const fileSharing = JSON.stringify({ enabled: true, storagePath: join(root, 'external-share') })
+  await writeFile(fileSharingPath, fileSharing, { mode: 0o600 })
+  const queueStates = ['waiting', 'active', 'delayed', 'paused', 'failed', 'completed', 'waiting-children', 'prioritized', 'repeat']
+  const queueCounts = Object.fromEntries(['downloads', 'model-downloads', 'file-embeddings', 'benchmarks', 'system', 'service-updates'].map((name) => [name, Object.fromEntries(queueStates.map((state) => [state, 0]))]))
+  const serviceSnapshots = [
+    { id: 'copyparty', installed: true, version: '1.20.29', status: 'complete', runtimeRoot: runtime, captureRoot: configRoot, capture: { method: 'offgrid-file-sharing-json', configStable: true, observedAt: '2026-12-20T20:00:00.000Z' }, components: [{ name: 'file-sharing-config', path: fileSharingPath, required: true }], externalReferences: [{ category: 'copyparty-share-root', path: join(root, 'external-share'), required: true }] },
+    { id: 'redis', installed: true, version: '8.12.1', status: 'complete', capture: { method: 'bullmq-empty-quiesced', appStopped: true, workersStopped: true, observedAt: '2026-12-20T20:00:00.000Z', queueCounts, cancelSignalCount: 0, unclassifiedKeyCount: 0 } },
+  ]
+  const serviceInventory = Object.fromEntries(['kiwix','maps','cyberchef','ai','emulatorjs','translation','books','notes','file-manager','copyparty','plex','redis','kolibri','qdrant'].map((id) => [id, { installed: false }]))
+  serviceInventory.copyparty = { installed: true, running: false, version: '1.20.29' }
+  serviceInventory.redis = { installed: true, running: true, version: '8.12.1' }
+  const created = await createBackup({
+    runtimeRoot: runtime, databasePath: join(runtime, 'data/nomad.db'),
+    stateFiles: [
+      { category: 'app-key', path: join(runtime, 'config/app-key') },
+      { category: 'runtime-env', path: join(runtime, 'config/.nomad_env') },
+      { category: 'storage-registry', path: join(runtime, 'config/storage-locations.json') },
+      { category: 'auth-config', path: join(runtime, 'config/administrator') },
+    ],
+    destination: fixtureVault, authorizedRoot: fixtureVault, applicationRoot: runtime, passphrase,
+    sourceRevision: 'synthetic-restore-revision', runtimeArchitecture: process.arch,
+    backupId: 'redis-copyparty-restore', tempRoot: root, serviceInventory, serviceSnapshots,
+  })
+  const archivePath = join(fixtureVault, created.fileName)
+  const restoreTarget = join(isolatedRoot, 'copyparty-redis-target')
+  const restoreArgs = { ...restoreOptions(restoreTarget), filePath: archivePath, targetServices: { copyparty: { version: '1.20.29' } } }
+  const plan = await inspectRestore(restoreArgs)
+  assert.deepEqual(plan.optionalServices.map(({ id, status, activation }) => ({ id, status, activation })), [
+    { id: 'copyparty', status: 'staged-inactive', activation: false },
+    { id: 'redis', status: 'clean-reinitialize', activation: false },
+  ])
+  await assert.rejects(() => inspectRestore({ ...restoreArgs, targetServices: { copyparty: { version: '1.20.28' } } }), /exact-version copyparty/i)
+  const restored = await restoreBackup({ ...restoreArgs, confirmation: plan.confirmation })
+  const restoredConfig = join(restored.target, 'recovered-services/copyparty/config/file-sharing.json')
+  assert.equal(await readFile(restoredConfig, 'utf8'), fileSharing)
+  assert.equal((await stat(restoredConfig)).mode & 0o777, 0o600)
+  const recovery = JSON.parse(await readFile(join(restored.target, 'optional-services-reconnection.json'), 'utf8'))
+  assert.match(recovery.find((item) => item.id === 'redis').instruction, /clean redis/i)
+  assert.equal((await readdir(join(restored.target, 'recovered-services'))).includes('redis'), false)
+  assert.equal(restored.applicationActivated, false)
+})
+
 test('rejects mismatched passphrase, target runtime and database compatibility before target creation', async () => {
   await assert.rejects(() => inspectRestore({ ...restoreOptions(join(isolatedRoot, 'wrong-pass-target')), passphrase: 'wrong-synthetic-passphrase' }), /authentication failed/i)
   await assert.rejects(() => inspectRestore({ ...restoreOptions(join(isolatedRoot, 'wrong-revision-target')), targetRuntime: { ...targetRuntime, revision: 'different-revision' } }), /application revision differs/i)

@@ -1,4 +1,4 @@
-import { lstat, realpath } from 'node:fs/promises'
+import { lstat, realpath, readFile } from 'node:fs/promises'
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 export const KOLIBRI_ADAPTER_VERSION = 1
@@ -7,21 +7,25 @@ export const KOLIBRI_SUPPORTED_VERSION = '0.20.0-beta1'
 const allowedKolibriComponents = new Set(['database-dump', 'options', 'secret-config'])
 const checksum = /^[0-9a-f]{64}$/
 const qdrantVersionPattern = /^1\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/
+const copypartyVersionPattern = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/
+const redisVersionPattern = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/
+const redisQueues = ['downloads', 'model-downloads', 'file-embeddings', 'benchmarks', 'system', 'service-updates']
+const redisQueueStates = ['waiting', 'active', 'delayed', 'paused', 'failed', 'completed', 'waiting-children', 'prioritized', 'repeat']
 
 export const SERVICE_ADAPTERS = Object.freeze([
-  { id: 'kiwix', identity: 'Kiwix', consistency: 'OFFGRID catalog settings are core state; ZIM library remains external.', state: 'Core service-card/settings state is already captured in the application database; ZIM archives are external.', pauseRequired: false },
-  { id: 'maps', identity: 'Maps', consistency: 'OFFGRID map inventory and assignments are core state.', state: 'Map metadata is in core state; PMTiles archives and basemap assets are external.', pauseRequired: false },
-  { id: 'cyberchef', identity: 'CyberChef', consistency: 'User preferences are core state; application assets are reproducible.', state: 'Core preferences are included; static assets are reproducible and excluded.', pauseRequired: false },
-  { id: 'ai', identity: 'Native AI', consistency: 'Conversations and preferences are core state.', state: 'Core conversations/preferences are included; GGUF models and inference binaries are external/reproducible.', pauseRequired: false },
+  { id: 'kiwix', identity: 'Kiwix', consistency: 'OFFGRID catalog settings are core state; ZIM library remains external.', state: 'Core service-card/settings state is already captured in the application database; ZIM archives are external.', coreStateCovered: true, pauseRequired: false },
+  { id: 'maps', identity: 'Maps', consistency: 'OFFGRID map inventory and assignments are core state.', state: 'Map metadata is in core state; PMTiles archives and basemap assets are external.', coreStateCovered: true, pauseRequired: false },
+  { id: 'cyberchef', identity: 'CyberChef', consistency: 'User preferences are core state; application assets are reproducible.', state: 'Core preferences are included; static assets are reproducible and excluded.', coreStateCovered: true, pauseRequired: false },
+  { id: 'ai', identity: 'Native AI', consistency: 'Conversations and preferences are core state.', state: 'Core conversations/preferences are included; GGUF models and inference binaries are external/reproducible.', coreStateCovered: true, pauseRequired: false },
   { id: 'qdrant', identity: 'Qdrant embeddings store', consistency: 'RAG vectors and payload indexes are stored in the independent Qdrant data directory; the OFFGRID database does not contain vector contents.', state: 'A verified per-collection snapshot can be encrypted and staged; Qdrant executables/config and original source documents remain external.', pauseRequired: true },
-  { id: 'emulatorjs', identity: 'EmulatorJS', consistency: 'Game metadata and favorites are core state.', state: 'Core metadata is included; ROMs, BIOS files and artwork are external.', pauseRequired: false },
-  { id: 'translation', identity: 'Translation', consistency: 'Pack selection metadata is core state.', state: 'Core metadata is included; translation models are external.', pauseRequired: false },
-  { id: 'books', identity: 'Books', consistency: 'Reading progress is core state.', state: 'Core progress is included; books and PDFs are external.', pauseRequired: false },
-  { id: 'notes', identity: 'Notes', consistency: 'Note/document records are in the SQLite snapshot.', state: 'Core records are included; separately assigned attachments require an explicit external reference.', pauseRequired: false },
-  { id: 'file-manager', identity: 'Native File Manager', consistency: 'Storage assignments and authorization metadata are core state.', state: 'Core registry/settings are included; referenced files remain external.', pauseRequired: false },
-  { id: 'copyparty', identity: 'Copyparty', consistency: 'Effective config and shares can live outside the app database; runtime inventory is required.', state: 'Unsupported by a service-specific adapter; no service-owned files are silently inferred.', pauseRequired: true },
-  { id: 'plex', identity: 'Plex configuration', consistency: 'OFFGRID connection configuration is core state.', state: 'OFFGRID integration settings are included; the separate Plex installation and media library are excluded.', pauseRequired: false },
-  { id: 'redis', identity: 'Redis queue service', consistency: 'Redis stores BullMQ jobs, queue state and worker coordination. It is separate from canonical OFFGRID SQLite records, but pending jobs can represent unfinished operations.', state: 'No RDB/AOF adapter is implemented. Treat pending queue state as operational and potentially unrecoverable until a consistent Redis adapter is verified.', pauseRequired: true },
+  { id: 'emulatorjs', identity: 'EmulatorJS', consistency: 'Game metadata and favorites are core state.', state: 'Core metadata is included; ROMs, BIOS files and artwork are external.', coreStateCovered: true, pauseRequired: false },
+  { id: 'translation', identity: 'Translation', consistency: 'Pack selection metadata is core state.', state: 'Core metadata is included; translation models are external.', coreStateCovered: true, pauseRequired: false },
+  { id: 'books', identity: 'Books', consistency: 'Reading progress is core state.', state: 'Core progress is included; books and PDFs are external.', coreStateCovered: true, pauseRequired: false },
+  { id: 'notes', identity: 'Notes', consistency: 'Note/document records are in the SQLite snapshot.', state: 'Core records are included; separately assigned attachments require an explicit external reference.', coreStateCovered: true, pauseRequired: false },
+  { id: 'file-manager', identity: 'Native File Manager', consistency: 'Storage assignments and authorization metadata are core state.', state: 'Core registry/settings are included; referenced files remain external.', coreStateCovered: true, pauseRequired: false },
+  { id: 'copyparty', identity: 'Copyparty', consistency: 'The effective file-sharing.json config is captured as an encrypted, version-pinned service component; share roots are external references.', state: 'Configuration is staged inactive for reviewed reconnection; share contents and credentials external to the config remain excluded.', pauseRequired: true },
+  { id: 'plex', identity: 'Plex configuration', consistency: 'OFFGRID connection configuration is core state.', state: 'OFFGRID integration settings are included; the separate Plex installation and media library are excluded.', coreStateCovered: true, pauseRequired: false },
+  { id: 'redis', identity: 'Redis queue service', consistency: 'BullMQ queues are operational state, not canonical application records. A clean Redis is reconstructable only after all managed queues are empty and producers/workers are quiesced.', state: 'No live RDB/AOF restore is performed. The encrypted bundle records an empty-queue quiescence attestation; recovery provisions a clean Redis and recreates queue metadata.', pauseRequired: true },
   { id: 'kolibri', identity: 'Kolibri', consistency: 'Use Kolibri’s own dbbackup artifact from a managed, stopped service; never raw-copy a live SQLite database.', state: 'Version-pinned database dump and explicitly selected small config files can be encrypted and staged; service restore is not activated.', pauseRequired: true },
 ])
 
@@ -38,8 +42,48 @@ export async function prepareServiceSnapshots(snapshots = []) {
   const seen = new Set()
   const prepared = []
   for (const snapshot of snapshots) {
-    if (!snapshot || !['kolibri', 'qdrant'].includes(snapshot.id) || seen.has(snapshot.id)) throw new Error('Only one supported optional-service snapshot descriptor is accepted per service')
+    if (!snapshot || !['kolibri', 'qdrant', 'copyparty', 'redis'].includes(snapshot.id) || seen.has(snapshot.id)) throw new Error('Only one supported optional-service snapshot descriptor is accepted per service')
     seen.add(snapshot.id)
+    if (snapshot.id === 'copyparty') {
+      if (snapshot.installed !== true || !copypartyVersionPattern.test(snapshot.version ?? '') || snapshot.status !== 'complete') throw new Error('Copyparty config capture requires an installed service, exact version, and complete config status')
+      const capture = snapshot.capture
+      if (!capture || capture.method !== 'offgrid-file-sharing-json' || capture.configStable !== true || !validTime(capture.observedAt)) throw new Error('Copyparty config capture requires stable OFFGRID config provenance and a timestamp')
+      if (!Array.isArray(snapshot.components) || snapshot.components.length !== 1) throw new Error('Copyparty capture must include exactly one effective config component')
+      const root = dirnameAbsolute(snapshot.captureRoot)
+      const runtimeRoot = dirnameAbsolute(snapshot.runtimeRoot)
+      const rootInfo = await lstat(root)
+      if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) throw new Error('Copyparty capture root must be a real directory')
+      const realRoot = await realpath(root)
+      const runtimeInfo = await lstat(runtimeRoot)
+      if (runtimeInfo.isSymbolicLink() || !runtimeInfo.isDirectory() || !isWithin(realRoot, await realpath(runtimeRoot))) throw new Error('Copyparty runtime root must be a real directory containing the config root')
+      const item = snapshot.components[0]
+      if (!item || item.name !== 'file-sharing-config' || item.required !== true || typeof item.path !== 'string' || !isAbsolute(item.path) || basename(item.path) !== 'file-sharing.json') throw new Error('Copyparty capture must identify the effective file-sharing.json config')
+      const path = resolve(item.path)
+      const info = await lstat(path)
+      if (info.isSymbolicLink() || !info.isFile() || !isWithin(await realpath(path), realRoot) || (info.mode & 0o077) !== 0) throw new Error('Copyparty config must be a private regular file inside its capture root')
+      let config
+      try { config = JSON.parse(await readFile(path, 'utf8')) } catch { throw new Error('Copyparty config is not valid JSON') }
+      if (!config || Array.isArray(config) || typeof config !== 'object' || Object.keys(config).sort().join(',') !== 'enabled,storagePath' || typeof config.enabled !== 'boolean' || typeof config.storagePath !== 'string' || !isAbsolute(config.storagePath)) throw new Error('Copyparty config must contain only enabled and an absolute storagePath')
+      const sharePath = resolve(config.storagePath)
+      const broadRoots = new Set(['/', '/storage', '/sdcard', '/storage/emulated/0', '/data', runtimeRoot])
+      if (broadRoots.has(sharePath) || isWithin(sharePath, runtimeRoot) || isWithin(runtimeRoot, sharePath)) throw new Error('Copyparty storage path overlaps a broad or private runtime location')
+      const externalReferences = Array.isArray(snapshot.externalReferences) ? snapshot.externalReferences : []
+      if (!externalReferences.some((reference) => reference?.category === 'copyparty-share-root' && reference.required === true && reference.path === sharePath)) throw new Error('Copyparty selected share root must be recorded as a required external reference')
+      prepared.push({ id: 'copyparty', adapterVersion: 1, version: snapshot.version, status: 'complete', capture: { method: capture.method, configStable: true, observedAt: capture.observedAt }, components: [{ name: 'file-sharing-config', source: path, basename: 'file-sharing.json', required: true, size: info.size, mode: info.mode & 0o777 }], excluded: [...(snapshot.excluded ?? []), 'Share contents and assigned storage data are external; service activation is not performed'], externalReferences, consistency: { captureEvidenceValidated: true, method: 'effective private OFFGRID config JSON plus SHA-256; reconnection remains an explicit operator action' } })
+      continue
+    }
+    if (snapshot.id === 'redis') {
+      if (snapshot.installed !== true || !redisVersionPattern.test(snapshot.version ?? '') || snapshot.status !== 'complete') throw new Error('Redis clean-state capture requires an installed service, exact version, and complete status')
+      const capture = snapshot.capture
+      if (!capture || capture.method !== 'bullmq-empty-quiesced' || capture.appStopped !== true || capture.workersStopped !== true || !validTime(capture.observedAt) || capture.cancelSignalCount !== 0 || capture.unclassifiedKeyCount !== 0) throw new Error('Redis clean-state capture requires stopped OFFGRID producers/workers and zero residual signals or unknown keys')
+      if (!capture.queueCounts || Object.keys(capture.queueCounts).sort().join(',') !== [...redisQueues].sort().join(',')) throw new Error('Redis clean-state capture must attest every managed BullMQ queue')
+      for (const queue of redisQueues) {
+        const counts = capture.queueCounts[queue]
+        if (!counts || Object.keys(counts).sort().join(',') !== [...redisQueueStates].sort().join(',') || redisQueueStates.some((state) => counts[state] !== 0)) throw new Error(`Redis clean-state capture found or omitted queue state: ${queue}`)
+      }
+      prepared.push({ id: 'redis', adapterVersion: 1, version: snapshot.version, status: 'complete', capture: { method: capture.method, appStopped: true, workersStopped: true, observedAt: capture.observedAt, cancelSignalCount: 0, unclassifiedKeyCount: 0, queueCounts: Object.fromEntries(redisQueues.map((queue) => [queue, Object.fromEntries(redisQueueStates.map((state) => [state, 0]))])) }, components: [], excluded: [...(snapshot.excluded ?? []), 'Redis AOF/RDB files and live operational queue data are not copied; this attestation is valid only while all managed queues are empty'], externalReferences: [], consistency: { captureEvidenceValidated: true, method: 'all six managed BullMQ queues and residual signal/unknown-key counts verified zero after OFFGRID producers and workers were stopped; recovery starts a clean Redis and recreates queue metadata' } })
+      continue
+    }
     if (snapshot.id === 'qdrant') {
       if (snapshot.installed !== true || !qdrantVersionPattern.test(snapshot.version ?? '') || snapshot.status !== 'staged') throw new Error('Qdrant staged snapshot requires an installed service, exact semantic version, and staged status')
       const capture = snapshot.capture
@@ -137,6 +181,7 @@ export function buildServiceReport(inventory = {}, snapshots = []) {
     if (installed === false) status = 'not-installed'
     else if (snapshot) status = snapshot.status
     else if (requestedStatus === 'failed' || requestedStatus === 'unavailable' || requestedStatus === 'unsupported' || requestedStatus === 'partial' || requestedStatus === 'requires-pause') status = requestedStatus === 'requires-pause' ? 'partial' : requestedStatus
+    else if (installed === true && definition.coreStateCovered === true) status = 'complete'
     else if (installed === true) status = 'metadata-only'
     else status = 'unsupported'
     return {
@@ -149,7 +194,7 @@ export function buildServiceReport(inventory = {}, snapshots = []) {
       pauseRequired: snapshot ? false : observed.pauseRequired ?? definition.pauseRequired,
       requiredLocations: Array.isArray(observed.requiredLocations) ? observed.requiredLocations : [],
       estimatedBytes: snapshot ? snapshot.components?.reduce((sum, item) => sum + item.size, 0) ?? 0 : Number.isSafeInteger(observed.estimatedBytes) && observed.estimatedBytes >= 0 ? observed.estimatedBytes : null,
-      included: snapshot?.components?.map((item) => item.name) ?? (Array.isArray(observed.included) ? observed.included : []),
+      included: snapshot?.components?.map((item) => item.name) ?? (Array.isArray(observed.included) ? observed.included : definition.coreStateCovered ? ['offgrid-database', 'paired-config'] : []),
       excluded: snapshot?.excluded ?? (Array.isArray(observed.excluded) ? observed.excluded : [definition.state]),
       status,
       ...(snapshot ? { consistency: snapshot.consistency, sameDeviceRestore: snapshot.id === 'kolibri' ? true : undefined } : {}),
@@ -159,6 +204,11 @@ export function buildServiceReport(inventory = {}, snapshots = []) {
 
 export function validateServiceRestoreCompatibility(snapshots = [], targetServices = {}) {
   for (const snapshot of snapshots) {
+    if (snapshot.id === 'copyparty') {
+      const target = targetServices.copyparty
+      if (!target || target.version !== snapshot.version) throw new Error('Staged Copyparty config requires an exact-version Copyparty target profile')
+      continue
+    }
     if (snapshot.status !== 'staged') continue
     if (snapshot.id === 'kolibri') {
       const target = targetServices.kolibri
@@ -193,6 +243,25 @@ export async function verifyServiceSnapshotFiles(manifest, files) {
       if (!collections.has('nomad_knowledge_base')) throw new Error('Qdrant snapshot is missing OFFGRID’s required nomad_knowledge_base collection')
       continue
     }
+    if (snapshot.id === 'redis') {
+      const capture = snapshot.capture
+      if (snapshot.adapterVersion !== 1 || !redisVersionPattern.test(snapshot.version ?? '') || snapshot.status !== 'complete' || capture?.method !== 'bullmq-empty-quiesced' || capture?.appStopped !== true || capture?.workersStopped !== true || !validTime(capture?.observedAt) || capture.cancelSignalCount !== 0 || capture.unclassifiedKeyCount !== 0 || snapshot.consistency?.captureEvidenceValidated !== true || (snapshot.components ?? []).length !== 0) throw new Error('Redis clean-state evidence is invalid or incomplete')
+      if (!capture.queueCounts || Object.keys(capture.queueCounts).sort().join(',') !== [...redisQueues].sort().join(',')) throw new Error('Redis clean-state evidence does not cover all managed queues')
+      for (const queue of redisQueues) {
+        const counts = capture.queueCounts[queue]
+        if (!counts || Object.keys(counts).sort().join(',') !== [...redisQueueStates].sort().join(',') || redisQueueStates.some((state) => counts[state] !== 0)) throw new Error('Redis clean-state evidence contains nonzero or missing queue state')
+      }
+      continue
+    }
+    if (snapshot.id === 'copyparty') {
+      if (snapshot.adapterVersion !== 1 || !copypartyVersionPattern.test(snapshot.version ?? '') || snapshot.status !== 'complete' || snapshot.capture?.method !== 'offgrid-file-sharing-json' || snapshot.capture?.configStable !== true || !validTime(snapshot.capture?.observedAt) || snapshot.consistency?.captureEvidenceValidated !== true || !Array.isArray(snapshot.components) || snapshot.components.length !== 1) throw new Error('Copyparty config snapshot metadata is invalid or unsupported')
+      const component = snapshot.components[0]
+      const path = 'services/copyparty/file-sharing-config/file-sharing.json'
+      if (component.name !== 'file-sharing-config' || component.basename !== 'file-sharing.json' || component.required !== true || component.archivePath !== path) throw new Error('Copyparty config component path is invalid')
+      const entry = files.find((candidate) => candidate.path === path && candidate.serviceId === 'copyparty' && candidate.componentId === 'file-sharing-config')
+      if (!entry || entry.size !== component.size || entry.sha256 !== component.sha256 || entry.required !== true) throw new Error('Copyparty config integrity metadata is inconsistent')
+      continue
+    }
     if (snapshot.id !== 'kolibri' || snapshot.adapterVersion !== KOLIBRI_ADAPTER_VERSION) throw new Error('Optional-service snapshot adapter version is unsupported')
     if (!['staged', 'partial', 'unavailable'].includes(snapshot.status) || (snapshot.status === 'staged' && snapshot.version !== KOLIBRI_SUPPORTED_VERSION) || (snapshot.version !== null && typeof snapshot.version !== 'string')) throw new Error('Kolibri service snapshot version or status is unsupported')
     if (snapshot.status !== 'staged') {
@@ -217,5 +286,5 @@ export async function verifyServiceSnapshotFiles(manifest, files) {
 }
 
 export function serviceRestoreLayout(snapshots = []) {
-  return snapshots.filter((item) => item.status === 'staged').map((item) => ({ id: item.id, status: 'staged-inactive', version: item.version, sameDeviceOnly: item.id === 'kolibri', activation: false, requiredComponents: item.components.filter((component) => component.required).map((component) => component.name), collections: item.id === 'qdrant' ? item.components.map((component) => component.collectionName) : undefined, excludedContent: item.excluded ?? [], externalReferences: item.externalReferences ?? [], instruction: 'Review this service payload with its exact-version service manager; this restore engine does not run a service restore command, install, migrate, start, or activate the service.' }))
+  return snapshots.filter((item) => item.status === 'staged' || (item.id === 'redis' && item.status === 'complete') || (item.id === 'copyparty' && item.status === 'complete')).map((item) => ({ id: item.id, status: item.id === 'redis' ? 'clean-reinitialize' : 'staged-inactive', version: item.version, sameDeviceOnly: item.id === 'kolibri', activation: false, requiredComponents: (item.components ?? []).filter((component) => component.required).map((component) => component.name), collections: item.id === 'qdrant' ? item.components.map((component) => component.collectionName) : undefined, excludedContent: item.excluded ?? [], externalReferences: item.externalReferences ?? [], instruction: item.id === 'redis' ? 'Provision a clean Redis instance with persistence enabled, recreate OFFGRID queues, then start the application and workers. Do not restore an old AOF/RDB; this attestation is valid only for the captured empty queue state.' : item.id === 'copyparty' ? 'Review the restored config path and original storage assignment availability, then activate Copyparty through OFFGRID. This restore engine never starts or reconfigures the service.' : 'Review this service payload with its exact-version service manager; this restore engine does not run a service restore command, install, migrate, start, or activate the service.' }))
 }

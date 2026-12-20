@@ -115,3 +115,7 @@ No production state, user content, credentials, external vault artifacts, pre-ex
 - Production backup, restoration and migration remain disabled; there was no production export or restore.
 
 Recommendation: **CONDITIONAL PASS for local adapter implementation; NO-GO for production service backups until 6C.2C physical isolated acceptance and separate production authorization.**
+
+## 6C.2C.2 follow-up
+
+The earlier matrix and implementation results above are historical for 6C.2B. The follow-up milestone resolved the previously open Redis and Copyparty coverage gaps. Copyparty now has an exact-version encrypted config component staged inactive. Redis now has a zero-state attestation that fails closed unless producers/workers are stopped and every state in each managed queue is zero; restore recreates clean Redis and does not replay AOF/RDB. The actual Android service review and an isolated physical BullMQ rehearsal are documented in [6C.2C.2](MILESTONE_6C2C2_FINAL_SERVICE_COVERAGE.md). This does not create or authorize a production backup.
