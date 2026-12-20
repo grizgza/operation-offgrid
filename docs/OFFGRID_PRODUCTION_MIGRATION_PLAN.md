@@ -22,6 +22,8 @@ The installation is currently source-based. The two core Node processes run from
 6. Verify the production signing trust, anti-downgrade state, loopback-only owner authorization, session binding, CSRF, Host and Origin validation. Plain-HTTP LAN update grants remain prohibited.
 7. Submit a separate exact production migration approval after those gates pass. Request a separate approval naming transaction and paired checkpoint before any restoration.
 
+The proposed sequence now places **6C.1 independent application-state backup** and **6C.2 isolated restore verification before 6B.5B production migration**. The current on-device pair/checkpoint mechanism remains mandatory during the production transaction, but it is not a substitute for an independently stored and verified application-state recovery copy. See [application-state backup design](OFFGRID_APPLICATION_STATE_BACKUP_DESIGN.md) and [6B.5A.1 readiness review](MILESTONE_6B5A1_FINAL_PRODUCTION_READINESS.md).
+
 ## Proposed transaction
 
 1. Confirm production HTTP health and DB integrity without touching service state. Acquire a durable exclusive transaction lock and verify no update journal is pending.
