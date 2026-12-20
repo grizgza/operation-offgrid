@@ -7,6 +7,9 @@ import { pipeline } from 'node:stream/promises'
 import { Transform } from 'node:stream'
 import * as tar from 'tar'
 import Database from 'better-sqlite3'
+import { SERVICE_ADAPTERS, buildServiceReport, prepareServiceSnapshots, serviceRestoreLayout, validateServiceRestoreCompatibility, verifyServiceSnapshotFiles } from './service-state-adapters.mjs'
+
+export { SERVICE_ADAPTERS }
 
 const MAGIC = Buffer.from('OFFGRIDB')
 const FORMAT_VERSION = 1
@@ -17,42 +20,8 @@ const TAG_BYTES = 16
 const MAX_HEADER_BYTES = 8 * 1024
 const MAX_MANIFEST_BYTES = 8 * 1024 * 1024
 
-export const SERVICE_ADAPTERS = Object.freeze([
-  { id: 'kiwix', identity: 'Kiwix', consistency: 'Service configuration is small; ZIM library is external content.', state: 'OFFGRID service metadata/config only; ZIM archives excluded.', pauseRequired: false },
-  { id: 'maps', identity: 'Maps', consistency: 'Archive inventory and map metadata are separate from large PMTiles files.', state: 'Core map metadata and storage assignments; PMTiles excluded.', pauseRequired: false },
-  { id: 'cyberchef', identity: 'CyberChef', consistency: 'Installed application assets are reproducible; user preferences are core state.', state: 'Core preferences only; installed assets reproducible.', pauseRequired: false },
-  { id: 'ai', identity: 'Native AI', consistency: 'Conversations/preferences are core state; model files are large external content.', state: 'Core conversations/preferences; GGUF models and inference binaries excluded.', pauseRequired: false },
-  { id: 'emulatorjs', identity: 'EmulatorJS', consistency: 'Game metadata/favorites are core DB state; ROMs/artwork may be external.', state: 'Core library metadata/preferences; ROMs and artwork excluded.', pauseRequired: false },
-  { id: 'translation', identity: 'Translation', consistency: 'Installation and language-pack metadata are core state; model packs may be large.', state: 'Core metadata; translation packs excluded.', pauseRequired: false },
-  { id: 'books', identity: 'Books', consistency: 'Reading progress is core DB state; books and PDFs are external files.', state: 'Core progress; books/PDFs excluded.', pauseRequired: false },
-  { id: 'notes', identity: 'Notes', consistency: 'Native note/document state is in OFFGRID SQLite; separately managed attachments need inventory.', state: 'Core DB records; attachment roots require explicit file inventory.', pauseRequired: false },
-  { id: 'file-manager', identity: 'Native File Manager', consistency: 'Storage assignments and authorization metadata are core state.', state: 'Core storage registry/settings; referenced files excluded.', pauseRequired: false },
-  { id: 'copyparty', identity: 'Copyparty', consistency: 'Effective config and user shares may be outside the app DB; runtime inventory required.', state: 'No service-specific filesystem adapter proven; config path requires explicit inventory.', pauseRequired: true },
-  { id: 'plex', identity: 'Plex configuration', consistency: 'OFFGRID connection configuration is core state; Plex server/media are external.', state: 'Core connection settings only; Plex database/media excluded.', pauseRequired: false },
-  { id: 'redis', identity: 'Redis', consistency: 'A persistence snapshot must account for RDB/AOF mode and acknowledged writes.', state: 'No Redis snapshot is captured by this engine; requires a separately verified Redis adapter.', pauseRequired: true },
-  { id: 'kolibri', identity: 'Kolibri', consistency: 'Pinned 0.20.0-beta1 dbbackup behavior is not available for inspection in this checkout.', state: 'No Kolibri database/content included; require same-version isolated dbbackup verification or separately approved managed pause.', pauseRequired: true },
-])
-
-export function adapterReport(inventory = {}) {
-  return SERVICE_ADAPTERS.map((definition) => {
-    const observed = inventory[definition.id] ?? {}
-    const installed = observed.installed === true ? true : observed.installed === false ? false : null
-    const requestedStatus = observed.status
-    const status = installed === false ? 'not-installed' : requestedStatus === 'failed' ? 'failed' : requestedStatus === 'requires-pause' ? 'requires-pause' : installed === true ? 'metadata-only' : 'unsupported'
-    return {
-      ...definition,
-      version: typeof observed.version === 'string' ? observed.version : null,
-      installed,
-      running: typeof observed.running === 'boolean' ? observed.running : null,
-      backupSafeWhileRunning: observed.backupSafeWhileRunning === true,
-      pauseRequired: observed.pauseRequired ?? definition.pauseRequired,
-      requiredLocations: Array.isArray(observed.requiredLocations) ? observed.requiredLocations : [],
-      estimatedBytes: Number.isSafeInteger(observed.estimatedBytes) && observed.estimatedBytes >= 0 ? observed.estimatedBytes : null,
-      included: Array.isArray(observed.included) ? observed.included : [],
-      excluded: Array.isArray(observed.excluded) ? observed.excluded : [definition.state],
-      status,
-    }
-  })
+export function adapterReport(inventory = {}, snapshots = []) {
+  return buildServiceReport(inventory, snapshots)
 }
 
 function completeness(services) {
@@ -139,7 +108,8 @@ function inspectSqlite(path) {
   } finally { db.close() }
 }
 
-export async function estimateBackup({ databasePath, stateFiles = [], externalReferences = [] }) {
+export async function estimateBackup({ databasePath, stateFiles = [], externalReferences = [], serviceSnapshots: snapshotInputs = [] }) {
+  const serviceSnapshots = await prepareServiceSnapshots(snapshotInputs)
   const database = await stat(databasePath)
   const wal = await stat(`${databasePath}-wal`).catch(() => null)
   let appBytes = database.size + (wal?.size ?? 0)
@@ -148,12 +118,14 @@ export async function estimateBackup({ databasePath, stateFiles = [], externalRe
     if (!item.path || !isAbsolute(item.path)) throw new Error('State-file paths must be explicit absolute paths')
     appBytes += (await stat(item.path)).size
   }
+  for (const snapshot of serviceSnapshots) for (const component of snapshot.components ?? []) appBytes += component.size
   const external = []
-  for (const item of externalReferences) {
+  const serviceExternalReferences = serviceSnapshots.flatMap((snapshot) => (snapshot.externalReferences ?? []).map((item) => ({ ...item, category: item.category ?? `service-${snapshot.id}-content` })))
+  for (const item of [...externalReferences, ...serviceExternalReferences]) {
     const info = item.path ? await stat(item.path).catch(() => null) : null
     external.push({ category: item.category ?? 'external-content', path: item.path ?? null, available: Boolean(info), estimatedBytes: info?.size ?? item.estimatedBytes ?? null, included: false, reason: item.reason ?? 'External content is referenced, not duplicated by the state backup.' })
   }
-  const archiveOverheadBytes = Math.max(64 * 1024, stateFiles.length * 1024 + 16 * 1024)
+  const archiveOverheadBytes = Math.max(64 * 1024, (stateFiles.length + serviceSnapshots.reduce((sum, snapshot) => sum + (snapshot.components?.length ?? 0), 0)) * 1024 + 16 * 1024)
   return { applicationStateBytes: appBytes, estimatedArchiveBytes: appBytes + archiveOverheadBytes, privateTemporaryBytes: (appBytes * 3) + archiveOverheadBytes, externalReferences: external }
 }
 
@@ -270,7 +242,14 @@ export async function createBackup(options) {
   const { databasePath, destination, authorizedRoot, applicationRoot, termuxHome, passphrase, signal } = options
   if (typeof passphrase !== 'string' || Buffer.byteLength(passphrase, 'utf8') < 12) throw new Error('A recovery passphrase of at least 12 bytes is required')
   const outputDir = await validateDestination({ destination, authorizedRoot, applicationRoot, termuxHome })
-  const estimate = await estimateBackup(options)
+  const serviceSnapshots = await prepareServiceSnapshots(options.serviceSnapshots ?? [])
+  for (const snapshot of serviceSnapshots) {
+    const observed = options.serviceInventory?.[snapshot.id] ?? {}
+    if (observed.installed === false) throw new Error(`Cannot include ${snapshot.id} service state when inventory marks it absent`)
+    if (observed.version && observed.version !== snapshot.version) throw new Error(`The ${snapshot.id} snapshot version does not match the service inventory`)
+    if (snapshot.id === 'kolibri' && snapshot.status === 'staged' && observed.running === true) throw new Error('Kolibri must be stopped before an offline snapshot is packaged')
+  }
+  const estimate = await estimateBackup({ ...options, serviceSnapshots: options.serviceSnapshots ?? [] })
   const destFs = await statfs(outputDir)
   const destAvailable = options.availableBytes ?? destFs.bavail * destFs.bsize
   const tempRoot = resolve(options.tempRoot ?? tmpdir())
@@ -290,7 +269,9 @@ export async function createBackup(options) {
   if (missingRequired.length) throw new Error(`Required paired configuration categories are missing: ${missingRequired.join(', ')}`)
   const authConfigCount = categories.filter((category) => category === 'auth-config').length
   if (authConfigCount !== 1 && !(authConfigCount === 0 && options.authConfigAbsent === true)) throw new Error('Authentication configuration must be included once or explicitly recorded as absent/passwordless')
-  const pairedInputsBefore = await fingerprintStateInputs(options.stateFiles ?? [])
+  const serviceInputFiles = serviceSnapshots.flatMap((snapshot) => (snapshot.components ?? []).map((component) => ({ category: `service-${snapshot.id}-${component.name}`, path: component.source, include: true })))
+  const captureInputs = [...(options.stateFiles ?? []), ...serviceInputFiles]
+  const pairedInputsBefore = await fingerprintStateInputs(captureInputs)
   const backupId = options.backupId ?? randomBytes(16).toString('hex')
   if (!/^[a-zA-Z0-9][a-zA-Z0-9-]{7,63}$/.test(backupId)) throw new Error('Invalid backup identifier')
   const filename = `offgrid-state-${backupId}.ogb`
@@ -327,6 +308,21 @@ export async function createBackup(options) {
       const target = `state/${keyPart}/${basename(source)}`
       await addFile({ source, target, files, category: keyPart, mode: item.mode ?? null })
     }
+    for (const snapshot of serviceSnapshots) {
+      for (const component of snapshot.components ?? []) {
+        const target = snapshot.id === 'qdrant'
+          ? `services/qdrant/collection-snapshot/${component.collectionName}/${component.basename}`
+          : `services/${snapshot.id}/${component.name}/${component.basename}`
+        await addFile({ source: component.source, target, files, category: `service-${snapshot.id}-${component.name}`, mode: 0o600 })
+        const entry = files.entries.at(-1)
+        entry.serviceId = snapshot.id
+        entry.componentId = component.name
+        entry.required = component.required
+        if (component.collectionName) entry.collectionName = component.collectionName
+        component.sha256 = entry.sha256
+        component.archivePath = entry.path
+      }
+    }
     for (const item of options.stateFiles.filter((candidate) => ['app-key', 'runtime-env'].includes(candidate.category.toLowerCase()))) {
       const sourceInfo = await lstat(item.path)
       if ((sourceInfo.mode & 0o077) !== 0) throw new Error(`Sensitive paired configuration must have private file permissions: ${item.category}`)
@@ -350,7 +346,7 @@ export async function createBackup(options) {
       const registry = JSON.parse(await readFile(storageRegistryPath, 'utf8'))
       storageAssignments = registry && typeof registry === 'object' && registry.assignments ? registry.assignments : registry
     } catch { throw new Error('The selected storage registry is not valid JSON and cannot be verified') }
-    const pairedInputsAfter = await fingerprintStateInputs(options.stateFiles ?? [])
+    const pairedInputsAfter = await fingerprintStateInputs(captureInputs)
     if (JSON.stringify(pairedInputsBefore) !== JSON.stringify(pairedInputsAfter)) throw new Error('Paired application configuration changed during backup capture; no complete backup was published')
     const externalReferences = []
     for (const item of options.externalReferences ?? []) {
@@ -358,7 +354,17 @@ export async function createBackup(options) {
       const info = path ? await stat(path).catch(() => null) : null
       externalReferences.push({ category: item.category ?? 'external-content', path, available: Boolean(info), estimatedBytes: info?.size ?? item.estimatedBytes ?? null, included: false, reason: item.reason ?? 'External content is referenced, not duplicated in the application-state backup.' })
     }
-    const services = adapterReport(options.serviceInventory ?? {})
+    const services = buildServiceReport(options.serviceInventory ?? {}, serviceSnapshots)
+    const serviceSnapshotManifest = serviceSnapshots.map((snapshot) => ({
+      id: snapshot.id, adapterVersion: snapshot.adapterVersion, version: snapshot.version, status: snapshot.status,
+      capture: snapshot.capture ?? null, deviceIdentitySha256: snapshot.deviceIdentitySha256 ?? null,
+      consistency: snapshot.consistency,
+      components: (snapshot.components ?? []).map(({ name, basename: fileName, required, size, sha256, archivePath, collectionName }) => ({ name, basename: fileName, required, size, sha256, archivePath, ...(collectionName ? { collectionName } : {}) })),
+      excluded: snapshot.excluded ?? [], externalReferences: snapshot.externalReferences ?? [],
+    }))
+    for (const reference of serviceSnapshots.flatMap((snapshot) => snapshot.externalReferences ?? [])) {
+      externalReferences.push({ category: reference.category ?? `service-${serviceSnapshots.find((item) => item.externalReferences.includes(reference))?.id ?? 'external'}`, path: reference.path ?? null, available: Boolean(reference.path && await stat(reference.path).catch(() => null)), estimatedBytes: Number.isSafeInteger(reference.estimatedBytes) ? reference.estimatedBytes : null, included: false, reason: reference.reason ?? 'Optional-service content remains external to the state bundle.' })
+    }
     const archiveMembers = files.entries.map((item) => item.path).sort()
     const manifest = {
       format: 'OFFGRID-APPLICATION-STATE', formatVersion: FORMAT_VERSION, backupId,
@@ -367,7 +373,7 @@ export async function createBackup(options) {
       database: databaseInfo, includedCategories: [...new Set(files.entries.map((entry) => entry.category))].sort(),
       excludedCategories: options.excludedCategories ?? ['large offline content libraries', 'reproducible service binaries'],
       storageAssignments, authConfiguration: authConfigCount ? 'included' : 'explicitly-absent-passwordless', externalReferences,
-      files: files.entries, archiveMembers, services,
+      files: files.entries, archiveMembers, services, serviceSnapshots: serviceSnapshotManifest,
       completeness: completeness(services),
       requiredRestorationPrerequisites: ['Compatible OFFGRID application and Node runtime', 'Exact APP_KEY bytes from this bundle', 'Reconnected assigned external content roots', 'Compatible optional services for any service state marked complete'],
       sourceDatabase: { schemaUserVersion: databaseInfo.userVersion, migrationLedger: databaseInfo.migrationLedger },
@@ -444,6 +450,11 @@ export async function verifyBackup({ filePath, passphrase, tempRoot = tmpdir() }
     const listed = payloadMembers.map(({ path }) => path).sort()
     if (JSON.stringify(listed) !== JSON.stringify((manifest.archiveMembers ?? []).slice().sort())) throw new Error('Backup archive membership does not match its manifest')
     await verifyFiles(extracted, manifest)
+    await verifyServiceSnapshotFiles(manifest, manifest.files)
+    for (const snapshot of manifest.serviceSnapshots ?? []) {
+      const row = manifest.services?.find((service) => service.id === snapshot.id)
+      if (!row || row.status !== snapshot.status || row.version !== snapshot.version) throw new Error('Service adapter summary does not match its included state snapshot')
+    }
     const databaseEntry = manifest.files?.find((item) => item.path === 'state/database.sqlite')
     if (!databaseEntry) throw new Error('Required OFFGRID database is missing')
     const database = inspectSqlite(join(extracted, 'state/database.sqlite'))
@@ -453,7 +464,7 @@ export async function verifyBackup({ filePath, passphrase, tempRoot = tmpdir() }
     if (status !== manifest.completeness) throw new Error('Backup completeness classification is inconsistent')
     const pairedConfigurationVerified = ['app-key', 'runtime-env', 'storage-registry'].every((category) => manifest.files.filter((entry) => entry.category === category).length === 1) && (manifest.authConfiguration === 'explicitly-absent-passwordless' || manifest.files.filter((entry) => entry.category === 'auth-config').length === 1)
     if (!pairedConfigurationVerified) throw new Error('Required paired application identity/configuration is incomplete')
-    return { result: status === 'complete' ? 'complete-verified' : status === 'core-only' ? 'core-only-verified' : 'partial', formatVersion: header.formatVersion, backupId: manifest.backupId, createdAt: manifest.createdAt, sourceRevision: manifest.sourceRevision, runtime: manifest.runtime, database: { ...database, ledger: database.migrationLedger }, bytes: (await stat(filePath)).size, fileCount: manifest.files.length, databaseIntegrity: database.integrity, migrationLedgerRows: database.migrationLedger.rowCount, tableCounts: database.tableCounts, pairedConfigurationVerified, serviceStatuses: adapterStatuses, excludedCategoryCount: manifest.excludedCategories?.length ?? 0, externalReferenceCount: manifest.externalReferences?.length ?? 0, prerequisites: manifest.requiredRestorationPrerequisites ?? [], sha256: await sha256File(filePath) }
+    return { result: status === 'complete' ? 'complete-verified' : status === 'core-only' ? 'core-only-verified' : 'partial', formatVersion: header.formatVersion, backupId: manifest.backupId, createdAt: manifest.createdAt, sourceRevision: manifest.sourceRevision, runtime: manifest.runtime, database: { ...database, ledger: database.migrationLedger }, bytes: (await stat(filePath)).size, fileCount: manifest.files.length, databaseIntegrity: database.integrity, migrationLedgerRows: database.migrationLedger.rowCount, tableCounts: database.tableCounts, pairedConfigurationVerified, serviceStatuses: adapterStatuses, serviceSnapshotStatuses: (manifest.serviceSnapshots ?? []).map(({ id, status, version, adapterVersion }) => ({ id, status, version, adapterVersion })), excludedCategoryCount: manifest.excludedCategories?.length ?? 0, externalReferenceCount: manifest.externalReferences?.length ?? 0, prerequisites: manifest.requiredRestorationPrerequisites ?? [], sha256: await sha256File(filePath) }
   } finally { await rm(root, { recursive: true, force: true }) }
 }
 
@@ -462,7 +473,7 @@ export async function sanitizedSummary(verified) {
     result: verified.result, backupId: verified.backupId, formatVersion: verified.formatVersion,
     createdAt: verified.createdAt, sourceRevision: verified.sourceRevision,
     bytes: verified.bytes, fileCount: verified.fileCount, databaseIntegrity: verified.databaseIntegrity,
-    migrationLedgerRows: verified.migrationLedgerRows, serviceStatuses: verified.serviceStatuses,
+    migrationLedgerRows: verified.migrationLedgerRows, serviceStatuses: verified.serviceStatuses, serviceSnapshotStatuses: verified.serviceSnapshotStatuses,
     runtime: verified.runtime, database: verified.database ? { integrity: verified.database.integrity, userVersion: verified.database.userVersion, migrationLedger: verified.database.migrationLedger, tables: verified.database.tables } : undefined,
     tableCounts: verified.tableCounts, pairedConfigurationVerified: verified.pairedConfigurationVerified, excludedCategoryCount: verified.excludedCategoryCount, externalReferenceCount: verified.externalReferenceCount, sha256: verified.sha256,
   }
@@ -496,6 +507,11 @@ async function verifiedPayload({ filePath, passphrase, tempRoot }) {
     const listed = payloadMembers.map(({ path }) => path).sort()
     if (JSON.stringify(listed) !== JSON.stringify(manifest.archiveMembers.slice().sort())) throw new Error('Backup archive membership does not match its manifest')
     await verifyFiles(extracted, manifest)
+    await verifyServiceSnapshotFiles(manifest, manifest.files)
+    for (const snapshot of manifest.serviceSnapshots ?? []) {
+      const row = manifest.services?.find((service) => service.id === snapshot.id)
+      if (!row || row.status !== snapshot.status || row.version !== snapshot.version) throw new Error('Service adapter summary does not match its included state snapshot')
+    }
     const databaseEntry = manifest.files.find((item) => item.path === 'state/database.sqlite')
     if (!databaseEntry) throw new Error('Required OFFGRID database is missing')
     const databasePath = join(extracted, 'state/database.sqlite')
@@ -589,8 +605,8 @@ function assertSafeRestoreTarget({ target, authorizedRoot, protectedRoots }) {
   })()
 }
 
-function restoreConfirmation({ archiveSha256, target, backupId, targetRuntime }) {
-  const payload = JSON.stringify({ archiveSha256, target: resolve(target), backupId, targetRuntime })
+function restoreConfirmation({ archiveSha256, target, backupId, targetRuntime, targetServices = {} }) {
+  const payload = JSON.stringify({ archiveSha256, target: resolve(target), backupId, targetRuntime, targetServices })
   return `RESTORE-${createHash('sha256').update(payload).digest('hex').slice(0, 16).toUpperCase()}`
 }
 
@@ -621,12 +637,13 @@ async function unavailableLocationReport(manifest, extractedRoot) {
   return { assignments, assignmentStatus, externalReferences: references, note: 'External content is not copied, relocated, or redirected. Reconnect only the original authorized locations.' }
 }
 
-export async function inspectRestore({ filePath, passphrase, tempRoot = tmpdir(), target, authorizedRoot, protectedRoots = [], targetRuntime, targetAvailableBytes: availableOverride, tempAvailableBytes: tempOverride }) {
+export async function inspectRestore({ filePath, passphrase, tempRoot = tmpdir(), target, authorizedRoot, protectedRoots = [], targetRuntime, targetServices = {}, targetAvailableBytes: availableOverride, tempAvailableBytes: tempOverride }) {
   if (!target || !authorizedRoot) throw new Error('A selected target and authorized isolated root are required for restoration planning')
   const safeTarget = await assertSafeRestoreTarget({ target, authorizedRoot, protectedRoots })
   const payload = await verifiedPayload({ filePath, passphrase, tempRoot })
   try {
     const compatibility = canonicalCompatibleMetadata(payload.manifest, targetRuntime)
+    validateServiceRestoreCompatibility(payload.manifest.serviceSnapshots ?? [], targetServices)
     const targetFs = await statfs(dirname(safeTarget.target))
     const targetAvailableBytes = availableOverride ?? targetFs.bavail * targetFs.bsize
     const tempFs = await statfs(tempRoot)
@@ -643,8 +660,9 @@ export async function inspectRestore({ filePath, passphrase, tempRoot = tmpdir()
       databaseIntegrity: payload.database.integrity, databaseUserVersion: payload.database.userVersion,
       migrationLedger: payload.database.migrationLedger, tableCounts: payload.database.tableCounts,
       compatibility, externalReferenceCount: payload.manifest.externalReferences.length,
+      optionalServices: serviceRestoreLayout(payload.manifest.serviceSnapshots ?? []),
       sha256, target: safeTarget.target,
-      confirmation: restoreConfirmation({ archiveSha256: sha256, target: safeTarget.target, backupId: payload.manifest.backupId, targetRuntime }),
+      confirmation: restoreConfirmation({ archiveSha256: sha256, target: safeTarget.target, backupId: payload.manifest.backupId, targetRuntime, targetServices }),
     }
   } finally { await payload.cleanup() }
 }
@@ -652,6 +670,8 @@ export async function inspectRestore({ filePath, passphrase, tempRoot = tmpdir()
 function restoredRelativePath(entry) {
   const original = safeRelativePath(entry.path)
   const filename = basename(original)
+  if (entry.serviceId === 'kolibri' && typeof entry.componentId === 'string') return `recovered-services/kolibri/${entry.componentId}/${filename}`
+  if (entry.serviceId === 'qdrant' && typeof entry.collectionName === 'string') return `recovered-services/qdrant/collections/${entry.collectionName}/${filename}`
   if (entry.category === 'app-key') return 'config/app-key'
   if (entry.category === 'runtime-env') return 'runtime.env'
   if (entry.category === 'storage-registry') return 'config/storage-locations.json'
@@ -665,8 +685,8 @@ async function writeRestoreJournal(path, data) {
   await rename(temporary, path)
 }
 
-export async function restoreBackup({ filePath, passphrase, target, authorizedRoot, protectedRoots = [], targetRuntime, confirmation, tempRoot = tmpdir(), signal, onProgress }) {
-  const plan = await inspectRestore({ filePath, passphrase, tempRoot, target, authorizedRoot, protectedRoots, targetRuntime })
+export async function restoreBackup({ filePath, passphrase, target, authorizedRoot, protectedRoots = [], targetRuntime, targetServices = {}, confirmation, tempRoot = tmpdir(), signal, onProgress }) {
+  const plan = await inspectRestore({ filePath, passphrase, tempRoot, target, authorizedRoot, protectedRoots, targetRuntime, targetServices })
   if (confirmation !== plan.confirmation) throw new Error('Restore confirmation does not match the selected archive, target and compatibility profile')
   const safeTarget = await assertSafeRestoreTarget({ target, authorizedRoot, protectedRoots })
   const payload = await verifiedPayload({ filePath, passphrase, tempRoot })
@@ -676,6 +696,7 @@ export async function restoreBackup({ filePath, passphrase, target, authorizedRo
   let renamed = false
   try {
     const compatibility = canonicalCompatibleMetadata(payload.manifest, targetRuntime)
+    validateServiceRestoreCompatibility(payload.manifest.serviceSnapshots ?? [], targetServices)
     const sha256 = await sha256File(filePath)
     if (sha256 !== plan.sha256 || safeTarget.target !== plan.target) throw new Error('Archive or restore target changed after planning; create a new plan')
     await mkdir(stage, { mode: 0o700 })
@@ -696,7 +717,7 @@ export async function restoreBackup({ filePath, passphrase, target, authorizedRo
       if (!inside(destination, stage)) throw new Error('Restored file path escapes private staging')
       await mkdir(dirname(destination), { recursive: true, mode: 0o700 })
       await copyFile(source, destination, 0x1)
-      await chmod(destination, entry.category === 'app-key' || entry.category === 'runtime-env' || entry.category === 'auth-config' ? 0o600 : (entry.mode & 0o600) || 0o600)
+      await chmod(destination, entry.serviceId || entry.category === 'app-key' || entry.category === 'runtime-env' || entry.category === 'auth-config' ? 0o600 : (entry.mode & 0o600) || 0o600)
       if (await sha256File(destination) !== entry.sha256) throw new Error('Restored file checksum verification failed')
       onProgress?.({ phase: 'staging', completedFiles: index + 1, totalFiles: payload.manifest.files.length })
     }
@@ -704,7 +725,9 @@ export async function restoreBackup({ filePath, passphrase, target, authorizedRo
     if (restoredDb.integrity !== 'ok' || restoredDb.userVersion !== payload.database.userVersion || JSON.stringify(restoredDb.migrationLedger) !== JSON.stringify(payload.database.migrationLedger)) throw new Error('Restored database integrity or migration ledger verification failed')
     const contentReport = await unavailableLocationReport(payload.manifest, payload.extracted)
     await writeFile(join(stage, 'content-reconnection.json'), JSON.stringify(contentReport, null, 2), { mode: 0o600, flag: 'wx' })
-    await writeFile(join(stage, 'RESTORE_METADATA.json'), JSON.stringify({ format: 'OFFGRID-RESTORED-APPLICATION-STATE', version: 1, backupId: payload.manifest.backupId, sourceRevision: payload.manifest.sourceRevision, restoredAt: new Date().toISOString(), targetRuntime: compatibility, database: { integrity: restoredDb.integrity, userVersion: restoredDb.userVersion, migrationLedger: restoredDb.migrationLedger }, includedCategories: [...new Set(payload.manifest.files.map((entry) => entry.category))].sort(), excludedCategories: payload.manifest.excludedCategories ?? [], externalReferenceCount: payload.manifest.externalReferences.length, optionalServices: (payload.manifest.services ?? []).map(({ id, status }) => ({ id, status })), applicationActivated: false }, null, 2), { mode: 0o600, flag: 'wx' })
+    const serviceRecovery = serviceRestoreLayout(payload.manifest.serviceSnapshots ?? [])
+    await writeFile(join(stage, 'optional-services-reconnection.json'), JSON.stringify(serviceRecovery, null, 2), { mode: 0o600, flag: 'wx' })
+    await writeFile(join(stage, 'RESTORE_METADATA.json'), JSON.stringify({ format: 'OFFGRID-RESTORED-APPLICATION-STATE', version: 1, backupId: payload.manifest.backupId, sourceRevision: payload.manifest.sourceRevision, restoredAt: new Date().toISOString(), targetRuntime: compatibility, database: { integrity: restoredDb.integrity, userVersion: restoredDb.userVersion, migrationLedger: restoredDb.migrationLedger }, includedCategories: [...new Set(payload.manifest.files.map((entry) => entry.category))].sort(), excludedCategories: payload.manifest.excludedCategories ?? [], externalReferenceCount: payload.manifest.externalReferences.length, optionalServices: (payload.manifest.services ?? []).map(({ id, status }) => ({ id, status })), optionalServiceRecovery: serviceRecovery.map(({ id, status, version, activation, sameDeviceOnly }) => ({ id, status, version, activation, sameDeviceOnly })), applicationActivated: false }, null, 2), { mode: 0o600, flag: 'wx' })
     if (signal?.aborted) throw new Error('Restoration interrupted; the isolated staging directory is marked incomplete')
     await writeRestoreJournal(journalPath, { format: 'OFFGRID-RESTORE-JOURNAL', version: 1, status: 'incomplete', phase: 'ready-to-publish', restoreId, backupId: payload.manifest.backupId, archiveSha256: sha256, target: safeTarget.target, startedAt: new Date().toISOString(), completedAt: null })
     const finalInfo = await lstat(safeTarget.target).catch((error) => error.code === 'ENOENT' ? null : Promise.reject(error))
@@ -713,7 +736,7 @@ export async function restoreBackup({ filePath, passphrase, target, authorizedRo
     renamed = true
     await writeRestoreJournal(join(safeTarget.target, 'RESTORE_JOURNAL.json'), { format: 'OFFGRID-RESTORE-JOURNAL', version: 1, status: 'complete', restoreId, backupId: payload.manifest.backupId, archiveSha256: sha256, target: safeTarget.target, startedAt: new Date().toISOString(), completedAt: new Date().toISOString() })
     onProgress?.({ phase: 'complete', completedFiles: payload.manifest.files.length, totalFiles: payload.manifest.files.length })
-    return { result: 'restored-isolated-state', restoreId, backupId: payload.manifest.backupId, sourceRevision: payload.manifest.sourceRevision, target: safeTarget.target, fileCount: payload.manifest.files.length, databaseIntegrity: restoredDb.integrity, migrationLedgerRows: restoredDb.migrationLedger.rowCount, includedCategories: [...new Set(payload.manifest.files.map((entry) => entry.category))].sort(), unavailableExternalReferenceCount: contentReport.externalReferences.filter((entry) => !entry.available).length, applicationActivated: false, journal: join(safeTarget.target, 'RESTORE_JOURNAL.json') }
+    return { result: 'restored-isolated-state', restoreId, backupId: payload.manifest.backupId, sourceRevision: payload.manifest.sourceRevision, target: safeTarget.target, fileCount: payload.manifest.files.length, databaseIntegrity: restoredDb.integrity, migrationLedgerRows: restoredDb.migrationLedger.rowCount, includedCategories: [...new Set(payload.manifest.files.map((entry) => entry.category))].sort(), unavailableExternalReferenceCount: contentReport.externalReferences.filter((entry) => !entry.available).length, optionalServices: serviceRecovery.map(({ id, status, version, activation }) => ({ id, status, version, activation })), applicationActivated: false, journal: join(safeTarget.target, 'RESTORE_JOURNAL.json') }
   } catch (error) {
     const journalBase = await lstat(stage).catch(() => null) ? stage : renamed ? safeTarget.target : null
     if (journalBase) {

@@ -173,6 +173,102 @@ test('target compatibility profile reports only schema/runtime fingerprints', as
   assert.equal(JSON.stringify(profile).includes('fixture@example.invalid'), false)
 })
 
+test('stages version-matched Kolibri state inactive and rejects version or device identity mismatch', async () => {
+  const captureRoot = join(root, 'kolibri-capture-fixture')
+  await mkdir(captureRoot)
+  const dump = join(captureRoot, 'kolibri-fixture.dump')
+  const optionsFile = join(captureRoot, 'options.ini')
+  const secretFile = join(captureRoot, 'secretkey.txt')
+  await writeFile(dump, 'synthetic Kolibri database dump with learner progress')
+  await writeFile(optionsFile, '[Deployment]\nCONTENT_DIR=/fixture/content\n', { mode: 0o600 })
+  await writeFile(secretFile, 'synthetic Kolibri key material', { mode: 0o600 })
+  const deviceIdentitySha256 = sha256(Buffer.from('synthetic Kolibri device identity'))
+  const serviceSnapshots = [{
+    id: 'kolibri', installed: true, version: '0.20.0-beta1', status: 'staged', captureRoot,
+    capture: { method: 'kolibri-manage-dbbackup', serviceStopped: true, stopConfirmedBy: 'offgrid-managed-service', observedAt: '2026-01-01T00:00:00.000Z', sameDeviceRestore: true },
+    deviceIdentitySha256,
+    components: [
+      { name: 'database-dump', path: dump, required: true },
+      { name: 'options', path: optionsFile, required: true },
+      { name: 'secret-config', path: secretFile, required: true },
+    ],
+    excluded: ['Kolibri educational content directory'],
+    externalReferences: [{ category: 'kolibri-content', path: join(root, 'external-kolibri-content'), required: true }],
+  }]
+  const serviceInventory = Object.fromEntries(['kiwix','maps','cyberchef','ai','emulatorjs','translation','books','notes','file-manager','copyparty','plex','redis'].map((id) => [id, { installed: false }]))
+  serviceInventory.kolibri = { installed: true, running: false, version: '0.20.0-beta1' }
+  const created = await createBackup({
+    runtimeRoot: runtime, databasePath: join(runtime, 'data/nomad.db'), stateFiles: [
+      { category: 'app-key', path: join(runtime, 'config/app-key') },
+      { category: 'runtime-env', path: join(runtime, 'config/.nomad_env') },
+      { category: 'storage-registry', path: join(runtime, 'config/storage-locations.json') },
+      { category: 'auth-config', path: join(runtime, 'config/administrator') },
+    ],
+    destination: fixtureVault, authorizedRoot: fixtureVault, applicationRoot: runtime, passphrase,
+    sourceRevision: 'synthetic-restore-revision', runtimeArchitecture: process.arch,
+    backupId: 'kolibri-restore-fixture', tempRoot: root, serviceInventory, serviceSnapshots,
+  })
+  const kolibriBundle = join(fixtureVault, created.fileName)
+  const serviceOptions = { ...restoreOptions(join(isolatedRoot, 'kolibri-matched-target')), filePath: kolibriBundle }
+  await assert.rejects(() => inspectRestore(serviceOptions), /exact-version kolibri target profile/i)
+  await assert.rejects(() => inspectRestore({ ...serviceOptions, targetServices: { kolibri: { version: '0.19.5', deviceIdentitySha256 } } }), /exact-version/i)
+  await assert.rejects(() => inspectRestore({ ...serviceOptions, targetServices: { kolibri: { version: '0.20.0-beta1', deviceIdentitySha256: sha256(Buffer.from('different device')) } } }), /same verified device identity/i)
+  const targetServices = { kolibri: { version: '0.20.0-beta1', deviceIdentitySha256 } }
+  const plan = await inspectRestore({ ...serviceOptions, targetServices })
+  assert.equal(plan.optionalServices[0].status, 'staged-inactive')
+  assert.equal(plan.optionalServices[0].activation, false)
+  const result = await restoreBackup({ ...serviceOptions, targetServices, confirmation: plan.confirmation })
+  const restoredDump = join(result.target, 'recovered-services/kolibri/database-dump/kolibri-fixture.dump')
+  assert.equal(await readFile(restoredDump, 'utf8'), 'synthetic Kolibri database dump with learner progress')
+  assert.equal((await stat(restoredDump)).mode & 0o777, 0o600)
+  assert.equal(await readFile(join(result.target, 'recovered-services/kolibri/options/options.ini'), 'utf8'), '[Deployment]\nCONTENT_DIR=/fixture/content\n')
+  assert.equal(await readFile(join(result.target, 'recovered-services/kolibri/secret-config/secretkey.txt'), 'utf8'), 'synthetic Kolibri key material')
+  const recovery = JSON.parse(await readFile(join(result.target, 'optional-services-reconnection.json'), 'utf8'))
+  assert.equal(recovery[0].activation, false)
+  assert.equal(recovery[0].sameDeviceOnly, true)
+  assert.deepEqual(recovery[0].requiredComponents.sort(), ['database-dump', 'options', 'secret-config'])
+  assert.equal(result.applicationActivated, false)
+})
+
+test('stages Qdrant collection snapshots inactive and rejects an incompatible engine version', async () => {
+  const captureRoot = join(root, 'qdrant-capture-fixture')
+  await mkdir(captureRoot)
+  const snapshotFile = join(captureRoot, 'nomad_knowledge_base-fixture.snapshot')
+  await writeFile(snapshotFile, 'synthetic qdrant vector and payload snapshot')
+  const serviceSnapshots = [{
+    id: 'qdrant', installed: true, version: '1.16.2', status: 'staged', captureRoot,
+    capture: { method: 'qdrant-collection-snapshot', topology: 'single-node', aliasesIncluded: false, observedAt: '2026-01-01T00:00:00.000Z' },
+    components: [{ name: 'collection-snapshot', collectionName: 'nomad_knowledge_base', path: snapshotFile, required: true }],
+    excluded: ['Qdrant binary and runtime configuration'],
+    externalReferences: [{ category: 'rag-source-documents', path: join(root, 'external-rag-documents') }],
+  }]
+  const serviceInventory = Object.fromEntries(['kiwix','maps','cyberchef','ai','emulatorjs','translation','books','notes','file-manager','copyparty','plex','redis','kolibri'].map((id) => [id, { installed: false }]))
+  serviceInventory.qdrant = { installed: true, running: false, version: '1.16.2' }
+  const created = await createBackup({
+    runtimeRoot: runtime, databasePath: join(runtime, 'data/nomad.db'), stateFiles: [
+      { category: 'app-key', path: join(runtime, 'config/app-key') },
+      { category: 'runtime-env', path: join(runtime, 'config/.nomad_env') },
+      { category: 'storage-registry', path: join(runtime, 'config/storage-locations.json') },
+      { category: 'auth-config', path: join(runtime, 'config/administrator') },
+    ],
+    destination: fixtureVault, authorizedRoot: fixtureVault, applicationRoot: runtime, passphrase,
+    sourceRevision: 'synthetic-restore-revision', runtimeArchitecture: process.arch,
+    backupId: 'qdrant-restore-fixture', tempRoot: root, serviceInventory, serviceSnapshots,
+  })
+  const qdrantBundle = join(fixtureVault, created.fileName)
+  const targetServices = { qdrant: { version: '1.16.2' } }
+  const qdrantOptions = { ...restoreOptions(join(isolatedRoot, 'qdrant-matched-target')), filePath: qdrantBundle, targetServices }
+  await assert.rejects(() => inspectRestore({ ...qdrantOptions, targetServices: { qdrant: { version: '1.16.1' } } }), /exact-version qdrant target profile/i)
+  const plan = await inspectRestore(qdrantOptions)
+  assert.equal(plan.optionalServices.find((item) => item.id === 'qdrant').activation, false)
+  const result = await restoreBackup({ ...qdrantOptions, confirmation: plan.confirmation })
+  const restoredSnapshot = join(result.target, 'recovered-services/qdrant/collections/nomad_knowledge_base/nomad_knowledge_base-fixture.snapshot')
+  assert.equal(await readFile(restoredSnapshot, 'utf8'), 'synthetic qdrant vector and payload snapshot')
+  assert.equal((await stat(restoredSnapshot)).mode & 0o777, 0o600)
+  assert.equal(result.applicationActivated, false)
+  assert.equal(result.optionalServices.find((item) => item.id === 'qdrant').activation, false)
+})
+
 test('rejects mismatched passphrase, target runtime and database compatibility before target creation', async () => {
   await assert.rejects(() => inspectRestore({ ...restoreOptions(join(isolatedRoot, 'wrong-pass-target')), passphrase: 'wrong-synthetic-passphrase' }), /authentication failed/i)
   await assert.rejects(() => inspectRestore({ ...restoreOptions(join(isolatedRoot, 'wrong-revision-target')), targetRuntime: { ...targetRuntime, revision: 'different-revision' } }), /application revision differs/i)

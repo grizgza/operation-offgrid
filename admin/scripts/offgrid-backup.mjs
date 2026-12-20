@@ -6,7 +6,7 @@ import { adapterReport, createBackup, estimateBackup, inspectRestore, restoreBac
 
 function parseArgs(argv) {
   const [command, ...rest] = argv
-  const values = { command, stateFiles: [], externalReferences: [], serviceInventory: {}, protectedRoots: [], targetRuntime: {} }
+  const values = { command, stateFiles: [], externalReferences: [], serviceInventory: {}, serviceSnapshots: null, protectedRoots: [], targetRuntime: {}, targetServices: {} }
   for (let i = 0; i < rest.length; i++) {
     const key = rest[i]
     if (!key.startsWith('--')) throw new Error('Unexpected argument')
@@ -36,6 +36,12 @@ function parseArgs(argv) {
     } else if (name === 'service-inventory') {
       if (!isAbsolute(value)) throw new Error('--service-inventory requires an absolute path')
       values.serviceInventory = value
+    } else if (name === 'service-snapshots') {
+      if (!isAbsolute(value)) throw new Error('--service-snapshots requires an absolute path')
+      values.serviceSnapshots = value
+    } else if (name === 'target-service-profile') {
+      if (!isAbsolute(value)) throw new Error('--target-service-profile requires an absolute path')
+      values.targetServices = value
     }
     else {
       if (['runtime-root', 'database', 'destination', 'authorized-root', 'application-root', 'termux-home', 'directory', 'file', 'target', 'temp-root'].includes(name) && !isAbsolute(value)) throw new Error(`--${name} requires an absolute path`)
@@ -82,7 +88,7 @@ function required(values, names) {
 }
 
 function help() {
-  stdout.write(`OFFGRID independent state backup and restoration (local CLI only)\n\nCommands:\n  estimate --runtime-root DIR --database FILE [--state-file category=FILE] [--external category=PATH]\n  create   --runtime-root DIR --database FILE --destination DIR --authorized-root DIR [--application-root DIR] [--termux-home DIR] [--state-file category=FILE] [--state-file-external category=FILE] [--auth-config-absent] [--external category=PATH]\n  verify   --file FILE\n  summary  --file FILE\n  inventory --directory DIR\n  target-profile --database FILE --revision VERIFIED_REVISION [--architecture ARCH]\n  plan-restore --file FILE --target NEW_DIR --authorized-root ISOLATED_ROOT --protected-root PRODUCTION_DIR [target compatibility options]\n  restore --file FILE --target NEW_DIR --authorized-root ISOLATED_ROOT --protected-root PRODUCTION_DIR --confirm RESTORE-CODE [target compatibility options]\n\nTarget compatibility options (all required): --target-platform --target-architecture --target-node-major --target-native-abi --target-revision --target-database-user-version --target-migration-ledger-rows --target-migration-ledger-sha256.\nPassphrases are entered interactively and are never command-line arguments. Restore writes isolated application state only; it never installs code, migrates a database, starts services or activates production.\n`)
+  stdout.write(`OFFGRID independent state backup and restoration (local CLI only)\n\nCommands:\n  estimate --runtime-root DIR --database FILE [--state-file category=FILE] [--service-snapshots JSON] [--external category=PATH]\n  create   --runtime-root DIR --database FILE --destination DIR --authorized-root DIR [--application-root DIR] [--termux-home DIR] [--state-file category=FILE] [--state-file-external category=FILE] [--service-snapshots JSON] [--service-inventory JSON] [--auth-config-absent] [--external category=PATH]\n  verify   --file FILE\n  summary  --file FILE\n  inventory --directory DIR\n  target-profile --database FILE --revision VERIFIED_REVISION [--architecture ARCH]\n  plan-restore --file FILE --target NEW_DIR --authorized-root ISOLATED_ROOT --protected-root PRODUCTION_DIR [target compatibility options] [--target-service-profile JSON]\n  restore --file FILE --target NEW_DIR --authorized-root ISOLATED_ROOT --protected-root PRODUCTION_DIR --confirm RESTORE-CODE [target compatibility options] [--target-service-profile JSON]\n\nKolibri snapshots are accepted only as version-pinned offline dbbackup artifacts and are staged inactive for same-device restoration. The engine never runs dbrestore, provisions or activates services.\nTarget compatibility options (all required): --target-platform --target-architecture --target-node-major --target-native-abi --target-revision --target-database-user-version --target-migration-ledger-rows --target-migration-ledger-sha256.\nPassphrases are entered interactively and are never command-line arguments. Restore writes isolated application state only; it never installs code, migrates a database, starts services or activates production.\n`)
 }
 
 try {
@@ -100,7 +106,11 @@ try {
     stdout.write(`${JSON.stringify(profile, null, 2)}\n`)
   } else if (values.command === 'estimate') {
     required(values, ['runtimeRoot', 'database'])
-    const estimate = await estimateBackup({ databasePath: resolve(values.database), stateFiles: values.stateFiles, externalReferences: values.externalReferences })
+    if (values.serviceSnapshots) {
+      const parsed = JSON.parse(await (await import('node:fs/promises')).readFile(resolve(values.serviceSnapshots), 'utf8'))
+      values.serviceSnapshots = Array.isArray(parsed) ? parsed : parsed.snapshots
+    }
+    const estimate = await estimateBackup({ databasePath: resolve(values.database), stateFiles: values.stateFiles, externalReferences: values.externalReferences, serviceSnapshots: values.serviceSnapshots ?? [] })
     stdout.write(`${JSON.stringify({ ...estimate, adapters: adapterReport() }, null, 2)}\n`)
   } else if (values.command === 'create') {
     required(values, ['runtimeRoot', 'database', 'destination', 'authorizedRoot', 'sourceRevision'])
@@ -111,7 +121,12 @@ try {
     const passphrase = await readSecret('Backup passphrase (12+ bytes)')
     const confirmation = await readSecret('Confirm backup passphrase')
     if (passphrase !== confirmation) throw new Error('Passphrases did not match')
-    if (values.serviceInventory) values.serviceInventory = JSON.parse(await (await import('node:fs/promises')).readFile(resolve(values.serviceInventory), 'utf8'))
+    const fs = await import('node:fs/promises')
+    if (values.serviceInventory) values.serviceInventory = JSON.parse(await fs.readFile(resolve(values.serviceInventory), 'utf8'))
+    if (values.serviceSnapshots) {
+      const parsed = JSON.parse(await fs.readFile(resolve(values.serviceSnapshots), 'utf8'))
+      values.serviceSnapshots = Array.isArray(parsed) ? parsed : parsed.snapshots
+    }
     const result = await createBackup({ ...values, runtimeRoot: runtimePath, databasePath: resolve(values.database), destination: resolve(values.destination), authorizedRoot: resolve(values.authorizedRoot), applicationRoot: values.applicationRoot ? resolve(values.applicationRoot) : undefined, termuxHome, passphrase, onProgress: (progress) => stdout.write(`progress ${progress.phase}${progress.completedPages !== undefined ? ` ${progress.completedPages}/${progress.totalPages} pages` : ''}${progress.completedBytes !== undefined ? ` ${progress.completedBytes} bytes` : ''}\n`) })
     stdout.write(`${JSON.stringify({ ...result, passphrase: undefined }, null, 2)}\n`)
   } else if (values.command === 'verify' || values.command === 'summary') {
@@ -126,8 +141,9 @@ try {
     for (const field of targetFields) if (!values.targetRuntime[field]) throw new Error(`Required target compatibility option missing: ${field}`)
     const protectedRoots = values.protectedRoots.length ? values.protectedRoots : process.env.NOMAD_HOME ? [resolve(process.env.NOMAD_HOME)] : []
     if (!protectedRoots.length) throw new Error('At least one --protected-root or NOMAD_HOME is required for isolated restore safety')
+    if (values.targetServices) values.targetServices = typeof values.targetServices === 'string' ? JSON.parse(await (await import('node:fs/promises')).readFile(resolve(values.targetServices), 'utf8')) : values.targetServices
     const passphrase = await readSecret('Backup passphrase')
-    const options = { filePath: resolve(values.file), passphrase, target: resolve(values.target), authorizedRoot: resolve(values.authorizedRoot), protectedRoots, targetRuntime: values.targetRuntime, tempRoot: values.tempRoot ? resolve(values.tempRoot) : undefined }
+    const options = { filePath: resolve(values.file), passphrase, target: resolve(values.target), authorizedRoot: resolve(values.authorizedRoot), protectedRoots, targetRuntime: values.targetRuntime, targetServices: values.targetServices, tempRoot: values.tempRoot ? resolve(values.tempRoot) : undefined }
     if (values.command === 'plan-restore') {
       const plan = await inspectRestore(options)
       stdout.write(`${JSON.stringify(plan, null, 2)}\n`)

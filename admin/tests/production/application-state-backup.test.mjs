@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import Database from 'better-sqlite3'
-import { createBackup, estimateBackup, verifyBackup, adapterReport } from '../../scripts/backup-engine.mjs'
+import { createBackup, estimateBackup, verifyBackup, adapterReport, sanitizedSummary } from '../../scripts/backup-engine.mjs'
 
 const passphrase = 'synthetic-fixture-recovery-passphrase'
 let root
@@ -109,6 +109,97 @@ test('unassessed optional-service adapters force partial rather than complete cl
   const kolibri = adapterReport({ kolibri: { installed: true, version: '0.20.0-beta1', running: true } }).find((x) => x.id === 'kolibri')
   assert.equal(kolibri.status, 'metadata-only')
   assert.equal(kolibri.pauseRequired, true)
+  assert.equal(adapterReport({ qdrant: { installed: false } }).find((x) => x.id === 'qdrant').status, 'not-installed')
+  assert.equal(adapterReport({ qdrant: { installed: true, status: 'unavailable' } }).find((x) => x.id === 'qdrant').status, 'unavailable')
+  assert.equal(adapterReport({ copyparty: { installed: true, status: 'unsupported' } }).find((x) => x.id === 'copyparty').status, 'unsupported')
+})
+
+test('packages a version-pinned offline Kolibri capture as encrypted staged state and preserves external content references', async () => {
+  const captureRoot = join(root, 'kolibri-capture-fixture')
+  await mkdir(captureRoot)
+  const dump = join(captureRoot, 'db-synthetic.dump')
+  const optionsFile = join(captureRoot, 'options.ini')
+  const secretFile = join(captureRoot, 'secretkey.txt')
+  await writeFile(dump, 'synthetic Kolibri database dump containing learner fixture records')
+  await writeFile(optionsFile, '[Deployment]\nCONTENT_DIR=/fixture/kolibri-content\n', { mode: 0o600 })
+  await writeFile(secretFile, 'synthetic-kolibri-secret-material', { mode: 0o600 })
+  const deviceIdentitySha256 = digest('synthetic-kolibri-device-identity')
+  const externalContent = options.externalReferences[0].path
+  const serviceSnapshots = [{
+    id: 'kolibri', installed: true, version: '0.20.0-beta1', status: 'staged', captureRoot,
+    capture: { method: 'kolibri-manage-dbbackup', serviceStopped: true, stopConfirmedBy: 'offgrid-managed-service', observedAt: '2026-01-01T00:00:00.000Z', sameDeviceRestore: true },
+    deviceIdentitySha256,
+    components: [
+      { name: 'database-dump', path: dump, required: true },
+      { name: 'options', path: optionsFile, required: true },
+      { name: 'secret-config', path: secretFile, required: true },
+    ],
+    excluded: ['Kolibri channel content and resource files'],
+    externalReferences: [{ category: 'kolibri-content', path: externalContent, reason: 'Content library is preserved at its assigned location and not copied.' }],
+  }]
+  const serviceInventory = { ...Object.fromEntries(Object.keys(options.serviceInventory).map((id) => [id, { installed: false }])), kolibri: { installed: true, running: false, version: '0.20.0-beta1' } }
+  const estimate = await estimateBackup({ ...options, serviceSnapshots })
+  assert.ok(estimate.applicationStateBytes >= Buffer.byteLength('synthetic Kolibri database dump containing learner fixture records'))
+  assert.equal(estimate.externalReferences.at(-1).included, false)
+  const created = await createBackup({ ...options, serviceInventory, serviceSnapshots, backupId: 'kolibri-stage-fixture' })
+  assert.equal(created.completeness, 'partial')
+  const filePath = join(destination, created.fileName)
+  const verified = await verifyBackup({ filePath, passphrase, tempRoot: root })
+  assert.equal(verified.result, 'partial')
+  assert.deepEqual(verified.serviceSnapshotStatuses, [{ id: 'kolibri', status: 'staged', version: '0.20.0-beta1', adapterVersion: 1 }])
+  assert.equal(verified.externalReferenceCount, 2)
+  assert.equal(verified.serviceStatuses.find((item) => item.id === 'kolibri').status, 'staged')
+  assert.equal(verified.serviceStatuses.find((item) => item.id === 'redis').status, 'not-installed')
+  const encrypted = await readFile(filePath)
+  assert.equal(encrypted.includes(Buffer.from('synthetic Kolibri database dump')), false)
+  assert.equal(encrypted.includes(Buffer.from('synthetic-kolibri-secret-material')), false)
+  assert.equal(encrypted.includes(Buffer.from(externalContent)), false)
+  const summary = await sanitizedSummary(verified)
+  assert.equal(JSON.stringify(summary).includes('synthetic-kolibri-secret-material'), false)
+  assert.equal(JSON.stringify(summary).includes(captureRoot), false)
+  await assert.rejects(() => createBackup({ ...options, serviceInventory: { ...serviceInventory, kolibri: { ...serviceInventory.kolibri, running: true } }, serviceSnapshots, backupId: 'kolibri-running-fixture' }), /must be stopped/i)
+})
+
+test('packages an offline Qdrant collection snapshot, records exact version, and remains partial until runtime restore is verified', async () => {
+  const captureRoot = join(root, 'qdrant-capture-fixture')
+  await mkdir(captureRoot)
+  const snapshotFile = join(captureRoot, 'nomad_knowledge_base-fixture.snapshot')
+  await writeFile(snapshotFile, Buffer.from('synthetic Qdrant vectors and payload archive'))
+  const serviceSnapshots = [{
+    id: 'qdrant', installed: true, version: '1.16.2', status: 'staged', captureRoot,
+    capture: { method: 'qdrant-collection-snapshot', topology: 'single-node', aliasesIncluded: false, observedAt: '2026-01-01T00:00:00.000Z' },
+    components: [{ name: 'collection-snapshot', collectionName: 'nomad_knowledge_base', path: snapshotFile, required: true }],
+    excluded: ['Qdrant server binary and runtime configuration'],
+    externalReferences: [{ category: 'rag-source-documents', path: options.externalReferences[0].path, reason: 'Original source files stay at their assigned location.' }],
+  }]
+  const serviceInventory = { ...Object.fromEntries(Object.keys(options.serviceInventory).map((id) => [id, { installed: false }])), qdrant: { installed: true, running: false, version: '1.16.2' } }
+  const created = await createBackup({ ...options, serviceInventory, serviceSnapshots, backupId: 'qdrant-stage-fixture' })
+  assert.equal(created.completeness, 'partial')
+  const filePath = join(destination, created.fileName)
+  const verified = await verifyBackup({ filePath, passphrase, tempRoot: root })
+  assert.deepEqual(verified.serviceSnapshotStatuses.find((item) => item.id === 'qdrant'), { id: 'qdrant', status: 'staged', version: '1.16.2', adapterVersion: 1 })
+  assert.equal(verified.externalReferenceCount, 2)
+  assert.equal((await readFile(filePath)).includes(Buffer.from('synthetic Qdrant vectors and payload archive')), false)
+  await assert.rejects(() => createBackup({ ...options, serviceInventory, serviceSnapshots: [{ ...serviceSnapshots[0], version: 'v1.16' }], backupId: 'qdrant-invalid-version-fixture' }), /exact semantic version/i)
+  await assert.rejects(() => createBackup({ ...options, serviceInventory, serviceSnapshots: [{ ...serviceSnapshots[0], components: [] }], backupId: 'qdrant-missing-snapshot-fixture' }), /at least one collection snapshot/i)
+  assert.equal((await readdir(destination)).some((name) => /qdrant-(invalid-version|missing-snapshot)-fixture/.test(name)), false)
+})
+
+test('rejects unsupported Kolibri versions, live captures, unsafe component paths and incomplete required dumps', async () => {
+  const captureRoot = join(root, 'kolibri-invalid-capture-fixture')
+  await mkdir(captureRoot)
+  const dump = join(captureRoot, 'db.dump')
+  await writeFile(dump, 'synthetic dump')
+  const base = {
+    id: 'kolibri', installed: true, version: '0.20.0-beta1', status: 'staged', captureRoot,
+    capture: { method: 'kolibri-manage-dbbackup', serviceStopped: true, stopConfirmedBy: 'offgrid-managed-service', observedAt: '2026-01-01T00:00:00.000Z', sameDeviceRestore: true },
+    deviceIdentitySha256: digest('synthetic-identity'), components: [{ name: 'database-dump', path: dump, required: true }],
+  }
+  await assert.rejects(() => createBackup({ ...options, serviceSnapshots: [{ ...base, version: '0.19.5' }], backupId: 'kolibri-version-fixture' }), /version must exactly match/i)
+  await assert.rejects(() => createBackup({ ...options, serviceSnapshots: [{ ...base, capture: { ...base.capture, serviceStopped: false } }], backupId: 'kolibri-live-fixture' }), /service-stop evidence/i)
+  await assert.rejects(() => createBackup({ ...options, serviceSnapshots: [{ ...base, components: [base.components[0], { name: 'raw-database', path: dump, required: true }] }], backupId: 'kolibri-component-fixture' }), /invalid, duplicate, or unsupported component/i)
+  await assert.rejects(() => createBackup({ ...options, serviceSnapshots: [{ ...base, components: [] }], backupId: 'kolibri-required-fixture' }), /requires its database-dump/i)
+  assert.equal((await readdir(destination)).some((name) => /kolibri-(version|live|component|required)-fixture/.test(name)), false)
 })
 
 test('rejects incorrect passphrases and authenticated archive tampering', async () => {
