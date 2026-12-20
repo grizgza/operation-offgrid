@@ -2,7 +2,7 @@
 set -eu
 export LC_ALL=C
 
-OUT="$HOME/storage/downloads/offgrid-6c2c-preflight.txt"
+OUT="/storage/emulated/0/Download/offgrid-6c2c-preflight.txt"
 
 {
   echo "OFFGRID 6C.2C read-only Termux preflight"
@@ -43,18 +43,29 @@ OUT="$HOME/storage/downloads/offgrid-6c2c-preflight.txt"
   echo "Top-level nomad directories:"
   find "$HOME" -maxdepth 1 -type d -name 'nomad-*' -print 2>/dev/null | sort
   echo
-  echo "Termux processes (pid, name, working directory only):"
-  ps -A -o PID,NAME 2>/dev/null | while read -r pid name; do
+  echo "Termux-visible service processes (pid, executable, cwd only):"
+  for proc in /proc/[0-9]*; do
+    [ -d "$proc" ] || continue
+    pid=${proc##*/}
+    name=$(cat "$proc/comm" 2>/dev/null || true)
     case "$name" in
       node|python|python3|kolibri|redis-server|qdrant)
-        cwd=$(readlink -f "/proc/$pid/cwd" 2>/dev/null || echo inaccessible)
-        echo "$pid $name cwd=$cwd"
+        cwd=$(readlink -f "$proc/cwd" 2>/dev/null || echo inaccessible)
+        exe=$(readlink -f "$proc/exe" 2>/dev/null || echo inaccessible)
+        echo "$pid $name exe=$exe cwd=$cwd"
         ;;
     esac
   done
   echo
-  echo "Listening sockets:"
-  ss -ltn 2>&1 || true
+  echo "Listening sockets from proc tables (state 0A means LISTEN):"
+  for table in /proc/net/tcp /proc/net/tcp6; do
+    if [ -r "$table" ]; then
+      echo "$table"
+      awk 'NR == 1 || $4 == "0A"' "$table" 2>&1 || true
+    else
+      echo "$table inaccessible"
+    fi
+  done
   echo
   echo "Production health body and status (no response headers/cookies):"
   node -e 'fetch("http://127.0.0.1:8080/api/health",{signal:AbortSignal.timeout(3000)}).then(async r=>console.log(`http=${r.status} body=${(await r.text()).slice(0,120)}`)).catch(e=>console.log(`unavailable=${e.name}`))' 2>&1 || true
@@ -86,7 +97,8 @@ OUT="$HOME/storage/downloads/offgrid-6c2c-preflight.txt"
   echo "No database values, APP_KEY, credentials, cookies, or application logs are emitted by this helper."
 } > "$OUT" 2>&1
 
-chmod 600 "$OUT"
+# Android emulated shared storage does not provide normal Unix chmod semantics;
+# the report is sanitized and must remain readable for ADB retrieval.
 ls -l "$OUT"
 wc -l "$OUT"
 head -n 12 "$OUT"
