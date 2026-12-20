@@ -60,7 +60,7 @@ The remaining `dist` package staging directory and unclassified OFFGRID/NOMAD/Ko
 
 | Measurement | Before | After |
 |---|---:|---:|
-| Mac Data free space | 9.4 GiB at 6C.1B closeout; refreshed before archive work at 7.7 GiB | 4.7 GiB (`df -h`; 4,921,848 KiB from final `df -k` after vault detach) |
+| Mac Data free space | 9.4 GiB at 6C.1B closeout; refreshed before archive work at 7.7 GiB | About 4.6 GiB at final closeout (`df -h`, after vault detach and push) |
 | External HDD free space | ~1.6 TiB | 1.6 TiB (`df -k`: 1,716,503,352 KiB) |
 | Encrypted vault used | empty at creation | 1,213,900 KiB (~1.16 GiB); external archive payloads total ~1.155 GiB |
 | Moto shared storage | Not measured before this task | Read-only `adb shell df` measured 14,091,212 KiB (~13.44 GiB) free; below the 20 GiB warning. No Moto data or settings changed. |
