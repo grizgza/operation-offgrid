@@ -1,77 +1,103 @@
-# Milestone 6C.2C — Physical Android Backup and Isolated Recovery Drill
+# Milestone 6C.2C.1 — Runtime Identification and Isolated Recovery Drill
 
-**Result: PARTIAL — Android preflight established health and capacity, but the isolated source/destination identities and private runtime state could not be verified from ADB. No backup or restoration drill was attempted.**
+**Result: CONDITIONAL PASS.** Runtime identities are confirmed. The encrypted OFFGRID core bundle and the same-version isolated Kolibri database backup/restore both passed with synthetic data. Production remained healthy and unchanged. Production backup readiness remains conditional because Redis is not snapshotted and the production Copyparty configuration was not included in a full backup; Qdrant is not installed in this native Termux deployment.
 
-**Starting revision:** `d279b94` (6C.2B)
-**Production changes:** none
-**Storage snapshot:** 2026-12-20 UTC
+**Starting repository checkpoint:** `4878185830a147370fc69688aaaa51296fb59a33`
 
-## Preflight evidence
+**Production application revision:** `a35452f499538117374483e21d0d40764a9324a6`
+**Production changes:** none; no production service was stopped or restarted.
+
+## Runtime identity and isolation
+
+| Component | Confirmed identity |
+| --- | --- |
+| Runtime selector | `$HOME/.nomad_env` selects `$HOME/nomad-m2b`. Node is `v24.23.0`. |
+| Active OFFGRID | Source working directory `$HOME/nomad-src-ai-a35452f/admin`; production DB `$HOME/nomad-m2b/data/nomad.db`; config `$HOME/nomad-m2b/config`; `HOST=127.0.0.1`, `PORT=8080`, `NODE_ENV=production`. Two active Node processes were mapped to this source and runtime. The source directory identifies `a35452f`; the full revision is recorded above from production release metadata. |
+| Production Redis | PID 3587, working directory `$HOME/nomad-m2b/redis`, loopback port 6379, AOF enabled. |
+| Retained isolated Redis | PID 30776, working directory `$HOME/offgrid-5j4a-isolated-f41bb00/redis`, separate port 16379. It belongs to the pre-existing isolated runtime and was not changed. |
+| Active Kolibri | PID 4009 uses `$HOME/nomad-m2b/kolibri/venv-c47d85ef-3e88-463f-a44c-7f5be92624a8/bin/python`; package version `0.20.0b1`; `KOLIBRI_HOME=$HOME/nomad-m2b/kolibri/data`; URL prefix `/kolibri/`. This was read from the active process, not inferred from other installed environments. |
+| Copyparty | PID 3726, working directory `$HOME/nomad-m2b/run/copyparty`. Its effective config is `$HOME/nomad-m2b/config/file-sharing.json`; it contains `enabled` and `storagePath` fields. The path value is deliberately not recorded. |
+| Qdrant | Not installed or applicable to the observed native Termux deployment: no executable, process, or listener on 6333/6334. The Docker service definition is not used by this Android backend. |
+
+The application, restored test runtime, Redis directories, configuration, APP_KEYs, DBs, runtime directories, and ports were distinct. The restored app used a synthetic APP_KEY, DB and config, loopback port 18100, and test Redis port 16400 with the worker disabled. The test reused the retained isolated release and its dependencies read-only; it did not share writable production state. Storage assignments were restored byte-for-byte. No external content was copied.
+
+## Physical OFFGRID core backup and restore
+
+The existing 5J.4A isolated runtime was identified as the test baseline (release `f41bb001bf52d0323294116a832ebfe74887face`). A synthetic source was created under its dedicated `tmp/6c2c1-*` paths. A new destination was restored under `$HOME/offgrid-6c2c1-restores-*`, not over the source or production. The test used the existing Node 24 dependencies and an ephemeral in-memory passphrase; the value was never written or reported.
 
 | Check | Result |
-|---|---|
-| ADB | Moto G Power (2026), serial `ZL832886XW`, attached over USB. |
-| Production health | `/api/health` returned HTTP 200 through a temporary host-side ADB forward to device loopback, both at initial preflight and closeout. The task-created port 18080 forward was removed after each probe. `/health` is not the application health path and returned the app's 404 page. |
-| Production identity | Project records identify the production source/runtime as `a35452f499538117374483e21d0d40764a9324a6`, rooted at `$HOME/nomad-m2b` and selected by `$HOME/.nomad_env`. The currently executing source revision and exact paths were not independently confirmed because ADB shell cannot read Termux private storage. |
-| Android shared storage | 13,903,900 KiB available (**13.26 GiB**), 88% used. This is below the 20 GiB warning threshold. |
-| Removable storage | `/storage/FF72-BBDE` (exFAT) had 53,783,680 KiB available (**51.29 GiB**), 89% used. No content was read or changed. |
-| Termux private storage | Same Android userdata capacity is visible from shared storage, but Termux private paths return `Permission denied` to ADB shell. Exact private usage and roots remain unverified. |
-| Active process/listener inventory | Read-only ADB output showed four Node processes, two Python processes and Redis listeners on loopback ports 6379 and 16379; Kolibri gateway ports 39251/39252 were loopback-bound. No `qdrant` process or 6333/6334 listener was observed. Process names alone do not identify which Node/Python/Redis instances belong to production or retained isolated runtimes. |
-| Mac storage | 19,192,984 KiB available (**18.30 GiB**) at preflight; below the 20 GiB warning threshold. No build or large local operation was started. |
+| --- | --- |
+| Encrypted `.ogb` | 277,707 bytes; SHA-256 `cedf8ca4afdf1a540a3f14a5881592dd36dc1a5143e6721c8e6413596993e5ae`; stored on the Termux-owned microSD path. |
+| Archive and DB checks | Authenticated archive verification passed; SQLite `integrity_check=ok`; migration ledger 33 rows. |
+| Restored state | SQLite integrity `ok`; ledger 33; synthetic note/tag, custom service card, and KV setting each present; runtime environment, APP_KEY pairing, storage registry, synthetic share config and fixture checksums matched. APP_KEY was confirmed preserved without revealing it. |
+| Content assignments | Registry bytes matched. Assignment paths were retained as references; no user content was copied or redirected. |
+| Isolated startup | Managed start succeeded; `/api/health` and root route returned HTTP 200 on `127.0.0.1:18100`; worker remained disabled; managed stop succeeded. No isolated test process remained at final scan. |
+| Production boundary | Production health was HTTP 200 before and after. Production DB integrity was `ok`; the 33-row Adonis migration ledger and aggregate note/tag/card/KV counts were unchanged. No production path was used as a restore target. |
 
-The ADB `run-as com.termux` boundary is not debuggable. Termux's documented `RUN_COMMAND` service is installed, but Android rejected invocation with `Requires permission com.termux.permission.RUN_COMMAND`. No permission was granted or bypassed. Termux already has Android shared-storage read/write permissions and app-ops. The helper now uses `/storage/emulated/0/Download` directly and does not call `chmod`, which is unsupported on Android's emulated shared-storage filesystem. After the correction, the helper was entered into the foreground Termux shell and completed; its sanitized report was retrieved from `/sdcard/Download/offgrid-6c2c-preflight.txt`. The initial exact shell error was not captured, so the `chmod` failure is the likely, not conclusively proven, cause.
+The report is based on drill `1797796447684-792a7e46`. The bundle estimated 258,218 bytes of payload, 323,754 bytes archive and 840,190 bytes private scratch at peak. Actual encrypted bundle size was 277,707 bytes. The paired restore journal recorded completion. Existing 25/25 focused automated tests from 6C.2B were reused; no broad suite or build was repeated.
 
-The foreground inventory confirmed `$HOME=/data/data/com.termux/files/home`, Node `v24.23.0`, and `.nomad_env` selecting `NOMAD_HOME=$HOME/nomad-m2b`. It listed the production root, the default `$HOME/nomad`, and many retained source/recovery roots; no `nomad-6c2c` root was present. Termux-visible process inspection mapped Redis PID 3587 to `$HOME/nomad-m2b/redis` and Redis PID 30776 to `$HOME/offgrid-5j4a-isolated-f41bb00/redis`. It also found Python processes rooted at `$HOME/nomad-m2b/run/copyparty` and `$HOME/nomad-src-ai-a35452f/admin`. This does not establish a complete isolated application/Redis pair or prove that the retained 5J.4A Redis runtime is suitable for this drill. The helper sees no `node` or `kolibri` process under the names queried; `/proc/net/tcp*` is inaccessible from Termux, and ADB's process/listener view still cannot associate all listeners with private working directories.
+## Isolated Kolibri 0.20.0-beta1 backup/restore
 
-The inventory found three Kolibri virtual environments under the production root: one reports `0.19.5` and two report `0.20.0b1`. Installed package metadata alone does not identify which environment, if any, is serving production. Both Redis ports 6379 and 16379 report AOF enabled and successful last writes; queue contents were not inspected. The production health endpoint returned HTTP 200 from Termux. Internal shared-storage free capacity was 13,956,136 KiB (13.31 GiB); microSD remained 53,783,680 KiB (51.29 GiB).
+The active production venv and exact package were reused as immutable code, with independent Kolibri homes and DBs. The source and restore homes were private Termux paths under `offgrid-6c2c1-kolibri-*`; no production `KOLIBRI_HOME`, database or content store was opened by the fixture commands. No channel content was downloaded or duplicated.
 
-## Why the recovery drill stopped
+An isolated facility, synthetic learner account, one video-progress row (`progress=0.625`, `time_spent=17`), one channel root and one `ChannelMetadata` row were created using the installed Kolibri models. Kolibri `manage dbbackup` produced a 118,437-byte `.dump` (SHA-256 `44a3326982fdf979864a5754a98e0ff016ebcf4b53c4a2e368506eb9bbe108aa`). The same-device `manage dbrestore` command restored it into a distinct fresh Kolibri home. Both source and restored DBs returned SQLite `integrity_check=ok`, with 226 Django migration rows and matching counts: one facility learner, one progress record, one content node and one channel metadata row. The synthetic progress values matched. The isolated `options.ini` SHA-256 matched after explicit sidecar copy. No migrations were pending or applied during restore.
 
-The device has 13.26 GiB free internally at initial ADB preflight and 13.31 GiB during the Termux inventory, above the 10 GiB minimum but below the 20 GiB warning threshold. The microSD has 51.29 GiB free for encrypted transport/archive files, but it cannot substitute for private internal staging, an isolated service database, restore scratch space, or active/recovery runtime copies. Peak demand cannot be safely estimated until the complete production runtime and a valid isolated application/service pair are identified.
+This verifies Kolibri's installed native dump and same-device restore commands for a small offline synthetic database. It does not prove production backup consistency under a running service, encrypt the dump as an `.ogb` optional-service payload, restore educational files, or exercise Kolibri service start. Production Kolibri remained running and unmodified. The package emitted an `Unknown distro type 'Android'` warning while otherwise completing; record this as a runtime warning, not a restore failure.
 
-The Termux inventory resolves two Redis working directories and two Python working directories, but does not identify the active Node application process or an isolated application paired with the retained isolated Redis process. The separate Redis belongs to `$HOME/offgrid-5j4a-isolated-f41bb00`; its relationship to any complete test runtime is unverified. The default `$HOME/nomad` and numerous retained release/source directories are not assumed safe test targets. `/proc/net/tcp*` access is denied in the Termux app, and `ss` is not installed, so the helper cannot map all listeners to process owners. Creating or starting another runtime now risks a production collision. Therefore no source fixture, `.ogb`, restored destination, Kolibri runtime, or Qdrant instance was created. Production services were not stopped or restarted.
+## Redis, Copyparty, Qdrant and external content
 
-The foreground inventory confirmed Kolibri package metadata for 0.19.5 and 0.20.0-beta1 venvs, but not the process-to-venv mapping or which version is currently serving. No Kolibri dump, restore, user/progress comparison, or content reconnection was attempted. The native Android application path is not the Docker backend used by the repository's Qdrant service definition. Earlier ADB inspection found no Qdrant process or 6333/6334 listener; no Qdrant binary/data directory was inspected, no engine was installed, and no Qdrant snapshot test was applicable to the observed native deployment. The fixture-only snapshot adapter from 6C.2B remains unverified against a live Qdrant engine.
+- **Redis:** production AOF is enabled; last AOF write status was `ok`; current AOF file size was 7,357,497 bytes; Redis reported five keys. Read-only counts for the six known BullMQ queues (`downloads`, `model-downloads`, `service-updates`, `system`, `file-embeddings`, `benchmarks`) showed no nonempty wait/active/delayed/failed/completed/paused/waiting-children/prioritized structures. This is a point-in-time job check, not a snapshot. Redis AOF can contain authoritative queue metadata and remains outside the backup; do not label Redis transient or recovered. A quiesced, versioned AOF/RDB restore adapter and job-reference reconciliation remain required before complete production backup.
+- **Copyparty:** production config was inspected without printing its `storagePath`; SHA-256 `3042952a00e4d1be8eee443b529ae55b29d1aef410ff54ba095a9aafd37fca3c`, `enabled=true`. The core drill's explicit synthetic `file-sharing.json` generic state file restored with a matching hash. The real production config was not included in a backup. For an approved production capture, select this exact file explicitly as `--state-file file-sharing-config=...`; verify the storage registry and shares reconnect to the same authorized locations. Copyparty remains partial in the adapter registry until that path is covered.
+- **Qdrant:** not present/applicable on this native Android installation. No engine was installed for the drill.
+- **Content:** channel assets, books, models, maps, ZIMs, ROMs and other user content remained external and were not copied, moved or modified. The synthetic Kolibri channel metadata test did not require content assets.
 
-## Service state coverage review
+## Storage and cleanup
 
-| Service | Classification for recovery | Evidence and required handling |
-|---|---|---|
-| Kolibri | Authoritative education-platform state outside OFFGRID SQLite; requires its own version-matched, service-consistent backup. | Its database contains accounts, facility/device identity, learner progress, assessments and channel metadata. The 6C.2B adapter can package a pre-created exact-version `.dump` and selected config files, but its service-stop declaration is caller-supplied. 6C.2C must create and restore the artifact in an isolated same-device `KOLIBRI_HOME`; production Kolibri must remain running. External channel content remains at its assigned path. |
-| Qdrant | Not applicable to the observed native Android backend; unsupported there, not asserted absent from all private storage. | Source declares Qdrant as a Docker dependency and `DockerService` rejects Docker operations in native mode. No process/listener was observed on the Moto. Do not install it for this drill. Any separately operated Qdrant host or residual data directory needs its own inventory and exact-version snapshot test before claiming coverage. |
-| Redis/BullMQ | Persistent operational state with potentially unfinished work; not covered by core SQLite and not safely classed as disposable. | Source uses BullMQ for asynchronous work, separate from canonical relational records. Pending/retry/active jobs can represent unfinished downloads, models, embeddings or scheduled operations. The current production AOF/RDB policy and queue inventory were not read. A future adapter must quiesce producers/workers or prove a consistent Redis snapshot and restore, then validate job references; alternatively an approved operational procedure must drain/reconcile work before backup. The isolated prebuilt installer explicitly disables Redis persistence, which is not evidence of production policy. |
-| Copyparty | Small service configuration requires explicit backup coverage; shared files remain external user content. | Source stores `enabled` and `storagePath` in the configured config root, normally `$NOMAD_HOME/config/file-sharing.json` (`NOMAD_CONFIG_PATH` can override); mounted shares derive from the core storage registry and assignments. The Copyparty executable is a version-pinned bundled artifact. No separate Copyparty account database was found in the OFFGRID service implementation. Include the JSON as an explicit `--state-file` (for example `file-sharing-config=/absolute/runtime/config/file-sharing.json`) unless that exact file is already included elsewhere. Do not copy shared folders. The file itself and live assignments were not inspected on-device. Registry status should be changed from blanket “unsupported” only after fixture and physical restore coverage formally represents this config file. |
-| Other optional services | OFFGRID metadata/settings in core database/config; large content and service binaries external. | Preserve ZIMs, maps, books, ROMs/artwork, media, AI and translation models, and educational content by reconnection to their original assigned paths. No external library was copied. |
+| Measurement | Before core drill | After core drill | Final before temporary cleanup |
+| --- | ---: | ---: | ---: |
+| Moto internal shared storage available | 14,579,089,408 B (13.58 GiB) | 14,578,118,656 B (13.58 GiB) | 14,570,754,048 B (13.57 GiB) |
+| Moto microSD available | 55,073,701,888 B (51.29 GiB) | 55,073,177,600 B (51.29 GiB) | 55,073,177,600 B (51.29 GiB) |
+| Mac root available | About 15 GiB at task start | No build or large download | 11.74 GiB (12,315,420 KiB) at final local check |
 
-## Verification disposition
+Moto shared storage and Mac space are below the 20 GiB monitoring threshold; Moto remains above the 10 GiB large-operation floor. Kolibri reused its existing installed code; no content or package downloads occurred. The core bundle peak estimate was under 1 MiB; Kolibri's native dump was about 116 KiB and isolated DB homes about 1.8 MiB each. The measured Moto shared-storage free-space reduction from the pre-drill reading to the final check was about 7.95 MiB; test fixtures explain some, but not necessarily all, of the difference. Peak allocation was not continuously sampled. No build was run. The microSD reduction was about 0.5 MiB for the encrypted test bundle.
 
-- Production `/api/health`: **HTTP 200** from foreground Termux and via the earlier loopback ADB check; no database or service configuration was edited.
-- Production SQLite integrity: **not re-run** because the database file is Termux-private and no read-only Termux execution was available.
-- Production runtime selector/root: **confirmed** as `.nomad_env` → `$HOME/nomad-m2b`; active application release/revision remains **unconfirmed**. Kolibri package versions are confirmed as 0.19.5 and 0.20.0b1 across three venvs, but active version/process remains **unconfirmed**. One separate isolated Redis root was identified, but its complete paired runtime and prior contents remain **unconfirmed**.
-- Core `.ogb` create/verify/restore independent of source credentials: **not physically run**. Existing local synthetic tests remain the only evidence (25/25 in 6C.2B).
-- Kolibri version-matched dump/restore and actual account/progress/identity/content checks: **not run**.
-- Qdrant snapshot/retrieval: **not run; no Qdrant service was present in the observed process/listener inventory, and native Android does not enable its Docker adapter**.
-- Redis/Copyparty consistency: **source-classified only**; current production persistence/config files remain uninspected.
-- External content references: code review confirms path references are captured without copying content; physical restoration was not exercised.
-- Production OFFGRID/Kolibri health at closeout: OFFGRID loopback health passed; no production service was stopped, restarted or modified. Kolibri functional health and SQLite integrity were not queried.
+The final read-only preflight reconfirmed production health HTTP 200 and SQLite integrity `ok`. It found 22 task-created fixture directories with no process references: 11,821 KiB under Termux private storage and 512 KiB in the microSD test-bundle directory. They are limited to five synthetic source fixtures, two temporary scratch directories, the copied recovery-tool directory, two restored synthetic destinations and the Kolibri probe/restore homes listed in the captured preflight output. The verified encrypted test `.ogb` remains on microSD. Existing retained releases, the 5J.4A isolated runtime, production data/config, user files and shared Downloads reports are excluded.
 
-No `.ogb` archive, synthetic production record, isolated destination or service snapshot was made. Backup size and restoration duration are **not applicable/not measured**. There was no external-content copy. The earlier task-created ADB forward used for health verification was removed; no new forward was created. The corrected 4.3 KiB sanitized helper and its 8.0 KiB report remain in shared Downloads for evidence/reuse; no other device files were changed.
+Removal of those exact temporary directories was blocked by the automatic approval reviewer because the conversation did not contain explicit authorization for destructive cleanup. No cleanup was performed; all fixtures and the test bundle remain intact. Current free space is therefore the final pre-cleanup measurement above, with no cleanup recovery claimed. The exact disposable path inventory is:
 
-## Exact prerequisites to resume 6C.2C
+```text
+$HOME/offgrid-5j4a-isolated-f41bb00/tmp/6c2c1-source-1797796335647-e60ebd7a (314 KiB)
+$HOME/offgrid-5j4a-isolated-f41bb00/tmp/6c2c1-source-1797796362906-42de8047 (314 KiB)
+$HOME/offgrid-5j4a-isolated-f41bb00/tmp/6c2c1-source-1797796392204-f7607ec7 (314 KiB)
+$HOME/offgrid-5j4a-isolated-f41bb00/tmp/6c2c1-source-1797796419559-a8793bc9 (314 KiB)
+$HOME/offgrid-5j4a-isolated-f41bb00/tmp/6c2c1-source-1797796447684-792a7e46 (314 KiB)
+$HOME/offgrid-5j4a-isolated-f41bb00/tmp/6c2c1-scratch-1797796419559-a8793bc9 (4 KiB)
+$HOME/offgrid-5j4a-isolated-f41bb00/tmp/6c2c1-scratch-1797796447684-792a7e46 (4 KiB)
+$HOME/offgrid-5j4a-isolated-f41bb00/tmp/6c2c1-recovery-tool (108 KiB; node_modules is a symlink to the retained release)
+$HOME/offgrid-6c2c1-restores-1797796419559-a8793bc9 (341 KiB)
+$HOME/offgrid-6c2c1-restores-1797796447684-792a7e46 (448 KiB)
+$HOME/offgrid-6c2c1-kolibri-probe (1,786 KiB)
+$HOME/offgrid-6c2c1-kolibri-probe2 (1,798 KiB)
+$HOME/offgrid-6c2c1-kolibri-probe3 (2,134 KiB)
+$HOME/offgrid-6c2c1-kolibri-restore-probe (4 KiB)
+$HOME/offgrid-6c2c1-kolibri-restore-probe-2 (4 KiB)
+$HOME/offgrid-6c2c1-kolibri-restore-probe-3 (4 KiB)
+$HOME/offgrid-6c2c1-kolibri-restore-probe-4 (4 KiB)
+$HOME/offgrid-6c2c1-kolibri-restore-probe-5 (4 KiB)
+$HOME/offgrid-6c2c1-kolibri-restore-probe-6 (4 KiB)
+$HOME/offgrid-6c2c1-kolibri-restore-probe-7 (1,786 KiB)
+$HOME/offgrid-6c2c1-kolibri-restore-probe-8 (1,818 KiB)
+/storage/FF72-BBDE/Android/data/com.termux/files/offgrid-6c2c1-1797796447684-792a7e46 (512 KiB)
+```
 
-1. Resolve the remaining runtime identities: identify the production Node server's executable/cwd/revision, map gateway listeners to their private working directories, and determine which Kolibri venv is actually active. Termux `/proc/net/tcp*` is inaccessible and `ss` is absent; use a supported read-only ADB/process interface or install no packages until storage and ownership are clear.
-2. Inventory the `$HOME/offgrid-5j4a-isolated-f41bb00` application and Redis pair, including its purpose and prior state. Reuse it only if its identity, completeness, inactive/active state, DB/config paths, and recovery checkpoint are unambiguous; otherwise stop and obtain approval for a new isolated runtime and capacity plan.
-3. Map every active listener to its owning working directory and prove an isolated app/Redis/Kolibri namespace cannot reach the production DB, config, service ports or content write paths.
-3. Estimate peak private internal staging and restore scratch from measured runtime and database sizes. Keep capacity above 10 GiB; request separate approval if an operation would cross that limit. Use the microSD only for encrypted transport artifacts, not databases, executable releases, trusted staging, or live runtime state.
-4. On the isolated application pair, create synthetic users/settings/notes/cards, app identity, paired configuration and small fixtures; create the encrypted archive; make source inaccessible; restore to a new root; verify hashes, schema/ledger, configuration pairing, external assignments, and application startup/functionality.
-5. Reuse the already installed exact Kolibri beta runtime only after confirming its version and a collision-free isolated home/port. Create test learner/admin/progress state in the isolated source, execute supported backup/restore, and compare identity, records and external content paths without stopping production Kolibri or copying channel content.
-6. Record Redis and Copyparty classification from actual production configuration. Do not snapshot live Redis or claim Copyparty config coverage until their consistency, exact state-file inclusion, and restore path are verified.
-7. Recheck health and SQLite integrity non-invasively, ensure no task-created process/forward remains, then measure Mac, internal Android and microSD space again. Preserve test evidence; remove only task-created disposable state after the approved retention review.
+The preflight inventory has 12,333 KiB total allocation, of which 11,821 KiB is in Termux-private paths and 512 KiB is on microSD. It found no process references. The verified encrypted test `.ogb` remains on microSD. The complete captured inventory is also retained as `offgrid-6c2c1-cleanup-preflight.txt` in Android Downloads.
 
-## Storage closeout
+## Acceptance and remaining limits
 
-Moto userdata had **13.26 GiB** free at initial ADB preflight and **13.31 GiB** at the Termux inventory; microSD remained **51.29 GiB** free. Mac had **18.30 GiB** at the earlier preflight, **17.82 GiB** at prior closeout, **16.58 GiB** during this follow-up, and **16.55 GiB** at final closeout. The additional decrease is not attributed to the small helper/documentation work; no large build/install/download was started. All readings are below the 20 GiB warning threshold. No destructive cleanup or production change occurred. The corrected **4.3 KiB** helper and **8.0 KiB** sanitized report remain in Downloads. No task-created ADB forward was left active.
+- **Passed:** production and retained isolated runtime identities; application-key separation; physical encrypted OFFGRID backup/restore; synthetic DB/config/file restoration; isolated HTTP start/stop; same-version Kolibri native DB dump/restore with account, progress and channel metadata; production health and DB integrity unchanged.
+- **Reused:** 6C.2B focused automated tests, 25/25.
+- **Not applicable:** Qdrant in native Android Termux.
+- **Still conditional:** production Redis queue backup/restore; production Copyparty config inclusion and share reconnection; `.ogb` optional-service packaging of Kolibri dump and config; backup of actual educational content/metadata together with its files; authenticated Kolibri LAN browser check. An unauthenticated direct gateway probe returned HTTP 403, consistent with the auth boundary; no credentials were used.
+- **Production backup readiness:** conditional, not fully accepted. Core app-state backup/restore has physical evidence, but a production recovery set must include a consistent Redis procedure and explicitly selected Copyparty configuration. Optional-service encryption/restore activation remains a follow-up.
 
-## Recommendation
-
-**PARTIAL.** The foreground Termux inventory is now complete and confirms production health, runtime selection, installed Kolibri versions, Redis AOF status, and one separate isolated Redis working directory. It does not prove the production app/Kolibri process identities or a complete, safely reusable isolated application/runtime/checkpoint pair. The physical backup/restore, Kolibri, and Qdrant acceptance checks remain unperformed. Production remains unchanged and available. Resume only after resolving the specific runtime mapping and isolation prerequisites above; do not begin 6C.2D automatically.
+No production restart, restore, migration, content write or credential change occurred. The isolated recovery drill was stopped through its managed supervisor; no task-created test process, ADB forward or temporary service listener remained active at final verification. Temporary-fixture deletion was not performed, as documented above.
