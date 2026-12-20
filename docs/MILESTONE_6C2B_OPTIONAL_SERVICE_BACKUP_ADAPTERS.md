@@ -94,13 +94,13 @@ Synthetic service `.dump`/`.snapshot` bytes do not prove compatibility with eith
 
 ## Storage and change scope
 
-Mac available space before implementation was **19.12 GiB** (20,044,644 KiB available); at closeout it is **19.26 GiB** (20,191,400 KiB available), an observed increase of approximately **0.14 GiB**. The changes use the existing checkout/dependencies and small disposable fixtures; no large build, download or package was produced. Fixture roots are removed by test teardown. Moto capacity was not measured because no physical device operation was required or performed.
+Mac available space before implementation was **19.12 GiB** (20,044,644 KiB available); at final closeout it is **19.30 GiB** (20,239,880 KiB available), an observed increase of approximately **0.19 GiB**. An intermediate post-test reading was 19.26 GiB. The changes use the existing checkout/dependencies and small disposable fixtures; no large build, download or package was produced. Fixture roots are removed by test teardown. Moto capacity was not measured because no physical device operation was required or performed.
 
 No production state, user content, credentials, external vault artifacts, pre-existing untracked files or acceptance evidence were modified. No task-created archive or temporary fixture remains after tests. The new milestone report remains untracked until committed; other pre-existing untracked documents and evidence remain untouched.
 
 ### Storage closeout
 
-- Mac root volume: 19.12 GiB available before; 19.26 GiB after (`df -k /`). This is below the repository's 20 GiB warning threshold; no large build or installation was started.
+- Mac root volume: 19.12 GiB available before; 19.30 GiB after (`df -k /`). This is below the repository's 20 GiB warning threshold; no large build or installation was started.
 - Moto: not measured or accessed.
 - Task-attributable persistent growth: source, tests and documentation only; not material to disk capacity. No package archive, build tree or copied service payload was created.
 - Temporary artifacts removed: disposable test fixture directories were removed by test teardown. No cleanup of retained artifacts was performed.
