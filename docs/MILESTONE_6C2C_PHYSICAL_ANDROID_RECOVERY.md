@@ -65,7 +65,7 @@ No `.ogb` archive, synthetic production record, isolated destination or service 
 
 ## Storage closeout
 
-Moto userdata had **13.26 GiB** free at preflight and **13.30 GiB** at final closeout; microSD remained **51.29 GiB** free. Mac had **18.30 GiB** free initially and **17.85 GiB** at final closeout (18.00 and 17.99 GiB were intermediate readings). Each remains below the 20 GiB warning threshold. The observed Mac decrease is not attributed to this small documentation/helper task; no large build/install/download was started. No destructive cleanup or production change occurred. A **3.9 KiB** read-only helper was transferred to Downloads and is intentionally retained pending execution; no other task-created device artifacts were created. Only a `tcp:8080` ADB forward was listed at closeout; its prior state was not captured, so it was left untouched.
+Moto userdata had **13.26 GiB** free at preflight and **13.30 GiB** at final closeout; microSD remained **51.29 GiB** free. Mac had **18.30 GiB** free initially and **17.82 GiB** at final closeout (18.00, 17.99, and 17.85 GiB were intermediate readings). Each remains below the 20 GiB warning threshold. The observed Mac decrease is not attributed to this small documentation/helper task; no large build/install/download was started. No destructive cleanup or production change occurred. A **3.9 KiB** read-only helper was transferred to Downloads and is intentionally retained pending execution; no other task-created device artifacts were created. Only a `tcp:8080` ADB forward was listed at closeout; its prior state was not captured, so it was left untouched.
 
 ## Recommendation
 
