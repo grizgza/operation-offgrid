@@ -82,11 +82,11 @@ No production backup, service restart, migration, or configuration change was pe
 
 | Volume | Before approved fixture removal | Immediately after removal | Final observed |
 |---|---:|---:|---:|
-| Mac internal volume | 15,268,472 KiB available (14.56 GiB) at start of this milestone's repository work | — | 15,197,732 KiB (14.50 GiB) |
+| Mac internal volume | 15,268,472 KiB available (14.56 GiB) at start of this milestone's repository work | — | 15,186,064 KiB (14.48 GiB) |
 | Moto shared/internal | 14,229,116 KiB (13.57 GiB) | 14,241,660 KiB (13.59 GiB) | 14,232,980 KiB (13.58 GiB) |
 | Moto microSD | 53,782,400 KiB (51.29 GiB) | unchanged | 53,782,400 KiB (51.29 GiB) |
 
-The Moto remains below the 20 GiB warning threshold and above the 10 GiB large-operation floor. The 21 approved directories released 11,821 KiB; availability was 8,680 KiB lower at final observation than immediately after cleanup as test output, diagnostic work and system activity accrued. The isolated test used a small Termux test directory and diagnostic outputs in Downloads; they are retained because cleanup authorization was limited to the 21 approved fixture directories. The microSD encrypted bundle and required evidence are retained. Mac free space decreased by 70,740 KiB during this milestone; no large build/download was run, and the change is not attributed to OFFGRID. No task-created test result bundle, build tree or package was generated on Mac.
+The Moto remains below the 20 GiB warning threshold and above the 10 GiB large-operation floor. The 21 approved directories released 11,821 KiB; availability was 8,680 KiB lower at final observation than immediately after cleanup as test output, diagnostic work and system activity accrued. The isolated test used a small Termux test directory and diagnostic outputs in Downloads; they are retained because cleanup authorization was limited to the 21 approved fixture directories. The microSD encrypted bundle and required evidence are retained. Mac free space decreased by 82,408 KiB during this milestone; no large build/download was run, and the change is not attributed to OFFGRID. No task-created test result bundle, build tree or package was generated on Mac.
 
 ## Focused verification and recommendation
 
