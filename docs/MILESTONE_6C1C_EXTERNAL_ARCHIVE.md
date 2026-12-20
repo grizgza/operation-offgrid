@@ -13,7 +13,7 @@
 
 ## Archived artifacts
 
-All outputs were written directly to the mounted APFS vault. Existing Groups A/B archives were copied byte-for-byte. Group C used `ditto -c -z --rsrc --extattr --acl --keepParent`. All nine archive hashes in the group manifests verified. Existing Android `.sha256` sidecars were copied and compared byte-for-byte.
+All outputs were written directly to the mounted APFS vault. Existing Groups A/B archives were copied byte-for-byte. Group C used `ditto -c -z --rsrc --extattr --acl --keepParent`. All eight archive hashes in the group manifests verified. Existing Android `.sha256` sidecars were copied and compared byte-for-byte.
 
 | Group | Original source | External archive | Source allocation (`du -sk`) | Archive SHA-256 |
 |---|---|---|---:|---|
