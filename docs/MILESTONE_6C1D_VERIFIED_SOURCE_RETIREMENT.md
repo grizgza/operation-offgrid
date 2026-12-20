@@ -39,15 +39,15 @@ The prior gross allocation estimate for the full manifest is about **5.96 GiB**.
 
 The targeted, read-only checks did not identify task-created internal archive/extraction files. Group C full verification trees and Group A/B representative extracts were on the external APFS vault and removed after the prior checks. This pass created no large temporary files and ran no builds. The candidate source artifacts themselves remain in place.
 
-Available Mac free space varied from about 4.6 GiB at the previous 6C.1C closeout to 9.4 GiB at this preflight, without cleanup; the final read-only measurement during this pass was 8,294,700 KiB (about 7.9 GiB). This fluctuation means the earlier ~4.8 GiB drop is not attributable to the archive copies from available evidence. Read-only APFS inspection found one local Time Machine snapshot (`com.apple.TimeMachine.2026-12-20-095932.local`), a VM volume consuming about 11.8 GB, and a Time Machine destination at 89.4% of its quota. They are possible context, not a proven cause. No snapshot, cache, VM, or unrelated project data was changed.
+Available Mac free space varied from about 4.6 GiB at the previous 6C.1C closeout to 9.4 GiB at this preflight, without cleanup. It measured 8,294,700 KiB (~7.9 GiB) during the pass and 8,010,604 KiB (~7.6 GiB) after the documentation push. This fluctuation means the earlier ~4.8 GiB drop is not attributable to the archive copies from available evidence. Read-only APFS inspection found one local Time Machine snapshot (`com.apple.TimeMachine.2026-12-20-095932.local`), a VM volume consuming about 11.8 GB, and a Time Machine destination at 89.4% of its quota. They are possible context, not a proven cause. No snapshot, cache, VM, or unrelated project data was changed.
 
 ## Storage closeout
 
 | Measurement | Before | After this pass |
 |---|---:|---:|
-| Mac internal free space | 9.4 GiB (`df -h`) | 8,294,700 KiB (~7.9 GiB) |
+| Mac internal free space | 9.4 GiB (`df -h`) | 8,010,604 KiB (~7.6 GiB) after documentation push |
 | External HDD free space | ~1.6 TiB | 1,716,586,072 KiB (~1.60 TiB) |
-| Moto shared free space | ~13.4 GiB | 14,037,524 KiB (~13.39 GiB), read-only ADB |
+| Moto shared free space | ~13.4 GiB | 14,033,424 KiB (~13.39 GiB), read-only ADB |
 | Source artifacts removed | — | 0 |
 | Temporary artifacts removed in this pass | — | 0 |
 
