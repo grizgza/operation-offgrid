@@ -2,11 +2,11 @@
 import { readdir, stat } from 'node:fs/promises'
 import { resolve, isAbsolute } from 'node:path'
 import { stdin, stdout } from 'node:process'
-import { adapterReport, createBackup, estimateBackup, sanitizedSummary, verifyBackup } from './backup-engine.mjs'
+import { adapterReport, createBackup, estimateBackup, inspectRestore, restoreBackup, sanitizedSummary, targetCompatibilityProfile, verifyBackup } from './backup-engine.mjs'
 
 function parseArgs(argv) {
   const [command, ...rest] = argv
-  const values = { command, stateFiles: [], externalReferences: [], serviceInventory: {} }
+  const values = { command, stateFiles: [], externalReferences: [], serviceInventory: {}, protectedRoots: [], targetRuntime: {} }
   for (let i = 0; i < rest.length; i++) {
     const key = rest[i]
     if (!key.startsWith('--')) throw new Error('Unexpected argument')
@@ -14,6 +14,12 @@ function parseArgs(argv) {
     if (['passphrase', 'password', 'secret', 'key'].includes(name)) throw new Error('Secrets are accepted only through hidden interactive entry, never as command-line arguments')
     if (name === 'allow-production-backup') { values[name] = true; continue }
     if (name === 'auth-config-absent') { values.authConfigAbsent = true; continue }
+    if (name === 'protected-root') {
+      const value = rest[++i]
+      if (!value || !isAbsolute(value)) throw new Error('--protected-root requires an absolute path')
+      values.protectedRoots.push(resolve(value))
+      continue
+    }
     const value = rest[++i]
     if (!value || value.startsWith('--')) throw new Error(`Missing value for --${name}`)
     if (name === 'state-file' || name === 'state-file-external') {
@@ -32,8 +38,18 @@ function parseArgs(argv) {
       values.serviceInventory = value
     }
     else {
-      if (['runtime-root', 'database', 'destination', 'authorized-root', 'application-root', 'termux-home', 'directory', 'file'].includes(name) && !isAbsolute(value)) throw new Error(`--${name} requires an absolute path`)
-      values[name.replaceAll('-', '')] = value
+      if (['runtime-root', 'database', 'destination', 'authorized-root', 'application-root', 'termux-home', 'directory', 'file', 'target', 'temp-root'].includes(name) && !isAbsolute(value)) throw new Error(`--${name} requires an absolute path`)
+      const targetKeys = {
+        'target-platform': 'platform', 'target-architecture': 'architecture', 'target-node-major': 'nodeMajor',
+        'target-native-abi': 'nativeModuleAbi', 'target-revision': 'revision',
+        'target-database-user-version': 'databaseUserVersion', 'target-migration-ledger-rows': 'migrationLedgerRows',
+        'target-migration-ledger-sha256': 'migrationLedgerSha256',
+      }
+      if (targetKeys[name]) values.targetRuntime[targetKeys[name]] = value
+      else {
+        const aliases = { 'runtime-root': 'runtimeRoot', 'authorized-root': 'authorizedRoot', 'application-root': 'applicationRoot', 'termux-home': 'termuxHome', 'source-revision': 'sourceRevision', 'temp-root': 'tempRoot', 'available-bytes': 'availableBytes', 'temp-available-bytes': 'tempAvailableBytes' }
+        values[aliases[name] ?? name.replaceAll('-', '')] = value
+      }
     }
   }
   return values
@@ -66,7 +82,7 @@ function required(values, names) {
 }
 
 function help() {
-  stdout.write(`OFFGRID independent state backup (local CLI only)\n\nCommands:\n  estimate --runtime-root DIR --database FILE [--state-file category=FILE] [--external category=PATH]\n  create   --runtime-root DIR --database FILE --destination DIR --authorized-root DIR [--application-root DIR] [--termux-home DIR] [--state-file category=FILE] [--state-file-external category=FILE] [--auth-config-absent] [--external category=PATH]\n  verify   --file FILE\n  summary  --file FILE\n  inventory --directory DIR\n\nPassphrases are entered interactively and are never command-line arguments. Production backup creation requires separate owner approval before invocation; --allow-production-backup is only a software guard, not that approval.\n`)
+  stdout.write(`OFFGRID independent state backup and restoration (local CLI only)\n\nCommands:\n  estimate --runtime-root DIR --database FILE [--state-file category=FILE] [--external category=PATH]\n  create   --runtime-root DIR --database FILE --destination DIR --authorized-root DIR [--application-root DIR] [--termux-home DIR] [--state-file category=FILE] [--state-file-external category=FILE] [--auth-config-absent] [--external category=PATH]\n  verify   --file FILE\n  summary  --file FILE\n  inventory --directory DIR\n  target-profile --database FILE --revision VERIFIED_REVISION [--architecture ARCH]\n  plan-restore --file FILE --target NEW_DIR --authorized-root ISOLATED_ROOT --protected-root PRODUCTION_DIR [target compatibility options]\n  restore --file FILE --target NEW_DIR --authorized-root ISOLATED_ROOT --protected-root PRODUCTION_DIR --confirm RESTORE-CODE [target compatibility options]\n\nTarget compatibility options (all required): --target-platform --target-architecture --target-node-major --target-native-abi --target-revision --target-database-user-version --target-migration-ledger-rows --target-migration-ledger-sha256.\nPassphrases are entered interactively and are never command-line arguments. Restore writes isolated application state only; it never installs code, migrates a database, starts services or activates production.\n`)
 }
 
 try {
@@ -78,6 +94,10 @@ try {
     const result = []
     for (const entry of entries) if (entry.isFile() && entry.name.endsWith('.ogb')) result.push({ fileName: entry.name, bytes: (await stat(resolve(values.directory, entry.name))).size })
     stdout.write(`${JSON.stringify({ count: result.length, backups: result }, null, 2)}\n`)
+  } else if (values.command === 'target-profile') {
+    required(values, ['database', 'revision'])
+    const profile = await targetCompatibilityProfile({ databasePath: resolve(values.database), revision: values.revision, architecture: values.architecture ?? process.arch })
+    stdout.write(`${JSON.stringify(profile, null, 2)}\n`)
   } else if (values.command === 'estimate') {
     required(values, ['runtimeRoot', 'database'])
     const estimate = await estimateBackup({ databasePath: resolve(values.database), stateFiles: values.stateFiles, externalReferences: values.externalReferences })
@@ -99,6 +119,22 @@ try {
     const passphrase = await readSecret('Backup passphrase')
     const result = await verifyBackup({ filePath: resolve(values.file), passphrase })
     stdout.write(`${JSON.stringify(await sanitizedSummary(result), null, 2)}\n`)
+  } else if (values.command === 'plan-restore' || values.command === 'restore') {
+    required(values, ['file', 'target', 'authorizedRoot'])
+    if (values.command === 'restore') required(values, ['confirm'])
+    const targetFields = ['platform', 'architecture', 'nodeMajor', 'nativeModuleAbi', 'revision', 'databaseUserVersion', 'migrationLedgerRows', 'migrationLedgerSha256']
+    for (const field of targetFields) if (!values.targetRuntime[field]) throw new Error(`Required target compatibility option missing: ${field}`)
+    const protectedRoots = values.protectedRoots.length ? values.protectedRoots : process.env.NOMAD_HOME ? [resolve(process.env.NOMAD_HOME)] : []
+    if (!protectedRoots.length) throw new Error('At least one --protected-root or NOMAD_HOME is required for isolated restore safety')
+    const passphrase = await readSecret('Backup passphrase')
+    const options = { filePath: resolve(values.file), passphrase, target: resolve(values.target), authorizedRoot: resolve(values.authorizedRoot), protectedRoots, targetRuntime: values.targetRuntime, tempRoot: values.tempRoot ? resolve(values.tempRoot) : undefined }
+    if (values.command === 'plan-restore') {
+      const plan = await inspectRestore(options)
+      stdout.write(`${JSON.stringify(plan, null, 2)}\n`)
+    } else {
+      const result = await restoreBackup({ ...options, confirmation: values.confirm, onProgress: (progress) => stdout.write(`progress ${progress.phase}${progress.completedFiles !== undefined ? ` ${progress.completedFiles}/${progress.totalFiles} files` : ''}\n`) })
+      stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+    }
   } else throw new Error('Unknown command')
 } catch (error) {
   stdout.write(`Backup operation failed: ${error.message.replace(/(?:APP_KEY|passphrase|cookie|token)\s*[:=]\s*\S+/gi, '[redacted]')}\n`)

@@ -63,7 +63,7 @@ function completeness(services) {
 }
 
 function safeRelativePath(path) {
-  if (typeof path !== 'string' || !path || path.includes('\\') || path.startsWith('/') || path.split('/').some((part) => !part || part === '.' || part === '..')) throw new Error('Unsafe archive member path')
+  if (typeof path !== 'string' || !path || path.includes('\\') || path.includes('\0') || path.startsWith('/') || /^[a-zA-Z]:/.test(path) || path.split('/').some((part) => !part || part === '.' || part === '..')) throw new Error('Unsafe archive member path')
   return path
 }
 
@@ -245,9 +245,14 @@ async function extractVerifiedTar(tarPath, destination) {
 }
 
 async function verifyFiles(root, manifest) {
+  if (!Array.isArray(manifest.files) || !Array.isArray(manifest.archiveMembers)) throw new Error('Backup file inventory is missing')
   const actual = []
+  const seen = new Set()
   for (const entry of manifest.files ?? []) {
+    if (!entry || typeof entry !== 'object' || typeof entry.category !== 'string' || !Number.isSafeInteger(entry.size) || entry.size < 0 || !/^[0-9a-f]{64}$/.test(entry.sha256)) throw new Error('Backup file inventory contains an invalid entry')
     const path = safeRelativePath(entry.path)
+    if (seen.has(path)) throw new Error('Backup file inventory contains duplicate paths')
+    seen.add(path)
     const full = join(root, path)
     const info = await lstat(full)
     if (info.isSymbolicLink() || !info.isFile() || info.size !== entry.size) throw new Error('Backup file inventory does not match payload')
@@ -448,7 +453,7 @@ export async function verifyBackup({ filePath, passphrase, tempRoot = tmpdir() }
     if (status !== manifest.completeness) throw new Error('Backup completeness classification is inconsistent')
     const pairedConfigurationVerified = ['app-key', 'runtime-env', 'storage-registry'].every((category) => manifest.files.filter((entry) => entry.category === category).length === 1) && (manifest.authConfiguration === 'explicitly-absent-passwordless' || manifest.files.filter((entry) => entry.category === 'auth-config').length === 1)
     if (!pairedConfigurationVerified) throw new Error('Required paired application identity/configuration is incomplete')
-    return { result: status === 'complete' ? 'complete-verified' : status === 'core-only' ? 'core-only-verified' : 'partial', formatVersion: header.formatVersion, backupId: manifest.backupId, createdAt: manifest.createdAt, sourceRevision: manifest.sourceRevision, bytes: (await stat(filePath)).size, fileCount: manifest.files.length, databaseIntegrity: database.integrity, migrationLedgerRows: database.migrationLedger.rowCount, tableCounts: database.tableCounts, pairedConfigurationVerified, serviceStatuses: adapterStatuses, excludedCategoryCount: manifest.excludedCategories?.length ?? 0, externalReferenceCount: manifest.externalReferences?.length ?? 0, prerequisites: manifest.requiredRestorationPrerequisites ?? [], sha256: await sha256File(filePath) }
+    return { result: status === 'complete' ? 'complete-verified' : status === 'core-only' ? 'core-only-verified' : 'partial', formatVersion: header.formatVersion, backupId: manifest.backupId, createdAt: manifest.createdAt, sourceRevision: manifest.sourceRevision, runtime: manifest.runtime, database: { ...database, ledger: database.migrationLedger }, bytes: (await stat(filePath)).size, fileCount: manifest.files.length, databaseIntegrity: database.integrity, migrationLedgerRows: database.migrationLedger.rowCount, tableCounts: database.tableCounts, pairedConfigurationVerified, serviceStatuses: adapterStatuses, excludedCategoryCount: manifest.excludedCategories?.length ?? 0, externalReferenceCount: manifest.externalReferences?.length ?? 0, prerequisites: manifest.requiredRestorationPrerequisites ?? [], sha256: await sha256File(filePath) }
   } finally { await rm(root, { recursive: true, force: true }) }
 }
 
@@ -458,6 +463,264 @@ export async function sanitizedSummary(verified) {
     createdAt: verified.createdAt, sourceRevision: verified.sourceRevision,
     bytes: verified.bytes, fileCount: verified.fileCount, databaseIntegrity: verified.databaseIntegrity,
     migrationLedgerRows: verified.migrationLedgerRows, serviceStatuses: verified.serviceStatuses,
+    runtime: verified.runtime, database: verified.database ? { integrity: verified.database.integrity, userVersion: verified.database.userVersion, migrationLedger: verified.database.migrationLedger, tables: verified.database.tables } : undefined,
     tableCounts: verified.tableCounts, pairedConfigurationVerified: verified.pairedConfigurationVerified, excludedCategoryCount: verified.excludedCategoryCount, externalReferenceCount: verified.externalReferenceCount, sha256: verified.sha256,
+  }
+}
+
+function assertRestoreManifest(manifest) {
+  if (manifest.format !== 'OFFGRID-APPLICATION-STATE' || manifest.formatVersion !== FORMAT_VERSION || typeof manifest.backupId !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9-]{7,63}$/.test(manifest.backupId)) throw new Error('Invalid or unsupported encrypted backup manifest')
+  if (!manifest.runtime || !['linux', 'darwin', 'android', 'win32', 'freebsd'].includes(manifest.runtime.platform) || typeof manifest.runtime.architecture !== 'string' || typeof manifest.runtime.nodeVersion !== 'string' || typeof manifest.runtime.nativeModuleAbi !== 'string') throw new Error('Backup runtime compatibility metadata is missing or unsupported')
+  if (!Array.isArray(manifest.externalReferences) || !Array.isArray(manifest.files)) throw new Error('Backup restoration metadata is incomplete')
+  if (!manifest.database || !Array.isArray(manifest.database.tables) || !manifest.database.migrationLedger || !Number.isSafeInteger(manifest.database.userVersion)) throw new Error('Backup database compatibility metadata is incomplete')
+}
+
+async function verifiedPayload({ filePath, passphrase, tempRoot }) {
+  const bundleBytes = (await stat(filePath)).size
+  const tempCapacity = await statfs(tempRoot)
+  if (tempCapacity.bavail * tempCapacity.bsize < bundleBytes * 2 + 128 * 1024) throw new Error('Insufficient private temporary storage to inspect this backup safely')
+  const root = await mkdtemp(join(tempRoot, 'offgrid-restore-inspect-'))
+  const tarPath = join(root, 'payload.tar')
+  const extracted = join(root, 'payload')
+  await mkdir(extracted, { mode: 0o700 })
+  try {
+    const header = await decryptToTar(filePath, tarPath, passphrase)
+    const members = await extractVerifiedTar(tarPath, extracted)
+    const manifestPath = join(extracted, 'payload-manifest.json')
+    const manifestInfo = await stat(manifestPath)
+    if (manifestInfo.size > MAX_MANIFEST_BYTES) throw new Error('Backup manifest exceeds supported size')
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+    assertRestoreManifest(manifest)
+    const payloadMembers = members.filter((member) => member.path !== 'payload-manifest.json')
+    if (payloadMembers.some((member) => member.type !== 'File')) throw new Error('Backup contains unsupported non-file members')
+    const listed = payloadMembers.map(({ path }) => path).sort()
+    if (JSON.stringify(listed) !== JSON.stringify(manifest.archiveMembers.slice().sort())) throw new Error('Backup archive membership does not match its manifest')
+    await verifyFiles(extracted, manifest)
+    const databaseEntry = manifest.files.find((item) => item.path === 'state/database.sqlite')
+    if (!databaseEntry) throw new Error('Required OFFGRID database is missing')
+    const databasePath = join(extracted, 'state/database.sqlite')
+    const database = inspectSqlite(databasePath)
+    if (manifest.database.integrity !== 'ok' || manifest.database.userVersion !== database.userVersion || JSON.stringify(manifest.database.tables) !== JSON.stringify(database.tables) || JSON.stringify(manifest.database.migrationLedger) !== JSON.stringify(database.migrationLedger)) throw new Error('Database schema or migration ledger does not match the encrypted manifest')
+    const categories = ['app-key', 'runtime-env', 'storage-registry']
+    for (const category of categories) if (manifest.files.filter((entry) => entry.category === category).length !== 1) throw new Error(`Required paired configuration category is missing or duplicated: ${category}`)
+    if (manifest.authConfiguration === 'included' && manifest.files.filter((entry) => entry.category === 'auth-config').length !== 1) throw new Error('Authentication configuration is missing or duplicated')
+    if (!['included', 'explicitly-absent-passwordless'].includes(manifest.authConfiguration)) throw new Error('Authentication configuration state is unsupported')
+    const keyEntry = manifest.files.find((entry) => entry.category === 'app-key')
+    const envEntry = manifest.files.find((entry) => entry.category === 'runtime-env')
+    const persistedKey = (await readFile(join(extracted, safeRelativePath(keyEntry.path)), 'utf8')).trim()
+    if (!persistedKey || persistedKey.length < 32) throw new Error('Backup application identity is incomplete')
+    const env = await readFile(join(extracted, safeRelativePath(envEntry.path)), 'utf8')
+    const envKey = env.match(/^\s*(?:export\s+)?APP_KEY\s*=\s*(.*?)\s*$/m)?.[1]
+    if (envKey !== undefined && envKey.replace(/^(['"])(.*)\1$/, '$2') !== persistedKey) throw new Error('Configuration and database identity pairing could not be verified')
+    const bytes = manifest.files.reduce((sum, entry) => sum + entry.size, 0)
+    return { root, tarPath, extracted, header, manifest, database, databasePath, expandedBytes: bytes, cleanup: () => rm(root, { recursive: true, force: true }) }
+  } catch (error) {
+    await rm(root, { recursive: true, force: true })
+    throw error
+  }
+}
+
+function canonicalCompatibleMetadata(manifest, targetRuntime) {
+  const required = ['platform', 'architecture', 'nodeMajor', 'nativeModuleAbi', 'revision', 'databaseUserVersion', 'migrationLedgerRows', 'migrationLedgerSha256']
+  for (const key of required) if (targetRuntime?.[key] === undefined || targetRuntime[key] === null || targetRuntime[key] === '') throw new Error(`Target compatibility metadata is required: ${key}`)
+  const sourceNodeMajor = Number(String(manifest.runtime.nodeVersion).replace(/^v/, '').split('.')[0])
+  const checks = [
+    ['platform', manifest.runtime.platform, targetRuntime.platform],
+    ['architecture', manifest.runtime.architecture, targetRuntime.architecture],
+    ['Node major', sourceNodeMajor, Number(targetRuntime.nodeMajor)],
+    ['native module ABI', String(manifest.runtime.nativeModuleAbi), String(targetRuntime.nativeModuleAbi)],
+    ['application revision', manifest.sourceRevision, targetRuntime.revision],
+    ['database user_version', manifest.database.userVersion, Number(targetRuntime.databaseUserVersion)],
+    ['migration ledger row count', manifest.database.migrationLedger.rowCount, Number(targetRuntime.migrationLedgerRows)],
+    ['migration ledger digest', manifest.database.migrationLedger.sha256, targetRuntime.migrationLedgerSha256],
+  ]
+  const mismatch = checks.find(([, source, target]) => source !== target)
+  if (mismatch) throw new Error(`Backup is incompatible with the selected target: ${mismatch[0]} differs`)
+  return Object.fromEntries(checks.map(([name, , value]) => [name, value]))
+}
+
+export async function targetCompatibilityProfile({ databasePath, revision, architecture = process.arch }) {
+  if (!databasePath || !isAbsolute(databasePath) || typeof revision !== 'string' || !revision.trim() || revision === 'unknown') throw new Error('An absolute target schema database and verified target application revision are required')
+  const database = inspectSqlite(databasePath)
+  return {
+    platform: process.platform,
+    architecture,
+    nodeMajor: Number(process.versions.node.split('.')[0]),
+    nativeModuleAbi: process.versions.modules,
+    revision,
+    databaseUserVersion: database.userVersion,
+    migrationLedgerRows: database.migrationLedger.rowCount,
+    migrationLedgerSha256: database.migrationLedger.sha256,
+  }
+}
+
+function assertSafeRestoreTarget({ target, authorizedRoot, protectedRoots }) {
+  if (!target || !authorizedRoot || !isAbsolute(target) || !isAbsolute(authorizedRoot)) throw new Error('Absolute target and authorized isolated root are required')
+  if (!Array.isArray(protectedRoots) || protectedRoots.length === 0) throw new Error('At least one protected production or application root is required')
+  const root = resolve(authorizedRoot)
+  const destination = resolve(target)
+  const rel = relative(root, destination)
+  if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error('Restore target must be a new child of its authorized isolated root')
+  return (async () => {
+    const rootInfo = await lstat(root)
+    if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) throw new Error('Authorized isolated root must be a real directory')
+    for (const protectedRoot of protectedRoots ?? []) {
+      if (!isAbsolute(protectedRoot)) throw new Error('Protected production roots must be absolute')
+      const normalized = resolve(protectedRoot)
+      if (inside(destination, normalized) || inside(normalized, destination)) throw new Error('Restore target overlaps a protected production or application path')
+    }
+    let walk = root
+    for (const component of rel.split(sep).filter(Boolean)) {
+      walk = join(walk, component)
+      const info = await lstat(walk).catch((error) => error.code === 'ENOENT' ? null : Promise.reject(error))
+      if (info?.isSymbolicLink()) throw new Error('Symlink paths are not allowed in the restore target')
+      if (info && walk === destination) throw new Error('Restore target already exists; existing installations are never overwritten')
+      if (info && !info.isDirectory()) throw new Error('Restore target path contains a non-directory component')
+    }
+    const rootReal = await realpath(root)
+    const parentReal = await realpath(dirname(destination))
+    if (!inside(parentReal, rootReal)) throw new Error('Restore target escapes its authorized isolated root')
+    const realTarget = join(parentReal, basename(destination))
+    for (const protectedRoot of protectedRoots ?? []) {
+      const protectedReal = await realpath(resolve(protectedRoot)).catch((error) => error.code === 'ENOENT' ? resolve(protectedRoot) : Promise.reject(error))
+      if (inside(realTarget, protectedReal) || inside(protectedReal, realTarget)) throw new Error('Restore target overlaps a protected production or application path')
+    }
+    return { target: realTarget, authorizedRoot: rootReal }
+  })()
+}
+
+function restoreConfirmation({ archiveSha256, target, backupId, targetRuntime }) {
+  const payload = JSON.stringify({ archiveSha256, target: resolve(target), backupId, targetRuntime })
+  return `RESTORE-${createHash('sha256').update(payload).digest('hex').slice(0, 16).toUpperCase()}`
+}
+
+async function unavailableLocationReport(manifest, extractedRoot) {
+  const references = []
+  for (const item of manifest.externalReferences) {
+    const path = typeof item.path === 'string' && isAbsolute(item.path) ? item.path : null
+    const info = path ? await stat(path).catch(() => null) : null
+    references.push({ category: item.category ?? 'external-content', path: item.path ?? null, available: Boolean(info), estimatedBytes: item.estimatedBytes ?? null, included: false, reason: item.reason ?? 'Content is external to this state backup; reconnect its original authorized location.' })
+  }
+  const registryEntry = manifest.files.find((entry) => entry.category === 'storage-registry')
+  let assignments = manifest.storageAssignments ?? {}
+  if (registryEntry) {
+    try { assignments = JSON.parse(await readFile(join(extractedRoot, safeRelativePath(registryEntry.path)), 'utf8')) } catch { throw new Error('Restored storage registry could not be parsed') }
+  }
+  const assignmentPaths = []
+  const visit = (value, category = 'assigned-content') => {
+    if (typeof value === 'string' && isAbsolute(value)) assignmentPaths.push({ category, path: value })
+    else if (Array.isArray(value)) for (const item of value) visit(item, category)
+    else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) visit(item, key)
+  }
+  visit(assignments)
+  const assignmentStatus = []
+  for (const item of assignmentPaths) {
+    const info = await stat(item.path).catch(() => null)
+    assignmentStatus.push({ category: item.category, path: item.path, available: Boolean(info?.isDirectory()), reconnected: false })
+  }
+  return { assignments, assignmentStatus, externalReferences: references, note: 'External content is not copied, relocated, or redirected. Reconnect only the original authorized locations.' }
+}
+
+export async function inspectRestore({ filePath, passphrase, tempRoot = tmpdir(), target, authorizedRoot, protectedRoots = [], targetRuntime, targetAvailableBytes: availableOverride, tempAvailableBytes: tempOverride }) {
+  if (!target || !authorizedRoot) throw new Error('A selected target and authorized isolated root are required for restoration planning')
+  const safeTarget = await assertSafeRestoreTarget({ target, authorizedRoot, protectedRoots })
+  const payload = await verifiedPayload({ filePath, passphrase, tempRoot })
+  try {
+    const compatibility = canonicalCompatibleMetadata(payload.manifest, targetRuntime)
+    const targetFs = await statfs(dirname(safeTarget.target))
+    const targetAvailableBytes = availableOverride ?? targetFs.bavail * targetFs.bsize
+    const tempFs = await statfs(tempRoot)
+    const tempAvailableBytes = tempOverride ?? tempFs.bavail * tempFs.bsize
+    const stagingBytes = payload.expandedBytes + 256 * 1024
+    const tempRequiredBytes = (await stat(payload.tarPath)).size + 128 * 1024
+    if (targetAvailableBytes < stagingBytes) throw new Error('Insufficient target storage for staged restoration')
+    if (tempAvailableBytes < tempRequiredBytes) throw new Error('Insufficient private temporary storage for authenticated extraction')
+    const sha256 = await sha256File(filePath)
+    return {
+      result: 'restore-plan-ready', backupId: payload.manifest.backupId, sourceRevision: payload.manifest.sourceRevision,
+      formatVersion: payload.manifest.formatVersion, fileCount: payload.manifest.files.length,
+      expandedBytes: payload.expandedBytes, targetAvailableBytes, stagingBytes, tempRequiredBytes, tempAvailableBytes,
+      databaseIntegrity: payload.database.integrity, databaseUserVersion: payload.database.userVersion,
+      migrationLedger: payload.database.migrationLedger, tableCounts: payload.database.tableCounts,
+      compatibility, externalReferenceCount: payload.manifest.externalReferences.length,
+      sha256, target: safeTarget.target,
+      confirmation: restoreConfirmation({ archiveSha256: sha256, target: safeTarget.target, backupId: payload.manifest.backupId, targetRuntime }),
+    }
+  } finally { await payload.cleanup() }
+}
+
+function restoredRelativePath(entry) {
+  const original = safeRelativePath(entry.path)
+  const filename = basename(original)
+  if (entry.category === 'app-key') return 'config/app-key'
+  if (entry.category === 'runtime-env') return 'runtime.env'
+  if (entry.category === 'storage-registry') return 'config/storage-locations.json'
+  if (entry.category === 'auth-config') return `config/auth/${filename}`
+  return `recovered-files/${entry.category.replace(/[^a-zA-Z0-9_-]/g, '-')}/${filename}`
+}
+
+async function writeRestoreJournal(path, data) {
+  const temporary = `${path}.tmp`
+  await writeFile(temporary, JSON.stringify(data, null, 2), { mode: 0o600, flag: 'wx' })
+  await rename(temporary, path)
+}
+
+export async function restoreBackup({ filePath, passphrase, target, authorizedRoot, protectedRoots = [], targetRuntime, confirmation, tempRoot = tmpdir(), signal, onProgress }) {
+  const plan = await inspectRestore({ filePath, passphrase, tempRoot, target, authorizedRoot, protectedRoots, targetRuntime })
+  if (confirmation !== plan.confirmation) throw new Error('Restore confirmation does not match the selected archive, target and compatibility profile')
+  const safeTarget = await assertSafeRestoreTarget({ target, authorizedRoot, protectedRoots })
+  const payload = await verifiedPayload({ filePath, passphrase, tempRoot })
+  const restoreId = randomBytes(12).toString('hex')
+  const stage = join(safeTarget.authorizedRoot, `.offgrid-restore-incomplete-${restoreId}`)
+  const journalPath = join(stage, 'RESTORE_JOURNAL.json')
+  let renamed = false
+  try {
+    const compatibility = canonicalCompatibleMetadata(payload.manifest, targetRuntime)
+    const sha256 = await sha256File(filePath)
+    if (sha256 !== plan.sha256 || safeTarget.target !== plan.target) throw new Error('Archive or restore target changed after planning; create a new plan')
+    await mkdir(stage, { mode: 0o700 })
+    await chmod(stage, 0o700)
+    await writeRestoreJournal(journalPath, { format: 'OFFGRID-RESTORE-JOURNAL', version: 1, status: 'incomplete', restoreId, backupId: payload.manifest.backupId, archiveSha256: sha256, target: safeTarget.target, startedAt: new Date().toISOString(), completedAt: null })
+    onProgress?.({ phase: 'staging', completedFiles: 0, totalFiles: payload.manifest.files.length })
+    const databaseDestination = join(stage, 'data/nomad.db')
+    await mkdir(dirname(databaseDestination), { recursive: true, mode: 0o700 })
+    await copyFile(payload.databasePath, databaseDestination, 0x1)
+    await chmod(databaseDestination, 0o600)
+    for (const [index, entry] of payload.manifest.files.entries()) {
+      if (signal?.aborted) throw new Error('Restoration interrupted; the isolated staging directory is marked incomplete')
+      if (entry.path === 'state/database.sqlite') continue
+      const destinationRelative = restoredRelativePath(entry)
+      if (destinationRelative === 'data/nomad.db') throw new Error('Backup contains an unsupported duplicate database member')
+      const source = join(payload.extracted, safeRelativePath(entry.path))
+      const destination = join(stage, destinationRelative)
+      if (!inside(destination, stage)) throw new Error('Restored file path escapes private staging')
+      await mkdir(dirname(destination), { recursive: true, mode: 0o700 })
+      await copyFile(source, destination, 0x1)
+      await chmod(destination, entry.category === 'app-key' || entry.category === 'runtime-env' || entry.category === 'auth-config' ? 0o600 : (entry.mode & 0o600) || 0o600)
+      if (await sha256File(destination) !== entry.sha256) throw new Error('Restored file checksum verification failed')
+      onProgress?.({ phase: 'staging', completedFiles: index + 1, totalFiles: payload.manifest.files.length })
+    }
+    const restoredDb = inspectSqlite(databaseDestination)
+    if (restoredDb.integrity !== 'ok' || restoredDb.userVersion !== payload.database.userVersion || JSON.stringify(restoredDb.migrationLedger) !== JSON.stringify(payload.database.migrationLedger)) throw new Error('Restored database integrity or migration ledger verification failed')
+    const contentReport = await unavailableLocationReport(payload.manifest, payload.extracted)
+    await writeFile(join(stage, 'content-reconnection.json'), JSON.stringify(contentReport, null, 2), { mode: 0o600, flag: 'wx' })
+    await writeFile(join(stage, 'RESTORE_METADATA.json'), JSON.stringify({ format: 'OFFGRID-RESTORED-APPLICATION-STATE', version: 1, backupId: payload.manifest.backupId, sourceRevision: payload.manifest.sourceRevision, restoredAt: new Date().toISOString(), targetRuntime: compatibility, database: { integrity: restoredDb.integrity, userVersion: restoredDb.userVersion, migrationLedger: restoredDb.migrationLedger }, includedCategories: [...new Set(payload.manifest.files.map((entry) => entry.category))].sort(), excludedCategories: payload.manifest.excludedCategories ?? [], externalReferenceCount: payload.manifest.externalReferences.length, optionalServices: (payload.manifest.services ?? []).map(({ id, status }) => ({ id, status })), applicationActivated: false }, null, 2), { mode: 0o600, flag: 'wx' })
+    if (signal?.aborted) throw new Error('Restoration interrupted; the isolated staging directory is marked incomplete')
+    await writeRestoreJournal(journalPath, { format: 'OFFGRID-RESTORE-JOURNAL', version: 1, status: 'incomplete', phase: 'ready-to-publish', restoreId, backupId: payload.manifest.backupId, archiveSha256: sha256, target: safeTarget.target, startedAt: new Date().toISOString(), completedAt: null })
+    const finalInfo = await lstat(safeTarget.target).catch((error) => error.code === 'ENOENT' ? null : Promise.reject(error))
+    if (finalInfo) throw new Error('Restore target appeared during staging; existing installations are never overwritten')
+    await rename(stage, safeTarget.target)
+    renamed = true
+    await writeRestoreJournal(join(safeTarget.target, 'RESTORE_JOURNAL.json'), { format: 'OFFGRID-RESTORE-JOURNAL', version: 1, status: 'complete', restoreId, backupId: payload.manifest.backupId, archiveSha256: sha256, target: safeTarget.target, startedAt: new Date().toISOString(), completedAt: new Date().toISOString() })
+    onProgress?.({ phase: 'complete', completedFiles: payload.manifest.files.length, totalFiles: payload.manifest.files.length })
+    return { result: 'restored-isolated-state', restoreId, backupId: payload.manifest.backupId, sourceRevision: payload.manifest.sourceRevision, target: safeTarget.target, fileCount: payload.manifest.files.length, databaseIntegrity: restoredDb.integrity, migrationLedgerRows: restoredDb.migrationLedger.rowCount, includedCategories: [...new Set(payload.manifest.files.map((entry) => entry.category))].sort(), unavailableExternalReferenceCount: contentReport.externalReferences.filter((entry) => !entry.available).length, applicationActivated: false, journal: join(safeTarget.target, 'RESTORE_JOURNAL.json') }
+  } catch (error) {
+    const journalBase = await lstat(stage).catch(() => null) ? stage : renamed ? safeTarget.target : null
+    if (journalBase) {
+      await writeRestoreJournal(join(journalBase, 'RESTORE_JOURNAL.json'), { format: 'OFFGRID-RESTORE-JOURNAL', version: 1, status: 'incomplete', restoreId, backupId: payload.manifest.backupId, archiveSha256: await sha256File(filePath).catch(() => null), target: safeTarget.target, startedAt: new Date().toISOString(), completedAt: null, error: error.message.replace(/(?:APP_KEY|passphrase|cookie|token)\s*[:=]\s*\S+/gi, '[redacted]') }).catch(() => {})
+    }
+    throw error
+  } finally {
+    await payload.cleanup()
   }
 }

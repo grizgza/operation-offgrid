@@ -42,4 +42,40 @@ For a future approved production capture, first inventory the actual selected ru
 
 `verify` decrypts only into a private temporary directory, validates the format and authentication tag, refuses unsafe tar members, checks file digests and SQLite integrity/schema/migration ledger, then removes its task-created scratch directory. It does not write to a runtime or restore anything. `summary` prints only sanitized identifiers, status, aggregate counts, adapter results, integrity state and archive SHA-256. `inventory` shows `.ogb` names and byte sizes but does not assert they are verified.
 
-An incomplete creation normally removes its own `.partial`; a process termination can leave a hidden `.partial` in the selected destination. It is not listed as a valid archive. Review any such path before cleanup under the repository retention policy. No automatic cleanup, retention deletion, restoration, service pause or restart exists in this CLI.
+An incomplete creation normally removes its own `.partial`; a process termination can leave a hidden `.partial` in the selected destination. It is not listed as a valid archive. Review any such path before cleanup under the repository retention policy. No automatic cleanup, retention deletion, service pause or restart exists in this CLI.
+
+## Isolated application-state restoration (6C.2A)
+
+The restore commands accept only the encrypted v1 `.ogb` application-state bundle. They do not install application code or native modules. Provision the separately verified, compatible OFFGRID release first, and create its empty, freshly initialized schema database in a disposable environment. Obtain its compatibility profile without exposing rows or secrets:
+
+```sh
+node admin/scripts/offgrid-backup.mjs target-profile \
+  --database /absolute/isolated-runtime/data/nomad.db \
+  --revision VERIFIED_RELEASE_REVISION
+```
+
+The profile reports platform, architecture, Node major/native ABI, application revision, SQLite `user_version`, migration-ledger row count and digest. Use the profile from the exact target release and schema, not values copied from the backup. The restore requires exact matches for these fields. A mismatch is rejected; the engine does not migrate the backup database. The target release and initialized schema are compatibility evidence only; restore never starts that release.
+
+First inspect and plan. The authorized root must be a real existing directory dedicated to isolated restores; the target must be a new child and must not overlap production. Provide `--protected-root` for every production/application root that must be excluded. The CLI also uses `NOMAD_HOME` when set. Repeat the compatibility profile as target options:
+
+```sh
+node admin/scripts/offgrid-backup.mjs plan-restore \
+  --file /absolute/path/offgrid-state-ID.ogb \
+  --target /absolute/isolated-restores/offgrid-restore-2026-01 \
+  --authorized-root /absolute/isolated-restores \
+  --protected-root /absolute/production/nomad-m2b \
+  --target-platform PLATFORM_FROM_PROFILE --target-architecture ARCH_FROM_PROFILE \
+  --target-node-major NODE_MAJOR_FROM_PROFILE --target-native-abi ABI_FROM_PROFILE \
+  --target-revision VERIFIED_RELEASE_REVISION \
+  --target-database-user-version 0 \
+  --target-migration-ledger-rows 33 \
+  --target-migration-ledger-sha256 VERIFIED_LEDGER_DIGEST
+```
+
+Enter the recovery passphrase only at the hidden prompt. Planning authenticates/decrypts into a private temporary directory, validates the encrypted manifest and every payload hash, checks SQLite integrity/schema/ledger and APP_KEY/environment pairing, verifies exact runtime/database compatibility, checks destination containment and checks available space. It prints a confirmation code bound to the archive digest, target and compatibility profile. Do not copy decrypted file contents into logs or support messages.
+
+After reviewing that plan, run `restore` with the same arguments and add `--confirm RESTORE-CODE` using the displayed code. The command revalidates the backup and target before writing. It stages under a mode-0700 hidden `.offgrid-restore-incomplete-*` directory within the authorized isolated root; restored files are mode 0600, directories mode 0700. The staging database is copied byte-for-byte from the verified SQLite snapshot and checked again. After checks, an atomic rename publishes the new target with `RESTORE_JOURNAL.json` and `RESTORE_METADATA.json`. The journal remains `incomplete` until that target is published and its final journal is written; interruption before completion is never reported as success. A target that already exists is always rejected. There is no activation, service start, migration, production route, or rollback operation.
+
+The restore layout contains `data/nomad.db`, `config/app-key`, `runtime.env`, `config/storage-locations.json`, included authentication configuration under `config/auth/`, and other explicitly included files under `recovered-files/<category>/`. Original storage assignments and external-reference metadata are preserved in the encrypted registry/database and a private `content-reconnection.json`. The report checks recorded locations and flags unavailable paths. External libraries (books, ROMs, media, ZIM, maps, AI/translation models, and educational content) are never copied, renamed, redirected or substituted. Reconnect them separately at their authorized original locations after review.
+
+Optional services and service-specific databases/configurations are not restored by 6C.2A. Redis and Kolibri adapters, migration/activation, fresh installation, production restoration and offline-content recovery remain outside scope and require later milestones and separate approvals. A restored state tree is recovery material, not a runnable installation until compatible application files and authorized external content are provisioned independently.
