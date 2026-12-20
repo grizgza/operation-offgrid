@@ -57,3 +57,9 @@ Production remains NO-GO until the refreshed physical path inventory, signed tar
 - Available Moto space is below the 20 GiB warning threshold.
 
 See [Milestone 6B.5A](MILESTONE_6B5A_PRODUCTION_COMPATIBILITY.md) and [storage review](6B5A_STORAGE_RETENTION_REVIEW.md).
+
+## 6C.1 backup-engine gate (local prototype only)
+
+The 6C.1 local engine now writes/verifies a versioned AES-256-GCM encrypted state bundle, uses SQLite's backup API for OFFGRID state, preserves the selected APP_KEY/configuration pair, and checks schema/migration-ledger identity. Its 13 focused synthetic tests, Node 24 TypeScript check and targeted lint pass. No production export, service call, service interruption or state change occurred. Unknown/installed optional services remain partial; Redis and pinned Kolibri are not captured. The bundle excludes external offline libraries and does not provide complete Termux-loss recovery. See [6C.1 report](MILESTONE_6C1_INDEPENDENT_STATE_BACKUP.md), [format](OFFGRID_BACKUP_FORMAT.md), and [CLI guide](OFFGRID_BACKUP_CLI_GUIDE.md).
+
+This implementation milestone does **not** satisfy the independent production backup gate for migration. Before any production export, refresh actual service/data paths and sizes, verify external destination/peak capacity, implement or explicitly pause all required stateful services, and establish the exact beta1 Kolibri backup behavior. Run 6C.2 only against a disposable isolated fixture, then obtain a separate approval naming the production runtime, destination and export operation. Production migration remains **NO-GO**.

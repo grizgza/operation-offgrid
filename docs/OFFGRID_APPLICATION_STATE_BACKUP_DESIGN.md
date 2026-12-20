@@ -1,6 +1,6 @@
 # OFFGRID Independent Application-State Backup Design
 
-**Status: requirements and architecture only. No production backup was created or exported.** This design supports the future 6C.1 implementation, 6C.2 isolated restore drill, and the later first production migration. It is not a full offline-content backup plan.
+**Status: design plus local 6C.1 prototype; no production backup was created or exported.** The local engine is implemented in `admin/scripts/backup-engine.mjs` and `admin/scripts/offgrid-backup.mjs`. It supports disposable encrypted bundles and verification; it is not yet a production-approved capture workflow or a full offline-content backup plan. See [6C.1 implementation results](MILESTONE_6C1_INDEPENDENT_STATE_BACKUP.md), [format v1](OFFGRID_BACKUP_FORMAT.md), and [CLI guide](OFFGRID_BACKUP_CLI_GUIDE.md).
 
 ## Goals and boundaries
 
@@ -66,3 +66,11 @@ Restore only synthetic fixtures into a fresh isolated Termux-compatible runtime 
 - Health and focused routes work after restore; a second isolated restart retains restored state. Remove only test-created fixture files after required evidence is retained, following the approved 6C.2 cleanup manifest.
 
 No production data, database, secrets, content, or checkpoint is used in the drill.
+
+## 6C.1 implementation disposition
+
+The local prototype uses SQLite's backup API for the OFFGRID DB, verifies SQLite integrity and the application migration ledger, pairs exactly one persisted APP_KEY, runtime environment file, storage registry, and private auth configuration (or explicit absent/passwordless state), and checks the configured literal APP_KEY without printing it. It fingerprints config inputs before and after capture, rejecting any mismatch. The ephemeral `credential-lock.sqlite` coordination file is excluded and a future production preflight must establish that no credential/update mutation is active. The v1 `.ogb` container uses PBKDF2-HMAC-SHA256 with 600,000 iterations and AES-256-GCM using Node built-in crypto. A private staging tar and an encrypted manifest hold all sensitive paths, hashes, schema/ledger details, storage assignments and adapter results. The CLI is local-only, explicit-path, progress-reporting and has no restore, browser endpoint or automatic retention. Production-root capture remains separately approval-gated and was not run.
+
+The adapter registry describes Kiwix, Maps, CyberChef, native AI, EmulatorJS, Translation, Books, Notes, File Manager, Copyparty, Plex, Redis and Kolibri. It currently captures the core OFFGRID database/configuration and reports service-level state conservatively; it does not snapshot optional-service databases, active Redis persistence, Copyparty shares or Kolibri state. Unknown or installed metadata-only services make a bundle `partial`. The accepted physical production inventory has not been refreshed for exact canonical service paths, versions or content byte sizes.
+
+The pinned Kolibri beta source is not in the checkout, and its live-WAL dbbackup behavior has not been established. Upstream docs describe a same-device local database dump/restore, but do not establish the pinned beta's online SQLite guarantee or all required data. Kolibri therefore remains pause/isolated-verification-required; the engine never raw-copies a live Kolibri database. `6C.1` is a conditional local prototype pass; production export and production migration remain NO-GO pending exact source/service inventory, adapter coverage, 6C.2 synthetic isolated restoration and separate owner approval.
