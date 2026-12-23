@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='offgrid-6b4c-overlay-test-') as tempora
     db = sqlite3.connect(runtime / 'data/nomad.db')
     db.execute('PRAGMA user_version=0')
     db.close()
-    descriptor = {'format': 1, 'runtimeId': 'fixture-overlay-runtime', 'canonicalRoot': str(runtime.resolve()),
+    descriptor = {'format': 1, 'installType': 'prebuilt', 'runtimeId': 'fixture-overlay-runtime', 'canonicalRoot': str(runtime.resolve()),
                   'productionTargetingDisabled': True, 'revision': 'oldrev', 'schemaVersion': 0,
                   'databasePath': 'data/nomad.db'}
     (runtime / 'offgrid-runtime.json').write_text(json.dumps(descriptor) + '\n')
@@ -60,6 +60,7 @@ with tempfile.TemporaryDirectory(prefix='offgrid-6b4c-overlay-test-') as tempora
         payload_bytes = outer.extractfile('payload.tar.gz').read()
     assert manifest['revision'] == revision
     assert manifest['sourceRevision'] == revision
+    assert manifest['supportedFrom'] == [{'installType': 'prebuilt', 'revision': 'oldrev'}]
     assert hashlib.sha256(payload_bytes).hexdigest() == manifest['package']['sha256']
     verify = "const c=require('node:crypto'),f=require('node:fs');process.exit(c.verify(null,f.readFileSync(process.argv[2]),f.readFileSync(process.argv[3]),f.readFileSync(process.argv[1]))?0:1)"
     sig_path = tmp / 'signature.bin'
@@ -81,4 +82,18 @@ with tempfile.TemporaryDirectory(prefix='offgrid-6b4c-overlay-test-') as tempora
         assert 'build/stale-asset.js' not in payload.getnames()
         assert 'update-manifest.json' not in payload.getnames()
 
-print('Android package overlay regression: PASS (build replaced, base dependencies retained, manifest and signature valid)')
+    # The same signed test packager must bind a legacy source runtime to its
+    # actual install type; labeling it prebuilt makes the updater reject it.
+    descriptor['installType'] = 'source'
+    (runtime / 'offgrid-runtime.json').write_text(json.dumps(descriptor) + '\n')
+    source_package = tmp / 'source-candidate.tar.gz'
+    subprocess.run([
+        sys.executable, str(BUILDER), '--release', str(release), '--overlay-build', str(overlay),
+        '--runtime', str(runtime), '--revision', revision, '--build-id', 'source-test-1',
+        '--out', str(source_package), '--private-key', str(private_key), '--public-key', str(public_key),
+    ], check=True, capture_output=True, text=True)
+    with tarfile.open(source_package, 'r:gz') as outer:
+        source_manifest = json.load(outer.extractfile('manifest.json'))
+    assert source_manifest['supportedFrom'] == [{'installType': 'source', 'revision': 'oldrev'}]
+
+print('Android package overlay regression: PASS (build replacement, source/prebuilt compatibility binding, dependencies retained, manifest and signature valid)')

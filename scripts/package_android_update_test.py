@@ -131,7 +131,10 @@ def main() -> None:
             "sourceRevision": str(metadata.get("gitRevision", "unknown")),
             "platform": "android", "architecture": "arm64", "nodeMajor": 24, "nodeAbi": 137,
             "packageFormat": 1, "requiredRuntime": {"platform": "android", "architecture": "arm64", "nodeMajor": 24, "nodeAbi": 137},
-            "supportedFrom": [{"installType": "prebuilt", "revision": descriptor["revision"]}],
+            # Bind the isolated rehearsal package to the explicitly marked
+            # runtime's actual layout. Legacy source installations must not be
+            # mislabeled as prebuilt; the updater validates this exact pair.
+            "supportedFrom": [{"installType": descriptor["installType"], "revision": descriptor["revision"]}],
             "database": {"schemaFrom": int(descriptor["schemaVersion"]), "schemaTo": int(descriptor["schemaVersion"]), "migrations": []},
             "package": {"format": 1, "sha256": digest(payload), "bytes": payload.stat().st_size, "files": files, "symlinks": links},
             "storage": {"requiredBytes": payload.stat().st_size + db.stat().st_size + 2_000_000_000, "safetyMarginBytes": 16 * 1024 * 1024},

@@ -1,0 +1,16 @@
+CLOSEOUT_AT=2026-12-23T11:20:57-05:00
+AVAILABLE_STORAGE_KIB:
+Filesystem       1024-blocks      Used Available Capacity Mounted on
+/dev/block/dm-59   111851488 102315300   8999320      92% /storage/emulated/0/Android/obb
+Filesystem     1024-blocks      Used Available Capacity Mounted on
+/dev/fuse        483572608 429902336  53670272      89% /storage/FF72-BBDE
+PRODUCTION_SQLITE=integrity:ok; migration_rows:33
+ISOLATED_ROOT=offgrid-update-6b3a-20261223-6b5b2-39032f8; identity:True; revision:a35452f499538117374483e21d0d40764a9324a6; active:/data/data/com.termux/files/home/offgrid-update-6b3a-20261223-6b5b2-39032f8/legacy-source/admin; sqlite:ok; ledger_rows:33; update_lock:not-present; transactions:none
+ISOLATED_ROOT_SIZE_KIB=offgrid-update-6b3a-20261223-6b5b2-39032f8:1455279
+ISOLATED_ROOT=offgrid-update-6b3a-20261223-6b5b2a-39032f8; identity:True; revision:a35452f499538117374483e21d0d40764a9324a6; active:/data/data/com.termux/files/home/offgrid-update-6b3a-20261223-6b5b2a-39032f8/legacy-source/admin; sqlite:ok; ledger_rows:33; update_lock:not-present; transactions:none
+ISOLATED_ROOT_SIZE_KIB=offgrid-update-6b3a-20261223-6b5b2a-39032f8:1455327
+ISOLATED_ROOT=offgrid-update-6b3a-20261223-6b5b2c-39032f8; identity:True; revision:39032f83a24bffdc21ccaec3dfd79b0011860a84; active:/data/data/com.termux/files/home/offgrid-update-6b3a-20261223-6b5b2c-39032f8/releases/39032f83a24bffdc21ccaec3dfd79b0011860a84; sqlite:ok; ledger_rows:33; update_lock:available; transactions:390196cb-c65a-4ecb-9a70-3a62545fd69d:complete
+ISOLATED_ROOT_SIZE_KIB=offgrid-update-6b3a-20261223-6b5b2c-39032f8:2340494
+PRODUCTION_HEALTH_HTTP=200
+PROCESS_INVENTORY=verified separately through ADB shell process listing
+CLOSEOUT_COMPLETE

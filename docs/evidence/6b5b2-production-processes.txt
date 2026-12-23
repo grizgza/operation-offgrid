@@ -1,0 +1,6 @@
+6B.5B.2 FINAL PRODUCTION READ-ONLY CHECK
+PRODUCTION_HEALTH_HTTP=200
+u0_a421      13401     1 redis-server 127.0.0.1:6379 redis-server 127.0.0.1:6379
+u0_a421      17220     1 node                        node build/bin/server.js
+u0_a421      17273     1 node                        node build/ace.js queue:work --queue=downloads
+u0_a421      17450 17220 python                      python /data/data/com.termux/files/home/nomad-m2b/kolibri/venv-c47d85ef-3e88-463f-a44c-7f5be92624a8/bin/kolibri start --foreground --no-input --skip-update --port 39253 --zip-port 39252

@@ -1,0 +1,41 @@
+6B.5B.2 ISOLATED PHYSICAL MIGRATION REHEARSAL
+START=2026-12-23T11:05:53-05:00
+DEVICE_ARCH=aarch64 NODE=v24.23.0 ABI=137
+SOURCE_RELEASE_BYTES=744961024; candidate_archive_bytes=152942325; candidate_expanded_bytes=554146580
+FREE_BYTES=12330180608; PEAK_ESTIMATE_BYTES=2965610720; PROJECTED_FREE_BYTES=9364569888
+STORAGE_WARNING=projected post-peak free space is under 10 GiB; continuing under the project owner instruction to retain artifacts and not make space a blocker
+SYNTHETIC_DATABASE_COPY=SQLite backup API; source read-only; target integrity checked
+ISOLATED_SOURCE_BASELINE=revision:a35452f499538117374483e21d0d40764a9324a6; runtime_id:6b3a-20261223-6b5b2c-39032f8; root_verified:/data/data/com.termux/files/home/offgrid-update-6b3a-20261223-6b5b2c-39032f8; schema:0; ledger_rows:33; synthetic_tables:28; APP_KEY=fingerprint-recorded-value-withheld
+PROTECTED_PATHS=8; only synthetic external content root is writable outside isolated runtime
+CANDIDATE_EXTRACTED=revision:39032f83a24bffdc21ccaec3dfd79b0011860a84; expanded_files_verified=true
+Core healthy at http://127.0.0.1:18094
+SOURCE_BASELINE_HEALTH=HTTP 200; app_port isolated; Redis port isolated
+Signed isolated update package: /data/data/com.termux/files/home/offgrid-update-6b3a-20261223-6b5b2c-39032f8/update/offgrid-6b5b2-source-to-39032f8.tar.gz (151475241 bytes)
+Payload regular files: 58242; safe internal symlinks: 59
+Source revision: 39032f83a24bffdc21ccaec3dfd79b0011860a84; target runtime revision: a35452f499538117374483e21d0d40764a9324a6
+SIGNED_TEST_PACKAGE_BYTES=151475241; SHA256=d663f268cc2a0403622ced538c0a9508d4d83c99a94a0f628b8a4268ebc10255; signing=isolated-test-only
+Prepared isolated update 390196cb-c65a-4ecb-9a70-3a62545fd69d
+Runtime fixture: /data/data/com.termux/files/home/offgrid-update-6b3a-20261223-6b5b2c-39032f8 (source)
+Release: a35452f499538117374483e21d0d40764a9324a6 -> 39032f83a24bffdc21ccaec3dfd79b0011860a84
+Staged path: releases/.staging-390196cb-c65a-4ecb-9a70-3a62545fd69d
+Verified recovery checkpoint: update/transactions/390196cb-c65a-4ecb-9a70-3a62545fd69d/preparation-checkpoint
+Calculated required bytes: 722695704; available bytes: 10046922752
+No application service was stopped; activation requires a separate explicit command.
+PAIRED_CHECKPOINT=PASS; transaction:390196cb-c65a-4ecb-9a70-3a62545fd69d; source_and_config_staged:true; database_checkpoint_present:true
+Fixture update completed: a35452f499538117374483e21d0d40764a9324a6 -> 39032f83a24bffdc21ccaec3dfd79b0011860a84
+Previous release retained: legacy-source/admin
+Database schema verified: 0 -> 0
+RELEASE=PASS; active:39032f83a24bffdc21ccaec3dfd79b0011860a84; source_preserved:true; current_pointer_and_source_pointer_match:true
+SQLITE=PASS; integrity:ok; schema:0; ledger_rows:33; logical_account/settings/notes/card state preserved
+APP_KEY=PASS; effective fingerprint matched; value withheld; paired runtime config unchanged
+EXTERNAL_ASSIGNMENT=PASS; synthetic content-root configuration unchanged; fixture checksum matched
+TRANSACTION=PASS; phase:complete; checkpoint retained:true; migrations:0
+MANAGED_RESTART=PASS; candidate health HTTP 200
+APPLICATION_UPDATES_ROUTE_HTTP=200
+ISOLATED_RUNTIME=retained; managed_service=stopped; recovery_checkpoint=retained; no rollback or restore performed
+PREPARE_SECONDS=63; ACTIVATION_SECONDS=17
+DOWNTIME_BOUND=activation interval plus restart/health verification; source-to-candidate switch timed above
+RUNTIME_ROOT=/data/data/com.termux/files/home/offgrid-update-6b3a-20261223-6b5b2c-39032f8
+CONTENT_FIXTURE_ROOT=/data/data/com.termux/files/home/offgrid-6b5b2-content-6b3a-20261223-6b5b2c-39032f8; SHA256=37a50feb38781b53762f54ef0fb2f647f1b0976cbf87d50eb1003ea8243d6196
+END=2026-12-23T11:11:13-05:00
+/dev/block/dm-59   111851488 102321032   8993588      92% /storage/emulated/0/Android/obb
