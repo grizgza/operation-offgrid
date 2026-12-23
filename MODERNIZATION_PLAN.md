@@ -10,9 +10,35 @@ Complete. The consolidated 5L.1–5L.3 scope delivers local OFFGRID styling and 
 
 Complete. Maps and Data Tools now use shared OFFGRID section components and state-preserving fullscreen workspaces. Desktop and Moto offline checks passed. See the [5M report](docs/MILESTONE_5M_SECTION_TEMPLATE_INTEGRATION.md).
 
-## Current execution status — 2026-12-17
+## Current execution status — 2026-12-23
 
-Milestone 4D is complete through user acceptance testing. Milestone 4E.4 deployed the optimized llama.cpp v1.2.0 ARM64/KleidiAI engine to production revision `d29d3cb`; managed health, LAN Qwen3 streaming, warm reuse, diagnostics, loopback binding and intentional idle unload were verified. Milestone 4E.4 is implementation-complete and accepted; its remaining production checks are deferred to consolidated acceptance testing: Android offline inference, Qwen2.5, embeddings, cancellation, remaining inference timing metrics, sustained/thermal behavior and Qwen3.5-2B compatibility. The optimized engine and lifecycle fixes remain deployed. No further AI optimization milestone is planned; work returns to the broader OFFGRID roadmap. See [4E.4 production report](docs/MILESTONE_4E4_OPTIMIZED_AI_PRODUCTION.md). Milestones 4F Document Intelligence and RAG and 4G Final Android AI Verification remain deferred. Preserve the outstanding physical Android force-kill/crash-recovery check for 4G and the uninduced low-storage device condition noted in the 4C verification record. No working AI feature has been removed or disabled.
+The selected candidate `39032f8` passed the isolated Moto source-to-managed migration rehearsal, including paired checkpoint creation, persistent-state comparison, one managed restart, browser display and clean managed stop. Production remains on `a35452f`; no production migration was run. The microSD production-backup copy still matches its recorded size and SHA-256, but the external 5TB vault is currently unmounted. Moto internal shared storage is about 8.61 GiB free, below the 10 GiB threshold; large device work is paused pending explicit approval. The five-milestone final roadmap below is the active execution plan. Completed milestone reports and prior acceptance records remain authoritative.
+
+## Final roadmap — five consolidated milestones
+
+Routine work stays in internal task checklists. Keep one consolidated acceptance report for each major milestone. Reuse valid prior evidence, preserve the feature freeze, and test only changed functionality and open requirements.
+
+### 1. 6B Final — Production Migration
+
+**Status: in progress; production migration NO-GO.** Candidate `39032f83a24bffdc21ccaec3dfd79b0011860a84` and Android package `dist/6b5b1/offgrid-android-arm64-39032f8.tar.gz` are selected and validated. The source-to-candidate physical rehearsal passed in isolated Termux runtime `6b3a-20261223-6b5b2c-39032f8`; see the [rehearsal report](docs/MILESTONE_6B5B2_PHYSICAL_MIGRATION_REHEARSAL.md). Remaining internal tasks: finish candidate-specific paired-recovery readiness using prior 6B.3C evidence where valid and obtain separate approval before any actual checkpoint restoration; prepare the production signing/trust procedure without creating permanent credentials; create and verify the independent encrypted HDD-vault copy of the existing backup; revalidate production runtime, health, storage, paths, assignments and service compatibility immediately before migration; and produce the consolidated final GO/NO-GO assessment. Production key generation, trust installation, production service interruption and migration each retain their explicit owner gates. The external HDD/vault is presently unmounted. The verified microSD backup remains `/storage/FF72-BBDE/OFFGRID-Backups/offgrid-state-6407349042dbf853bea0139dac117431.ogb` (56,915,659 bytes, SHA-256 `80df5deaffd0dc564efcf0f4e6f8c175e61436b2d023fa3cad94f6f069c43c9a`).
+
+### 2. 6C Final — Browser-Based Backup Management
+
+**Status: not started.** Integrate the accepted encrypted application-state backup/restore engines and optional-service adapters into a secure browser workspace. Cover backup inventory, coverage/partial classification, encryption and passphrase handling, verification, restore planning and explicit owner-confirmed operations. Preserve consistent DB/config/key pairing, existing authentication/CSRF/authorization and external-content references. Reuse the completed 6C.1–6C.2D evidence; do not recreate production backups or restore without separate authorization. Produce one consolidated 6C Final acceptance report.
+
+### 3. 6D — Complete Disaster Recovery
+
+**Status: not started.** Establish independently protected recovery copies and an offline, Termux-loss recovery procedure. Verify package/prerequisite availability, key/config custody, paired application state, optional-service recovery limits and reconnecting existing shared/microSD content without moving or redownloading it. Rehearse restoration only in isolated targets; no Termux uninstall or destructive live-device recovery. Produce one consolidated 6D report.
+
+### 4. 7 — Operational Reliability
+
+**Status: deferred.** Resolve approved reliability work: persistent runtime discovery and missing-environment fail-closed behavior; managed service recovery after reboot; Kolibri LAN listener recovery after network changes; removable-storage rediscovery after reboot; offline startup; crash/restart behavior; logs, backups and retention; and outstanding force-kill/low-storage checks. Preserve the feature freeze and avoid broad unrelated regression testing. Produce one consolidated Milestone 7 report.
+
+### 5. 8 — Final Release
+
+**Status: deferred.** Complete consolidated cross-platform functional, offline/LAN, security, storage and recovery acceptance; resolve or explicitly accept residual known issues; verify the versioned Android distribution and signing/recovery instructions; update user/admin documentation; and prepare a final release and support handoff. Preserve all earlier evidence and publish one consolidated Milestone 8 acceptance/release report.
+
+Historical 6B, 6C and 6D records below and in `docs/` remain unchanged evidence. They are not separate future roadmap milestones. No work in this roadmap authorizes production migration, rollback, restore, destructive cleanup, or external-content changes.
 
 ## Milestone 6.0 — Storage footprint audit
 
@@ -24,17 +50,9 @@ Milestone 5O — Easy Setup Modernization (`16af862`) is included in the Moto re
 
 Complete as an isolated physical Moto prototype. The Android ARM64 prebuilt installer now installs immutable revision directories behind an active `current` selector, creates persistent runtime configuration/data/log paths, migrates and seeds only a fresh runtime, and starts the application through the native Termux supervisor. Runtime discovery fails closed when configuration or database paths are missing. Start/stop/restart, SQLite integrity, native module loading, File Manager and Command Center delivery, and a radio-off startup/restart passed on the final package revision `75aac4c`. The production installation remains `d29d3cb`; no active release or user data was changed. Source-based install remains the development/recovery path. The automated update/rollback system is deferred to Milestone 6B. See the [6.0A.4 report](docs/MILESTONE_6_0A4_PRODUCTION_INSTALLER_INTEGRATION.md).
 
-## Milestone 6B.5A — Production compatibility and migration adapter
+## Historical 6B.5A and migration design evidence
 
-**CONDITIONAL PASS for read-only production inventory and disposable fixtures; production update remains NO-GO.** The Moto inventory confirms production is still a legacy source install: `$HOME/.nomad_env` selects `$HOME/nomad-m2b`, while the active source and shared dependency provider live in separate `nomad-src-*` trees. The new Python adapter only recognizes and plans; it does not mutate, migrate, activate or restore. Twelve focused Python fixtures and the update helper tests pass; Node 24 typecheck/build pass. The physical optional-service audit identified preserve/verify gates, not blanket runtime compatibility. See [6B.5A](docs/MILESTONE_6B5A_PRODUCTION_COMPATIBILITY.md), [migration proposal](docs/OFFGRID_PRODUCTION_MIGRATION_PLAN.md) and [storage review](docs/6B5A_STORAGE_RETENTION_REVIEW.md).
-
-### 6B.5B — Proposed source-to-managed migration
-
-Before seeking production approval, select and sign an Android package; verify its manifest and Node/native ABI; canonicalize the environment, process, DB/WAL, ledger, key, supervisor, storage assignments and optional-service paths; rehearse the exact schema-changing migration and paired recovery in an isolated Android fixture; prove production trust and loopback owner authorization; and measure peak storage/downtime. Stage and validate while current source serves, create a verified paired checkpoint, then only with separate approval stop managed writers and execute a journaled forward migration. Preserve old source/dependencies, checkpoint and journal. Failure becomes `recovery-required`; never auto-rollback or restore.
-
-### 6C / 6D — Termux-loss recovery roadmap
-
-The accepted sequence is **6B.5A.1 readiness/storage review → 6C.1 independent application-state backup → 6C.2 isolated backup restoration verification → 6B.5B first controlled production migration (separate explicit approval) → 6C.3 browser-based backup management → 6D offline install and complete Termux-loss recovery**. 6C.1 must back up outside Termux private storage and protect APP_KEY/sensitive configuration in an authenticated encrypted export, preserve exact runtime/app identity, document optional-service dependencies and reconnect existing shared/microSD libraries without unnecessary redownloads. 6C.2 uses synthetic fixtures in a disposable runtime. 6D retains the OFFGRID package, compatible Termux installer/prerequisites, service recovery dependencies and an offline reinstallation/reconnection drill. Do not uninstall Termux or perform destructive live-device recovery.
+6B.5A is **CONDITIONAL PASS** for the read-only production inventory and disposable fixtures. It confirmed the source-based runtime root and identified production migration gates; the planner does not mutate state. The selected candidate and physical rehearsal are recorded in the 6B Final section above and in [6B.5A](docs/MILESTONE_6B5A_PRODUCTION_COMPATIBILITY.md), [6B.5B.1](docs/MILESTONE_6B5B1_PRODUCTION_RELEASE_CANDIDATE.md), [6B.5B.2](docs/MILESTONE_6B5B2_PHYSICAL_MIGRATION_REHEARSAL.md), and [update design](docs/OFFGRID_UPDATE_AND_MIGRATION_DESIGN.md). Historical reports remain unchanged.
 
 Milestone 5A is implemented, tested on macOS, and deployed to the Moto G Power (2026). Service Cards now checks Plex reachability through its saved local `/identity` endpoint and stores a unified order for all installed services, built-in destinations and custom cards in SQLite. Mixed ordering persisted across refresh and browser-initiated restart, and default ordering was restored. The Android build, additive migration, startup, health and feature routes passed; profile, credentials, SQLite integrity, storage assignments and installed content were preserved. See [Milestone 5A verification](MILESTONE_5A_SERVICE_CARDS.md).
 
