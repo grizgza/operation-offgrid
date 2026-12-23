@@ -1,0 +1,47 @@
+# 6C.2D.1 — Production Backup Verification and Closeout
+
+**Status: CONDITIONAL PASS for archive creation, authenticated verification and shared microSD copy; read-only restore plan and second encrypted-vault copy remain pending.** No service was restarted during this closeout.
+
+## Archive and copies
+
+- Backup ID: `6407349042dbf853bea0139dac117431`.
+- Size: `56,915,659` bytes.
+- SHA-256: `80df5deaffd0dc564efcf0f4e6f8c175e61436b2d023fa3cad94f6f069c43c9a`.
+- Original preserved at `/data/data/com.termux/files/home/storage/external-1/Android/data/com.termux/files/offgrid-production-backups/offgrid-state-6407349042dbf853bea0139dac117431.ogb`.
+- Verified shared microSD copy at `/storage/FF72-BBDE/OFFGRID-Backups/offgrid-state-6407349042dbf853bea0139dac117431.ogb`.
+- Both files measured 56,915,659 bytes and produced the exact expected SHA-256. The actual microSD mount is `/storage/FF72-BBDE`; the Termux `external-1` alias resolves only to its app-specific `Android/data/com.termux/files` subtree. A write probe to the ordinary shared directory succeeded. The original archive was not overwritten or removed.
+- The 5TB HDD and encrypted vault were unavailable. No fallback destination was used. The external vault copy remains pending.
+
+## Authenticated verification
+
+The CLI's independent `summary` verification authenticated/decrypted the archive and reported `databaseIntegrity: ok`, migration ledger count `33`, `fileCount: 9`, paired configuration verification true, and the expected archive SHA-256. The creation command exited `0`; there were no `.partial` archives or private backup temporary directories after completion.
+
+The archive's recorded `completeness` is **partial**, not a cryptographic or database-integrity failure. The ten core-covered services (Kiwix, Maps, CyberChef, Native AI, EmulatorJS, Translation, Books, Notes, File Manager and OFFGRID Plex integration) are marked `unsupported` because the capture-time inventory omitted their installed-state entries. Their documented mutable settings/metadata are in paired core database/configuration, while their external content and reproducible binaries remain outside the bundle. Qdrant is `not-installed`; Redis and Copyparty are `complete`; Kolibri is `staged`. The manifest was not modified to change these labels. Full detail is in the [coverage matrix](OFFGRID_BACKUP_COVERAGE_MATRIX.md).
+
+## Kolibri and recovery coverage
+
+The encrypted archive contains the Kolibri 0.20.0-beta1 production `manage dbbackup` dump and selected configuration plus same-device identity metadata. The dump was captured after managed Kolibri stop; the existing microSD content root is referenced, not copied. The earlier 6C.2C.1 drill verified the version-pinned recovery procedure against synthetic data. It is not evidence that this production dump has been restored. The captured inputs are sufficient to stage the previously verified same-device procedure, subject to exact-version profile matching and the original content root remaining available.
+
+The first read-only restore-plan attempt rejected a profile missing the exact Copyparty version. A follow-up helper now verifies the installed and source Copyparty artifact fingerprints against the pinned v1.20.29 checksum, adds the exact Copyparty version to a private planning-only profile, and omits the restore confirmation code from output. **The corrected plan is awaiting the recovery passphrase at the hidden Termux prompt.** No restore target was created. Until its result is captured, destination/ledger compatibility and external-reference availability remain pending.
+
+No replacement backup is necessary to preserve the verified core/adapter snapshot, and none was created. This archive does not include external content or executable runtimes and is not a full-device backup.
+
+## Production health and storage
+
+Post-backup, read-only checks showed OFFGRID `/api/health` HTTP 200, Kolibri's native local endpoint HTTP 302, and the Kolibri process running. The unauthenticated LAN gateway returned 403, which is its existing authorization boundary, not a failed native-service check. No service restart, migration, restoration or configuration change occurred.
+
+| Storage | Before / prior baseline | Latest observed | Notes |
+|---|---:|---:|---|
+| Mac internal volume | 17 GiB free at one preflight reading | 34 GiB free | Readings varied between 13 and 34 GiB during the work; this is not attributed to the backup. No large build or archive was stored on the Mac. |
+| Moto shared/internal | 14.88 GiB | 15.36 GiB | Available-space readings fluctuated; no production data was cleaned. |
+| Moto microSD | 51.29 GiB | 51.18 GiB | The verified second copy is 56,915,659 bytes (about 54.3 MiB). Filesystem free-space delta was larger; remaining variation is unattributed. |
+
+No temporary production data, user content, recovery artifact or archive was removed. Task-created scripts and sanitized output files remain in Termux Downloads pending final plan acceptance/cleanup review.
+
+## External-vault copy when available
+
+1. Confirm `/Volumes/5TB HDD` is the mounted physical HFS+ drive, the existing sparsebundle is present, `/Volumes/OFFGRID Archive` is mounted as encrypted APFS, and `hdiutil info`, `mount`, and `df` confirm the expected writable vault.
+2. Copy only the encrypted shared microSD archive to `/Volumes/OFFGRID Archive/Operation OFFGRID/` using the same filename. Do not write to an unmounted `/Volumes/OFFGRID Archive` path or the unencrypted HFS+ root.
+3. Compare source and vault-copy sizes (`56,915,659` bytes), run SHA-256 on both, require the exact digest above, and retain both copies. Do not delete the microSD copy.
+
+**Remaining gates:** finish the read-only restore plan after the owner enters the passphrase directly at the hidden prompt; document its result; copy and hash-verify the second encrypted vault copy once the 5TB drive is available. No production restore, migration, rollback, service restart, cleanup or follow-on milestone is authorized.

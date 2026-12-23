@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { readdir, stat } from 'node:fs/promises'
 import { resolve, isAbsolute } from 'node:path'
-import { stdin, stdout } from 'node:process'
+import { stdout } from 'node:process'
+import { readSecret } from './backup-prompt.mjs'
 import { adapterReport, createBackup, estimateBackup, inspectRestore, restoreBackup, sanitizedSummary, targetCompatibilityProfile, verifyBackup } from './backup-engine.mjs'
 
 function parseArgs(argv) {
@@ -59,28 +60,6 @@ function parseArgs(argv) {
     }
   }
   return values
-}
-
-async function readSecret(label) {
-  if (!stdin.isTTY || typeof stdin.setRawMode !== 'function') throw new Error('Secret entry requires an interactive terminal; passphrases are never accepted as command-line arguments')
-  stdout.write(`${label}: `)
-  const wasRaw = stdin.isRaw
-  stdin.setRawMode(true)
-  stdin.resume()
-  let value = ''
-  try {
-    for await (const chunk of stdin) {
-      for (const byte of chunk) {
-        if (byte === 3) throw new Error('Cancelled')
-        if (byte === 13 || byte === 10) { stdout.write('\n'); return value }
-        if (byte === 8 || byte === 127) value = value.slice(0, -1)
-        else if (byte >= 32 && byte <= 126) value += String.fromCharCode(byte)
-      }
-    }
-    throw new Error('No passphrase was entered')
-  } finally {
-    stdin.setRawMode(wasRaw ?? false)
-  }
 }
 
 function required(values, names) {
