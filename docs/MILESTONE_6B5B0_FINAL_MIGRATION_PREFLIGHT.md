@@ -84,3 +84,9 @@ Production remains **NO-GO** until all are true:
 ## Storage closeout
 
 Mac root volume: 41 GiB available at both the start and end of this documentation review. Moto was not accessed; latest accepted readings are listed above. No builds, downloads, temporary staging or cleanup occurred. Pre-existing untracked documents/evidence remain untouched.
+
+## 6B.5B.1 candidate preparation addendum
+
+The selected local candidate is now `39032f83a24bffdc21ccaec3dfd79b0011860a84`, supported source `a35452f499538117374483e21d0d40764a9324a6`. An unsigned Android ARM64/Termux archive was prepared and passed `scripts/test-android-production-archive.py`; its size is 152,942,325 bytes and SHA-256 is `f20d7c9175359881bf7fc46fcd7fe2478a498bf7d89879ffb32a28156ced8dde`. Native dependencies were reused from the separately validated 6A.4 archive after the exact `package-lock.json` match was confirmed. No migrations differ from the production source. Full provenance and focused results are in [6B.5B.1](MILESTONE_6B5B1_PRODUCTION_RELEASE_CANDIDATE.md).
+
+This selects and packages a candidate for review only. It does not satisfy production signing/trust, device runtime, production-target adapter, exact assignment revalidation, fresh checkpoint, independent vault copy, migration-specific recovery, measured storage/downtime, optional-service, or production approval gates. Production remains **NO-GO**.
