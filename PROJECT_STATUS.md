@@ -6,6 +6,8 @@ Milestone **6B.5B.2 is PASS for the isolated physical Android source-to-managed 
 
 The source-side read-only production trust/path validator is implemented and passed 9/9 focused tests; the existing production runtime planner passed 12/12. This does not integrate trust enforcement into the browser activation path. No production key was generated or installed because the encrypted external vault is not mounted. The owner-approved exact-path staging cleanup partially removed the first root and then failed at a read-only source directory; the second root remains intact. The automated reviewer blocked another chmod/removal attempt because the first root no longer matched the original inventory. Current Moto internal space is 10 GiB available by shared-storage `df` and 9.67 GiB by Termux's home-volume calculation. See the continuation section in the [6B Final preflight](docs/MILESTONE_6B5B0_FINAL_MIGRATION_PREFLIGHT.md). Production remains **NO-GO**.
 
+Cleanup status update: after a renewed owner approval, the next read-only check found `.offgrid-isolated-test.json` missing from the partial first root and refused before any further change; the second root was not touched. Owner direction is again required because identity cannot now be confirmed from that marker.
+
 ## Consolidated remaining roadmap
 
 The active roadmap now has five major milestones. Routine acceptance work belongs in internal checklists; each major milestone gets one consolidated acceptance report. Existing milestone reports remain preserved evidence, not additional future milestones. Reuse valid evidence and test only outstanding or changed requirements.
