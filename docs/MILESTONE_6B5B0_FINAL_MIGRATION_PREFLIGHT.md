@@ -89,4 +89,57 @@ Mac root volume: 41 GiB available at both the start and end of this documentatio
 
 The selected local candidate is now `39032f83a24bffdc21ccaec3dfd79b0011860a84`, supported source `a35452f499538117374483e21d0d40764a9324a6`. An unsigned Android ARM64/Termux archive was prepared and passed `scripts/test-android-production-archive.py`; its size is 152,942,325 bytes and SHA-256 is `f20d7c9175359881bf7fc46fcd7fe2478a498bf7d89879ffb32a28156ced8dde`. Native dependencies were reused from the separately validated 6A.4 archive after the exact `package-lock.json` match was confirmed. No migrations differ from the production source. Full provenance and focused results are in [6B.5B.1](MILESTONE_6B5B1_PRODUCTION_RELEASE_CANDIDATE.md).
 
+## 6B Final consolidated preparation update
+
+This section carries forward the original preflight as the internal checklist for **6B Final — Production Migration**. The physical 6B.5B.2 rehearsal is complete and not repeated here. Production remains **NO-GO**.
+
+### Current read-only Moto state
+
+- ADB was reestablished. `df -k` reports 9,028,660 KiB (about **8.61 GiB**) free on internal shared storage and 53,670,272 KiB (about **51.2 GiB**) free on microSD. This is below the 10 GiB large-operation threshold. The Mac root volume currently has **33 GiB** available.
+- The Android shell sees production Redis, Node server, worker, Copyparty and Kolibri processes. It cannot inspect Termux-private paths directly; the targeted path inventory ran in foreground Termux. No current process working directory references any of the five isolated update roots checked.
+- Production identity and health evidence from the successful rehearsal remains the latest service evidence: production source `a35452f`, runtime `$HOME/nomad-m2b`, health HTTP 200 and SQLite integrity `ok`. No production service or state was changed during this review.
+- The 5TB HDD and `/Volumes/OFFGRID Archive` are unmounted. The previously verified shared-microSD backup copy remains 56,915,659 bytes with SHA-256 `80df5deaffd0dc564efcf0f4e6f8c175e61436b2d023fa3cad94f6f069c43c9a`; the independent encrypted HDD copy remains pending.
+
+### Isolated artifacts and retirement approval list
+
+The current candidate runtime and both prior physical recovery runtimes remain protected. Exact `du -sk` and runtime journal/pointer checks in Termux found:
+
+| Exact path | Allocated size | Current evidence | Disposition |
+|---|---:|---|---|
+| `/data/data/com.termux/files/home/offgrid-update-6b3a-20261223-6b5b2-39032f8` | 1,455,279 KiB (1.388 GiB) | Positively marked isolated; production paths protected; release directory empty; no transaction files, active/current pointer or process CWD reference. This was a stopped pre-activation staging attempt. The attempt and correction are summarized in the retained 6B.5B.2 report. | **Approval required before removal.** |
+| `/data/data/com.termux/files/home/offgrid-update-6b3a-20261223-6b5b2a-39032f8` | 1,455,327 KiB (1.388 GiB) | Same isolated marker/protected-path checks; release directory empty; no transaction files, active/current pointer or process CWD reference. This was a stopped pre-activation harness attempt; its result is recorded in the retained 6B.5B.2 report. | **Approval required before removal.** |
+| `/data/data/com.termux/files/home/offgrid-update-6b3a-20261223-6b5b2c-39032f8` | 2,340,494 KiB (2.232 GiB) | Current candidate rehearsal runtime; marker, active candidate pointer and completed transaction `390196cb-c65a-4ecb-9a70-3a62545fd69d` verified. It is stopped, but contains the exact candidate, source release and paired checkpoints. | **Retain.** |
+| `/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-6b3d-44ac931` | 5,942,663 KiB (5.667 GiB) | Accepted 6B.3D update/recovery evidence and multiple retained releases. | **Retain.** |
+| `/data/data/com.termux/files/home/offgrid-update-6b3a-20261218-a12f-5c7d4e` | 4,112,973 KiB (3.922 GiB) | Accepted 6B.3C recovery runtime, paired restore evidence and checkpoints. | **Retain.** |
+
+The two stopped pre-activation roots above are the only concrete retirement candidates identified in this focused review: **2,910,606 KiB (2.776 GiB) gross estimated reclaim**. They have no active transaction or release pointer, and the acceptance summary is retained in Git. Their unique intermediate file contents have not been individually archived; deletion would permanently discard those failed staging copies. No deletion has occurred. Do not retire historical `nomad-src-*` trees, the separate dependency provider, shared/offline content, package archives or caches from this evidence: their recovery/dependency/ownership mapping is incomplete. The 7.44 GiB source-tree aggregate is not reclaimable capacity. If approved, revalidate these two exact roots and their markers, path containment, process references and journal state immediately before deletion; skip any changed root.
+
+### Candidate recovery disposition
+
+On the exact candidate runtime, transaction `390196cb-c65a-4ecb-9a70-3a62545fd69d` remains `complete`, with `migrationStarted=true`, source pointer `legacy-source/admin`, target `39032f83a24bffdc21ccaec3dfd79b0011860a84`, schema 0 before/after, and preparation/final checkpoint records. A fresh read-only Termux check passed both checkpoint manifest database hashes/sizes, configuration hashes, SQLite integrity, schema 0 and all 33 migration-ledger rows. The `current` pointer still selects the candidate. The updater’s `restore_checkpoint` and `command_recover` implementation is unchanged from the accepted 6B.3C recovery implementation; that earlier physical Android rehearsal restored a paired database/configuration checkpoint and verified logical content, APP_KEY equivalence, fixtures and managed service health. Together these results satisfy candidate-specific recovery readiness without changing the completed synthetic transaction or restoring its valid state. **No additional restoration is proposed or authorized.** If future failure evidence puts this transaction into `recovery-required`, recovery must still be reviewed and approved against that exact transaction/checkpoint before running.
+
+### Production signing and trust procedure
+
+The verifier uses Ed25519. The existing production update adapter/trust store is not implemented: the updater remains isolated-test-only, and its `--trusted-key` is an explicit local CLI input. Therefore no safe production trust path currently exists and no public key can be installed yet.
+
+Proposed sequence, with owner approval before credential creation or trust mutation:
+
+1. After the encrypted external vault is mounted and verified, generate one production Ed25519 key pair on the Mac using the existing Node crypto implementation. Assign a stable key ID, record the public-key fingerprint and owner/date, and verify a test signature locally.
+2. Store the private PKCS#8 PEM only inside the encrypted APFS vault under `Operation OFFGRID/Signing/`, mode `0600`; keep an encrypted recovery copy there and do not place it in Git, package archives, Termux or the Moto. The isolated test key remains separate. Use the vault’s OS unlock prompt; never pass a passphrase in command arguments or logs.
+3. Implement and review the production runtime trust adapter before installation. Proposed target is `$NOMAD_HOME/update/trusted-keys/<key-id>.pem`, readable by the Termux service account and protected from symlinks/writes by normal runtime directory permissions. The path must be confirmed by the implementation and production-path tests before approval is acted on.
+4. Install only the public key through an independently verified local path, confirm its fingerprint against the vault copy, and prove that the verifier accepts a production-key test package while rejecting unknown-key and tampered-signature packages in isolation. Keep rotation overlap and revocation behavior defined before enabling signed production updates.
+5. Sign only the final reviewed candidate package after every other production gate is ready. Key generation/custody and public trust installation are distinct security-sensitive actions; explicit authorization is required before either. Installation remains blocked until step 3 exists.
+
+### Remaining preflight checklist
+
+- [ ] Obtain approval for the two exact staging-root removals above, if desired; otherwise retain them.
+- [ ] Mount and verify the encrypted HDD vault; copy the existing authenticated backup there and verify size/hash.
+- [ ] Implement and review the production trust/path adapter; receive separate key generation/custody and public trust installation approval.
+- [ ] Immediately before migration, revalidate production revision, `$HOME/.nomad_env`, runtime/source/dependency identities, health, DB/WAL/integrity/ledger, effective APP_KEY source, listeners, all canonical external-content assignments and optional-service versions.
+- [ ] Confirm package signature and anti-downgrade/revocation checks, exact source/candidate migration manifest, optional-service compatibility, and an isolated recovery plan.
+- [ ] Re-estimate allocated peak and downtime. Current Moto free space is below 10 GiB; no large production operation should begin without explicit owner approval and a sufficient measured peak allowance.
+- [ ] Obtain explicit production migration authorization only after all gates pass. Any later production restoration or rollback remains a separate approval.
+
+No production signing/trust change, service restart, migration, restore, rollback or cleanup was performed for this update.
+
 This selects and packages a candidate for review only. It does not satisfy production signing/trust, device runtime, production-target adapter, exact assignment revalidation, fresh checkpoint, independent vault copy, migration-specific recovery, measured storage/downtime, optional-service, or production approval gates. Production remains **NO-GO**.
