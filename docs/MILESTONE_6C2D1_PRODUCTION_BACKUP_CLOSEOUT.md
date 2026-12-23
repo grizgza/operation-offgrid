@@ -38,7 +38,7 @@ Post-backup, read-only checks showed OFFGRID `/api/health` HTTP 200, Kolibri's n
 | Moto shared/internal | 14.88 GiB | 15.22 GiB | Available-space readings fluctuated; no production data was cleaned. |
 | Moto microSD | 51.29 GiB | 51.18 GiB | The verified second copy is 56,915,659 bytes (about 54.3 MiB). Filesystem free-space delta was larger; remaining variation is unattributed. |
 
-No temporary production data, user content, recovery artifact or archive was removed. Task-created scripts and sanitized output files remain in Termux Downloads pending final plan acceptance/cleanup review.
+After verification, ten task-created helper artifacts (temporary shared-storage scripts/modules and the private planning helper/profile) were removed following exact-path and checksum/type checks. Sanitized result outputs, the original archive and its verified shared copy remain. No production data, user content, recovery artifact or archive was removed.
 
 ## External-vault copy when available
 
@@ -46,4 +46,4 @@ No temporary production data, user content, recovery artifact or archive was rem
 2. Copy only the encrypted shared microSD archive to `/Volumes/OFFGRID Archive/Operation OFFGRID/` using the same filename. Do not write to an unmounted `/Volumes/OFFGRID Archive` path or the unencrypted HFS+ root.
 3. Compare source and vault-copy sizes (`56,915,659` bytes), run SHA-256 on both, require the exact digest above, and retain both copies. Do not delete the microSD copy.
 
-**Remaining gate:** copy and hash-verify the second encrypted vault copy once the 5TB drive is available. No production restore, migration, rollback, service restart, cleanup or follow-on milestone is authorized.
+**Remaining gate:** copy and hash-verify the second encrypted vault copy once the 5TB drive is available. No production restore, migration, rollback, service restart, further cleanup or follow-on milestone is authorized.
