@@ -26,9 +26,11 @@ The ten `unsupported` labels above are the exact values in the authenticated man
 
 The archive records five external references: registered/explicit OFFGRID storage roots plus the Copyparty share root and Kolibri content root. These references preserve locations for reconnection; they do not copy media, books, maps, ZIMs, ROMs, models, or educational content. The archive is not a full-device or offline-content backup.
 
+The read-only restore plan matched Android ARM64, Node 24, ABI 137, source revision `a35452f499538117374483e21d0d40764a9324a6`, database `user_version` 0 and the 33-row ledger fingerprint. All five external references were available at the time of planning. Planning created no target and did not run a restore or service command.
+
 ## Recovery sufficiency
 
-- The archive is sufficient to recover the captured OFFGRID core database/configuration if its paired key and compatible application/runtime are available.
+- The archive is sufficient to recover the captured OFFGRID core database/configuration if its paired key and compatible application/runtime are available; the plan confirms compatibility with the retained production revision/schema profile.
 - It contains the required production Kolibri dump/configuration and same-device identity metadata for the previously verified same-version staging procedure. The earlier 6C.2C.1 physical exercise used synthetic Kolibri data; it did not restore this production dump. Exact-version production-data restoration remains untested and requires separate authorization.
 - Copyparty's encrypted configuration can be staged for the verified version; its external share data remains at its original location.
 - Redis's captured clean-queue state supports clean reinitialization, not AOF/RDB restoration.

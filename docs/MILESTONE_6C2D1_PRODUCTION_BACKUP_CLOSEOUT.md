@@ -1,6 +1,6 @@
 # 6C.2D.1 — Production Backup Verification and Closeout
 
-**Status: CONDITIONAL PASS for archive creation, authenticated verification and shared microSD copy; read-only restore plan and second encrypted-vault copy remain pending.** No service was restarted during this closeout.
+**Status: CONDITIONAL PASS for archive creation, authenticated verification, read-only restore planning and shared microSD copy; the second encrypted-vault copy remains pending.** No service was restarted during this closeout.
 
 ## Archive and copies
 
@@ -22,7 +22,9 @@ The archive's recorded `completeness` is **partial**, not a cryptographic or dat
 
 The encrypted archive contains the Kolibri 0.20.0-beta1 production `manage dbbackup` dump and selected configuration plus same-device identity metadata. The dump was captured after managed Kolibri stop; the existing microSD content root is referenced, not copied. The earlier 6C.2C.1 drill verified the version-pinned recovery procedure against synthetic data. It is not evidence that this production dump has been restored. The captured inputs are sufficient to stage the previously verified same-device procedure, subject to exact-version profile matching and the original content root remaining available.
 
-The first read-only restore-plan attempt rejected a profile missing the exact Copyparty version. A follow-up helper now verifies the installed and source Copyparty artifact fingerprints against the pinned v1.20.29 checksum, adds the exact Copyparty version to a private planning-only profile, and omits the restore confirmation code from output. **The corrected plan is awaiting the recovery passphrase at the hidden Termux prompt.** No restore target was created. Until its result is captured, destination/ledger compatibility and external-reference availability remain pending.
+The first read-only restore-plan attempt rejected a profile missing the exact Copyparty version. A follow-up verified both installed and source Copyparty artifact fingerprints against the pinned v1.20.29 checksum and used a private planning-only profile. The corrected plan returned `restore-plan-ready`: Android ARM64, Node major 24, native ABI 137, revision `a35452f499538117374483e21d0d40764a9324a6`, database `user_version` 0, and the exact 33-row migration-ledger digest all matched. It verified 56,887,726 expanded bytes, 57,149,870 staging bytes, and 57,046,528 temporary bytes against about 15.12 GiB available on each target/temp filesystem. The target was not created; no restore was performed.
+
+All five external references were reported available at planning time: three registered storage locations, `kolibri-content-root`, and `copyparty-share-root`. They remain references only and are not included in the archive. Kolibri is same-device staged/inactive with required `database-dump` and `options` components; Copyparty is staged/inactive with `file-sharing-config`; Redis is `clean-reinitialize` from the empty-queue attestation. This plan validates compatibility and archive integrity, not production service activation or restoration.
 
 No replacement backup is necessary to preserve the verified core/adapter snapshot, and none was created. This archive does not include external content or executable runtimes and is not a full-device backup.
 
@@ -32,8 +34,8 @@ Post-backup, read-only checks showed OFFGRID `/api/health` HTTP 200, Kolibri's n
 
 | Storage | Before / prior baseline | Latest observed | Notes |
 |---|---:|---:|---|
-| Mac internal volume | 17 GiB free at one preflight reading | 34 GiB free | Readings varied between 13 and 34 GiB during the work; this is not attributed to the backup. No large build or archive was stored on the Mac. |
-| Moto shared/internal | 14.88 GiB | 15.36 GiB | Available-space readings fluctuated; no production data was cleaned. |
+| Mac internal volume | 17 GiB free at one preflight reading | 44 GiB free | Readings varied from 13 to 44 GiB during the work; this is not attributed to the backup. No large build or archive was stored on the Mac. |
+| Moto shared/internal | 14.88 GiB | 15.22 GiB | Available-space readings fluctuated; no production data was cleaned. |
 | Moto microSD | 51.29 GiB | 51.18 GiB | The verified second copy is 56,915,659 bytes (about 54.3 MiB). Filesystem free-space delta was larger; remaining variation is unattributed. |
 
 No temporary production data, user content, recovery artifact or archive was removed. Task-created scripts and sanitized output files remain in Termux Downloads pending final plan acceptance/cleanup review.
@@ -44,4 +46,4 @@ No temporary production data, user content, recovery artifact or archive was rem
 2. Copy only the encrypted shared microSD archive to `/Volumes/OFFGRID Archive/Operation OFFGRID/` using the same filename. Do not write to an unmounted `/Volumes/OFFGRID Archive` path or the unencrypted HFS+ root.
 3. Compare source and vault-copy sizes (`56,915,659` bytes), run SHA-256 on both, require the exact digest above, and retain both copies. Do not delete the microSD copy.
 
-**Remaining gates:** finish the read-only restore plan after the owner enters the passphrase directly at the hidden prompt; document its result; copy and hash-verify the second encrypted vault copy once the 5TB drive is available. No production restore, migration, rollback, service restart, cleanup or follow-on milestone is authorized.
+**Remaining gate:** copy and hash-verify the second encrypted vault copy once the 5TB drive is available. No production restore, migration, rollback, service restart, cleanup or follow-on milestone is authorized.
