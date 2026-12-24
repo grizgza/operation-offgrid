@@ -1,5 +1,9 @@
 # Operation OFFGRID modernization plan
 
+## Milestone 8 final release
+
+Local release preparation is CONDITIONAL PASS. The separately packaged final source is `a48a287`; the approved production migration target remains `39032f8`. Production remains NO-GO pending independent encrypted backup, production signing/trust, physical acceptance and explicit migration authorization. See [the consolidated release report](docs/MILESTONE_8_FINAL_RELEASE.md).
+
 Audit date: 2026-12-08. Fork baseline: `d64f511`. Scope: Milestone 1. Implementation begins after approval.
 
 ## Milestone 5L — Data Tools visual integration

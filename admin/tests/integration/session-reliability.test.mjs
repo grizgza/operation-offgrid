@@ -94,6 +94,14 @@ test('isolated HTTP sessions require CSRF, persist across restart and can be rev
     assert.equal(diagnostic.status, 200)
     assert.ok((await diagnostic.json()).services.some(service => service.id === 'web'))
     assert.equal((await request(new Map(), '/api/system/service-diagnostics')).status, 401)
+    const reviewPath = '/api/application-updates/production/review'
+    const review = (jar, headers) => request(jar, reviewPath, { method: 'POST', headers })
+    assert.equal((await review(new Map(), { Origin: base })).status, 401, 'production review requires administrator')
+    assert.notEqual((await review(a, { Origin: base })).status, 200, 'production review requires CSRF')
+    assert.equal((await review(a, { Origin: 'http://example.invalid', 'X-XSRF-TOKEN': a.get('XSRF-TOKEN'),
+      'Sec-Fetch-Site': 'cross-site' })).status, 403, 'cross-origin review is rejected')
+    assert.equal((await review(a, { Origin: base, 'X-XSRF-TOKEN': a.get('XSRF-TOKEN') })).status, 503,
+      'non-Termux runtime cannot review production packages')
     assert.deepEqual(activities(), beforePolling, 'background diagnostics do not extend sessions')
     registry.close()
     assert.notEqual((await activity(a, false)).status, 204, 'CSRF required')

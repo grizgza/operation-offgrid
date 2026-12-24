@@ -1,5 +1,9 @@
 # OFFGRID Consolidated Acceptance Matrix
 
+## Milestone 8 final release
+
+Local release preparation is CONDITIONAL PASS. The separately packaged final source is `a48a287`; the approved production migration target remains `39032f8`. Production remains NO-GO pending independent encrypted backup, production signing/trust, physical acceptance and explicit migration authorization. See [the consolidated release report](MILESTONE_8_FINAL_RELEASE.md).
+
 This matrix distinguishes earlier recorded evidence from checks completed in
 5J.1–5J.4B and 6B.4C–6B.5B.2. A feature being listed as verified means
 only that the cited scope passed; it does not imply a full end-to-end retest in

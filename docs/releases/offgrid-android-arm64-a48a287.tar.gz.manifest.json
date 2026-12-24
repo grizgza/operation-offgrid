@@ -1,0 +1,21 @@
+{
+  "applicationVersion": "0.0.0",
+  "gitRevision": "a48a28772a42ed5e1b2bd6f8f46a98a5436ea4e1",
+  "node": "v24.23.0",
+  "nodeModuleAbi": "137",
+  "files": 58275,
+  "checksummedFiles": 58274,
+  "extractedBytes": 554659989,
+  "archiveBytes": 153020121,
+  "sha256": "fcdd93812fd6f60e1596abb7277eebde119f79a2864d705fbdc4b0d5ac1b7a79",
+  "provenance": {
+    "applicationRevision": "a48a28772a42ed5e1b2bd6f8f46a98a5436ea4e1",
+    "buildNode": "24.24.0",
+    "androidDependencySourceRevision": "39032f83a24bffdc21ccaec3dfd79b0011860a84",
+    "androidDependencySourceSha256": "f20d7c9175359881bf7fc46fcd7fe2478a498bf7d89879ffb32a28156ced8dde",
+    "packageLockSha256": "6df391280d681f454372ba33a72c2d62336677ad9b6e1ae63b9dc13ce33175dd",
+    "productionSigned": false,
+    "physicalStartupVerified": false,
+    "migrationTargetUnchanged": "39032f83a24bffdc21ccaec3dfd79b0011860a84"
+  }
+}
