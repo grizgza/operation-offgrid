@@ -1,18 +1,15 @@
 # OFFGRID Consolidated Acceptance Matrix
 
-## v1.0.0 production trust and live preflight
+## v1.0.0 authorized production migration
 
-**PASS for the non-activating first-stage preflight; migration awaits owner
-authorization.** The legacy source identity was recorded with its provenance
-limits after matching 906 tracked files and 677 backend build files. Generated
-frontend assets differ between builds. The pinned driver accepted the source,
-schema and ledger. The approved production public key is installed with mode
-0600; the adapter accepted the signed `39032f8` package and rejected unsigned,
-untrusted and tampered inputs. Health was HTTP 200, SQLite integrity was
-`ok`, and the encrypted backup copies matched. No activation or restart
-occurred. Browser production activation remains disabled. See the
-[production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md) for
-storage, identity limitations, checkpoint requirements and exact approval.
+**NO-GO — stopped at the final supervisor-path gate.** Live identity,
+signature, backup, health and SQLite checks passed, but the pinned driver
+expects `<source-admin>/install/termux_core.sh`, which is absent. The
+verified supervisor is at the checkout root's `install/termux_core.sh`.
+No preparation, activation, checkpoint or service interruption occurred.
+Production remains on `a35452f`. A reviewed driver correction and renewed
+migration authorization are required. See the
+[production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
 
 ## Release closeout
 

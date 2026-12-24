@@ -1,5 +1,44 @@
 # Operation OFFGRID v1.0.0 — production release readiness
 
+## Authorized migration attempt — stopped at preflight
+
+**NO-GO. No migration was started.** The owner authorized the exact
+`a35452f` → `39032f8` migration, with a stop on any failed safety gate.
+The live production driver context and signed package verified, health was
+HTTP 200, SQLite integrity was `ok`, schema 0 and the ledger 33 rows. The
+backup hash matched and no active transaction or managed pointer existed.
+
+The final supervisor-path gate failed. The pinned driver calls
+`<source-admin>/install/termux_core.sh`. That path does not exist on the
+Moto. The actual verified script is
+`<source-admin>/../install/termux_core.sh`, SHA-256
+`ce86fd4b45694afe50cb23c0e559750f79f2c33fc43f85f3fdc08b661779bddd`,
+matching the `a35452f` Git tree. The driver's test fixtures create the
+supervisor under the source-admin directory and therefore did not catch
+this real checkout layout. Do not invoke activation with this driver.
+
+No prepare or activate command ran. No checkpoint, transaction, pointer or
+release was created, and no service was stopped or restarted. Active
+production remains the legacy `a35452f` source installation. Downtime was
+zero from this task. Post-migration checks are not applicable.
+
+The read-only gate measured 12,409,008,128 bytes free on the Moto. At
+closeout internal storage reported 12,118,132 KiB (11.56 GiB), microSD
+53,670,272 KiB (51.18 GiB), and Mac Data 26,201,852 KiB (24.99 GiB).
+The authorized 3.03 GiB peak was not consumed. No cleanup was performed.
+The encrypted vault backup and signed package hashes still matched.
+
+A narrowly scoped driver correction needs separate approval after this
+stop. Bind the supervisor to the verified legacy checkout root and its
+expected script hash, reject missing or aliased paths, and test the real
+checkout layout with disposable fixtures. Revalidate the live driver gate
+and request renewed authorization before any migration. Do not copy a
+supervisor into the application source tree to work around the mismatch.
+The previously documented generated-frontend discrepancy remains open;
+no byte-identical legacy build provenance is claimed.
+
+## Previous successful non-activating preflight
+
 **GO for a separately authorized controlled migration from `a35452f` to
 `39032f8`.** The non-activating preflight passed after the authorized legacy
 identity correction and public trust installation. Production has not been
@@ -94,7 +133,7 @@ production downtime remains unmeasured.
    validation. Budget the second stage separately while retaining both
    releases and their paired checkpoints.
 
-**Required authorization** — “I authorize the controlled Termux production
+**Authorization for the stopped attempt** — “I authorize the controlled Termux production
 migration of `$HOME/nomad-m2b` from
 `a35452f499538117374483e21d0d40764a9324a6` to
 `39032f83a24bffdc21ccaec3dfd79b0011860a84`, using signed package SHA-256
@@ -104,5 +143,5 @@ database/configuration checkpoints, activation and managed startup for this
 migration window. Preserve external content and all recovery artifacts.
 Stop on failure and request my approval before any restoration or rollback.”
 
-This authorization has not yet been given. No production migration was
-executed during the identity correction or preflight.
+The owner granted this authorization for the stopped attempt. No production
+migration was executed. A corrected driver requires renewed authorization.
