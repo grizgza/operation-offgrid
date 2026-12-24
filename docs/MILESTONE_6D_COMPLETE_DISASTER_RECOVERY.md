@@ -1,63 +1,62 @@
 # 6D — Complete Disaster Recovery
 
-**Status — PARTIAL.** Local recovery tooling, a source-matched Android application package, the official Termux APK and a prepared synthetic recovery plan are available. The complete offline kit is not ready. No production restoration, installation, restart, migration or rollback was performed.
+**PARTIAL.** The public offline recovery artifacts and installation helpers are prepared and locally verified. A complete physical offline recovery remains unverified and requires separate installation and restoration approval. No production service, data, or configuration was changed.
 
-## Recovery identities
+## Recovery inventory
 
-| Component | Verified identity | Disposition |
+The recovery source is `a35452f499538117374483e21d0d40764a9324a6`. The migration candidate `39032f83a24bffdc21ccaec3dfd79b0011860a84` and its package remain unchanged and are not substituted for the backup-compatible source.
+
+| Artifact | Bytes | SHA-256 |
+|---|---:|---|
+| OFFGRID Android source-matched package | 152,910,023 | `ae037d9482b7fe383747aedae1a4c3121b4962a20371006b1e17d96b7d5ba64f` |
+| Official Termux 0.118.3 ARM64 APK | 35,106,607 | `72fdb596045116bf5ba1b5bdf5b26fddb9acc0bd074ad9f2da9eb0ae85e83a4e` |
+| Signed Termux ARM64 package repository | 76,462,080 | `8114c3cd613c5dd73cc953acecf8d5d3d07c0f911ed4b776b021fbd1a88b621f` |
+| CyberChef 11.7.0 | 83,523,631 | `8860c4eea8b35e6a1d2ab1ad34a207494787fdce4141f7b60b8b3837fb3a7acd` |
+| EmulatorJS 4.2.3 | 303,554,683 | `07d451bc06fa3ad04ab30d9b94eb63ac34ad0babee52d60357b002bde8f3850b` |
+| Kolibri 0.20.0b1 wheel | 63,252,498 | `d11b0839a882be02c69529d774493d190d1f406e821c3357ca6ca9bb2792bb9c` |
+| Recovery llama.cpp 1.2.0 ARM64 | 5,927,311 | `f1657238ee553e07765a82bf1b9a7f70c7c90c825891faa249a4ef17f9cbbbf5` |
+| Encrypted production state | 56,915,659 | `80df5deaffd0dc564efcf0f4e6f8c175e61436b2d023fa3cad94f6f069c43c9a` |
+
+The [manifest](../recovery/offgrid-6d-manifest.json) pins exact paths and checksums. The public exercise profile is 720,895,853 bytes (687.50 MiB), including tools and instructions. The full profile adds the existing encrypted state and totals 777,811,512 bytes (741.78 MiB). The core profile with encrypted state is 321,547,252 bytes (306.65 MiB). These figures exclude the optional reference-only candidate and external libraries. Public archives live in the local ignored `dist/6d-recovery` directory and must be transferred and preserved separately from Git. The encrypted state remains on shared microSD. The independent encrypted HDD copy is still pending.
+
+## Offline dependency closure
+
+The repository contains 131 exact ARM64 or architecture-independent Termux packages, including transitive Pre-Depends and Depends, with 75,534,556 bytes of package payload. The signed `InRelease` and ARM64 package index were authenticated against the Termux signing key embedded in the pinned APK. The key fingerprint is `CC72CF8BA7DBFA0182877D045A897D96E57CF20C`. Package versions, architecture, sizes, hashes and dependencies are recorded in the bundled `closure.json`, `packages.tsv` and signed index. Local inspection verified all package control records and 538 ELF files as AArch64.
+
+Roots include Node 24.24.0, Python 3.14.11, Redis, Kiwix 4.0.0, Python pip, cryptography and Pillow, plus the native shell, archive, TLS and service utilities. The [offline installer](../install/install_offgrid_termux_offline.sh) checks a signed local repository, rejects upgrades, removals and unpinned package changes, and requires an explicit fresh disposable profile for installation. A fresh Termux bootstrap with incompatible installed versions is blocked. Its apt resolution, Node ABI 137 and native Python imports require physical verification. No internet fallback or compilation is performed by the installer.
+
+The [closure builder](../scripts/build-offgrid-termux-closure.py) uses PGPy 0.6.0 and python-debian 1.0.1 in an isolated build environment. The pinned signed metadata is retained inside the repository archive. The [repository verifier](../scripts/verify-offgrid-termux-closure.py) and [archive packager](../scripts/package-offgrid-termux-closure.py) validate package contents. Repository metadata changes over time, so rebuilding must use the retained signed index and APK rather than a newer live index.
+
+## Optional-service coverage
+
+| Service | Offline recovery component | Remaining condition |
 |---|---|---|
-| Existing production source | `a35452f499538117374483e21d0d40764a9324a6` | Recovery source for the authenticated backup |
-| Android recovery package | `dist/6d-recovery/offgrid-android-arm64-a35452f.tar.gz` · 152,910,023 bytes · SHA-256 `ae037d9482b7fe383747aedae1a4c3121b4962a20371006b1e17d96b7d5ba64f` | Locally built and archive-validated, 58,231 embedded checksums, 554,020,563 expanded bytes. Physical startup unverified. |
-| Preserved migration candidate | `39032f83a24bffdc21ccaec3dfd79b0011860a84` · 152,942,325 bytes · SHA-256 `f20d7c9175359881bf7fc46fcd7fe2478a498bf7d89879ffb32a28156ced8dde` | Unchanged. This is not the recovery source. |
-| Termux APK | Official GitHub 0.118.3 ARM64 · 35,106,607 bytes · SHA-256 `72fdb596045116bf5ba1b5bdf5b26fddb9acc0bd074ad9f2da9eb0ae85e83a4e` | Downloaded locally and matched the official release checksum list. No APK installed. |
-| Encrypted production state | `offgrid-state-6407349042dbf853bea0139dac117431.ogb` · 56,915,659 bytes · SHA-256 `80df5deaffd0dc564efcf0f4e6f8c175e61436b2d023fa3cad94f6f069c43c9a` | Read-only ADB checksum verified on shared microSD. Prior authentication and restore planning remain accepted evidence. Independent encrypted HDD copy remains pending. |
+| Redis | Signed Termux package and dependencies | Initialize clean only after confirming the backup's quiesced empty-queue attestation. Never replay stale jobs or locks. |
+| Kiwix | Signed Termux `kiwix-tools` 4.0.0 | Prior physical evidence used 3.8.2. Verify command and catalog compatibility in isolation with a synthetic ZIM. ZIM files are external. |
+| Kolibri | Pinned 0.20.0b1 wheel, source-matched OFFGRID patch and theme, Python/native packages | The isolated installer uses local wheels without dependency downloads. Verify vendored Python and native-module compatibility on Android. Production recovery needs exact-version, same-device identity checks and separately authorized dbrestore. |
+| Copyparty | 1.20.29 script and theme in the application package | Restore the encrypted configuration inactive and review its permissions before activation. |
+| Native AI | Source-pinned llama.cpp 1.2.0 with KleidiAI | New recovery build has a different binary hash from the previously tested production binary. Verify isolated startup and inference before relying on it. GGUFs remain external. |
+| CyberChef | Pinned 11.7.0 ZIP | Import through the supported isolated installer. |
+| EmulatorJS | Pinned 4.2.3 7z and Termux bsdtar | Import through the supported isolated installer. ROMs, BIOS and artwork remain external. |
+| Translation | Bergamot engine and catalog in the application package | Language packs remain external and need independent protection. |
+| Maps, books, notes, Plex, file sharing | Core database settings, metadata and assignments | External files, Plex data and libraries are not included. Reconnect verified locations only. |
+| Qdrant | Not installed | Not applicable. |
 
-The recovery build exports the exact source revision and builds with Node 24. Its lockfile matches the validated Android candidate's dependency tree. It reuses that package's Android/Bionic dependencies, installer and supervisor, and preserves its package metadata. The build provenance is embedded in the archive. This avoids macOS native modules. The source-side build script refuses existing outputs and mismatched input hashes. The application package requires Android ARM64, Node 24 and native ABI 137.
+The AI server was built from llama.cpp commit `7b923e60af99239b876f33c192b736623ab573cf` with NDK 30.0.16248370, CMake 4.5.1 and Ninja 1.13.2, Release, Android API 28, ARM64, KleidiAI enabled, OpenMP and shared libraries disabled. Its SHA-256 is `8237d3f5a6f2a149b6f4202adcd16cc45c3503b8eed723111646d502c893330c`. The [build script](../scripts/build-android-llama-candidate.sh) pins the source and records build settings. Rebuilding may produce different bytes. The recovery archive includes build information and licenses.
 
-## Components and recovery limits
+## Verification and exercise
 
-| Component | Recovery disposition |
-|---|---|
-| Termux bootstrap | Official APK verified against the published checksum. Same-signature add-ons must be used. |
-| Offline native prerequisites | **Missing.** A verified complete Termux ARM64 package closure, including Node 24 ABI 137, Python, Redis, shell utilities and native libraries, has not been assembled or tested offline. The official ARM64 package index exposed `nodejs-lts` 24.24.0-1 during review. Its signed dependency closure has not been authenticated, assembled or tested. The existing application archive contains native Node modules, not the OS package closure. |
-| OFFGRID core | Source-matched Android package and installer available locally. Paired SQLite, key, environment, authentication and storage registry are in the encrypted archive. |
-| Kolibri | Production 0.20.0b1 dump, selected configuration and same-device identity metadata are captured. Previous physical synthetic same-version `dbrestore` passed. Matching offline runtime and dependencies remain to be packaged. A production dump restore and identity validation on a replacement installation remain unverified. |
-| Redis | Captured empty-queue attestation supports clean initialization. Never replay stale AOF jobs or locks. Sessions and caches may be lost. |
-| Copyparty | Encrypted exact-version 1.20.29 configuration is staged inactive. The pinned script is an application resource. Review share permissions and exact version before activation. |
-| AI | Conversation and selection state is in core. Optimized llama.cpp 1.2.0/KleidiAI runtime and libraries need a verified offline bundle. GGUFs remain external. |
-| Kiwix, Maps, CyberChef, EmulatorJS, Translation | Core selections and metadata are captured. Pinned runtime components and language packs need independent offline preservation. ZIMs, map archives, ROMs, BIOS, artwork and documents are external. |
-| Books, Notes, File Manager, Plex | Core reading state, notes, storage authorization and integration settings are captured. External books, attachments, shared files and Plex media/database need independent protection. |
-| Qdrant | Not installed in this deployment. |
+- Signed index authentication and local package verification passed for 131 packages and 538 ARM64 ELF files.
+- All public artifact hashes match the [kit manifest](../recovery/offgrid-6d-manifest.json). The CyberChef and Kolibri ZIP inventories and EmulatorJS archive inventory were inspected locally.
+- Recovery AI archive and binary hashes passed. Its ELF architecture and Android library dependencies were inspected. No inference was run.
+- Four focused Python tests passed for kit staging, sensitive-state refusal, dependency resolution and version comparison. Shell syntax and the synthetic preparation script's JavaScript syntax passed.
+- The existing physical OFFGRID and Kolibri synthetic recovery evidence remains valid for the earlier tested configurations. No new physical restoration or offline installation was executed.
+- The [offline guide](OFFGRID_DISASTER_RECOVERY_GUIDE.md) prepares one isolated exercise using a fresh disposable Android profile, synthetic encrypted state, a read-only compatibility plan, separately approved restoration, content reconnection and managed startup. The new preparation helper has not run on Android.
 
-External references are not content backups. The earlier physical recovery used synthetic data. Neither the production dump nor a complete replacement-device recovery has been executed. See the [offline guide](OFFGRID_DISASTER_RECOVERY_GUIDE.md) and [coverage matrix](OFFGRID_BACKUP_COVERAGE_MATRIX.md).
+## Storage and remaining gates
 
-## Implementation and verification
+Mac available space was 31,444,388 KiB at task start and 28,645,676 KiB at closeout, about 29.99 and 27.32 GiB. The retained public distribution occupies approximately 704 MiB allocated. The task's private AI build directory occupies 1,203,948 KiB, the unpacked Termux repository 76,328 KiB and the isolated build Python environment 24,840 KiB. Other temporary metadata remains in the task-specific `/private/tmp/offgrid-6d-*` paths. The free-space delta can include unrelated filesystem activity. No retained artifacts were deleted. Task-owned build artifacts can be reviewed for separate cleanup approval.
 
-- The [kit manifest](../recovery/offgrid-6d-manifest.json) pins available artifacts and records missing or unpinned prerequisites. The [verification tool](../scripts/offgrid-recovery-kit.py) checks paths, sizes and SHA-256, refuses symlinks and overwrites, and requires the approved encrypted vault for sensitive staging. Both kit profiles currently fail closed.
-- The recovery CLI can authenticate a backup and compare a fresh database's schema and migration identities. Only after those checks does it use the authenticated ledger fingerprint to accommodate different migration timestamps and batches. Revision, platform, ABI and schema version must still match. The tool does not restore or activate services.
-- The [disposable exercise](../admin/scripts/offgrid-recovery-exercise.mjs) prepares synthetic state, an encrypted archive and a read-only plan. A local interactive-terminal harness passed, with no restoration target created. The focused Node test passed for matching schema, wrong passphrase, wrong revision, changed migration identities and changed schema. The Python kit test passed for staging, overwrite refusal, hash mismatch, missing pins, traversal and symlink refusal.
-- The source package passed the existing Android archive validator. Its application startup and native modules have not been exercised on Android in this milestone. The previous installation and recovery evidence is reused within its original scope.
+Moto shared internal available space was 11,952,820 KiB at closeout, approximately 11.40 GiB, and microSD was 53,670,272 KiB, approximately 51.18 GiB. Internal storage is below the 20 GiB warning. No device files were changed. The proposed disposable exercise needs an estimated 3–5 GiB peak for packages, two isolated app runtimes, staging and optional services. This is not a measured peak. Reserve at least 10 GiB and recheck before installation.
 
-## Internal acceptance checklist
-
-| Item | Result |
-|---|---|
-| Preserve candidate and recovery identities | Done |
-| Verify local Android package and official APK | Done |
-| Authenticate new production recovery | Deferred. Existing authenticated evidence reused. |
-| Prepare offline instructions and synthetic plan | Done |
-| Pin and verify complete Termux dependency closure | Open |
-| Preserve independently verified optional service bundles | Open |
-| Copy encrypted state to independent encrypted HDD vault | Open. Vault unavailable. |
-| Independently protect unique external content | Open. References alone provide no protection. |
-| Obtain explicit approval for isolated end-to-end restoration | Open. No restore executed. |
-| Perform offline isolated Android recovery and startup | Deferred pending complete kit and approval |
-| Update roadmap and acceptance records | Done |
-
-## Storage and closeout
-
-Mac available space was 31,963,452 KiB at the start and 31,585,004 KiB at closeout, approximately 30.48 to 30.12 GiB. The task retained the new ~146 MiB application archive and ~33.5 MiB APK plus small metadata. Free-space changes may include unrelated allocations. The build's private temporary tree and synthetic test directories were removed after verification. No retained artifacts were removed.
-
-Moto shared internal space was 11,953,304 KiB initially and 11,953,292 KiB at closeout. MicroSD reported 53,670,272 KiB available. Internal space is below the 20 GiB warning. No device writes or installations were made. The 5TB HDD and encrypted vault were unavailable. No external content or production services were changed.
-
-Before an approved physical exercise, assemble the signed offline Termux dependency closure, pin the service bundles and verify the independent encrypted state copy. Check peak space for archive, extraction and staging. The installer estimates two expanded copies plus the archive and 32 MiB, roughly 1.2 GiB for the application alone. Service runtimes and authenticated extraction require additional space. Preserve the original backup and obtain explicit approval before any restoration.
+Remaining gates are physical offline dependency resolution and startup, the candidate Kiwix/AI/Kolibri compatibility checks, separately approved synthetic restoration, and the independent encrypted HDD backup copy when the vault is available. External content needs separate protection. Request approval for a disposable profile installation and then for the exact synthetic restoration target. No production restore, migration, rollback, or cleanup is authorized.

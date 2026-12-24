@@ -1,68 +1,84 @@
 # OFFGRID offline disaster recovery
 
-This procedure prepares a **new isolated runtime** after loss of Termux. Production activation, restoration and migration require separate explicit owner approval. Never uninstall Termux on a live device to test this procedure. The preserved production candidate is `39032f8`; the backup-compatible recovery package is `a35452f`. They serve different purposes.
+The backup-compatible application is `a35452f`. The preserved migration candidate `39032f8` has a different purpose and remains unchanged. Recovery stages files into a new isolated runtime. Production restoration, activation, migration and rollback each require separate approval.
 
-## What must be protected
+## Kit and trust
 
-Keep an independently verified encrypted copy of the application-state archive and its passphrase in the owner's approved credential manager. The last verified archive is `offgrid-state-6407349042dbf853bea0139dac117431.ogb`, 56,915,659 bytes, SHA-256 `80df5deaffd0dc564efcf0f4e6f8c175e61436b2d023fa3cad94f6f069c43c9a`. The shared microSD copy was previously verified under `/storage/FF72-BBDE/OFFGRID-Backups/`. An independent encrypted HDD copy remains pending. Never put an archive or passphrase in Git.
+The [manifest](../recovery/offgrid-6d-manifest.json) pins the application, Termux APK, signed offline package repository, service archives and recovery tools. `core` includes core state, `full` also includes the public service artifacts, and `exercise` uses the same public artifacts with synthetic state only. The production encrypted archive is deliberately absent from the checkout. Its verified shared microSD copy is `offgrid-state-6407349042dbf853bea0139dac117431.ogb`, 56,915,659 bytes, SHA-256 `80df5deaffd0dc564efcf0f4e6f8c175e61436b2d023fa3cad94f6f069c43c9a`. The independent encrypted HDD copy remains pending.
 
-The application archive includes the consistent SQLite snapshot, paired APP_KEY, runtime environment, authentication configuration where applicable, storage registry and staged service state as recorded in its authenticated manifest. It excludes external libraries. Preserve books, maps, ROMs, ZIMs, AI and translation models, Kolibri content and Plex/Copyparty shares independently. References and checksums do not restore missing content. Reconnect the existing volumes at verified paths through supported settings only after checking ownership and permissions. Missing volumes remain unavailable.
-
-## Assemble and verify before an incident
-
-The repository manifest `recovery/offgrid-6d-manifest.json` records known artifacts and explicitly unpinned missing prerequisites. Assemble a private source tree on the verified encrypted vault, preserving the listed relative paths, before supplying sensitive state. Keep the public source tree and original backup unchanged. Copy it to a private working manifest and fill missing hashes and sizes only after independently authenticating each artifact. The manifest itself must be retained through an independently trusted channel. Do not treat an arbitrary downloaded checksum as a trust anchor.
-
-The official Termux 0.118.3 GitHub ARM64 APK was downloaded and matched the published checksum. It is retained under `dist/6d-recovery/termux/`. The [official releases](https://github.com/termux/termux-app/releases) and `scripts/fetch-offgrid-termux-apk.sh` provide a pinned retrieval path. Keep all Termux add-ons from the same signing source. Preserve the exact Android ARM64 Termux dependency closure for Node 24 / ABI 137 and the installer prerequisites. Use signed Termux repository metadata on a matching clean disposable installation when collecting packages, including dependencies already present in the bootstrap. Pin package versions, architecture, repository signatures and individual hashes. Save the bootstrap and an offline installation transcript with the bundle. See the [Termux package guide](https://github.com/termux/termux-packages/wiki/Package-Management). The official ARM64 index listed `nodejs-lts` 24.24.0-1 at review time. Verify the signed repository metadata and the resulting ABI on the target before treating this as a compatible closure. A generic Linux or macOS Node binary cannot substitute for Bionic packages. The closure is currently missing and has not been validated offline.
-
-Obtain exact-version optional service runtimes and their offline dependency closures separately. Kolibri requires its matching Python environment, offline `dbrestore` and saved options; the adapter requires an independently verified same-device identity. The optimized llama.cpp binary and matching libraries are needed for AI; GGUF files remain external. Copyparty's pinned script is in the application package and its saved configuration is staged by the adapter. Redis is initialized clean only when the backup's quiesced empty-queue attestation permits it. Other optional tools, including Kiwix, CyberChef, EmulatorJS and translation, need their pinned offline components and external content. Qdrant is not installed in this deployment. Do not assume the package contains these service runtimes.
-
-Stage only after all required artifacts verify. `core` covers application recovery and the Termux prerequisites. `full` additionally requires the service runtime artifacts. Paths in the manifest are relative to the source root. The authenticated backup must be supplied at its manifest path on a trusted private source root. Use a new destination on the approved encrypted vault. The staging tool checks the mounted vault for sensitive artifacts. The tool refuses overwrites and leaves a failed partial destination for review.
+Retain the manifest through a trusted channel and keep the backup passphrase in the owner's approved credential manager. Do not place private state in Git. For a production kit, supply the archive at the manifest's relative path in a private source tree on the verified encrypted vault. The staging tool requires the approved encrypted vault for sensitive files. Confirm the physical HDD, encrypted writable APFS vault and mounted image identity before copying. Never fall back to the unencrypted HDD or internal disk.
 
 ```sh
-python3 scripts/offgrid-recovery-kit.py verify --root "$SOURCE" --manifest "$MANIFEST" --profile full
-python3 scripts/offgrid-recovery-kit.py stage --root "$SOURCE" --manifest "$MANIFEST" --profile full --destination "$NEW_KIT"
+python3 scripts/offgrid-recovery-kit.py verify --root "$SOURCE" --manifest "$MANIFEST" --profile exercise
+python3 scripts/offgrid-recovery-kit.py stage --root "$SOURCE" --manifest "$MANIFEST" --profile exercise --destination "$NEW_KIT"
 ```
 
-The current manifest deliberately fails closed until missing artifacts are supplied. Store the finished kit in the encrypted vault, and keep a separately protected copy where appropriate. Never stage sensitive material onto the unencrypted HDD. Check free space for the APK, package archives, extracted application, staging copies and authenticated backup temporary files.
+Use `full` with the private source tree for production. Stage only to a new destination. The tool refuses symlinks, overwrites, missing required files and incorrect hashes. An interrupted stage remains for review. A verified public kit does not imply that every service has passed offline execution.
 
-## Offline recovery on a replacement Termux installation
+## Offline prerequisites
 
-Set `KIT` to the verified kit root, `NEW` to a new private Termux runtime, `TOOLS` to a new private tools directory, `ARCHIVE` to the verified encrypted file and `PROFILE` to a new private JSON file. Set `ISOLATED` to an existing private parent, and `SERVICE_PROFILE` to an independently verified private JSON profile. Keep these variables free of credentials.
+Install the verified official Termux 0.118.3 GitHub ARM64 APK on a **separate disposable Android profile or device**. Add-ons must use the same signing source. Never uninstall or alter production Termux. The package archive contains 131 signed-index-pinned Termux packages, including Node 24.24.0, Python 3.14.11, Redis, Kiwix 4.0.0, bsdtar and native Python packages. The repository signature was verified using the Termux signing key embedded in the pinned APK. The installed Kiwix was 3.8.2. Version 4.0.0 is a recovery candidate and needs integration verification.
 
-1. Obtain separate authorization for restoration. Verify kit hashes against the trusted manifest on a trusted computer. Verify the encrypted archive hash and retain the original. Install the verified official APK on a compatible ARM64 Android device. Grant storage access only as needed. Do not overwrite an existing runtime.
-2. Install the pinned Termux package closure using the recorded offline procedure. The normal bootstrap may require package configuration steps specific to the saved closure. If a dependency or signature is missing, stop. Check `node -p 'process.platform+" "+process.arch+" "+process.versions.node+" "+process.versions.modules'` for `android arm64 24.x 137`. Check Python, Redis, tar, curl, flock and coreutils. No internet should be needed once the verified closure is complete.
-3. Choose a new private Termux runtime and unused loopback ports. The prebuilt installer initializes a fresh database and starts a managed isolated instance. Its runtime is private by default. Stop it through its own supervisor before planning restoration. The installer requires the archive and adjacent checksum sidecar. Use the source-matched package.
+After transferring the verified public kit to the disposable profile, extract the repository into a new private directory. Use the original archive checksum from the trusted manifest before extraction. Set `KIT` to the absolute kit root and `REPO` to the new extracted directory. Do not use production Termux.
 
 ```sh
-bash "$KIT/install/install_prebuilt_termux.sh" "$KIT/dist/6d-recovery/offgrid-android-arm64-a35452f.tar.gz" "$NEW" 18080 16379
+mkdir -m 700 "$REPO"
+tar -xf "$KIT/dist/6d-recovery/termux/arm64-prerequisites.tar" -C "$REPO"
+bash "$REPO/install.sh" --check "$REPO"
+```
+
+The check uses only the local signed repository. It rejects upgrades, removals and unpinned packages. A fresh Termux bootstrap may have incompatible base package versions. If the check refuses, stop. Obtain a compatible verified bootstrap or separately authorize a different recovery approach. No system upgrade or network fallback is permitted. Only after authorization on the disposable profile run `bash "$REPO/install.sh" --install-fresh "$REPO"`. Verify Android ARM64, Node major 24 and ABI 137. This installation path has not been physically executed.
+
+## Single disposable recovery exercise
+
+Obtain approval for the physical installation and separately for actual restoration. The exercise uses synthetic data only. Reserve at least 10 GiB free on the disposable device and measure peak space first. The application installer needs roughly 1.2 GiB for archive and staging, plus Termux packages, optional assets, expanded EmulatorJS, Kolibri and authenticated scratch. Allow additional space for both source and restored runtime. No device-wide network changes are authorized on production.
+
+1. On the separate profile, verify and install the offline prerequisites as above. Disconnect its internet only with approval. Create a new direct child of Termux HOME named `offgrid-recovery-<unique>` as `NEW`. Use the supported fresh installer with distinct loopback ports. It starts the isolated app. Stop it with its own supervisor afterward. Verify its release identity and health before stopping. Keep production and its storage inaccessible.
+2. After verifying the new isolated root, mark it with the exact text `OFFGRID-RECOVERY-ISOLATED`. Place the recovery CLI modules in a new private tools directory with a node_modules symlink to `$NEW/current/node_modules`. The preparation script adds one synthetic database record and one synthetic file, then makes an encrypted backup. Enter the synthetic passphrase at the hidden prompt and retain it privately. It never restores or starts services. If the fresh storage registry is absent, initialize it through the isolated application's supported settings before stopping the app.
+
+```sh
+bash "$KIT/install/install_prebuilt_termux.sh" "$KIT/dist/6d-recovery/offgrid-android-arm64-a35452f.tar.gz" "$NEW" 18080 16380
 bash "$NEW/supervisor/termux_core.sh" stop
-```
-
-4. Put the four backup tool modules from `admin/scripts/` into a new private tools directory, with a `node_modules` symlink to `$NEW/current/node_modules`. These tools are from the current recovery tooling revision and support the existing archive format. Use the verified package's native SQLite module. Check `$NEW/current/release.json` identifies the full `a35452f` source revision. The following command authenticates the archive and compares fresh schema and migration names. It handles differing migration timestamps and batches by using the authenticated ledger only after the schema check. Enter the passphrase at the hidden prompt. The output file must not exist.
-
-```sh
+umask 077
+set -C
+echo OFFGRID-RECOVERY-ISOLATED > "$NEW/.offgrid-recovery-isolated"
+set +C
 mkdir -m 700 "$TOOLS"
-cp "$KIT/admin/scripts/"{offgrid-backup.mjs,backup-engine.mjs,service-state-adapters.mjs,backup-prompt.mjs} "$TOOLS/"
+cp "$KIT/admin/scripts/"{offgrid-backup.mjs,backup-engine.mjs,service-state-adapters.mjs,backup-prompt.mjs,offgrid-disaster-drill-prepare.mjs} "$TOOLS/"
 ln -s "$NEW/current/node_modules" "$TOOLS/node_modules"
-node "$TOOLS/offgrid-backup.mjs" fresh-recovery-profile --file "$ARCHIVE" --database "$NEW/data/nomad.db" --revision a35452f499538117374483e21d0d40764a9324a6 --output-profile "$PROFILE"
+node "$TOOLS/offgrid-disaster-drill-prepare.mjs" "$NEW"
 ```
 
-5. Independently verify service versions and the original device identity. If the Kolibri identity cannot be established using the supported same-device procedure, its staged restoration is blocked. Obtain the version and identity profile through a trusted independent record and supported checks. Do not substitute an identity copied from the archive. Copyparty needs the exact version profile. The profile JSON uses service IDs as keys, with `version` and for Kolibri `deviceIdentitySha256`. A missing or mismatched profile must fail closed. Plan restoration into a new child of a private isolated parent. Include every protected production root if any exist.
+3. Create a second fresh source-matched isolated runtime with different ports and stop it. Use its fresh database to prepare the authenticated target profile. The preparation script prints the synthetic archive path. Set `ARCHIVE` to that path and `PROFILE` to a new private file. Set `RESTORED` to a new child of the disposable HOME. Plan only.
 
 ```sh
-node "$TOOLS/offgrid-backup.mjs" plan-restore --file "$ARCHIVE" --target "$ISOLATED/restored" --authorized-root "$ISOLATED" --protected-root "$NEW" --target-runtime-profile "$PROFILE" --target-service-profile "$SERVICE_PROFILE"
+node "$TOOLS/offgrid-backup.mjs" fresh-recovery-profile --file "$ARCHIVE" --database "$SECOND/data/nomad.db" --revision a35452f499538117374483e21d0d40764a9324a6 --output-profile "$PROFILE"
+node "$TOOLS/offgrid-backup.mjs" plan-restore --file "$ARCHIVE" --target "$RESTORED" --authorized-root "$HOME" --protected-root "$NEW" --protected-root "$SECOND" --target-runtime-profile "$PROFILE"
 ```
 
-6. Review the plan, exclusions, storage and confirmation. Only after separate explicit approval, the CLI `restore` accepts the same options and `--confirm` with the plan's confirmation code. It stages files without starting services. Never point it at production or use a live runtime as the target. Keep the authenticated archive unchanged.
-7. The staged target contains `data/nomad.db`, `config/app-key`, `config/storage-locations.json`, `runtime.env`, `config/auth/` where present, and service files under `recovered-services/`. Review `RESTORE_JOURNAL.json`, `RESTORE_METADATA.json`, `content-reconnection.json` and `optional-services-reconnection.json`. Verify SQLite integrity, ledger, configuration and paired APP_KEY without printing secrets. Review the restored environment for old absolute paths and secrets. Reconcile the staged files to a new isolated runtime using the documented layout. Do not source a production environment unreviewed. Reconnect external content only after verifying permissions and explicit approval. Follow the [service recovery matrix](OFFGRID_BACKUP_COVERAGE_MATRIX.md) and [CLI guide](OFFGRID_BACKUP_CLI_GUIDE.md) for version-pinned inactive Kolibri and Copyparty staging, same-device `dbrestore`, and clean Redis. The backup engine never activates services. Review learner progress and content checksums before authorizing activation.
-8. Separately authorize the isolated managed startup, confirm loopback listeners, HTTP health and service checks, then stop the isolated runtime through its own supervisor. Any future production migration to `39032f8` requires its own signing, trust, backup and authorization gates.
+4. Stop at the approval gate. Only after explicit approval may `restore` be invoked with those exact arguments and the plan's `--confirm` code. The engine stages state and never activates a service. Verify SQLite integrity, migration ledger, synthetic row, paired key and file hashes without displaying secrets. Reconcile the staged `runtime.env` to private isolated paths and new ports before starting. Never source the archived environment unchanged. The restored files include `data/nomad.db`, `config/app-key`, `config/storage-locations.json`, `runtime.env` and `RESTORE_METADATA.json`. Use the existing immutable verified release and supervisor or a fresh installer in another isolated root. Preserve the original synthetic source.
+5. Reconnect the synthetic content fixture through the isolated storage settings, verify its checksum and access, and verify HTTP 200 and loopback-only listeners. Test the managed Redis startup. For Kolibri, install the pinned wheel into the isolated runtime using the helper below, validate the exact version and patch, then use an independently created synthetic Kolibri database and supported `dbbackup`/`dbrestore` under the approved recovery scope. Do not use the production dump in this exercise. Verify one managed restart and stop the isolated services. Record timings, checksums and storage. Retain evidence and request approval before cleanup.
 
-## Disposable exercise
+The full physical exercise remains unexecuted. If fresh schema differs or a dependency fails, stop without changing production. The prior physical recovery evidence covers synthetic OFFGRID and Kolibri on earlier runtimes.
 
-The preparation command creates synthetic state, an encrypted archive and a read-only compatibility plan under a **new** private directory. It never restores or starts a service. Run it with Node 24 and the project's installed dependencies. The hidden synthetic passphrase must be retained privately if a later restoration is approved.
+## Optional services
+
+The Termux repository supplies Redis and a Kiwix 4.0.0 candidate. Verify Kiwix's `kiwix-serve` and `kiwix-manage` and catalog behavior with an independently authorized synthetic ZIM before treating it as equivalent to the previously tested 3.8.2. Redis is clean-initialized only when the backup attests all managed queues empty. Never replay stale AOF jobs or locks.
+
+The Kolibri wheel is the pinned static 0.20.0b1 release. Its vendored dependencies and Termux native Python packages still require physical compatibility verification. On a new marked isolated runtime, the helper uses only local wheels and applies the pinned OFFGRID patch. It leaves Kolibri disabled and never restores a database.
 
 ```sh
-node admin/scripts/offgrid-recovery-exercise.mjs "$NEW_EXERCISE"
+bash "$KIT/install/install_offgrid_recovery_kolibri.sh" --check "$KIT/dist/6d-recovery/services/kolibri-0.20.0b1-py3-none-any.whl" "$NEW"
+# Only after approval of the isolated installation
+bash "$KIT/install/install_offgrid_recovery_kolibri.sh" --install-isolated "$KIT/dist/6d-recovery/services/kolibri-0.20.0b1-py3-none-any.whl" "$NEW"
 ```
 
-Review `profile.json` and `plan.json`. With separate approval, use the CLI restore procedure above with the synthetic archive and target, verify the restored records and integrity, and prepare a disposable managed runtime for startup and shutdown. The synthetic fixture is not a full production application database. A full offline Android exercise additionally needs the verified APK, dependency closure and compatible service assets. The physical installation and recovery steps remain unverified for this kit.
+Use OFFGRID Settings' verified archive import for CyberChef 11.7.0 and EmulatorJS 4.2.3. Their pinned ZIP and 7z files are in `dist/6d-recovery/services`. The application already contains Copyparty 1.20.29, the Bergamot translation engine assets and the OFFGRID integration resources. Install translation from bundled assets into a newly authorized isolated location. Language packs remain external content.
+
+The rebuilt llama.cpp server is source-pinned and uses KleidiAI. Its binary hash differs from the previously physically verified production binary. Verify and, with separate approval, stage it into a marked isolated runtime using `python "$KIT/install/offgrid_recovery_ai.py" "$KIT/dist/6d-recovery/services/llama-v1.2.0-recovery-arm64.tar.gz" --install-isolated "$NEW"`. It is a new recovery candidate and has not been physically validated. The default command only verifies the archive. Models and embeddings remain external.
+
+## Production state and content
+
+The existing encrypted archive includes a consistent SQLite snapshot, paired APP_KEY, environment, authentication and storage registry, plus staged service state as recorded in the authenticated manifest. The Kolibri dump requires exact-version, same-device identity verification and manual `dbrestore`; an independently established identity is mandatory. Copyparty configuration stages inactive. A missing identity blocks restoration. The [coverage matrix](OFFGRID_BACKUP_COVERAGE_MATRIX.md) describes the limitations.
+
+External references do not contain books, maps, ROMs, ZIMs, GGUFs, translation packs, Kolibri content, Plex media or shared files. Protect unique content independently and reconnect only verified original locations through supported settings. Missing media must remain unavailable. For a real recovery, verify the archive against its trusted checksum, authenticate it, review service profiles and use the read-only plan before requesting restoration approval. Never copy old absolute environment paths into a new active runtime without review.

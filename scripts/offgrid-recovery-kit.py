@@ -32,7 +32,7 @@ def safe_file(root, name):
 
 
 def check(root, manifest, profile):
-    if manifest.get('format') != 'offgrid-recovery-kit-v1' or profile not in ('core', 'full'):
+    if manifest.get('format') != 'offgrid-recovery-kit-v1' or profile not in ('core', 'full', 'exercise'):
         raise ValueError('invalid manifest or profile')
     results, seen = [], set()
     for entry in manifest['artifacts']:
@@ -84,7 +84,7 @@ def main():
     parser.add_argument('action', choices=['verify', 'stage'])
     parser.add_argument('--root', required=True, type=Path)
     parser.add_argument('--manifest', required=True, type=Path)
-    parser.add_argument('--profile', choices=['core', 'full'], default='full')
+    parser.add_argument('--profile', choices=['core', 'full', 'exercise'], default='full')
     parser.add_argument('--destination', type=Path)
     args = parser.parse_args()
     root = args.root.resolve(strict=True)
@@ -98,7 +98,7 @@ def main():
         if not args.destination or not args.destination.is_absolute():
             raise ValueError('stage requires a new absolute destination directory')
         destination = args.destination
-        if any(e.get('sensitive') and profile in e['requiredFor'] for e in manifest['artifacts']):
+        if any(e.get('sensitive') and args.profile in e['requiredFor'] for e in manifest['artifacts']):
             require_encrypted_vault(destination)
         destination.mkdir(mode=0o700)  # Exclusive, including on failed retries.
         for result in results:

@@ -14,7 +14,8 @@
       "role": "source-matched Android application",
       "requiredFor": [
         "core",
-        "full"
+        "full",
+        "exercise"
       ],
       "bytes": 152910023,
       "sha256": "ae037d9482b7fe383747aedae1a4c3121b4962a20371006b1e17d96b7d5ba64f"
@@ -24,7 +25,8 @@
       "role": "application checksum sidecar",
       "requiredFor": [
         "core",
-        "full"
+        "full",
+        "exercise"
       ],
       "bytes": 65,
       "sha256": "7be65ac1e6995a6e5bf466e1850b32bab0a8cfc414c1340b56e647017553b01b"
@@ -34,7 +36,8 @@
       "role": "fresh isolated installer",
       "requiredFor": [
         "core",
-        "full"
+        "full",
+        "exercise"
       ],
       "bytes": 11141,
       "sha256": "e03da44f7d9223d3ce80edd5567f77b69aad860a6ade1ce818b55cf46e7fca0b"
@@ -44,7 +47,8 @@
       "role": "installer safety library",
       "requiredFor": [
         "core",
-        "full"
+        "full",
+        "exercise"
       ],
       "bytes": 699,
       "sha256": "d242511f749afcec7f85b84f71805009dbe175f59fc311094d4078c6e6b2ff75"
@@ -54,7 +58,8 @@
       "role": "recovery CLI",
       "requiredFor": [
         "core",
-        "full"
+        "full",
+        "exercise"
       ],
       "bytes": 13467,
       "sha256": "e1b57fd26b6d4d1f7b35e5bc850905f8a8d177ccf20ff737428d0882bfb1d16e"
@@ -64,7 +69,8 @@
       "role": "authenticated backup engine",
       "requiredFor": [
         "core",
-        "full"
+        "full",
+        "exercise"
       ],
       "bytes": 64264,
       "sha256": "bc18bd9c5e5a2487fc395be1792ef9fb16491b0fa15afaab309330631f3b18b6"
@@ -74,7 +80,8 @@
       "role": "service compatibility adapters",
       "requiredFor": [
         "core",
-        "full"
+        "full",
+        "exercise"
       ],
       "bytes": 31598,
       "sha256": "0fd8ed8c1524b39a900d852de49a8e7a395c7e5ab3b70046b8ca8c41f631734b"
@@ -84,7 +91,8 @@
       "role": "hidden passphrase input",
       "requiredFor": [
         "core",
-        "full"
+        "full",
+        "exercise"
       ],
       "bytes": 1468,
       "sha256": "9e7e7409b3168f5061ba8d1e9076d7751166d37d30039dd99be74ec62325c7fc"
@@ -94,20 +102,22 @@
       "role": "kit verification and staging",
       "requiredFor": [
         "core",
-        "full"
+        "full",
+        "exercise"
       ],
-      "bytes": 5654,
-      "sha256": "b5af9985e974d14b4b9b724a2b2cf8b3f56b7747b2d343ba29b5d0416d080531"
+      "bytes": 5683,
+      "sha256": "c46ece266dff3a53c194e96513d48973c902dbb7e9f351c7341e8e2ce65f1800"
     },
     {
       "path": "docs/OFFGRID_DISASTER_RECOVERY_GUIDE.md",
       "role": "offline recovery instructions",
       "requiredFor": [
         "core",
-        "full"
+        "full",
+        "exercise"
       ],
-      "bytes": 11674,
-      "sha256": "7da1ecac0e839945e46e323eea3bab32100ad620b9f8b43f34530c1a69bad0dc"
+      "bytes": 11243,
+      "sha256": "6f0267b93f8d701e62aa8afd89fa5bf6d359f6118fb7265ec552ffcd7ea0a682"
     },
     {
       "path": "dist/6b5b1/offgrid-android-arm64-39032f8.tar.gz",
@@ -121,7 +131,8 @@
       "role": "official Termux 0.118.3 GitHub ARM64 APK",
       "requiredFor": [
         "core",
-        "full"
+        "full",
+        "exercise"
       ],
       "bytes": 35106607,
       "sha256": "72fdb596045116bf5ba1b5bdf5b26fddb9acc0bd074ad9f2da9eb0ae85e83a4e"
@@ -131,7 +142,8 @@
       "role": "official release checksum list",
       "requiredFor": [
         "core",
-        "full"
+        "full",
+        "exercise"
       ],
       "bytes": 558,
       "sha256": "16f93b78ddea9fd06df4b5ddf25a5f7fcde69b35ccc658288684a12b44deac6e"
@@ -141,20 +153,11 @@
       "role": "pinned public APK retrieval script",
       "requiredFor": [
         "core",
-        "full"
+        "full",
+        "exercise"
       ],
       "bytes": 720,
       "sha256": "67140850d14bc638b2cc6523febdc1abdaed78c811ca78e35ac988574f027e91"
-    },
-    {
-      "path": "termux/arm64-prerequisites.tar",
-      "role": "pinned signed Termux package closure and offline installation instructions",
-      "requiredFor": [
-        "core",
-        "full"
-      ],
-      "bytes": null,
-      "sha256": null
     },
     {
       "path": "state/offgrid-state-6407349042dbf853bea0139dac117431.ogb",
@@ -168,31 +171,114 @@
       "sensitive": true
     },
     {
-      "path": "services/kolibri-0.20.0b1-offline.tar",
-      "role": "matching Kolibri runtime and offline dependencies",
+      "path": "dist/6d-recovery/termux/arm64-prerequisites.tar",
+      "role": "signed Termux ARM64 offline package repository",
       "requiredFor": [
-        "full"
+        "core",
+        "full",
+        "exercise"
       ],
-      "bytes": null,
-      "sha256": null
+      "bytes": 76462080,
+      "sha256": "8114c3cd613c5dd73cc953acecf8d5d3d07c0f911ed4b776b021fbd1a88b621f"
     },
     {
-      "path": "services/llama-v1.2.0-kleidiai-offline.tar",
-      "role": "optimized native inference runtime and libraries",
+      "path": "install/install_offgrid_termux_offline.sh",
+      "role": "offline Termux prerequisite installer",
       "requiredFor": [
-        "full"
+        "core",
+        "full",
+        "exercise"
       ],
-      "bytes": null,
-      "sha256": null
+      "bytes": 3568,
+      "sha256": "49ea2be8936d4d13f5337b9bdf3347f75946bd374bc22506687b585a468dc885"
     },
     {
-      "path": "services/optional-engines-offline.tar",
-      "role": "remaining installed optional engines and pinned offline dependencies",
+      "path": "scripts/verify-offgrid-termux-closure.py",
+      "role": "offline repository verification",
       "requiredFor": [
-        "full"
+        "core",
+        "full",
+        "exercise"
       ],
-      "bytes": null,
-      "sha256": null
+      "bytes": 4141,
+      "sha256": "4789237ae355b7186c77d23156837c23c2b7a8f6cbe2830b91594aa19816be00"
+    },
+    {
+      "path": "admin/scripts/offgrid-disaster-drill-prepare.mjs",
+      "role": "synthetic disposable exercise preparation",
+      "requiredFor": [
+        "core",
+        "full",
+        "exercise"
+      ],
+      "bytes": 4394,
+      "sha256": "64d3e6707e5a2a4772e8ef004d4564651ba32b9d53c55bad037bce7ac8e4b22c"
+    },
+    {
+      "path": "dist/6d-recovery/services/CyberChef-11.7.0.zip",
+      "role": "CyberChef offline release",
+      "requiredFor": [
+        "full",
+        "exercise"
+      ],
+      "bytes": 83523631,
+      "sha256": "8860c4eea8b35e6a1d2ab1ad34a207494787fdce4141f7b60b8b3837fb3a7acd"
+    },
+    {
+      "path": "dist/6d-recovery/services/EmulatorJS-4.2.3.7z",
+      "role": "EmulatorJS offline release",
+      "requiredFor": [
+        "full",
+        "exercise"
+      ],
+      "bytes": 303554683,
+      "sha256": "07d451bc06fa3ad04ab30d9b94eb63ac34ad0babee52d60357b002bde8f3850b"
+    },
+    {
+      "path": "dist/6d-recovery/services/kolibri-0.20.0b1-py3-none-any.whl",
+      "role": "Kolibri beta offline wheel",
+      "requiredFor": [
+        "full",
+        "exercise"
+      ],
+      "bytes": 63252498,
+      "sha256": "d11b0839a882be02c69529d774493d190d1f406e821c3357ca6ca9bb2792bb9c"
+    },
+    {
+      "path": "dist/6d-recovery/services/llama-v1.2.0-recovery-arm64.tar.gz",
+      "role": "recovery-only Android ARM64 llama candidate",
+      "requiredFor": [
+        "full",
+        "exercise"
+      ],
+      "bytes": 5927311,
+      "sha256": "f1657238ee553e07765a82bf1b9a7f70c7c90c825891faa249a4ef17f9cbbbf5"
+    },
+    {
+      "path": "install/install_offgrid_recovery_kolibri.sh",
+      "role": "isolated offline Kolibri installer",
+      "requiredFor": [
+        "full",
+        "exercise"
+      ],
+      "bytes": 2998,
+      "sha256": "1189cf9e2cc9dd663c93cfa24c4150582eb16add61201221128ff9cfd9d16b69"
+    },
+    {
+      "path": "install/offgrid_recovery_ai.py",
+      "role": "isolated recovery AI verifier and installer",
+      "requiredFor": [
+        "full",
+        "exercise"
+      ],
+      "bytes": 3139,
+      "sha256": "b8c894eb7cffea0ea1a78c7a6a3c98939d28f28f0769413473d34c4188c141e4"
     }
-  ]
+  ],
+  "verification": {
+    "termuxRepository": "signed index and package hashes verified locally",
+    "physicalOfflineExecution": false,
+    "serviceRuntimeCompatibility": "Kiwix 4.0.0, Kolibri Python dependencies and rebuilt llama require isolated physical verification",
+    "productionState": "external encrypted archive required; never included in public exercise profile"
+  }
 }

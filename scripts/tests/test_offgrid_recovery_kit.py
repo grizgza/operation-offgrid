@@ -9,6 +9,31 @@ TOOL = Path(__file__).resolve().parents[1] / 'offgrid-recovery-kit.py'
 
 
 class KitTests(unittest.TestCase):
+    def test_exercise_excludes_production_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / 'source'
+            source.mkdir()
+            (source / 'public').write_bytes(b'public')
+            (source / 'private').write_bytes(b'secret')
+            def entry(name, profiles, sensitive=False):
+                data = (source / name).read_bytes()
+                return dict(path=name, bytes=len(data), sha256=hashlib.sha256(data).hexdigest(),
+                            requiredFor=profiles, sensitive=sensitive)
+            manifest = root / 'manifest.json'
+            manifest.write_text(json.dumps(dict(format='offgrid-recovery-kit-v1', artifacts=[
+                entry('public', ['exercise', 'full']), entry('private', ['full'], True)])))
+            args = ['python3', str(TOOL), 'stage', '--root', str(source), '--manifest', str(manifest)]
+            result = subprocess.run(args + ['--profile', 'exercise', '--destination', str(root / 'exercise')],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((root / 'exercise/public').is_file())
+            self.assertFalse((root / 'exercise/private').exists())
+            result = subprocess.run(args + ['--profile', 'full', '--destination', str(root / 'full')],
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((root / 'full').exists())
+
     def test_verified_staging_and_refusal(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

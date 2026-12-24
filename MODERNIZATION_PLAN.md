@@ -34,7 +34,7 @@ Latest continuation: the owner subsequently authorized removal of only the intac
 
 ### 3. 6D — Complete Disaster Recovery
 
-**Status: PARTIAL.** The source-matched Android recovery package, Termux APK, manifest verifier, offline guide and synthetic read-only plan are ready. The Termux dependency closure, optional service bundles, independent encrypted copy and separately approved physical restoration remain open. See the [6D report](docs/MILESTONE_6D_COMPLETE_DISASTER_RECOVERY.md).
+**Status: PARTIAL.** The source-matched package, signed Termux closure and public service artifacts are locally verified. Physical offline compatibility, independently encrypted backup copying and separately approved synthetic restoration remain open. See the [6D report](docs/MILESTONE_6D_COMPLETE_DISASTER_RECOVERY.md).
 
 ### 4. 7 — Operational Reliability
 

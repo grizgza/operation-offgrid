@@ -1,6 +1,6 @@
 # Project status
 
-**6D: PARTIAL.** A source-matched Android recovery package, verified official Termux APK, offline guide, kit verifier and synthetic read-only recovery plan are available. The full offline dependency closure, optional service bundles, independent encrypted backup copy and approved physical recovery exercise remain open. No restoration or production changes occurred. See [6D report](docs/MILESTONE_6D_COMPLETE_DISASTER_RECOVERY.md).
+**6D: PARTIAL.** The signed 131-package Termux closure, source-matched Android package, public service archives, isolated installers and recovery guide are locally verified. Physical offline compatibility and separately approved synthetic restoration remain open, as does the independent encrypted HDD copy. No restoration or production changes occurred. See [6D report](docs/MILESTONE_6D_COMPLETE_DISASTER_RECOVERY.md).
 
 **6C Final: CONDITIONAL PASS (local implementation).** The Settings backup workspace and focused tests are complete; Android UI verification and managed Kolibri/Redis capture remain open. Browser restoration and migration are disabled. No production operation was performed. See [6C Final](docs/MILESTONE_6C_FINAL_BROWSER_BACKUP_MANAGEMENT.md).
 
