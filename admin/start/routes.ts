@@ -47,6 +47,7 @@ router.get('/api/application-updates/status', [ApplicationUpdatesController, 'st
 router.post('/api/application-updates/authorization/challenges', [ApplicationUpdatesController, 'challenge'])
 router.post('/api/application-updates/authorization/grants', [ApplicationUpdatesController, 'grant'])
 router.put('/api/application-updates/packages', [ApplicationUpdatesController, 'upload'])
+router.post('/api/application-updates/production/review', [ApplicationUpdatesController, 'reviewProduction'])
 router.post('/api/application-updates/packages/:id/validate', [ApplicationUpdatesController, 'validate'])
 router.post('/api/application-updates/transactions', [ApplicationUpdatesController, 'prepare'])
 router.get('/api/application-updates/transactions/:id', [ApplicationUpdatesController, 'transaction'])

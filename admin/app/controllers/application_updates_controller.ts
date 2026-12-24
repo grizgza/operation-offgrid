@@ -1,4 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import { isLocalPeer } from '#services/access_network'
+import { readAccessSettings } from '#services/local_credentials'
 import { applicationUpdateBackend, UpdateApiError } from '#services/application_update_backend_service'
 
 function object(value: unknown): Record<string, unknown> {
@@ -63,6 +65,18 @@ export default class ApplicationUpdatesController {
       if (!/^application\/octet-stream(?:\s*;|$)/i.test(request.header('content-type') ?? '')) throw new UpdateApiError(415, 'Send the selected archive as application/octet-stream.')
       const length = Number(request.header('content-length'))
       return await applicationUpdateBackend.uploadPackage(request, request.request, length, request.header('x-offgrid-update-grant'))
+    } catch (error) { return sendError(response, error) }
+  }
+
+  async reviewProduction({ request, response }: HttpContext) {
+    try {
+      // With password protection disabled, do not allow a LAN peer to trigger
+      // privileged host-side verification. Authenticated requests pass the
+      // existing administrator, origin and CSRF middleware.
+      if (!(await readAccessSettings()).authEnabled && !isLocalPeer(request.request.socket.remoteAddress)) {
+        throw new UpdateApiError(403, 'Local administrator access is required.')
+      }
+      return await applicationUpdateBackend.reviewProductionPackage()
     } catch (error) { return sendError(response, error) }
   }
 

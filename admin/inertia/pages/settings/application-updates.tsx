@@ -230,6 +230,20 @@ export default function ApplicationUpdatesPage({ updates, developmentPreviewAllo
             {error && <p role="alert" className="mt-3 rounded-control border border-state-error/30 bg-state-error/5 p-3 text-sm text-state-error">{error}</p>}
           </section>
 
+          {!fixture && display.runtime.kind === 'production-review' && <section className="rounded-card border border-border-subtle bg-surface-primary p-4 shadow-sm sm:p-5">
+            <StyledSectionHeader title="Production signing trust" />
+            <p className="text-sm text-text-secondary">Verify the host-staged signed package without preparing or activating it.</p>
+            <button type="button" disabled={busy} className="mt-3 rounded-control border border-border-default px-4 py-2 font-semibold disabled:opacity-50"
+              onClick={async () => {
+                setBusy(true); setError(null); setNotice(null)
+                try {
+                  const { data } = await axios.post('/api/application-updates/production/review')
+                  setNotice(`Signed package verified · ${String(data.revision ?? 'revision unavailable')} · SHA-256 ${String(data.packageSha256)}. Activation remains disabled.`)
+                } catch { setError('Production trust or the staged signed package could not be verified.') }
+                finally { setBusy(false) }
+              }}>Verify staged production package</button>
+          </section>}
+
           <section className="rounded-card border border-border-subtle bg-surface-primary p-4 shadow-sm sm:p-5">
             <StyledSectionHeader title="Review requirements" />
             <div className="grid gap-3 sm:grid-cols-2">

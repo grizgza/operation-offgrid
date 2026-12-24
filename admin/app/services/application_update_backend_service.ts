@@ -12,6 +12,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import { applicationRoot, paths } from '#config/runtime'
 import { readAccessSettings, verifyAdministrator } from '#services/local_credentials'
 import { resolveDeclaredPath } from '#services/declared_path'
+import { productionReviewArgs } from '#services/production_update_review'
 
 const execFileAsync = promisify(execFile)
 const PACKAGE_LIMIT = 512 * 1024 * 1024
@@ -596,12 +597,55 @@ export class ApplicationUpdateBackendService {
       transactions: transactions.slice(0, 20) }
   }
 
+  private productionReviewArguments(packageReview = false) {
+    return productionReviewArgs({
+      platform: process.platform, arch: process.arch, prefix: process.env.PREFIX,
+      root: paths.root, environmentFile: process.env.NOMAD_ENV_FILE,
+      source: process.cwd(), pid: process.pid, signer: process.env.OFFGRID_PRODUCTION_SIGNER_ID,
+      adapter: resolve(applicationRoot, 'resources/update/offgrid_production_trust_adapter.py'), packageReview,
+    })
+  }
+
+  private async runProductionReview(packageReview: boolean) {
+    const args = this.productionReviewArguments(packageReview)
+    if (!args) throw new UpdateApiError(503, 'Production signing trust is not configured for this runtime.')
+    try {
+      const { stdout } = await execFileAsync(this.python(), ['-B', ...args], {
+        cwd: process.cwd(), timeout: packageReview ? 300_000 : 15_000, maxBuffer: 1024 * 1024, shell: false,
+      })
+      const result = JSON.parse(stdout.trim())
+      if (result.valid !== true || result.runtimeRoot !== paths.root ||
+          result.keyId !== process.env.OFFGRID_PRODUCTION_SIGNER_ID ||
+          (packageReview && (!DIGEST.test(result.packageSha256 ?? '') || !DIGEST.test(result.payloadSha256 ?? '')))) {
+        throw new Error('Trust result mismatch')
+      }
+      // Never return paths, raw subprocess output, or key material to the browser.
+      return { valid: true, keyId: result.keyId, ...(packageReview ? {
+        packageSha256: result.packageSha256, payloadSha256: result.payloadSha256, revision: result.revision,
+      } : {}), activation: 'disabled' }
+    } catch {
+      throw new UpdateApiError(422, 'Production trust or the staged signed package could not be verified.')
+    }
+  }
+
+  async reviewProductionPackage() {
+    return this.runProductionReview(true)
+  }
+
   async capability() {
     try {
       const runtime = await this.runtime()
       return { eligible: true, kind: runtime.mode, runtimeId: runtime.id, revision: runtime.descriptor.revision,
         signingTrust: 'isolated-test-only key', authorizationMode: (await readAccessSettings()).authEnabled ? 'administrator-password' : 'device-local-code', reason: null }
     } catch (error) {
+      if (this.productionReviewArguments()) {
+        try {
+          await this.runProductionReview(false)
+          return { eligible: false, kind: 'production-review', runtimeId: null, revision: null,
+            signingTrust: 'verified production public key', authorizationMode: null,
+            reason: 'Production trust is verified for read-only package review. Browser activation remains disabled.' }
+        } catch { /* Fail closed when host identity or trust cannot be verified. */ }
+      }
       return { eligible: false, kind: 'unsupported', runtimeId: null, revision: null, signingTrust: 'unavailable',
         authorizationMode: null, reason: error instanceof UpdateApiError ? error.message : 'Update runtime is unavailable.' }
     }
