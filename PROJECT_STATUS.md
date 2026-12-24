@@ -1,8 +1,13 @@
 # Project status
 
-## Milestone 8 final release
+## Release closeout
 
-Local release preparation is CONDITIONAL PASS. The separately packaged final source is `a48a287`; the approved production migration target remains `39032f8`. Production remains NO-GO pending independent encrypted backup, production signing/trust, physical acceptance and explicit migration authorization. See [the consolidated release report](docs/MILESTONE_8_FINAL_RELEASE.md).
+The planned development roadmap is implementation-complete and the feature
+freeze remains in force. Milestone 8 is accepted as CONDITIONAL PASS at
+`3a9bd83`. Production remains `a35452f` and the approved migration candidate
+remains `39032f8`. The final release is separately packaged from `a48a287`.
+Production migration remains NO-GO pending the protection, trust, verification
+and authorization gates in the [consolidated release closeout](docs/OFFGRID_RELEASE_CLOSEOUT.md).
 
 **6D: PARTIAL.** The signed 131-package Termux closure, source-matched Android package, public service archives, isolated installers and recovery guide are locally verified. Physical offline compatibility and separately approved synthetic restoration remain open, as does the independent encrypted HDD copy. No restoration or production changes occurred. See [6D report](docs/MILESTONE_6D_COMPLETE_DISASTER_RECOVERY.md).
 
