@@ -327,9 +327,13 @@ case "$action" in
       done
       [[ $worker_ready == true ]] || fail "Download worker never reported readiness. Check $worker_log."
     fi
+    if [[ -f "$script_dir/termux_watchdog.sh" ]]; then
+      launch watchdog bash "$script_dir/termux_watchdog.sh" "$script_path"
+    fi
     printf 'Core healthy at %s\n' "$reachable_url"
     ;;
   stop)
+    stop watchdog
     stop worker
     stop web
     stop redis
@@ -384,10 +388,13 @@ case "$action" in
       done
       [[ $worker_ready == true ]] || fail 'Download worker did not become ready after restart.'
     fi
+    if [[ -f "$script_dir/termux_watchdog.sh" ]]; then
+      launch watchdog bash "$script_dir/termux_watchdog.sh" "$script_path"
+    fi
     printf '[%s] Restart completed successfully.\n' "$(date -Iseconds)"
     ;;
   status)
-    for role in redis web worker; do
+    for role in redis web worker watchdog; do
       if running "$role"; then printf '%s: running (managed)\n' "$role"; else printf '%s: no managed process\n' "$role"; fi
     done
     if web_ready; then printf 'HTTP health: ok\n'; else printf 'HTTP health: unavailable\n'; exit 1; fi

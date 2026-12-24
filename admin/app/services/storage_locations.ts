@@ -326,7 +326,7 @@ export class StorageLocationsService {
     })
   }
 
-  async snapshot() {
+  async snapshot(options: { readOnly?: boolean } = {}) {
     let config = await this.config()
     const discovered = await this.roots()
     const known = new Map(config.knownLocations.filter((location) => this.validStoredLocation(location)).map((location) => [location.id, location]))
@@ -346,7 +346,7 @@ export class StorageLocationsService {
         ? physicalVolumeForPath(canonical, removableRoots)
         : location.kind === 'removable' ? location.id : 'android-internal-volume'
     }
-    config = await this.migrate(config, locations)
+    if (!options.readOnly) config = await this.migrate(config, locations)
     const byId = new Map(locations.map((location) => [location.id, location]))
     const directories: CategoryDirectory[] = []
     for (const category of STORAGE_CATEGORIES) {

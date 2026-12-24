@@ -1,3 +1,4 @@
+import { adminSessions, validSessionPolicy } from '#services/admin_sessions'
 import { closeAccessStreams } from '#services/access_streams'
 import type { HttpContext } from '@adonisjs/core/http'
 import { AccessSettingsError, readAccessSettings, updateAccessSettings, verifyAdministrator } from '#services/local_credentials'
@@ -19,7 +20,7 @@ export default class AdminController {
 
   async show({ request, response, session, view }: HttpContext) {
     const settings = await readAccessSettings()
-    if (!settings.authEnabled || session.get('administrator') === settings.revision) {
+    if (!settings.authEnabled || (session.get('administrator') === settings.revision && adminSessions().valid(session.get('adminSession'), settings.revision))) {
       return response.redirect('/home')
     }
     return this.renderLogin({ request, response, view })
@@ -41,12 +42,15 @@ export default class AdminController {
     if (!(await verifyAdministrator(request.input('password'), settings.passwordHash))) {
       return this.renderLogin({ request, response, view }, 'The password did not match. Check it and try again.', 401)
     }
+    adminSessions().revoke(session.get('adminSession'))
+    const token = adminSessions().create(settings.revision)
     session.regenerate()
     session.put('administrator', settings.revision)
+    session.put('adminSession', token)
     return response.redirect('/home')
   }
 
-  async access({ inertia }: HttpContext) {
+  async access({ inertia, session }: HttpContext) {
     const settings = await readAccessSettings()
     return inertia.render('settings/access', {
       access: {
@@ -61,6 +65,8 @@ export default class AdminController {
         restartRequired: restartNeedsApply(configuredLan(settings.lanEnabled), boundToLan()),
         instanceId: coreInstanceId,
         revision: settings.revision,
+        sessionPolicy: adminSessions().policy(),
+        sessions: settings.authEnabled ? adminSessions().list(session.get('adminSession'), settings.revision) : [],
       },
     })
   }
@@ -89,6 +95,7 @@ export default class AdminController {
         authEnabled, lanEnabled, confirmed: confirmed === true, password,
       }, boundToLan())
       if (restart === true) await requestCoreRestart()
+      adminSessions().revokeAll(settings.revision)
       closeAccessStreams()
       session.clear()
       session.regenerate()
@@ -101,7 +108,34 @@ export default class AdminController {
     }
   }
 
+  async activity({ session, response }: HttpContext) {
+    const settings = await readAccessSettings()
+    if (!settings.authEnabled || !adminSessions().touch(session.get('adminSession'), settings.revision))
+      return response.unauthorized({ error: 'Session expired. Sign in again.' })
+    return response.noContent()
+  }
+
+  async sessionPolicy({ request, response }: HttpContext) {
+    const policy = { idleMinutes: request.input('idleMinutes'), maximumHours: request.input('maximumHours') }
+    if (!validSessionPolicy(policy)) return response.badRequest({ error: 'Choose valid session durations.' })
+    adminSessions().setPolicy(policy)
+    closeAccessStreams()
+    return policy
+  }
+
+  async revokeSessions({ request, response, session }: HttpContext) {
+    const settings = await readAccessSettings()
+    if (!settings.authEnabled) return response.badRequest({ error: 'Authentication is disabled.' })
+    const id = request.input('id')
+    if (id === 'all') adminSessions().revokeAll(settings.revision)
+    else if (typeof id !== 'string' || !adminSessions().revokeId(id, settings.revision))
+      return response.badRequest({ error: 'Session not found.' })
+    closeAccessStreams()
+    return { revoked: true, currentValid: adminSessions().valid(session.get('adminSession'), settings.revision) }
+  }
+
   async logout({ response, session }: HttpContext) {
+    adminSessions().revoke(session.get('adminSession'))
     session.clear()
     session.regenerate()
     return response.redirect('/login')

@@ -188,6 +188,7 @@ export class NativeCopypartyService {
   get installationRoot() { return this.installRoot }
   get storageRoot() { return this.sharedRoot }
   get managedProcessId() { return this.child?.pid ?? null }
+  get diagnosticError() { return this.lastError }
 
   private async saveConfig(value: FileSharingConfig) {
     await mkdir(dirname(this.configFile), { recursive: true, mode: 0o700 })

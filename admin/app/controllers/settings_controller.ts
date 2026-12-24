@@ -42,6 +42,10 @@ export default class SettingsController {
     private ollamaService: OllamaService
   ) {}
 
+  async serviceLogs({ inertia }: HttpContext) {
+    return inertia.render('settings/service-logs')
+  }
+
   async system({ inertia }: HttpContext) {
     const [systemInfo, access] = await Promise.all([this.systemService.getSystemInfo(), readAccessSettings()])
     const network = activeAccessInfo()

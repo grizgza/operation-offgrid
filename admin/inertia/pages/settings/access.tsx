@@ -1,6 +1,7 @@
 import { useState, useRef, type FormEvent } from 'react'
 import axios from 'axios'
 import SettingsLayout from '~/layouts/SettingsLayout'
+import SessionSettings from '~/components/SessionSettings'
 
 type Access = {
   authEnabled: boolean
@@ -14,6 +15,8 @@ type Access = {
   restartAvailable: boolean
   restartLogPath: string
   instanceId: string
+  sessionPolicy: { idleMinutes: number; maximumHours: number }
+  sessions: { id: string; created: number; activity: number; current: boolean }[]
 }
 
 export default function AccessPage({ access }: { access: Access }) {
@@ -139,6 +142,7 @@ export default function AccessPage({ access }: { access: Access }) {
             Save &amp; Restart
           </button>
         </form>
+        <SessionSettings policy={access.sessionPolicy} sessions={access.sessions} enabled={access.authEnabled} />
         {restarting && <div role="alert" aria-live="assertive" className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950 p-8 text-center text-white"><div><div className="mx-auto mb-5 h-12 w-12 animate-spin rounded-full border-4 border-white/30 border-t-white" /><h2 className="text-3xl font-bold">Operation OFFGRID is restarting</h2><p className="mt-3">This page will reconnect automatically. If LAN access was disabled, open {access.localAccessAddress} on the phone after restart.</p></div></div>}
       </main>
     </SettingsLayout>

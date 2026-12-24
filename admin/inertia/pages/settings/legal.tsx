@@ -43,7 +43,7 @@ export default function LegalPage({ appVersion }: { appVersion: string }) {
 
           <section className="space-y-3">
             <h2 className="text-2xl font-semibold text-text-primary">Privacy and network use</h2>
-            <p className="text-text-primary">The native app keeps its database, credentials and runtime configuration in Termux private storage. Local inference and translation run on-device when their native runtime, models and language packs are installed. If you configure an external AI provider, prompts are sent to that provider. Download, update, connectivity, benchmark-sharing and subscription features may contact their configured external services when used; review those controls before enabling them.</p>
+            <p className="text-text-primary">The native app keeps its database, credentials and runtime configuration in Termux private storage. Local inference and translation run on-device when their native runtime, models and language packs are installed. If you configure an external AI provider, prompts are sent to that provider. Download, update, connectivity, and benchmark-sharing features may contact their configured external services when used; review those controls before enabling them.</p>
             <p className="text-text-secondary">The service listens on loopback by default. LAN access is optional. Enabling passwordless LAN access makes the service available to devices on that network without an application password; use it only on a network you trust.</p>
           </section>
 

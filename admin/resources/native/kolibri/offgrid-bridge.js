@@ -47,5 +47,11 @@
       data.type !== 'offgrid:theme' || !['light', 'dark'].includes(data.theme)) return
     apply(data.theme)
   })
+  const activity = (event) => {
+    if (event.isTrusted && window.parent !== window)
+      window.parent.postMessage({ type: 'offgrid:activity' }, parentOrigin)
+  }
+  for (const name of ['pointerdown', 'keydown', 'wheel'])
+    window.addEventListener(name, activity, { passive: true, capture: true })
   if (window.parent !== window) window.parent.postMessage({ type: 'offgrid:ready' }, parentOrigin)
 })()

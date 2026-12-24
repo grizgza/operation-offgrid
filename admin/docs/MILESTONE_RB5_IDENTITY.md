@@ -14,7 +14,7 @@ The root README now explains current native architecture, actual installed/optio
 
 The Settings page formerly titled Legal Notices is now About & Legal. It shows the current app version and approved logo, describes the project and its independent relationship to upstream, links to the active repository and serves the unchanged Apache license locally. It also gives privacy/network-use notes and third-party project acknowledgments without claiming each project's license is the same.
 
-The update UI now states that version checks/releases and the release-notes subscription are from the original Project N.O.M.A.D. upstream. Subscription text explains that the entered email is submitted to the upstream mailing-list API. The Settings support links likewise identify themselves as upstream support/community destinations.
+The update UI now states that version checks/releases and the release-notes subscription are from the original Project N.O.M.A.D. upstream. Subscription text explains that the entered email is submitted to the upstream mailing-list API. The Settings support links likewise identify themselves as upstream support/community destinations. The release-notes subscription was subsequently removed from OFFGRID.
 
 ## Attribution and compatibility
 

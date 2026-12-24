@@ -8,6 +8,7 @@ import { resolvePageComponent } from '@adonisjs/inertia/helpers'
 import ModalsProvider from '~/providers/ModalProvider'
 import { TransmitProvider } from 'react-adonis-transmit'
 import { generateUUID } from '~/lib/util'
+import { observeSessionActivity } from '~/lib/sessionActivity'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import NotificationsProvider from '~/providers/NotificationProvider'
@@ -36,6 +37,7 @@ createInertiaApp({
 
   setup({ el, App, props }) {
     const environment = (props.initialPage.props as unknown as UsePageProps).environment
+    if ((props.initialPage.props as { authenticationEnabled?: boolean }).authenticationEnabled) observeSessionActivity()
     const showDevtools = ['development', 'staging'].includes(environment)
     createRoot(el).render(
       <QueryClientProvider client={queryClient}>

@@ -122,7 +122,7 @@ cp -R "$runtime/." "$release_stage/"
 chmod -R a-w "$release_stage"
 mv "$release_stage" "$root/releases/$revision"
 ln -s "releases/$revision" "$root/current"
-for entry in termux_core.sh start_termux.sh stop_termux.sh nomad_termux.sh; do
+for entry in termux_core.sh termux_watchdog.sh termux_boot.sh start_termux.sh stop_termux.sh nomad_termux.sh; do
   cp "$root/current/supervisor/$entry" "$root/supervisor/$entry"
   chmod 500 "$root/supervisor/$entry"
 done

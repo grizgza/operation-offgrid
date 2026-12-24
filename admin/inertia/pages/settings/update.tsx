@@ -10,7 +10,6 @@ import { IconAlertCircle, IconArrowBigUpLines, IconCheck, IconCircleCheck, IconR
 import { SystemUpdateStatus } from '../../../types/system'
 import type { ContentUpdateCheckResult, ResourceUpdateInfo } from '../../../types/collections'
 import api from '~/lib/api'
-import Input from '~/components/inputs/Input'
 import Switch from '~/components/inputs/Switch'
 import { useMutation } from '@tanstack/react-query'
 import { useNotifications } from '~/context/NotificationContext'
@@ -231,7 +230,6 @@ export default function SystemUpdatePage(props: { system: Props }) {
   const [error, setError] = useState<string | null>(null)
   const [showLogs, setShowLogs] = useState(false)
   const [logs, setLogs] = useState<string>('')
-  const [email, setEmail] = useState('')
   const [versionInfo, setVersionInfo] = useState<Omit<Props, 'earlyAccess'>>(props.system)
   const [showConnectionLostNotice, setShowConnectionLostNotice] = useState(false)
 
@@ -367,28 +365,6 @@ export default function SystemUpdatePage(props: { system: Props }) {
     onError: (error) => {
       console.error('Error updating setting:', error)
       addNotification({ message: 'There was an error updating the setting. Please try again.', type: 'error' })
-    },
-  })
-
-  const subscribeToReleaseNotesMutation = useMutation({
-    mutationKey: ['subscribeToReleaseNotes'],
-    mutationFn: (email: string) => api.subscribeToReleaseNotes(email),
-    onSuccess: (data) => {
-      if (data && data.success) {
-        addNotification({ type: 'success', message: 'Successfully subscribed to release notes!' })
-        setEmail('')
-      } else {
-        addNotification({
-          type: 'error',
-          message: `Failed to subscribe: ${data?.message || 'Unknown error'}`,
-        })
-      }
-    },
-    onError: (error: any) => {
-      addNotification({
-        type: 'error',
-        message: `Error subscribing to release notes: ${error.message || 'Unknown error'}`,
-      })
     },
   })
 
@@ -613,42 +589,6 @@ export default function SystemUpdatePage(props: { system: Props }) {
             />
           </div>
           <ContentUpdatesSection />
-          <div className="bg-surface-primary rounded-lg border shadow-md overflow-hidden py-6 mt-12">
-            <div className="flex flex-col md:flex-row justify-between items-center p-8 gap-y-8 md:gap-y-0 gap-x-8">
-              <div>
-                <h2 className="max-w-xl text-lg font-bold text-desert-green sm:text-xl lg:col-span-7">
-                  Subscribe to the original Project N.O.M.A.D. release-notes mailing list. This sends your email address to the upstream mailing-list service; it is not an Operation OFFGRID update list. Unsubscribe using the email service's instructions.
-                </h2>
-              </div>
-              <div className="flex flex-col">
-                <div className="flex gap-x-3">
-                  <Input
-                    name="email"
-                    label=""
-                    type="email"
-                    placeholder="Your email address"
-                    disabled={false}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full"
-                    containerClassName="!mt-0"
-                  />
-                  <StyledButton
-                    variant="primary"
-                    disabled={!email}
-                    onClick={() => subscribeToReleaseNotesMutation.mutateAsync(email)}
-                    loading={subscribeToReleaseNotesMutation.isPending}
-                  >
-                    Subscribe
-                  </StyledButton>
-                </div>
-                <p className="mt-2 text-sm text-desert-stone-dark">
-                  Your address is submitted to the original Project N.O.M.A.D. mailing list through its upstream API. Review that project's privacy terms before subscribing.
-                </p>
-              </div>
-            </div>
-          </div>
-
           {showLogs && (
             <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
               <div className="bg-surface-primary rounded-lg shadow-2xl max-w-4xl w-full max-h-[80vh] flex flex-col">

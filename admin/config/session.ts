@@ -7,7 +7,7 @@ export default defineConfig({
   enabled: true,
   cookieName: 'nomad-session',
   clearWithBrowser: false,
-  age: '2h',
+  age: '24h',
   cookie: {
     path: '/',
     httpOnly: true,

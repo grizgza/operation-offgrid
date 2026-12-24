@@ -5,6 +5,7 @@ import AppLayout from '~/layouts/AppLayout'
 import ServicePageHeader from '~/components/ServicePageHeader'
 import ServiceWorkspace from '~/components/ServiceWorkspace'
 import ServiceStatusBadge from '~/components/ServiceStatusBadge'
+import { recordSessionActivity } from '~/lib/sessionActivity'
 import { useThemeContext } from '~/providers/ThemeProvider'
 
 type Status = { supported: boolean; installed: boolean; running: boolean; healthy: boolean; port: number; error: string | null }
@@ -19,7 +20,10 @@ export default function Education({ kolibri }: { kolibri: Status }) {
     const receive = (event: MessageEvent) => {
       if (event.origin !== origin || event.source !== frame.current?.contentWindow) return
       const data = event.data
-      if (data && typeof data === 'object' && Object.keys(data).length === 1 && data.type === 'offgrid:ready') send()
+      if (data && typeof data === 'object' && Object.keys(data).length === 1) {
+        if (data.type === 'offgrid:ready') send()
+        if (data.type === 'offgrid:activity') recordSessionActivity()
+      }
     }
     window.addEventListener('message', receive)
     return () => window.removeEventListener('message', receive)

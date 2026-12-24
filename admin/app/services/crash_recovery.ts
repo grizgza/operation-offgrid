@@ -13,7 +13,18 @@ export class CrashRecovery {
     private scheduleTimer: (fn: () => void, ms: number) => ReturnType<typeof setTimeout> = (fn, ms) => setTimeout(fn, ms)
   ) {}
 
-  healthy() { this.healthySince = this.now() }
+  private events: string[] = []
+
+  private record(message: string) {
+    this.events.push(new Date(this.now()).toISOString() + ' ' + message)
+    if (this.events.length > 20) this.events.shift()
+  }
+
+  status() {
+    return { pending: Boolean(this.timer), attempts: this.attempts, limit: this.delays.length, events: [...this.events] }
+  }
+
+  healthy() { this.healthySince = this.now(); this.record('Service ready') }
 
   cancel() {
     this.generation++
@@ -27,9 +38,10 @@ export class CrashRecovery {
     if (this.timer) return
     if (this.healthySince !== null && this.now() - this.healthySince >= 60000) this.attempts = 0
     this.healthySince = null
-    if (this.attempts >= this.delays.length) { this.exhausted(); return }
+    if (this.attempts >= this.delays.length) { this.record('Automatic recovery exhausted'); this.exhausted(); return }
     const generation = this.generation
     const delay = this.delays[this.attempts++]
+    this.record('Automatic restart scheduled')
     this.timer = this.scheduleTimer(() => {
       this.timer = undefined
       if (generation !== this.generation) return

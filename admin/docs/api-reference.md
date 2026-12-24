@@ -38,7 +38,6 @@ N.O.M.A.D. exposes a REST API for all operations. All endpoints are under `/api/
 | GET | `/api/system/update/logs` | Get update operation logs |
 | GET | `/api/system/settings` | Get a setting value (query param: `key`) |
 | PATCH | `/api/system/settings` | Update a setting (`{ key, value }`) |
-| POST | `/api/system/subscribe-release-notes` | Subscribe an email to release notes |
 
 ### Services
 

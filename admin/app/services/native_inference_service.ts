@@ -65,6 +65,8 @@ export class NativeInferenceService {
   private leaseHeld = false
   private serial: Promise<void> = Promise.resolve()
 
+  get diagnostics() { return { pid: this.child?.pid ?? null, error: this.lastError } }
+
   private constructor() {}
 
   private async config(): Promise<NativeConfig> {

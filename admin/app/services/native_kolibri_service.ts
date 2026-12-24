@@ -78,6 +78,10 @@ export class NativeKolibriService {
     })
   }, () => { this.error = 'Kolibri stopped repeatedly. Check the private service log and start it manually.' })
 
+  get diagnostics() {
+    return { pid: this.child?.pid ?? null, error: Boolean(this.error), recovery: this.recovery.status() }
+  }
+
   private async config(): Promise<Config> {
     try {
       const value = JSON.parse(await readFile(configFile, 'utf8')) as Partial<Config>

@@ -4,11 +4,12 @@ import { SystemService } from '#services/system_service'
 import { SystemUpdateService } from '#services/system_update_service'
 import { ContainerRegistryService } from '#services/container_registry_service'
 import { CheckServiceUpdatesJob } from '#jobs/check_service_updates_job'
-import { affectServiceValidator, checkLatestVersionValidator, installServiceValidator, subscribeToReleaseNotesValidator, updateServiceValidator } from '#validators/system';
+import { affectServiceValidator, checkLatestVersionValidator, installServiceValidator, updateServiceValidator } from '#validators/system';
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
 import { requestCoreRestart } from '#services/core_restart_service'
+import { collectServiceDiagnostics } from '#services/service_diagnostics'
 
 @inject()
 export default class SystemController {
@@ -18,6 +19,11 @@ export default class SystemController {
         private systemUpdateService: SystemUpdateService,
         private containerRegistryService: ContainerRegistryService
     ) { }
+
+    async getServiceDiagnostics({ response }: HttpContext) {
+        response.header('Cache-Control', 'no-store')
+        return collectServiceDiagnostics()
+    }
 
     async getInternetStatus({ }: HttpContext) {
         return await this.systemService.getInternetStatus();
@@ -120,11 +126,6 @@ export default class SystemController {
         response.send({ logs });
     }
 
-
-    async subscribeToReleaseNotes({ request }: HttpContext) {
-        const reqData = await request.validateUsing(subscribeToReleaseNotesValidator);
-        return await this.systemService.subscribeToReleaseNotes(reqData.email);
-    }
 
     async getDebugInfo({}: HttpContext) {
         const debugInfo = await this.systemService.getDebugInfo()
