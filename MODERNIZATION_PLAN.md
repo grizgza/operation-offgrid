@@ -34,7 +34,7 @@ Latest continuation: the owner subsequently authorized removal of only the intac
 
 ### 3. 6D — Complete Disaster Recovery
 
-**Status: not started.** Establish independently protected recovery copies and an offline, Termux-loss recovery procedure. Verify package/prerequisite availability, key/config custody, paired application state, optional-service recovery limits and reconnecting existing shared/microSD content without moving or redownloading it. Rehearse restoration only in isolated targets; no Termux uninstall or destructive live-device recovery. Produce one consolidated 6D report.
+**Status: PARTIAL.** The source-matched Android recovery package, Termux APK, manifest verifier, offline guide and synthetic read-only plan are ready. The Termux dependency closure, optional service bundles, independent encrypted copy and separately approved physical restoration remain open. See the [6D report](docs/MILESTONE_6D_COMPLETE_DISASTER_RECOVERY.md).
 
 ### 4. 7 — Operational Reliability
 

@@ -1,0 +1,198 @@
+{
+  "format": "offgrid-recovery-kit-v1",
+  "sourceRevision": "a35452f499538117374483e21d0d40764a9324a6",
+  "candidateRevision": "39032f83a24bffdc21ccaec3dfd79b0011860a84",
+  "target": {
+    "platform": "android",
+    "architecture": "arm64",
+    "nodeMajor": 24,
+    "nativeModuleAbi": "137"
+  },
+  "artifacts": [
+    {
+      "path": "dist/6d-recovery/offgrid-android-arm64-a35452f.tar.gz",
+      "role": "source-matched Android application",
+      "requiredFor": [
+        "core",
+        "full"
+      ],
+      "bytes": 152910023,
+      "sha256": "ae037d9482b7fe383747aedae1a4c3121b4962a20371006b1e17d96b7d5ba64f"
+    },
+    {
+      "path": "dist/6d-recovery/offgrid-android-arm64-a35452f.tar.gz.sha256",
+      "role": "application checksum sidecar",
+      "requiredFor": [
+        "core",
+        "full"
+      ],
+      "bytes": 65,
+      "sha256": "7be65ac1e6995a6e5bf466e1850b32bab0a8cfc414c1340b56e647017553b01b"
+    },
+    {
+      "path": "install/install_prebuilt_termux.sh",
+      "role": "fresh isolated installer",
+      "requiredFor": [
+        "core",
+        "full"
+      ],
+      "bytes": 11141,
+      "sha256": "e03da44f7d9223d3ce80edd5567f77b69aad860a6ade1ce818b55cf46e7fca0b"
+    },
+    {
+      "path": "install/prebuilt_install_lib.sh",
+      "role": "installer safety library",
+      "requiredFor": [
+        "core",
+        "full"
+      ],
+      "bytes": 699,
+      "sha256": "d242511f749afcec7f85b84f71805009dbe175f59fc311094d4078c6e6b2ff75"
+    },
+    {
+      "path": "admin/scripts/offgrid-backup.mjs",
+      "role": "recovery CLI",
+      "requiredFor": [
+        "core",
+        "full"
+      ],
+      "bytes": 13467,
+      "sha256": "e1b57fd26b6d4d1f7b35e5bc850905f8a8d177ccf20ff737428d0882bfb1d16e"
+    },
+    {
+      "path": "admin/scripts/backup-engine.mjs",
+      "role": "authenticated backup engine",
+      "requiredFor": [
+        "core",
+        "full"
+      ],
+      "bytes": 64264,
+      "sha256": "bc18bd9c5e5a2487fc395be1792ef9fb16491b0fa15afaab309330631f3b18b6"
+    },
+    {
+      "path": "admin/scripts/service-state-adapters.mjs",
+      "role": "service compatibility adapters",
+      "requiredFor": [
+        "core",
+        "full"
+      ],
+      "bytes": 31598,
+      "sha256": "0fd8ed8c1524b39a900d852de49a8e7a395c7e5ab3b70046b8ca8c41f631734b"
+    },
+    {
+      "path": "admin/scripts/backup-prompt.mjs",
+      "role": "hidden passphrase input",
+      "requiredFor": [
+        "core",
+        "full"
+      ],
+      "bytes": 1468,
+      "sha256": "9e7e7409b3168f5061ba8d1e9076d7751166d37d30039dd99be74ec62325c7fc"
+    },
+    {
+      "path": "scripts/offgrid-recovery-kit.py",
+      "role": "kit verification and staging",
+      "requiredFor": [
+        "core",
+        "full"
+      ],
+      "bytes": 5654,
+      "sha256": "b5af9985e974d14b4b9b724a2b2cf8b3f56b7747b2d343ba29b5d0416d080531"
+    },
+    {
+      "path": "docs/OFFGRID_DISASTER_RECOVERY_GUIDE.md",
+      "role": "offline recovery instructions",
+      "requiredFor": [
+        "core",
+        "full"
+      ],
+      "bytes": 11674,
+      "sha256": "7da1ecac0e839945e46e323eea3bab32100ad620b9f8b43f34530c1a69bad0dc"
+    },
+    {
+      "path": "dist/6b5b1/offgrid-android-arm64-39032f8.tar.gz",
+      "role": "unchanged future migration candidate, not the recovery source",
+      "requiredFor": [],
+      "bytes": 152942325,
+      "sha256": "f20d7c9175359881bf7fc46fcd7fe2478a498bf7d89879ffb32a28156ced8dde"
+    },
+    {
+      "path": "dist/6d-recovery/termux/Termux.apk",
+      "role": "official Termux 0.118.3 GitHub ARM64 APK",
+      "requiredFor": [
+        "core",
+        "full"
+      ],
+      "bytes": 35106607,
+      "sha256": "72fdb596045116bf5ba1b5bdf5b26fddb9acc0bd074ad9f2da9eb0ae85e83a4e"
+    },
+    {
+      "path": "dist/6d-recovery/termux/official-sha256sums",
+      "role": "official release checksum list",
+      "requiredFor": [
+        "core",
+        "full"
+      ],
+      "bytes": 558,
+      "sha256": "16f93b78ddea9fd06df4b5ddf25a5f7fcde69b35ccc658288684a12b44deac6e"
+    },
+    {
+      "path": "scripts/fetch-offgrid-termux-apk.sh",
+      "role": "pinned public APK retrieval script",
+      "requiredFor": [
+        "core",
+        "full"
+      ],
+      "bytes": 720,
+      "sha256": "67140850d14bc638b2cc6523febdc1abdaed78c811ca78e35ac988574f027e91"
+    },
+    {
+      "path": "termux/arm64-prerequisites.tar",
+      "role": "pinned signed Termux package closure and offline installation instructions",
+      "requiredFor": [
+        "core",
+        "full"
+      ],
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "path": "state/offgrid-state-6407349042dbf853bea0139dac117431.ogb",
+      "role": "encrypted production state, preserve original",
+      "requiredFor": [
+        "core",
+        "full"
+      ],
+      "bytes": 56915659,
+      "sha256": "80df5deaffd0dc564efcf0f4e6f8c175e61436b2d023fa3cad94f6f069c43c9a",
+      "sensitive": true
+    },
+    {
+      "path": "services/kolibri-0.20.0b1-offline.tar",
+      "role": "matching Kolibri runtime and offline dependencies",
+      "requiredFor": [
+        "full"
+      ],
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "path": "services/llama-v1.2.0-kleidiai-offline.tar",
+      "role": "optimized native inference runtime and libraries",
+      "requiredFor": [
+        "full"
+      ],
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "path": "services/optional-engines-offline.tar",
+      "role": "remaining installed optional engines and pinned offline dependencies",
+      "requiredFor": [
+        "full"
+      ],
+      "bytes": null,
+      "sha256": null
+    }
+  ]
+}

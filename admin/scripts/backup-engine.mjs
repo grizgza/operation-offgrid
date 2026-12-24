@@ -555,6 +555,40 @@ function canonicalCompatibleMetadata(manifest, targetRuntime) {
   return Object.fromEntries(checks.map(([name, , value]) => [name, value]))
 }
 
+// Compare a fresh installation's schema and migration identities to an authenticated
+// archive. Fresh migration timestamps and batch numbers may differ from production.
+export async function freshRecoveryProfile({ filePath, passphrase, tempRoot = tmpdir(), databasePath, revision }) {
+  const payload = await verifiedPayload({ filePath, passphrase, tempRoot })
+  try {
+    const target = await targetCompatibilityProfile({ databasePath, revision })
+    const readSchema = (path, ledger) => {
+      const db = new Database(path, { readonly: true, fileMustExist: true })
+      try {
+        const schema = db.prepare("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name").all()
+        const columns = db.prepare('PRAGMA table_info("' + ledger.replaceAll('"', '""') + '")').all()
+        if (!columns.some(column => column.name === 'name')) throw new Error('Unsupported migration ledger')
+        const names = db.prepare('SELECT name FROM "' + ledger.replaceAll('"', '""') + '" ORDER BY name').all().map(row => row.name)
+        if (names.some(name => typeof name !== 'string' || !name) || new Set(names).size !== names.length) throw new Error('Invalid migration identities')
+        return { schema, names }
+      } finally { db.close() }
+    }
+    const sourceLedger = payload.database.migrationLedger
+    const targetDatabase = inspectSqlite(databasePath)
+    if (sourceLedger.table !== targetDatabase.migrationLedger.table ||
+        payload.database.userVersion !== targetDatabase.userVersion) throw new Error('Database schema version differs')
+    const source = readSchema(payload.databasePath, sourceLedger.table)
+    const fresh = readSchema(databasePath, targetDatabase.migrationLedger.table)
+    if (JSON.stringify(source.schema) !== JSON.stringify(fresh.schema) ||
+        JSON.stringify(source.names) !== JSON.stringify(fresh.names)) throw new Error('Fresh database schema or migration identities differ')
+    const profile = { ...target, migrationLedgerRows: sourceLedger.rowCount, migrationLedgerSha256: sourceLedger.sha256 }
+    // Also enforce the archive's platform, ABI, revision and schema version.
+    canonicalCompatibleMetadata(payload.manifest, profile)
+    return { profile, checks: { schemaIdentical: true, migrationNamesIdentical: true,
+      migrationCount: source.names.length, archiveAuthenticated: true,
+      ledgerMetadata: 'The profile uses the authenticated archive ledger after verifying fresh schema and migration names.' } }
+  } finally { await payload.cleanup() }
+}
+
 export async function targetCompatibilityProfile({ databasePath, revision, architecture = process.arch }) {
   if (!databasePath || !isAbsolute(databasePath) || typeof revision !== 'string' || !revision.trim() || revision === 'unknown') throw new Error('An absolute target schema database and verified target application revision are required')
   const database = inspectSqlite(databasePath)

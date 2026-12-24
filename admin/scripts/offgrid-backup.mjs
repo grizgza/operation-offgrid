@@ -3,7 +3,7 @@ import { readdir, stat } from 'node:fs/promises'
 import { resolve, isAbsolute } from 'node:path'
 import { stdout } from 'node:process'
 import { readSecret } from './backup-prompt.mjs'
-import { adapterReport, createBackup, estimateBackup, inspectRestore, restoreBackup, sanitizedSummary, targetCompatibilityProfile, verifyBackup } from './backup-engine.mjs'
+import { adapterReport, createBackup, estimateBackup, freshRecoveryProfile, inspectRestore, restoreBackup, sanitizedSummary, targetCompatibilityProfile, verifyBackup } from './backup-engine.mjs'
 
 function parseArgs(argv) {
   const [command, ...rest] = argv
@@ -40,6 +40,9 @@ function parseArgs(argv) {
     } else if (name === 'service-snapshots') {
       if (!isAbsolute(value)) throw new Error('--service-snapshots requires an absolute path')
       values.serviceSnapshots = value
+    } else if (name === 'target-runtime-profile') {
+      if (!isAbsolute(value)) throw new Error('--target-runtime-profile requires an absolute path')
+      values.targetRuntimeProfile = value
     } else if (name === 'target-service-profile') {
       if (!isAbsolute(value)) throw new Error('--target-service-profile requires an absolute path')
       values.targetServices = value
@@ -67,7 +70,7 @@ function required(values, names) {
 }
 
 function help() {
-  stdout.write(`OFFGRID independent state backup and restoration (local CLI only)\n\nCommands:\n  estimate --runtime-root DIR --database FILE [--state-file category=FILE] [--service-snapshots JSON] [--external category=PATH]\n  create   --runtime-root DIR --database FILE --destination DIR --authorized-root DIR [--application-root DIR] [--termux-home DIR] [--state-file category=FILE] [--state-file-external category=FILE] [--service-snapshots JSON] [--service-inventory JSON] [--auth-config-absent] [--external category=PATH]\n  verify   --file FILE\n  summary  --file FILE\n  inventory --directory DIR\n  target-profile --database FILE --revision VERIFIED_REVISION [--architecture ARCH]\n  plan-restore --file FILE --target NEW_DIR --authorized-root ISOLATED_ROOT --protected-root PRODUCTION_DIR [target compatibility options] [--target-service-profile JSON]\n  restore --file FILE --target NEW_DIR --authorized-root ISOLATED_ROOT --protected-root PRODUCTION_DIR --confirm RESTORE-CODE [target compatibility options] [--target-service-profile JSON]\n\nKolibri snapshots accept version-pinned offline dbbackup artifacts and stage inactive for same-device restoration. Copyparty config stages inactive with exact-version matching. Redis is represented only by a quiesced all-queues-empty attestation; recovery creates clean Redis and never replays AOF/RDB. The engine never runs dbrestore, provisions or activates services.\nTarget compatibility options (all required): --target-platform --target-architecture --target-node-major --target-native-abi --target-revision --target-database-user-version --target-migration-ledger-rows --target-migration-ledger-sha256.\nPassphrases are entered interactively and are never command-line arguments. Restore writes isolated application state only; it never installs code, migrates a database, starts services or activates production.\n`)
+  stdout.write(`OFFGRID independent state backup and restoration (local CLI only)\n\nCommands:\n  estimate --runtime-root DIR --database FILE [--state-file category=FILE] [--service-snapshots JSON] [--external category=PATH]\n  create   --runtime-root DIR --database FILE --destination DIR --authorized-root DIR [--application-root DIR] [--termux-home DIR] [--state-file category=FILE] [--state-file-external category=FILE] [--service-snapshots JSON] [--service-inventory JSON] [--auth-config-absent] [--external category=PATH]\n  verify   --file FILE\n  summary  --file FILE\n  inventory --directory DIR\n  fresh-recovery-profile --file FILE --database FRESH_DB --revision VERIFIED_REVISION --output-profile NEW_FILE\n  target-profile --database FILE --revision VERIFIED_REVISION [--architecture ARCH]\n  plan-restore --file FILE --target NEW_DIR --authorized-root ISOLATED_ROOT --protected-root PRODUCTION_DIR [target compatibility options] [--target-service-profile JSON]\n  restore --file FILE --target NEW_DIR --authorized-root ISOLATED_ROOT --protected-root PRODUCTION_DIR --confirm RESTORE-CODE [target compatibility options] [--target-service-profile JSON]\n\nKolibri snapshots accept version-pinned offline dbbackup artifacts and stage inactive for same-device restoration. Copyparty config stages inactive with exact-version matching. Redis is represented only by a quiesced all-queues-empty attestation; recovery creates clean Redis and never replays AOF/RDB. The engine never runs dbrestore, provisions or activates services.\nTarget compatibility options (all required): --target-platform --target-architecture --target-node-major --target-native-abi --target-revision --target-database-user-version --target-migration-ledger-rows --target-migration-ledger-sha256.\nPassphrases are entered interactively and are never command-line arguments. Restore writes isolated application state only; it never installs code, migrates a database, starts services or activates production.\n`)
 }
 
 try {
@@ -79,6 +82,14 @@ try {
     const result = []
     for (const entry of entries) if (entry.isFile() && entry.name.endsWith('.ogb')) result.push({ fileName: entry.name, bytes: (await stat(resolve(values.directory, entry.name))).size })
     stdout.write(`${JSON.stringify({ count: result.length, backups: result }, null, 2)}\n`)
+  } else if (values.command === 'fresh-recovery-profile') {
+    required(values, ['file', 'database', 'revision', 'outputprofile'])
+    if (!isAbsolute(values.outputprofile)) throw new Error('--output-profile requires an absolute path')
+    const passphrase = await readSecret('Backup passphrase')
+    const result = await freshRecoveryProfile({ filePath: resolve(values.file), databasePath: resolve(values.database),
+      revision: values.revision, passphrase, tempRoot: values.tempRoot })
+    await (await import('node:fs/promises')).writeFile(values.outputprofile, JSON.stringify(result, null, 2) + '\n', { mode: 0o600, flag: 'wx' })
+    stdout.write('Authenticated recovery profile written to the selected new file.\n')
   } else if (values.command === 'target-profile') {
     required(values, ['database', 'revision'])
     const profile = await targetCompatibilityProfile({ databasePath: resolve(values.database), revision: values.revision, architecture: values.architecture ?? process.arch })
@@ -116,6 +127,11 @@ try {
   } else if (values.command === 'plan-restore' || values.command === 'restore') {
     required(values, ['file', 'target', 'authorizedRoot'])
     if (values.command === 'restore') required(values, ['confirm'])
+    if (values.targetRuntimeProfile) {
+      const fs = await import('node:fs/promises')
+      const document = JSON.parse(await fs.readFile(values.targetRuntimeProfile, 'utf8'))
+      values.targetRuntime = document.profile ?? document
+    }
     const targetFields = ['platform', 'architecture', 'nodeMajor', 'nativeModuleAbi', 'revision', 'databaseUserVersion', 'migrationLedgerRows', 'migrationLedgerSha256']
     for (const field of targetFields) if (!values.targetRuntime[field]) throw new Error(`Required target compatibility option missing: ${field}`)
     const protectedRoots = values.protectedRoots.length ? values.protectedRoots : process.env.NOMAD_HOME ? [resolve(process.env.NOMAD_HOME)] : []
