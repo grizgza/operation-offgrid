@@ -2,16 +2,17 @@
 
 ## v1.0.0 production trust and live preflight
 
-**NO-GO.** The encrypted vault and shared microSD backup hashes match, as do
-the local production key fingerprint and signed package hash. The Moto
-reports HTTP 200, SQLite integrity `ok`, schema 0 and 33 ledger rows.
-All 906 tracked source blobs match the approved source tree, but the live
-legacy checkout lacks the release metadata required by the pinned driver.
-The driver rejected identity validation and automatic review blocked the
-public-key installation. No trust was installed or migration activated.
-Live trust/signature acceptance, effective APP_KEY pairing and full
-external assignment resolution remain open. See the
-[production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
+**PASS for the non-activating first-stage preflight; migration awaits owner
+authorization.** The legacy source identity was recorded with its provenance
+limits after matching 906 tracked files and 677 backend build files. Generated
+frontend assets differ between builds. The pinned driver accepted the source,
+schema and ledger. The approved production public key is installed with mode
+0600; the adapter accepted the signed `39032f8` package and rejected unsigned,
+untrusted and tampered inputs. Health was HTTP 200, SQLite integrity was
+`ok`, and the encrypted backup copies matched. No activation or restart
+occurred. Browser production activation remains disabled. See the
+[production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md) for
+storage, identity limitations, checkpoint requirements and exact approval.
 
 ## Release closeout
 
