@@ -1,15 +1,17 @@
 # OFFGRID Consolidated Acceptance Matrix
 
-## v1.0.0 production release preparation
+## v1.0.0 production trust and live preflight
 
-**CONDITIONAL PASS for vault and signing preparation.** The interim encrypted
-Mac vault was independently unlocked, the existing encrypted backup copy
-matched its recorded size and SHA-256, and the production signature and pinned
-candidate manifest passed local verification. Production trust installation,
-live Termux driver validation and migration remain separately authorized gates.
-Production remains **NO-GO**. See the
+**NO-GO.** The encrypted vault and shared microSD backup hashes match, as do
+the local production key fingerprint and signed package hash. The Moto
+reports HTTP 200, SQLite integrity `ok`, schema 0 and 33 ledger rows.
+All 906 tracked source blobs match the approved source tree, but the live
+legacy checkout lacks the release metadata required by the pinned driver.
+The driver rejected identity validation and automatic review blocked the
+public-key installation. No trust was installed or migration activated.
+Live trust/signature acceptance, effective APP_KEY pairing and full
+external assignment resolution remain open. See the
 [production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
-
 
 ## Release closeout
 

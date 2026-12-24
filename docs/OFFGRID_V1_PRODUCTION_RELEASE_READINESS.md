@@ -1,5 +1,70 @@
 # Operation OFFGRID v1.0.0 — production release readiness
 
+## Trust installation and live preflight — NO-GO
+
+The approved public key was **not installed**. The live Termux supervisor
+runs from the legacy `nomad-src-ai-a35452f/admin` checkout with
+`$HOME/nomad-m2b` and the persistent environment file. All 906 tracked
+`admin` blobs match the approved Git tree `a35452f499538117374483e21d0d40764a9324a6`.
+However, the live checkout has no `admin/release.json` or build revision
+metadata. The pinned migration driver's `live_state` requires the former
+and rejected the source revision. A directory name and tracked-source match
+do not establish the provenance of the running build.
+
+Automatic approval review rejected the proposed trust write while this
+identity gate remains unresolved. The rejected action was not executed.
+No production key, release pointer, database, configuration, permissions or
+service was changed. No activation, checkpoint creation or migration ran.
+The existing public-key and signed-package verification succeeded locally
+in the prior checkpoint; live production trust acceptance and live negative
+signature tests remain unverified. Browser activation remains disabled.
+
+Read-only checks found HTTP 200 on the Moto loopback health endpoint,
+SQLite integrity `ok`, schema 0 and 33 migration rows. The runtime
+configuration and APP_KEY file are present; effective process-key pairing
+was not independently established. The static storage registry resolved
+two assigned locations as readable and writable; two additional assigned
+references did not resolve through the stored location list. Dynamic
+removable-volume discovery may resolve them. Full external assignment
+availability is therefore still unconfirmed. No assignment was changed.
+
+The mounted encrypted Mac vault copy and shared microSD copy each match
+56,915,659 bytes and SHA-256
+`80df5deaffd0dc564efcf0f4e6f8c175e61436b2d023fa3cad94f6f069c43c9a`.
+The signed candidate matches SHA-256
+`01aee39b24c889cc1cd729e6029a22a5ed54793121fe6ee0727a18285dee6016`;
+the local Ed25519 SPKI fingerprint matches
+`43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af`.
+The public key remains absent from the production trust directory.
+
+Moto private free space was 12,573,360,128 bytes (11.71 GiB), below the
+20 GiB warning threshold; microSD reported 53,670,272 KiB (51.18 GiB).
+Mac Data volume reported 26,297,656 KiB (25.08 GiB); the mounted encrypted
+vault had 145,872 KiB free. Paired database/configuration/environment files
+totaled 47,803,646 bytes. The driver's storage calculation is 2,699,701,950
+bytes including a 2 GiB margin. Adding the 554,146,580-byte expanded release
+gives a conservative 3,253,848,530-byte peak, leaving approximately
+8.68 GiB from the measured free space. The signed 4 GiB requirement exceeds
+the calculated driver minimum; recheck private free space and state size
+at the actual gate. No trusted staging was moved to microSD.
+
+Before any migration, authorize and review a narrow legacy identity
+attestation correction that binds the actual running build to the exact
+approved revision without inventing release metadata. Validate that correction
+and the production trust path before retrying installation. Resolve the two
+storage references, verify effective APP_KEY pairing and recheck the live
+source, checkpoint capacity and signed package. The driver must pass its
+identity gate. A fresh paired checkpoint requires the separately authorized
+managed maintenance window. Only then request explicit authorization for
+`a35452f499538117374483e21d0d40764a9324a6` →
+`39032f83a24bffdc21ccaec3dfd79b0011860a84`, bound to the signed package
+SHA-256 above. No automatic rollback or restoration is authorized.
+
+## Earlier preparation evidence
+
+The following sections record prior preparation and estimates. The live
+preflight disposition above supersedes their earlier gate descriptions.
+
 **Decision: NO-GO for activation.** Release preparation is complete to the
 extent possible without the encrypted vault or further authorization. Milestone
 8 remains CONDITIONAL PASS. Feature freeze continues. v1.0.0 is the release
