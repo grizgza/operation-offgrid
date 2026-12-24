@@ -38,7 +38,7 @@ Latest continuation: the owner subsequently authorized removal of only the intac
 
 ### 4. 7 — Operational Reliability
 
-**Status: deferred.** Resolve approved reliability work: persistent runtime discovery and missing-environment fail-closed behavior; managed service recovery after reboot; Kolibri LAN listener recovery after network changes; removable-storage rediscovery after reboot; offline startup; crash/restart behavior; logs, backups and retention; and outstanding force-kill/low-storage checks. Preserve the feature freeze and avoid broad unrelated regression testing. Produce one consolidated Milestone 7 report.
+**Status: PARTIAL, isolated development.** Runtime startup guards and bounded Kolibri crash and LAN listener recovery have passed focused local tests. Physical reboot, network and storage checks remain open. See the [Milestone 7 report](docs/MILESTONE_7_OPERATIONAL_RELIABILITY.md). Remaining reliability work includes persistent runtime discovery and missing-environment fail-closed behavior; managed service recovery after reboot; Kolibri LAN listener recovery after network changes; removable-storage rediscovery after reboot; offline startup; crash/restart behavior; logs, backups and retention; and outstanding force-kill/low-storage checks. Preserve the feature freeze and avoid broad unrelated regression testing. Produce one consolidated Milestone 7 report.
 
 ### 5. 8 — Final Release
 

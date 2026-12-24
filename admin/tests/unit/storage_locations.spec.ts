@@ -114,6 +114,13 @@ test('disconnected removable storage is reported without redirecting category pa
     assert.isFalse(romDirectory?.path.includes('/internal/'))
     assert.deepEqual(state.assignments.roms, ['removable-A1B2-C3D4'])
     assert.equal(state.locations.find((location) => location.id === 'removable-D4E5-F6A7')?.state, 'available')
+    await rm(card)
+    await symlink(cardFiles, card)
+    const reconnected = await service.snapshot()
+    assert.deepEqual(reconnected.assignments.roms, ['removable-A1B2-C3D4'])
+    assert.equal(reconnected.locations.find((location) => location.id === 'removable-A1B2-C3D4')?.state, 'available')
+    assert.equal(reconnected.directories.find((directory) => directory.category === 'roms')?.path,
+      await realpath(join(card, 'NOMAD-Shared', 'ROMs')))
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 

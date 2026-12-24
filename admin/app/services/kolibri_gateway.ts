@@ -6,6 +6,8 @@ import { networkInterfaces } from 'node:os'
 import { pipeline } from 'node:stream'
 import { boundToLan, configuredLan, currentListenerAddress, isLocalPeer } from '#services/access_network'
 import { readAccessSettings } from '#services/local_credentials'
+import { ManagedListenerSet } from '#services/managed_listener_set'
+import { lanGatewayAddresses } from '#services/lan_gateway_addresses'
 import {
   KOLIBRI_PORT, KOLIBRI_ZIP_PORT, KOLIBRI_BACKEND_PORT, KOLIBRI_ZIP_BACKEND_PORT,
   kolibriAuthority, kolibriContentStoragePath, kolibriContentStorageRequestPath,
@@ -156,30 +158,62 @@ async function handle(req: IncomingMessage, res: ServerResponse, zip: boolean) {
   }
 }
 
-let servers: Server[] = []
+function closeGateways(servers: Server[]) {
+  for (const server of servers) { server.close(); server.closeAllConnections() }
+}
 
-export async function startKolibriGateways() {
-  if (servers.length) return
-  // A wildcard ZIP listener would also occupy Kolibri's 127.0.0.2 backend.
-  const hosts = boundToLan() ? ['127.0.0.1', ...new Set(addresses())] : ['127.0.0.1']
-  const pending: Server[] = []
+async function openGateways(host: string) {
+  // Bind both origins as a unit. Never use a wildcard that could occupy the private backend.
+  const servers: Server[] = []
   try {
-    for (const [port, zip] of [[KOLIBRI_PORT, false], [KOLIBRI_ZIP_PORT, true]] as const) for (const host of hosts) {
+    for (const [port, zip] of [[KOLIBRI_PORT, false], [KOLIBRI_ZIP_PORT, true]] as const) {
       const server = createServer((req, res) => { void handle(req, res, zip) })
-      pending.push(server)
+      servers.push(server)
       await new Promise<void>((resolve, reject) => {
         server.once('error', reject)
         server.listen(port, host, () => { server.removeListener('error', reject); resolve() })
       })
     }
-    servers = pending
+    return servers
   } catch (error) {
-    for (const server of pending) { server.close(); server.closeAllConnections() }
+    closeGateways(servers)
+    throw error
+  }
+}
+
+const gateways = new ManagedListenerSet(
+  () => boundToLan() ? lanGatewayAddresses(networkInterfaces()) : [],
+  openGateways,
+  closeGateways,
+  '127.0.0.1',
+  (host, error) => {
+    const code = (error as NodeJS.ErrnoException)?.code ?? 'bind failed'
+    console.error('Kolibri LAN gateway unavailable on ' + host + ' (' + code + '); retrying.')
+  }
+)
+let networkCheck: NodeJS.Timeout | undefined
+let gatewayGeneration = 0
+let gatewayActive = false
+
+export async function startKolibriGateways() {
+  if (!gatewayActive) { gatewayActive = true; gatewayGeneration++ }
+  const generation = gatewayGeneration
+  try {
+    await gateways.start()
+    if (gatewayActive && generation === gatewayGeneration && !networkCheck) {
+      networkCheck = setInterval(() => { void gateways.reconcile().catch(() => {}) }, 10000)
+      networkCheck.unref()
+    }
+  } catch (error) {
+    if (generation === gatewayGeneration) stopKolibriGateways()
     throw error
   }
 }
 
 export function stopKolibriGateways() {
-  for (const server of servers) { server.close(); server.closeAllConnections() }
-  servers = []
+  gatewayActive = false
+  gatewayGeneration++
+  if (networkCheck) clearInterval(networkCheck)
+  networkCheck = undefined
+  gateways.stop()
 }

@@ -14,6 +14,17 @@ import { createServer, type Server } from 'node:http'
 import type { Socket } from 'node:net'
 import { Ignitor, prettyPrintError } from '@adonisjs/core'
 
+// A native production server must never bootstrap an accidental empty runtime.
+// Fresh installations run migrations before starting this entrypoint.
+if (process.platform === 'android' && !['development', 'test'].includes(process.env.NODE_ENV ?? '')) {
+  const { verifyRuntimeIdentity } = await import('#services/runtime_identity')
+  await verifyRuntimeIdentity({
+    root: process.env.NOMAD_HOME,
+    environment: process.env.NOMAD_ENV_FILE,
+    database: process.env.DB_FILENAME,
+  })
+}
+
 /**
  * URL to the application root. AdonisJS need it to resolve
  * paths to file and directories for scaffolding commands

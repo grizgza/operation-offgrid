@@ -6,6 +6,7 @@ import { basename, dirname, join } from 'node:path'
 import { applicationRoot, isDocker, paths } from '#config/runtime'
 import { storageLocations } from '#services/storage_locations'
 import { startKolibriGateways, stopKolibriGateways } from '#services/kolibri_gateway'
+import { CrashRecovery } from '#services/crash_recovery'
 import { KOLIBRI_BACKEND_PORT, KOLIBRI_ZIP_BACKEND_PORT, KOLIBRI_PORT, KOLIBRI_ZIP_PORT } from '#services/kolibri_gateway_policy'
 import { extractKolibriPackageVersion, formatKolibriVersion, KOLIBRI_PACKAGE_VERSION, KOLIBRI_PIP_VERIFIED_WHEEL_OPTIONS, KOLIBRI_WHEEL_FILENAME, KOLIBRI_WHEEL_SHA256, retainKolibriRollbackEnvironment } from '#services/kolibri_version'
 
@@ -70,6 +71,12 @@ export class NativeKolibriService {
   private stopping = false
   private busy: Promise<unknown> | null = null
   private cancelRequested = false
+  private recovery = new CrashRecovery(async (isCurrent) => {
+    await this.exclusive(async () => {
+      if (!isCurrent() || !(await this.config()).enabled || !isCurrent()) return
+      await this.startUnsafe()
+    })
+  }, () => { this.error = 'Kolibri stopped repeatedly. Check the private service log and start it manually.' })
 
   private async config(): Promise<Config> {
     try {
@@ -148,6 +155,7 @@ export class NativeKolibriService {
     this.assertSupported()
     if (!confirmed) throw new Error('Confirm installation first.')
     if (this.child) throw new Error('Stop Kolibri before installing or updating.')
+    this.recovery.cancel()
     return this.exclusive(async () => {
       const old = await this.config()
       const wheelPath = join(process.env.HOME!, 'storage/downloads', KOLIBRI_WHEEL_FILENAME)
@@ -232,6 +240,7 @@ export class NativeKolibriService {
 
   async start() {
     this.assertSupported()
+    this.recovery.cancel()
     return this.exclusive(async () => this.startUnsafe())
   }
 
@@ -276,11 +285,21 @@ export class NativeKolibriService {
     { env, stdio: ['ignore', file.fd, file.fd] })
     this.child = child
     await file.close()
-    child.once('error', (error) => { this.error = error.message; this.child = null; stopKolibriGateways() })
-    child.once('exit', (code, signal) => {
-      if (this.child === child) this.child = null
+    child.once('error', (error) => {
+      if (this.child !== child) return
+      this.error = error.message
+      this.child = null
       stopKolibriGateways()
-      if (!this.stopping) this.error = 'Kolibri exited unexpectedly (' + (signal ?? code) + '). Check the service log.'
+      if (!this.stopping) this.recovery.schedule()
+    })
+    child.once('exit', (code, signal) => {
+      if (this.child !== child) return
+      this.child = null
+      stopKolibriGateways()
+      if (!this.stopping) {
+        this.error = 'Kolibri exited unexpectedly (' + (signal ?? code) + '). Check the service log.'
+        this.recovery.schedule()
+      }
     })
     try {
       let healthy = false
@@ -291,6 +310,7 @@ export class NativeKolibriService {
       if (!healthy || this.child !== child) throw new Error('Kolibri did not become healthy. Check the service log and available ports.')
       await startKolibriGateways()
       await this.save({ ...config, enabled: true, contentInitialized: true })
+      this.recovery.healthy()
       return this.status()
     } catch (error) {
       this.error = error instanceof Error ? error.message : 'Startup failed.'
@@ -312,6 +332,7 @@ export class NativeKolibriService {
   }
 
   async stop() {
+    this.recovery.cancel()
     return this.exclusive(async () => {
       await this.stopChild()
       await this.save({ ...await this.config(), enabled: false })
@@ -322,12 +343,14 @@ export class NativeKolibriService {
 
   async restart() {
     this.assertSupported()
+    this.recovery.cancel()
     return this.exclusive(async () => { await this.stopChild(); return this.startUnsafe() })
   }
 
   async remove(confirmed: boolean) {
     this.assertSupported()
     if (!confirmed) throw new Error('Confirm removal of the Kolibri runtime first.')
+    this.recovery.cancel()
     return this.exclusive(async () => {
       await this.stopChild()
       const config = await this.config()
@@ -340,10 +363,14 @@ export class NativeKolibriService {
   async autoStart() {
     if (!supportsNativeKolibri) return
     try { if ((await this.config()).enabled) await this.start() }
-    catch (error) { this.error = error instanceof Error ? error.message : 'Kolibri startup failed.' }
+    catch (error) {
+      this.error = error instanceof Error ? error.message : 'Kolibri startup failed.'
+      this.recovery.schedule()
+    }
   }
 
   async shutdown() {
+    this.recovery.cancel()
     this.cancel()
     if (this.busy) await this.busy.catch(() => {})
     await this.stopChild()
