@@ -1,5 +1,14 @@
 # Project status
 
+## Production release v1.0.0
+
+Preparation is **NO-GO for activation**. Live health and the shared backup
+checksum passed. The vault is unavailable and private runtime/driver identity
+remains unverified. The approved migration target remains `39032f8`.
+See the [production release readiness report](docs/OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md)
+for sequence, storage estimates and required approvals.
+
+
 ## Release closeout
 
 The planned development roadmap is implementation-complete and the feature
