@@ -2,11 +2,12 @@
 
 ## Production release v1.0.0
 
-Preparation is **NO-GO for activation**. Live health and the shared backup
-checksum passed. The vault is unavailable and private runtime/driver identity
-remains unverified. The approved migration target remains `39032f8`.
-See the [production release readiness report](docs/OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md)
-for sequence, storage estimates and required approvals.
+**NO-GO for activation.** The interim encrypted Mac vault, independent backup
+copy and production signature for `39032f8` passed verification. Public trust
+installation, live Termux preflight and explicit migration authorization remain
+open. No production service was changed. See the
+[production readiness report](docs/OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
+
 
 
 ## Release closeout

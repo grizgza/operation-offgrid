@@ -1,5 +1,16 @@
 # OFFGRID Consolidated Acceptance Matrix
 
+## v1.0.0 production release preparation
+
+**CONDITIONAL PASS for vault and signing preparation.** The interim encrypted
+Mac vault was independently unlocked, the existing encrypted backup copy
+matched its recorded size and SHA-256, and the production signature and pinned
+candidate manifest passed local verification. Production trust installation,
+live Termux driver validation and migration remain separately authorized gates.
+Production remains **NO-GO**. See the
+[production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
+
+
 ## Release closeout
 
 The planned development roadmap is implementation-complete and the feature

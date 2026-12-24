@@ -6,6 +6,51 @@ extent possible without the encrypted vault or further authorization. Milestone
 label; the existing package metadata retains the repository's `0.0.0`
 placeholder. No package was rebuilt or relabeled.
 
+## Interim encrypted vault and signing
+
+The owner approved replacing the unavailable HDD dependency with a 512 MiB
+AES-256 APFS sparsebundle on the Mac. The requested original image remains
+preserved. The verified replacement is
+`~/Documents/ChatGPT/OFFGRID-Secure/Offgrid-Production-Vault-2.sparsebundle`,
+mounted at `/Volumes/OFFGRID Production Vault`. The original image could not
+be independently unlocked. The replacement was detached and successfully
+unlocked again using the native prompt. No passphrase was saved by the
+automation. macOS reported the destination outside iCloud ubiquitous storage
+and the mounted image encrypted, writable and APFS. The vault is on the Mac
+SSD and provides an independent copy from the Moto, with shared Mac disk
+failure risk. A separate external HDD copy remains desirable when available.
+
+The existing encrypted backup was copied from the shared microSD path and
+independently verified at 56,915,659 bytes, SHA-256
+`80df5deaffd0dc564efcf0f4e6f8c175e61436b2d023fa3cad94f6f069c43c9a`.
+Both microSD copies remain untouched. No decrypted backup contents were copied.
+
+The production Ed25519 private key is confined to the encrypted vault.
+The public key ID is `offgrid-prod-43ea1c72102a1b0de058af0b` and its SHA-256
+SPKI fingerprint is
+`43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af`.
+The signed package is `candidate-39032f8/offgrid-production-39032f8.tar.gz`
+inside the vault, 153,096,810 bytes, SHA-256
+`01aee39b24c889cc1cd729e6029a22a5ed54793121fe6ee0727a18285dee6016`.
+The payload SHA-256 is
+`a8be295a6321df647adcc416b9fb7df6cf69caa2db74553b8edcfae1cfab4f6d`.
+The existing signature verifier and pinned driver manifest validation passed
+locally for the exact source/target pair and declared schema 0. All 58,241
+regular file hashes and 59 symlink entries were verified. The original
+candidate archive remains unchanged. The signed manifest reserves 4 GiB
+with a 2 GiB safety margin. Confirm the actual paired-state size and peak
+allocation against this bound at live preflight.
+
+The vault had 149,364,736 bytes available after signing. The Mac had
+26,405,472 KiB available. The Moto reported 12,429,632 KiB internal and
+53,670,272 KiB microSD available. Loopback health returned HTTP 200.
+These readings precede any production trust installation or migration.
+
+**Activation remains NO-GO.** Public trust has not been installed on the
+Moto. Live Termux identity, schema/ledger, trust, storage and assignment
+checks require authorized access and installed public trust. No production
+service was stopped, restarted or modified.
+
 ## Identity and sequence
 
 | Role | Identity | Evidence |
@@ -36,7 +81,7 @@ supervision, LAN recovery, sessions, diagnostics, storage and backup handling
 beyond the rehearsed candidate. Reuse the earlier rehearsal only for its
 specific path and unchanged boundaries.
 
-## Current read-only preflight
+## Earlier read-only preflight (before interim vault authorization)
 
 - ADB sees the Moto, ARM64. Loopback `/api/health` returned 200. Redis is
   loopback-bound; the observed Kolibri gateway listeners include the current
@@ -93,15 +138,14 @@ validated. Abort before interruption if the approved window is insufficient.
 
 ## Required approvals and gates
 
-1. When the vault is mounted and verified encrypted/writable, authorize the
-   independent copy of the existing archive. Verify size and SHA-256, retain
-   both microSD copies, and recheck backup currency. Separately protect external
-   content if any proposed operation would touch it. No production backup
-   recreation is currently indicated by the accepted coverage review.
-2. Explicitly authorize Ed25519 key generation **inside the encrypted vault
-   only**, private-key custody, and separately the public-key trust installation
-   in the private production trust directory. Verify the key identity and
-   signed package binding without exposing the private key. No test signer.
+1. The interim encrypted copy has passed verification. Confirm backup
+   currency and take an immediate paired pre-migration checkpoint under the
+   approved procedure. Separately protect any external content a proposed
+   operation would touch. Retain the microSD copies and interim vault.
+2. Obtain explicit approval to install only the verified public key in the
+   private production trust directory on the Moto. Revalidate its fingerprint
+   and the signed package using the production trust adapter. Never transfer
+   the private key or use a test signer.
 3. Authorize read-only Termux identity/driver validation and, if needed, a
    separately scoped isolated physical driver exercise. Verify canonical
    runtime, actual process CWD, persistent environment and APP_KEY pairing,
