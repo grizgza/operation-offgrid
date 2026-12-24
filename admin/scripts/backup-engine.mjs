@@ -464,7 +464,7 @@ export async function verifyBackup({ filePath, passphrase, tempRoot = tmpdir() }
     if (status !== manifest.completeness) throw new Error('Backup completeness classification is inconsistent')
     const pairedConfigurationVerified = ['app-key', 'runtime-env', 'storage-registry'].every((category) => manifest.files.filter((entry) => entry.category === category).length === 1) && (manifest.authConfiguration === 'explicitly-absent-passwordless' || manifest.files.filter((entry) => entry.category === 'auth-config').length === 1)
     if (!pairedConfigurationVerified) throw new Error('Required paired application identity/configuration is incomplete')
-    return { result: status === 'complete' ? 'complete-verified' : status === 'core-only' ? 'core-only-verified' : 'partial', formatVersion: header.formatVersion, backupId: manifest.backupId, createdAt: manifest.createdAt, sourceRevision: manifest.sourceRevision, runtime: manifest.runtime, database: { ...database, ledger: database.migrationLedger }, bytes: (await stat(filePath)).size, fileCount: manifest.files.length, databaseIntegrity: database.integrity, migrationLedgerRows: database.migrationLedger.rowCount, tableCounts: database.tableCounts, pairedConfigurationVerified, serviceStatuses: adapterStatuses, serviceSnapshotStatuses: (manifest.serviceSnapshots ?? []).map(({ id, status, version, adapterVersion }) => ({ id, status, version, adapterVersion })), excludedCategoryCount: manifest.excludedCategories?.length ?? 0, externalReferenceCount: manifest.externalReferences?.length ?? 0, prerequisites: manifest.requiredRestorationPrerequisites ?? [], sha256: await sha256File(filePath) }
+    return { result: status === 'complete' ? 'complete-verified' : status === 'core-only' ? 'core-only-verified' : 'partial', formatVersion: header.formatVersion, backupId: manifest.backupId, createdAt: manifest.createdAt, sourceRevision: manifest.sourceRevision, runtime: manifest.runtime, database: { ...database, ledger: database.migrationLedger }, bytes: (await stat(filePath)).size, fileCount: manifest.files.length, databaseIntegrity: database.integrity, migrationLedgerRows: database.migrationLedger.rowCount, tableCounts: database.tableCounts, pairedConfigurationVerified, serviceStatuses: adapterStatuses, serviceCoverage: (manifest.services ?? []).map(({ id, status, excluded, consistency }) => ({ id, status, excluded: Array.isArray(excluded) ? excluded.filter(x => typeof x === 'string') : [], consistency: typeof consistency === 'string' ? consistency : undefined })), excludedCategories: manifest.excludedCategories ?? [], serviceSnapshotStatuses: (manifest.serviceSnapshots ?? []).map(({ id, status, version, adapterVersion }) => ({ id, status, version, adapterVersion })), excludedCategoryCount: manifest.excludedCategories?.length ?? 0, externalReferenceCount: manifest.externalReferences?.length ?? 0, prerequisites: manifest.requiredRestorationPrerequisites ?? [], sha256: await sha256File(filePath) }
   } finally { await rm(root, { recursive: true, force: true }) }
 }
 
@@ -473,7 +473,7 @@ export async function sanitizedSummary(verified) {
     result: verified.result, backupId: verified.backupId, formatVersion: verified.formatVersion,
     createdAt: verified.createdAt, sourceRevision: verified.sourceRevision,
     bytes: verified.bytes, fileCount: verified.fileCount, databaseIntegrity: verified.databaseIntegrity,
-    migrationLedgerRows: verified.migrationLedgerRows, serviceStatuses: verified.serviceStatuses, serviceSnapshotStatuses: verified.serviceSnapshotStatuses,
+    migrationLedgerRows: verified.migrationLedgerRows, serviceStatuses: verified.serviceStatuses, serviceCoverage: verified.serviceCoverage, excludedCategories: verified.excludedCategories, serviceSnapshotStatuses: verified.serviceSnapshotStatuses,
     runtime: verified.runtime, database: verified.database ? { integrity: verified.database.integrity, userVersion: verified.database.userVersion, migrationLedger: verified.database.migrationLedger, tables: verified.database.tables } : undefined,
     tableCounts: verified.tableCounts, pairedConfigurationVerified: verified.pairedConfigurationVerified, excludedCategoryCount: verified.excludedCategoryCount, externalReferenceCount: verified.externalReferenceCount, sha256: verified.sha256,
   }
@@ -635,6 +635,30 @@ async function unavailableLocationReport(manifest, extractedRoot) {
     assignmentStatus.push({ category: item.category, path: item.path, available: Boolean(info?.isDirectory()), reconnected: false })
   }
   return { assignments, assignmentStatus, externalReferences: references, note: 'External content is not copied, relocated, or redirected. Reconnect only the original authorized locations.' }
+}
+
+// Read-only compatibility assessment for the browser. No target is created and no
+// restore confirmation is issued. Actual restoration remains a separate CLI action.
+export async function planBackupCompatibility({ filePath, passphrase, tempRoot = tmpdir(), targetRuntime, targetServices = {} }) {
+  const payload = await verifiedPayload({ filePath, passphrase, tempRoot })
+  try {
+    let compatibility = null
+    const blockers = []
+    try { compatibility = canonicalCompatibleMetadata(payload.manifest, targetRuntime) }
+    catch (error) { blockers.push(error.message) }
+    try { validateServiceRestoreCompatibility(payload.manifest.serviceSnapshots ?? [], targetServices) }
+    catch (error) { blockers.push(error.message) }
+    return {
+      result: blockers.length ? 'compatibility-review-required' : 'compatibility-verified',
+      backupId: payload.manifest.backupId, sourceRevision: payload.manifest.sourceRevision,
+      databaseIntegrity: payload.database.integrity, migrationLedgerRows: payload.database.migrationLedger.rowCount,
+      expandedBytes: payload.expandedBytes, externalReferenceCount: payload.manifest.externalReferences.length,
+      optionalServices: serviceRestoreLayout(payload.manifest.serviceSnapshots ?? []),
+      serviceCoverage: (payload.manifest.services ?? []).map(({ id, status }) => ({ id, status })),
+      compatibility, blockers,
+      instructions: 'Use the OFFGRID backup CLI on an isolated target after reviewing compatibility, external assignments and service recovery instructions. Browser restoration is disabled.',
+    }
+  } finally { await payload.cleanup() }
 }
 
 export async function inspectRestore({ filePath, passphrase, tempRoot = tmpdir(), target, authorizedRoot, protectedRoots = [], targetRuntime, targetServices = {}, targetAvailableBytes: availableOverride, tempAvailableBytes: tempOverride }) {

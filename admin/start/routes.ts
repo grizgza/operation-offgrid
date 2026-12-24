@@ -31,6 +31,7 @@ import MapsController from '#controllers/maps_controller'
 import OllamaController from '#controllers/ollama_controller'
 import RagController from '#controllers/rag_controller'
 import SettingsController from '#controllers/settings_controller'
+import BackupManagementController from '#controllers/backup_management_controller'
 import SystemController from '#controllers/system_controller'
 import CollectionUpdatesController from '#controllers/collection_updates_controller'
 import ApplicationUpdatesController from '#controllers/application_updates_controller'
@@ -56,6 +57,12 @@ router.get('/kiwix-content', [NativeKiwixController, 'proxy'])
 router.get('/kiwix-content/*', [NativeKiwixController, 'proxy'])
 router.get('/settings/kiwix', [NativeKiwixController, 'page'])
 router.get('/settings/service-cards', [SettingsController, 'customServiceCards'])
+router.get('/settings/backup-recovery', [BackupManagementController, 'page'])
+router.get('/api/backup-management', [BackupManagementController, 'status'])
+router.post('/api/backup-management/operations', [BackupManagementController, 'start'])
+router.post('/api/backup-management/operations/:id/cancel', [BackupManagementController, 'cancel'])
+router.post('/api/backup-management/import', [BackupManagementController, 'import'])
+router.get('/api/backup-management/archives/:destination/:name', [BackupManagementController, 'export'])
 router.get('/settings/storage', [SettingsController, 'storage'])
 router.get('/api/storage/directories', [SettingsController, 'browseStorageDirectories'])
 router.post('/api/storage/assign-directory', [SettingsController, 'assignStorageDirectory'])

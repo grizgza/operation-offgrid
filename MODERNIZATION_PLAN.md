@@ -30,7 +30,7 @@ Latest continuation: the owner subsequently authorized removal of only the intac
 
 ### 2. 6C Final — Browser-Based Backup Management
 
-**Status: not started.** Integrate the accepted encrypted application-state backup/restore engines and optional-service adapters into a secure browser workspace. Cover backup inventory, coverage/partial classification, encryption and passphrase handling, verification, restore planning and explicit owner-confirmed operations. Preserve consistent DB/config/key pairing, existing authentication/CSRF/authorization and external-content references. Reuse the completed 6C.1–6C.2D evidence; do not recreate production backups or restore without separate authorization. Produce one consolidated 6C Final acceptance report.
+**Status: CONDITIONAL PASS for local implementation; Android and complete service capture remain open.** Settings now provides encrypted core backup creation, authorized destinations, operation history, import, authentication, export and read-only compatibility planning. Browser restoration and migration remain disabled. Kolibri and Redis require the existing managed quiescence procedure for complete coverage; browser creation reports partial coverage. See the [6C Final report](docs/MILESTONE_6C_FINAL_BROWSER_BACKUP_MANAGEMENT.md).
 
 ### 3. 6D — Complete Disaster Recovery
 

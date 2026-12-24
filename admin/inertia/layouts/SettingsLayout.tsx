@@ -1,5 +1,6 @@
 import {
   IconArrowBigUpLines,
+  IconDatabaseExport,
   IconChartBar,
   IconDashboard,
   IconFolder,
@@ -27,6 +28,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   const navigation = [
     ...(aiAssistantInstallStatus.isInstalled ? [{ name: aiAssistantName, href: '/settings/models', icon: IconWand, current: false }] : []),
     { name: 'Apps', href: '/settings/apps', icon: IconTerminal2, current: false },
+    { name: 'Backup & Recovery', href: '/settings/backup-recovery', icon: IconDatabaseExport, current: false },
     { name: 'Storage', href: '/settings/storage', icon: IconFolder, current: false },
     { name: 'Translation', href: '/settings/translation', icon: IconWorld, current: false },
     { name: 'Service Cards', href: '/settings/service-cards', icon: IconLayoutDashboard, current: false },
