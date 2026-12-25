@@ -1,4 +1,47 @@
 # Operation OFFGRID v1.0.0 — production release readiness
+## Controlled migration attempt — NO-GO after staged verification
+
+The authorized `a35452f` → `39032f8` attempt stopped before service
+interruption or pointer activation. Production remains `a35452f`, HTTP 200,
+SQLite integrity `ok`, schema 0, ledger 33. No database migration,
+restoration, rollback or cleanup occurred. Downtime was zero.
+
+The corrected sequential extractor completed on the Moto in **63.885 s**.
+Preparation took **75.772 s**, including the verified paired checkpoint.
+The activation attempt stopped after approximately 22.6 s of staged-release
+verification. There was no completed migration duration. Transaction
+`528cc824-c19e-4fe6-b19e-8ce819847ac7` is `failed-preparation`,
+with its stage, package and checkpoint retained. No current pointer exists.
+
+Read-only diagnosis found 58,241 signed regular files and 59 file symlinks.
+All symlinks matched the signed inventory and there were zero inventory
+mismatches. The driver's `verify_staged_release` handles directory
+symlinks in `os.walk`'s directory list but rejects file symlinks in its
+file list as unexpected special files. The verifier failed closed before
+the supervisor stop. A targeted correction must validate file symlinks
+against the signed link inventory without following them, with focused tests
+for valid and invalid links. The failed transaction requires explicit
+supported handling before another attempt. No change or retry was made
+after this verification failure.
+
+The signed package remains
+`01aee39b24c889cc1cd729e6029a22a5ed54793121fe6ee0727a18285dee6016`.
+The checkpoint verified. Final post-activation user-data, optional-service
+and storage-root comparisons could not be completed because activation did
+not occur. Preflight verified 13 authorized roots and unchanged persistent
+configuration. No candidate package was rebuilt.
+
+Moto free space was 11,908,468,736 bytes before preparation, with a sampled
+minimum of 10,559,746,048 bytes during preparation and 10,772,054,016 bytes
+(10.03 GiB) at closeout. The 3.03 GiB estimated peak remained within the
+approved budget. Mac Data had 34,141,964 KiB free at closeout. Retained
+staging and recovery artifacts remain in place.
+
+The runner initially stopped on an overly exact byte comparison and a
+start-only 10 GiB threshold. Read-only checks also identified two new
+framework session files; the persistent configuration files matched the
+checkpoint. These wrapper checks were corrected before the activation
+attempt. The staged-release verifier failure above is the remaining blocker.
 
 ## Sequential extraction correction — GO for renewed migration authorization
 
