@@ -1,17 +1,15 @@
 # OFFGRID Consolidated Acceptance Matrix
 
-## v1.0.0 corrected production migration preflight
+## v1.0.0 authorized production migration
 
-**GO for renewed authorization.** The driver now pins and verifies the
-supervisor at the canonical checkout root. Nine focused tests and the
-non-activating Moto preflight passed. The exact signed candidate and backup
-hashes remain unchanged. The private incoming directory must be provisioned
-as part of an authorized migration. No production migration or restart ran.
-See the [production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md)
-for the driver fingerprint, storage and renewed authorization.
-
-The earlier migration attempt stopped safely at the supervisor-path gate
-and remains recorded in the report.
+**NO-GO — stopped during preparation.** Live gates passed, but the signed
+archive order caused pathological gzip rewinds during extraction. The
+pre-activation transaction and partial staging are retained. Production
+remains `a35452f`, HTTP 200, SQLite integrity `ok`, ledger 33; downtime
+was zero. No checkpoint or activation occurred. A reviewed streaming
+extraction correction and separately authorized transaction handling are
+required before another attempt. See the
+[production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
 
 ## Release closeout
 

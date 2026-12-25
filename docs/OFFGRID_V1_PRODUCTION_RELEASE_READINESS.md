@@ -1,5 +1,45 @@
 # Operation OFFGRID v1.0.0 — production release readiness
 
+## Authorized migration — stopped during preparation
+
+**NO-GO. Production remains on `a35452f`.** The authorized `1c36f88`
+driver passed the live identity, signature, backup, configuration, 13-root
+storage and capacity checks. The estimated peak was 3,253,850,168 bytes.
+Private staging began, but preparation was interrupted before activation.
+
+The existing extractor iterates manifest order while seeking in a gzip tar
+whose member order differs. Analysis of the unchanged signed payload found
+28,789 backward seeks among nonempty files. Replaying the uncompressed
+stream in that order would require approximately 6.86 TiB of decompression.
+After about 931 seconds, only 3,718 files had been staged. Preparation was
+interrupted to avoid an unbounded multi-day CPU workload. This is an
+estimated total, not a measured completed extraction.
+
+The retained transaction is `dbc1a2b8-6e18-47b1-856d-9ce4cc91aacd`,
+phase `extracting`. Its private incoming package, transaction package and
+partial staging tree remain. The partial tree contained 51,045,124 logical
+bytes and 61,644,800 allocated bytes. No paired checkpoint was recorded,
+the pointer did not switch, and no production service stop or startup ran.
+No rollback, restoration or manual cleanup was performed. The incomplete
+transaction blocks another preparation until separately authorized handling.
+
+Read-only closeout found one legacy process, HTTP 200, SQLite integrity
+`ok`, schema 0 and 33 migration rows. Production downtime was zero.
+Moto free space was 12,022,890,496 bytes (11.20 GiB), versus
+12,409,380,864 bytes at preflight. MicroSD had 51.18 GiB free and Mac Data
+had 24.87 GiB free. The signed package and encrypted backup remain unchanged.
+
+Before another attempt, authorize a narrowly scoped sequential-stream
+extraction correction with signed-manifest, path, link, size and hash
+validation, plus focused archive-order regression tests. The signed
+candidate need not be rebuilt. Separately authorize cancellation of this
+exact pre-activation transaction through the supported driver, retaining its
+artifacts. Recheck storage and live gates, then obtain renewed migration
+authorization. No automatic cleanup or rollback is authorized.
+
+## Earlier supervisor-path correction
+
+
 ## Supervisor-path correction — GO for renewed authorization
 
 The migration driver now resolves `install/termux_core.sh` from the canonical
@@ -49,7 +89,7 @@ OFFGRID interruption, activation and startup. Preserve external content and
 recovery artifacts. Stop on failure and request approval before restoration
 or rollback.”
 
-## Previous stopped migration attempt
+## Earlier stopped migration attempt
 
 
 ## Authorized migration attempt — stopped at preflight
