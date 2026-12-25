@@ -25,6 +25,56 @@ def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+class SupervisorPathCase(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="offgrid-legacy-layout-")
+        self.addCleanup(self.temp.cleanup)
+        self.checkout = Path(self.temp.name).resolve() / "legacy-checkout"
+        self.source = self.checkout / "admin"
+        self.source.mkdir(mode=0o700, parents=True)
+        self.script = self.checkout / "install/termux_core.sh"
+        self.script.parent.mkdir(mode=0o700)
+        self.script.write_text("#!/bin/bash\nexit 0\n")
+        self.script.chmod(0o600)
+        pinned = patch.object(driver, "SOURCE_SUPERVISOR_SHA256", sha(self.script.read_bytes()))
+        pinned.start()
+        self.addCleanup(pinned.stop)
+
+    def test_legacy_checkout_supervisor_is_used_for_lifecycle(self):
+        self.assertEqual(driver.verified_supervisor(self.source), self.script)
+        with patch.object(driver.subprocess, "run", return_value=types.SimpleNamespace(returncode=0)) as run:
+            driver.invoke_supervisor(self.source, Path(self.temp.name) / ".nomad_env", "stop")
+        self.assertEqual(run.call_args.args[0], ["bash", str(self.script), "stop"])
+        self.assertEqual(run.call_args.kwargs["cwd"], self.checkout)
+
+    def test_missing_or_invalid_supervisor_is_rejected(self):
+        self.script.unlink()
+        # A file under admin/ must never be accepted as a fallback.
+        decoy = self.source / "install/termux_core.sh"
+        decoy.parent.mkdir()
+        decoy.write_text("#!/bin/bash\nexit 0\n")
+        with self.assertRaises(driver.MigrationError):
+            driver.verified_supervisor(self.source)
+        self.script.symlink_to(decoy)
+        with self.assertRaises(driver.MigrationError):
+            driver.verified_supervisor(self.source)
+        self.script.unlink()
+        self.script.write_text("#!/bin/bash\nexit 1\n")
+        self.script.chmod(0o600)
+        with self.assertRaises(driver.MigrationError):
+            driver.verified_supervisor(self.source)
+
+    def test_writable_checkout_or_aliased_source_is_rejected(self):
+        self.script.parent.chmod(0o777)
+        with self.assertRaises(driver.MigrationError):
+            driver.verified_supervisor(self.source)
+        self.script.parent.chmod(0o700)
+        alias = Path(self.temp.name) / "admin-alias"
+        alias.symlink_to(self.source, target_is_directory=True)
+        with self.assertRaises(driver.MigrationError):
+            driver.verified_supervisor(alias)
+
+
 class DriverCase(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="offgrid-termux-migration-")

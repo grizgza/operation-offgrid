@@ -32,6 +32,7 @@ import offgrid_update_prototype as updater
 SOURCE_REVISION = "a35452f499538117374483e21d0d40764a9324a6"
 TARGET_REVISION = "39032f83a24bffdc21ccaec3dfd79b0011860a84"
 RUNTIME_NAME = "nomad-m2b"
+SOURCE_SUPERVISOR_SHA256 = "ce86fd4b45694afe50cb23c0e559750f79f2c33fc43f85f3fdc08b661779bddd"
 TERMINAL = {"complete", "failed-preparation", "cancelled"}
 
 
@@ -53,6 +54,26 @@ def canonical(path: Path, label: str, *, exists: bool = True) -> Path:
     if value != path:
         fail(f"{label} resolves through an alias")
     return value
+
+
+def verified_supervisor(source: Path) -> Path:
+    """Resolve the pinned legacy supervisor from the checkout, not admin/."""
+    source = canonical(source, "source application")
+    if source.name != "admin" or not source.is_dir():
+        fail("source application is not the checkout's admin directory")
+    checkout = canonical(source.parent, "legacy checkout root")
+    script = checkout / "install" / "termux_core.sh"
+    canonical(script, "legacy supervisor")  # Reject symlinks in the entire path.
+    for directory in (checkout, script.parent):
+        info = directory.stat()
+        if not directory.is_dir() or info.st_uid != os.geteuid() or info.st_mode & 0o022:
+            fail("legacy supervisor checkout permissions are unsafe")
+    info = script.lstat()
+    if not script.is_file() or info.st_uid != os.geteuid() or info.st_mode & 0o022:
+        fail("legacy supervisor file permissions are unsafe")
+    if digest(script) != SOURCE_SUPERVISOR_SHA256:
+        fail("legacy supervisor fingerprint does not match the approved source")
+    return script
 
 
 def atomic_json(path: Path, data: dict) -> None:
@@ -117,6 +138,7 @@ def production_context(home: Path, root: Path, env_file: Path, source: Path,
         source_admin=str(source), supervisor_cwds=observed, key_id=key_id)
     if trust_root != root:
         fail("production trust validator returned a different runtime")
+    verified_supervisor(source)
     if package is not None:
         trust.verify_production_package(str(package), key_id, runtime_root=str(root),
             environment_file=str(env_file), termux_home=str(home), source_admin=str(source),
@@ -447,10 +469,8 @@ def read_transaction(root: Path, update_id: str) -> tuple[Path, dict]:
 def invoke_supervisor(source: Path, env_file: Path, action: str) -> None:
     if action not in {"stop", "start"}:
         fail("unsupported supervisor action")
-    script = source / "install/termux_core.sh"
-    if not script.is_file() or script.is_symlink():
-        fail("verified source supervisor is unavailable")
-    result = subprocess.run(["bash", str(script), action], cwd=source, env={**os.environ,
+    script = verified_supervisor(source)
+    result = subprocess.run(["bash", str(script), action], cwd=script.parent.parent, env={**os.environ,
         "NOMAD_ENV_FILE": str(env_file), "NOMAD_HOME": str(env_file.parents[0] / RUNTIME_NAME)},
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120, check=False)
     if result.returncode != 0:

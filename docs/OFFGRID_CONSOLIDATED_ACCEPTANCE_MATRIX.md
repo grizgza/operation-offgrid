@@ -1,15 +1,17 @@
 # OFFGRID Consolidated Acceptance Matrix
 
-## v1.0.0 authorized production migration
+## v1.0.0 corrected production migration preflight
 
-**NO-GO — stopped at the final supervisor-path gate.** Live identity,
-signature, backup, health and SQLite checks passed, but the pinned driver
-expects `<source-admin>/install/termux_core.sh`, which is absent. The
-verified supervisor is at the checkout root's `install/termux_core.sh`.
-No preparation, activation, checkpoint or service interruption occurred.
-Production remains on `a35452f`. A reviewed driver correction and renewed
-migration authorization are required. See the
-[production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
+**GO for renewed authorization.** The driver now pins and verifies the
+supervisor at the canonical checkout root. Nine focused tests and the
+non-activating Moto preflight passed. The exact signed candidate and backup
+hashes remain unchanged. The private incoming directory must be provisioned
+as part of an authorized migration. No production migration or restart ran.
+See the [production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md)
+for the driver fingerprint, storage and renewed authorization.
+
+The earlier migration attempt stopped safely at the supervisor-path gate
+and remains recorded in the report.
 
 ## Release closeout
 

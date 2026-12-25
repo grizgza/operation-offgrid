@@ -1,5 +1,57 @@
 # Operation OFFGRID v1.0.0 — production release readiness
 
+## Supervisor-path correction — GO for renewed authorization
+
+The migration driver now resolves `install/termux_core.sh` from the canonical
+legacy checkout root, one level above `admin`. It checks the checkout and
+script ownership and permissions, rejects aliases, and pins the supervisor
+SHA-256 to `ce86fd4b45694afe50cb23c0e559750f79f2c33fc43f85f3fdc08b661779bddd`
+from `a35452f`. The same check runs in production context validation and
+immediately before each managed lifecycle invocation.
+
+Nine focused disposable tests passed, including the real checkout layout,
+a misleading `admin/install` fallback, missing and tampered scripts,
+symlink and unsafe-permission rejection. The corrected driver SHA-256 is
+`929b4109f769d67e3f0cac1e8aa706a199abdcb6a2f04e0979e64ccadcdb3dbc`.
+
+The corrected driver passed the non-activating Moto preflight. It accepted
+the live source, production trust and signed candidate, the canonical
+supervisor and its default environment binding. The database was `ok`,
+schema 0, ledger 33, health HTTP 200. No active transaction, managed pointer,
+target release or config symlink was found. Signed manifest paths were
+validated. The candidate SHA-256 remains
+`01aee39b24c889cc1cd729e6029a22a5ed54793121fe6ee0727a18285dee6016`.
+The encrypted vault backup hash still matches the shared microSD copy.
+The documented frontend build discrepancy remains unchanged.
+
+The private `update/incoming` directory is absent. This is an expected
+preparation prerequisite. Under renewed migration authorization, create the
+private directory with mode 0700 and stage the verified package as a
+Termux-owned 0600 file there before invoking `prepare`. The existing
+`update/preflight-39032f8.tar.gz` is outside `incoming` and cannot be passed
+directly to `prepare`. Recheck capacity and all live gates before staging.
+The driver and candidate were not installed or activated during this task.
+
+Moto private free space at preflight was 12,409,810,944 bytes. At closeout
+shared internal space was 12,118,920 KiB (11.56 GiB), microSD was
+53,670,272 KiB (51.18 GiB), and Mac Data was 26,128,864 KiB (24.91 GiB).
+No production staging, checkpoint, migration or restart was performed.
+The prior 3.03 GiB peak estimate still applies subject to fresh measurements.
+No cleanup or permission changes were made.
+
+**Renewed authorization required** — “I authorize the controlled
+`a35452f499538117374483e21d0d40764a9324a6` →
+`39032f83a24bffdc21ccaec3dfd79b0011860a84` production migration using the
+corrected driver SHA-256 above and signed package SHA-256
+`01aee39b24c889cc1cd729e6029a22a5ed54793121fe6ee0727a18285dee6016`.
+I authorize private incoming staging, fresh paired checkpoints, the managed
+OFFGRID interruption, activation and startup. Preserve external content and
+recovery artifacts. Stop on failure and request approval before restoration
+or rollback.”
+
+## Previous stopped migration attempt
+
+
 ## Authorized migration attempt — stopped at preflight
 
 **NO-GO. No migration was started.** The owner authorized the exact
