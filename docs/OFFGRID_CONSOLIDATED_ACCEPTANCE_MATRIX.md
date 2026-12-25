@@ -1,15 +1,16 @@
 # OFFGRID Consolidated Acceptance Matrix
 
-## v1.0.0 authorized production migration
+## v1.0.0 production migration — sequential extraction
 
-**NO-GO — stopped during preparation.** Live gates passed, but the signed
-archive order caused pathological gzip rewinds during extraction. The
-pre-activation transaction and partial staging are retained. Production
-remains `a35452f`, HTTP 200, SQLite integrity `ok`, ledger 33; downtime
-was zero. No checkpoint or activation occurred. A reviewed streaming
-extraction correction and separately authorized transaction handling are
-required before another attempt. See the
-[production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
+**GO for renewed authorization; production remains `a35452f`.** The corrected
+host-side streaming extractor passed 5/5 focused tests, the driver passed
+10/10 and the overlay regression passed. The exact signed candidate extracted
+on the Mac in 17.942 s with one outer and one inner pass. The Moto preflight
+passed, the interrupted transaction was cancelled through the supported
+mechanism, and its artifacts remain. Health was HTTP 200, SQLite `ok`, ledger
+33, with zero downtime. The fresh 3.03 GiB peak projects 8.06 GiB free,
+below the earlier 8.53 GiB projection. Renewed migration and storage approval
+are required. See the [readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
 
 ## Release closeout
 

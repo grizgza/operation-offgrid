@@ -1,5 +1,69 @@
 # Operation OFFGRID v1.0.0 — production release readiness
 
+## Sequential extraction correction — GO for renewed migration authorization
+
+The corrected host-side driver and extractor passed focused tests and a
+non-activating Moto preflight. Production remains `a35452f`, HTTP 200,
+SQLite integrity `ok`, schema 0 and ledger 33. No production service was
+interrupted, no database migration or pointer switch occurred, and downtime
+was zero. Actual activation still requires renewed owner authorization.
+
+The seekable gzip reader extracted in signed-manifest order rather than tar
+order, causing 28,789 backward seeks and an estimated 6.86 TiB of repeated
+decompression. The replacement streams tar members in archive order, validates
+the signed inventory and each file hash, rejects unsafe links and paths, and
+retains the existing signature and native-module checks. The outer container
+also streams once per verification invocation. The driver records interrupted
+preparation and releases the lock. The isolated overlay packager's duplicate
+per-file reads were also replaced with hashing during the copy. The fixed-size
+AI recovery archive has five members in archive order and no equivalent
+per-file rewind pattern.
+
+On the Mac, the exact signed `39032f8` package
+(`01aee39b24c889cc1cd729e6029a22a5ed54793121fe6ee0727a18285dee6016`)
+verified and extracted in 17.942 s, including 0.821 s for the outer container
+and 17.121 s for the payload. One outer and one inner gzip pass were measured.
+The full driver performs additional bounded outer verification passes.
+58,241 regular files and 59 symlinks were validated, totaling 554,146,580
+logical file bytes. The retained benchmark tree occupied 886,571,008 allocated
+bytes (845.5 MiB), an observed upper estimate for this extraction run.
+Mac native Android module loading was not tested in that benchmark.
+
+The supported cancellation mechanism marked transaction
+`dbc1a2b8-6e18-47b1-856d-9ce4cc91aacd` cancelled. Before cancellation,
+identity, package copies, absence of checkpoints and pointer switch, and
+no service interruption were verified. The lock was released, no active
+transaction remains, and the 3,718-file partial stage (51,045,124 logical
+bytes) and transaction evidence remain intact. No manual deletion occurred.
+A synthetic reverse-order single-pass extraction also passed on Termux.
+
+The non-activating preflight verified the exact signed package, production
+identity, trusted key, supervisor path, manifest paths, configuration and
+storage checks. The managed pointer and candidate release remain absent.
+Focused tests passed 5/5 sequential extraction, 10/10 migration driver,
+and the synthetic Android overlay regression. No candidate rebuild or
+re-signing was performed. Host-side extractor SHA-256
+`b1b235a50391d89e79da58e90ffb49e22a5608b13fceff227b8a7fee647ed8d9`;
+driver SHA-256 `7713f7458599eb1ecfa37c6cba444663751f870c6b1b42cc780ac4ea11eb7d52`.
+These changes are migration infrastructure and do not alter the signed package.
+
+The fresh calculated peak is 3,253,851,260 bytes (3.03 GiB), with the
+signed 4 GiB requirement still enforced. Moto private free space was
+11,908,710,400 bytes (11.09 GiB), projecting 8,654,859,140 bytes
+(8.06 GiB) after the estimated peak. This is below the earlier approved
+8.53 GiB projected floor, so renewed storage and migration authorization
+are required. Moto shared microSD had 53,670,272 KiB free. Mac Data had
+34,196,812 KiB free after the benchmark, versus 35,157,848 KiB before
+the task; the benchmark directory remains at
+`/private/tmp/offgrid-6b-sequential-benchmark-1`. The production vault
+had 146,608 KiB free. APFS free-space changes can include unrelated
+allocation. No retained artifacts were removed.
+
+Before a new attempt, recheck live identity, trust, backup, storage and
+transaction state. Use the corrected driver only under fresh authorization.
+Production browser activation remains disabled. No restoration, rollback,
+service restart or cleanup is authorized by this result.
+
 ## Authorized migration — stopped during preparation
 
 **NO-GO. Production remains on `a35452f`.** The authorized `1c36f88`

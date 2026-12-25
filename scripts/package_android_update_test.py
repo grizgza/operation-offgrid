@@ -10,6 +10,17 @@ def digest(path: pathlib.Path) -> str:
             h.update(block)
     return h.hexdigest()
 
+class HashingReader:
+    """Hash bytes as tar.addfile consumes them, without rewinding gzip."""
+    def __init__(self, source):
+        self.source = source
+        self.hash = hashlib.sha256()
+
+    def read(self, size=-1):
+        data = self.source.read(size)
+        self.hash.update(data)
+        return data
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--release", required=True, type=pathlib.Path)
@@ -115,12 +126,10 @@ def main() -> None:
                         source = overlay.extractfile(member)
                         if source is None:
                             raise SystemExit(f"Unreadable overlay build file: {member.name}")
-                        tar.addfile(member, source)
-                        hasher = hashlib.sha256()
-                        with overlay.extractfile(member) as content:
-                            for block in iter(lambda: content.read(1024 * 1024), b""):
-                                hasher.update(block)
-                        files.append({"path": member.name, "size": member.size, "sha256": hasher.hexdigest()})
+                        with source:
+                            content = HashingReader(source)
+                            tar.addfile(member, content)
+                        files.append({"path": member.name, "size": member.size, "sha256": content.hash.hexdigest()})
             if "offgrid-build.json" in {x["path"] for x in files} or "offgrid-build.json" in {x["path"] for x in links}:
                 raise SystemExit("Source release already contains the reserved rehearsal metadata path.")
             tar.add(build_metadata, arcname="offgrid-build.json", recursive=False)

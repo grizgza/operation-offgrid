@@ -7,6 +7,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import os
 import sqlite3
 import subprocess
 import sys
@@ -222,6 +223,20 @@ class DriverCase(unittest.TestCase):
         self.assertEqual(result["phase"], "cancelled")
         self.assertTrue((self.root / "update/transactions" / prepared["updateId"] / "signed-package.tar.gz").is_file())
         self.assertFalse((self.root / "current").exists())
+
+    def test_interrupted_extraction_records_failure_and_releases_lock(self):
+        package = self.make_package()
+        with patch.object(driver.updater, "verify_payload", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                driver.prepare(self.args(package, f"PREPARE {driver.SOURCE_REVISION[:7]} TO {driver.TARGET_REVISION[:7]}"))
+        journals = list((self.root / "update/transactions").glob("*/transaction.json"))
+        self.assertEqual(len(journals), 1)
+        self.assertEqual(json.loads(journals[0].read_text())["phase"], "failed-preparation")
+        self.assertFalse(driver.active_transaction(self.root))
+        fd = driver.acquire_lock(self.root)
+        os.close(fd)
+        self.assertFalse((self.root / "current").exists())
+        self.assertEqual(self.events, [])
 
     def test_post_switch_failure_is_recovery_required_without_auto_rollback(self):
         package = self.make_package()

@@ -390,7 +390,7 @@ def prepare(args: argparse.Namespace) -> dict:
         return {"updateId": txid, "phase": "prepared", "sourceRevision": SOURCE_REVISION,
                 "targetRevision": TARGET_REVISION, "packageSha256": transaction["packageSha256"],
                 "checkpoint": checkpoint["path"], "activation": "not performed"}
-    except Exception as exc:
+    except (Exception, KeyboardInterrupt) as exc:
         if tx_path and tx_path.exists():
             try:
                 tx = json.loads(tx_path.read_text())

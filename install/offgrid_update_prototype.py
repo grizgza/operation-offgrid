@@ -224,18 +224,19 @@ def read_outer_package(archive: Path, trusted_key: Path) -> tuple[dict, Path, Pa
     scratch = Path(tempfile.mkdtemp(prefix="offgrid-update-verify-"))
     os.chmod(scratch, 0o700)
     try:
-        with tarfile.open(archive, "r:gz") as tf:
-            members = tf.getmembers()
-            names = {m.name: m for m in members}
-            expected = {"manifest.json", "manifest.sig", "payload.tar.gz"}
-            if len(members) != len(expected) or set(names) != expected or any(not m.isfile() for m in members):
-                fail("Update container must contain only manifest.json, manifest.sig and payload.tar.gz.")
-            limits = {"manifest.json": 32 * 1024 * 1024, "manifest.sig": 4096,
-                      "payload.tar.gz": 512 * 1024 * 1024}
-            for name in expected:
-                if names[name].size > limits[name]:
+        limits = {"manifest.json": 32 * 1024 * 1024, "manifest.sig": 4096,
+                  "payload.tar.gz": 512 * 1024 * 1024}
+        seen = set()
+        # Streaming avoids rewinding gzip for each member, regardless of order.
+        with tarfile.open(archive, "r|gz") as tf:
+            for member in tf:
+                name = member.name
+                if name not in limits or name in seen or not member.isfile():
+                    fail("Update container must contain only manifest.json, manifest.sig and payload.tar.gz.")
+                if member.size < 0 or member.size > limits[name]:
                     fail("Update container member exceeds the prototype size limit.")
-                extracted = tf.extractfile(names[name])
+                seen.add(name)
+                extracted = tf.extractfile(member)
                 if extracted is None:
                     fail("Update container member cannot be read.")
                 destination = scratch / name
@@ -243,6 +244,8 @@ def read_outer_package(archive: Path, trusted_key: Path) -> tuple[dict, Path, Pa
                     # The signed payload can be hundreds of MiB. Stream it to
                     # private scratch storage instead of buffering it in RAM.
                     shutil.copyfileobj(extracted, output, length=1024 * 1024)
+        if seen != set(limits):
+            fail("Update container must contain only manifest.json, manifest.sig and payload.tar.gz.")
         manifest_path = scratch / "manifest.json"
         verify_signature(manifest_path, scratch / "manifest.sig", trusted_key)
         manifest = read_json(manifest_path)
@@ -253,7 +256,7 @@ def read_outer_package(archive: Path, trusted_key: Path) -> tuple[dict, Path, Pa
         if package.get("bytes") != payload.stat().st_size:
             fail("Payload byte length does not match the signed manifest.")
         return manifest, scratch, payload
-    except Exception:
+    except BaseException:
         shutil.rmtree(scratch, ignore_errors=True)
         raise
 
@@ -455,77 +458,89 @@ def test_interrupt(args: argparse.Namespace, point: str) -> None:
 
 def verify_payload(payload_path: Path, manifest: dict, destination: Path,
                    probe_native_modules: bool = True) -> None:
-    records = {str(safe_relative(str(x["path"]), "payload")): x for x in manifest["package"]["files"]}
-    actual: dict[str, dict] = {}
-    with tarfile.open(payload_path, "r:gz") as tf:
-        for member in tf.getmembers():
+    """Extract once in archive order, checking every member against the signed inventory."""
+    files = manifest["package"]["files"]
+    links = manifest["package"].get("symlinks", [])
+    records = {str(safe_relative(str(x["path"]), "payload")): x for x in files}
+    link_records = {str(safe_relative(str(x["path"]), "payload symlink")): x for x in links}
+    if len(records) != len(files) or len(link_records) != len(links) or set(records) & set(link_records):
+        fail("Duplicate or overlapping payload inventory paths.")
+    for name, record in records.items():
+        if (type(record.get("size")) is not int or record["size"] < 0
+                or not isinstance(record.get("sha256"), str)
+                or not re.fullmatch(r"[a-f0-9]{64}", record["sha256"])):
+            fail(f"Invalid signed file record: {name}")
+    all_names = set(records) | set(link_records)
+    for name in all_names:
+        if any(str(parent) in all_names for parent in PurePosixPath(name).parents if str(parent) != "."):
+            fail(f"Payload member has a non-directory parent: {name}")
+    # Validate link destinations against the signed inventory before creating any links.
+    for name, info in link_records.items():
+        target = info.get("target")
+        if not isinstance(target, str) or not target or PurePosixPath(target).is_absolute():
+            fail(f"Unsafe symlink target: {name}")
+        parts = list(PurePosixPath(name).parent.parts)
+        for part in PurePosixPath(target).parts:
+            if part == "..":
+                if not parts:
+                    fail(f"Symlink target escapes package: {name}")
+                parts.pop()
+            elif part not in {"", "."}:
+                parts.append(part)
+        resolved = "/".join(parts)
+        if (not resolved or resolved in link_records
+                or not any(resolved == file or file.startswith(resolved + "/") for file in records)):
+            fail(f"Symlink target is not an included file or directory: {name}")
+
+    destination.mkdir(mode=0o700, parents=True, exist_ok=False)
+    seen = set()
+    directory_count = 0
+    # A seekable gzip tar rewinds and decompresses from the beginning on each
+    # backward seek. The signed manifest need not share the archive's order.
+    with tarfile.open(payload_path, "r|gz") as tf:
+        for member in tf:
             name = member.name.rstrip("/")
             if not name:
-                continue
-            rel = safe_relative(name, "archive member")
+                fail("Empty archive member name.")
+            safe_relative(name, "archive member")
             if member.isdir():
+                directory_count += 1
+                if directory_count > len(all_names) * 4 + 1024:
+                    fail("Payload has too many directory entries.")
                 continue
-            if not (member.isfile() or member.issym()):
-                fail("Hard links and special files are rejected; only regular files and internal relative symlinks are accepted.")
-            if name in actual:
-                fail("Duplicate archive member.")
-            actual[name] = {"size": member.size, "member": member}
-        link_records = {str(safe_relative(str(x["path"]), "payload symlink")): x
-                        for x in manifest["package"].get("symlinks", [])}
-        if len(link_records) != len(manifest["package"].get("symlinks", [])):
-            fail("Duplicate payload symlink record.")
-        archive_links = {name for name, item in actual.items() if item["member"].issym()}
-        if archive_links != set(link_records):
-            fail("Payload symlink set differs from the signed manifest.")
-        if set(actual) != set(records) | set(link_records):
-            fail("Payload file and symlink sets differ from the signed manifest.")
-        if set(records) & set(link_records):
-            fail("Payload file and symlink paths overlap.")
-        for link_name, info in link_records.items():
-            member = actual[link_name]["member"]
-            if not isinstance(info.get("target"), str) or info["target"] != member.linkname or not info["target"] or PurePosixPath(info["target"]).is_absolute():
-                fail(f"Symlink target mismatch or absolute target: {link_name}")
-            parts = list(PurePosixPath(link_name).parent.parts)
-            for part in PurePosixPath(info["target"]).parts:
-                if part == "..":
-                    if not parts:
-                        fail(f"Symlink target escapes package: {link_name}")
-                    parts.pop()
-                elif part not in {"", "."}:
-                    parts.append(part)
-            resolved_name = "/".join(parts)
-            if not resolved_name or resolved_name in link_records or any(name.startswith(link_name + "/") for name in set(records) | set(link_records)):
-                fail(f"Symlink target or parent topology is unsafe: {link_name}")
-            if not any(resolved_name == file or file.startswith(resolved_name + "/") for file in records):
-                fail(f"Symlink target is not an included regular file or directory: {link_name}")
-        destination.mkdir(mode=0o700, parents=True, exist_ok=False)
-        for name, record in records.items():
-            member = actual[name]["member"]
-            if member.size != record["size"]:
-                fail(f"Payload size mismatch: {name}")
+            if name in seen or name not in all_names:
+                fail(f"Duplicate or unexpected payload member: {name}")
+            seen.add(name)
             out = destination.joinpath(*PurePosixPath(name).parts)
             if not under(out.parent.resolve(), destination.resolve()):
                 fail("Payload path escapes staging directory.")
-            out.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if name in link_records:
+                if not member.issym() or member.linkname != link_records[name]["target"]:
+                    fail(f"Symlink target mismatch: {name}")
+                continue
+            record = records[name]
+            if not member.isfile() or member.size != record["size"]:
+                fail(f"Payload type or size mismatch: {name}")
             stream = tf.extractfile(member)
             if stream is None:
                 fail(f"Payload file cannot be read: {name}")
-            with stream, out.open("xb") as target:
-                shutil.copyfileobj(stream, target)
-            os.chmod(out, 0o500 if member.mode & 0o111 else 0o400)
-            if sha256(out) != record["sha256"]:
-                fail(f"Payload digest mismatch: {name}")
-        for link_name, info in link_records.items():
-            out = destination.joinpath(*PurePosixPath(link_name).parts)
             out.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            os.symlink(info["target"], out)
-        for link_name in link_records:
-            out = destination.joinpath(*PurePosixPath(link_name).parts)
-            if not under(out.resolve(strict=True), destination.resolve()):
-                fail(f"Extracted symlink escapes staging directory: {link_name}")
-    # Package review verifies signed paths and bytes but never executes code
-    # from an uploaded archive. The established prepare step performs the
-    # native load probe after signature verification and explicit preparation.
+            with stream, out.open("xb") as target:
+                shutil.copyfileobj(stream, target, length=1024 * 1024)
+            os.chmod(out, 0o500 if member.mode & 0o111 else 0o400)
+            if out.stat().st_size != record["size"] or sha256(out) != record["sha256"]:
+                fail(f"Payload digest mismatch: {name}")
+    if seen != all_names:
+        fail("Payload file and symlink sets differ from the signed manifest.")
+    for name, info in link_records.items():
+        out = destination.joinpath(*PurePosixPath(name).parts)
+        out.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.symlink(info["target"], out)
+    for name in link_records:
+        out = destination.joinpath(*PurePosixPath(name).parts)
+        if not under(out.resolve(strict=True), destination.resolve()):
+            fail(f"Extracted symlink escapes staging directory: {name}")
+    # Native probes run only during explicitly authorized preparation.
     if not probe_native_modules:
         return
     for module in manifest.get("nativeModules", []):
