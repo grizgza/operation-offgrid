@@ -2,13 +2,18 @@
 
 ## v1.0.0 managed-upgrade physical validation
 
-**NO-GO for production activation.** The signed `075f633b…` envelope passed
-physical trust, sequential preparation, full inventory, native SQLite,
-transaction and isolated managed startup checks. The Home-page check returned
-HTTP 500 because the inherited synthetic fixture contains integer timestamps.
-Production remained `39032f8`, HTTP 200 and SQLite ok. The fixture-only local
-correction passed two tests and awaits an authorized narrow physical retry.
-Peak observed internal consumption was 1.355 GiB of the 1.80 GiB allowance.
+**GO for controlled activation subject to separate authorization and fresh
+live gates.** The exact signed `075f633b…` envelope passed physical trust,
+sequential preparation, full inventory, native SQLite and isolated managed
+startup checks. The initial Home HTTP 500 was resolved by correcting only
+two timestamp fields in one synthetic card. Home and 24 assets returned
+200 and Android Chrome rendered the Command Center. Ledger unchanged;
+managed isolated stop completed. Production remained `39032f8`, HTTP 200
+and SQLite ok. No production activation occurred.
+
+Latest free Moto storage was 8.647 GiB. The conservative 1.80 GiB fresh
+production staging/checkpoint allowance projects 6.85 GiB remaining.
+Revalidate all live gates and obtain owner authorization before activation.
 See the [readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
 
 ## Release closeout

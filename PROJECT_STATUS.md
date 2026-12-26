@@ -2,12 +2,12 @@
 
 ## Production release v1.0.0
 
-**NO-GO for production activation.** The signed managed-upgrade envelope
-passed physical trust, extraction, inventory and isolated startup checks.
-The final Home-page check failed on an inherited synthetic timestamp fixture.
-The fixture-only local correction passed two tests; a narrow physical retry
-requires approval. Production remains `39032f8`, HTTP 200 and SQLite ok.
-Peak observed consumption was 1.355 GiB of the approved 1.80 GiB.
+**GO for controlled activation subject to separate authorization and fresh
+live safety gates.** The retained isolated release rendered Home in Android
+Chrome after correction of a synthetic timestamp fixture. Home and all 24
+referenced assets returned 200; the isolated supervisor stopped. Production
+remained `39032f8`, HTTP 200 and SQLite ok. Latest Moto free space was
+8.647 GiB; the conservative 1.80 GiB allowance projects 6.85 GiB remaining.
 See the [production readiness report](docs/OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
 
 ## Release closeout

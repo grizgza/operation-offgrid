@@ -1,0 +1,34 @@
+{
+  "applicationRevision": "3a9bd838cfa97c404f3c8becd44e483dbbc8450c",
+  "toolingRevision": "c24d99674a3b88246b15ba7be86bc694913ce44c",
+  "packageSha256": "075f633b0b9d5ac35d0d47d93ec9a944e48dbadda2e9fa78839458d66e01ea9c",
+  "revalidationHarnessSha256": "c67cdbbfb64691aacf9e5b684be8d6586abfc327577d9f8f4efddb980ccbae44",
+  "isolated": {
+    "root": "$HOME/offgrid-update-v1-validation-20261225-c24d996",
+    "transaction": "f4a5c1018b4948fa85b1ffef95359990",
+    "syntheticCardsCorrected": 1,
+    "dateFieldsCorrected": 2,
+    "homeHttp": 200,
+    "assetRequestsPassed": 24,
+    "chromeVisual": "Command Center rendered",
+    "health": 200,
+    "ledgerUnchanged": true,
+    "managedStop": "complete",
+    "result": "PASS"
+  },
+  "production": {
+    "revision": "39032f83a24bffdc21ccaec3dfd79b0011860a84",
+    "health": 200,
+    "sqlite": "ok"
+  },
+  "storageBytes": {
+    "initialFree": 9289285632,
+    "finalFree": 9285144576,
+    "freeDelta": 4141056,
+    "productionConservativeAllowance": 1932735283,
+    "projectedFreeAfterAllowance": 7352409293
+  },
+  "macDataFreeKiB": 34900048,
+  "microSdFreeKiB": 53520896,
+  "activationReadiness": "GO subject to fresh live gates and explicit production activation authorization"
+}

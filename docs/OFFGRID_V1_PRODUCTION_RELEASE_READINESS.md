@@ -1,6 +1,52 @@
 # Operation OFFGRID v1.0.0 — production release readiness
 
-## Physical managed-upgrade validation — NO-GO for production activation
+## Targeted physical revalidation — GO for controlled activation, subject to authorization
+
+The retained isolated release passed the authorized fixture-only retry. Only
+the synthetic `6B.3D Synthetic Card` row's two integer millisecond timestamps
+were converted to SQLite datetime text. The earlier
+`E_INVALID_DATE_COLUMN_VALUE` identified the same field. With the package,
+release and other fixture data unchanged, Home returned HTTP 200, all 24
+referenced JS/CSS requests returned 200, and Android Chrome visibly rendered
+the Command Center. The migration ledger remained unchanged. This controlled
+change supports the fixture as the cause of the previous 500; no application
+or package correction was needed. The isolated managed supervisor stopped
+successfully. Production remained `39032f8`, HTTP 200, SQLite integrity ok.
+
+The retained signed package still matched
+`075f633b0b9d5ac35d0d47d93ec9a944e48dbadda2e9fa78839458d66e01ea9c`.
+No extraction, signature/inventory rehearsal, activation, interruption or
+restoration of production occurred during this retry. The isolated completed
+transaction is not a production transaction and cannot be adopted by the
+production driver.
+
+### Current storage and activation gates
+
+Moto free space was 9,289,285,632 bytes before and 9,285,144,576 after the
+retry (8.647 GiB). The 4,141,056-byte change includes normal device activity;
+no new release was extracted. Mac Data had 34,900,048 KiB free and microSD
+53,520,896 KiB free at closeout. Moto remains below the 20 GiB warning and
+10 GiB large-operation threshold.
+
+Fresh production preparation still needs a private package copy, payload
+scratch, expanded release and paired preparation/final checkpoints. The
+previous component estimate is approximately 1.29 GiB, including two envelope
+copies, one payload scratch, 745,197,568 bytes of expanded allocation, two
+approximately 47.8 MB checkpoints and 80 MiB margin. Retain the conservative
+1.80 GiB allowance and signed storage guard. At the latest reading this leaves
+approximately 6.85 GiB free under that allowance. Recheck free space, database
+and configuration sizes, identity, trust, backup and external assignments
+immediately before activation. Stop if the budget or any gate fails.
+
+GO denotes technical readiness for a separately authorized controlled
+production activation of this exact envelope. Obtain explicit authorization
+for the maintenance window, fresh paired checkpoints and the revised free-space
+projection before starting. No automatic rollback or restoration is authorized.
+
+[Sanitized retry evidence](evidence/offgrid-v1-fixture-revalidation.json) and
+[focused retry helper](../scripts/termux_v1_fixture_revalidation.py).
+
+## Previous physical managed-upgrade validation — initial NO-GO
 
 The exact signed `39032f8` → `3a9bd83` envelope
 (`075f633b0b9d5ac35d0d47d93ec9a944e48dbadda2e9fa78839458d66e01ea9c`)
@@ -28,12 +74,8 @@ text. This supports a fixture error, but the final Home page and frontend
 asset still require a successful physical check. No package change was made.
 
 The local validation harness now normalizes only the newly copied synthetic
-fixture. Its two focused tests passed. This correction has not been run on the
-Moto. Stop on the failed acceptance gate as instructed. A separately authorized
-narrow retry can reuse the stopped isolated release and transaction without
-another extraction, after correcting only its synthetic fixture. It must
-verify Home, a delivered frontend asset, and managed shutdown. Do not change
-production data or the original retained fixture.
+fixture. Its two focused tests passed. The separately authorized physical retry above resolved the fixture failure.
+The production data and original retained fixture were not modified.
 
 ### Storage and retained artifacts
 
