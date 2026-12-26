@@ -375,6 +375,7 @@ export class NativeEmulatorJS {
   private changing: Promise<unknown> | null = null
   private operation = { phase: 'idle', downloadedBytes: 0, totalBytes: 0 }
   private libraryScannedAt = 0
+  private libraryArtworkCheckedAt = 0
   private libraryScanError: string | null = null
   private libraryDirectoryCache = new Map<string, { mtime: number; checked: number; entries: Dirent[] }>()
   private libraryScanRevision = 0
@@ -631,6 +632,7 @@ export class NativeEmulatorJS {
     let changed = false
     const directoryCache = this.libraryDirectoryCache
     const cacheLifetime = 300_000
+    const refreshArtwork = force || Date.now() - this.libraryArtworkCheckedAt >= cacheLifetime
     const snapshot = await this.locations.snapshot()
     const roots = snapshot.directories.filter((directory) => directory.category === 'roms')
     const diagnostics: ScanDiagnostics = { discovered: 0, skipped: 0, inaccessibleCount: 0, inaccessible: [] }
@@ -681,10 +683,13 @@ export class NativeEmulatorJS {
       const folderNames: Record<string, string[]> = { nes: ['nes', 'NES', 'Famicom'], snes: ['snes', 'SNES', 'Super Nintendo'], segaMD: ['genesis', 'Genesis', 'Mega Drive'], gb: ['gb', 'GB', 'Game Boy'], gbc: ['gbc', 'GBC', 'Game Boy Color'], gba: ['gba', 'GBA', 'Game Boy Advance'] }
       const artworkFolders = folderNames[console] ?? [console]
       const candidates = [...extensions.flatMap((extension) => [`${stem}.${extension}`, `${stem}.${extension.toUpperCase()}`]), 'cover.png', 'cover.jpg', 'cover.webp', ...extensions.flatMap((extension) => [`artwork/${stem}.${extension}`, `covers/${stem}.${extension}`, ...artworkFolders.flatMap((folderName) => [`artwork/${folderName}/${stem}.${extension}`, `covers/${folderName}/${stem}.${extension}`])])]
-      for (const candidate of candidates) {
-        const path = candidate.startsWith('artwork/') || candidate.startsWith('covers/') ? join(sourceRoot, candidate) : join(folder, candidate)
+      const paths = candidates.map((candidate) => candidate.startsWith('artwork/') || candidate.startsWith('covers/') ? join(sourceRoot, candidate) : join(folder, candidate))
+      const folders = [...new Set(paths.map(dirname))]
+      const contents = await Promise.all(folders.map(filesIn))
+      const names = new Map(folders.map((name, index) => [name, contents[index]]))
+      for (const path of paths) {
+        if (!names.get(dirname(path))?.has(basename(path))) continue
         try {
-          if (!(await filesIn(dirname(path))).has(basename(path))) continue
           const canonical = await realpath(path)
           if (inside(sourceRoot, canonical)) return relative(sourceRoot, canonical).split(sep).join('/')
         } catch { /* no sidecar */ }
@@ -705,11 +710,12 @@ export class NativeEmulatorJS {
       let complete = true
       const walk = async (folder: string, rel: string): Promise<void> => {
         let entries
+        let directoryChanged = true
         try {
           const info = await lstat(folder)
           if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('Directory is no longer a regular directory')
           const cached = directoryCache.get(folder)
-          if (cached && cached.mtime === info.mtimeMs && Date.now() - cached.checked < cacheLifetime) entries = cached.entries
+          if (cached && cached.mtime === info.mtimeMs && Date.now() - cached.checked < cacheLifetime) { entries = cached.entries; directoryChanged = false }
           else {
             entries = await readdir(folder, { withFileTypes: true })
             if (directoryCache.size >= 2048) directoryCache.delete(directoryCache.keys().next().value!)
@@ -742,7 +748,7 @@ export class NativeEmulatorJS {
             const core = console === 'snes' ? 'snes' : console === 'gba' ? 'gba' : console.startsWith('gb') ? 'gb' : console === 'segaMD' ? 'segaMD' : coreForExtension(extname(entry.name))!
             const previous = existing.get(relativePath)
             const unchanged = Boolean(previous && previous.available && previous.size_bytes === metadata.size && previous.mtime_ms === Math.trunc(metadata.mtimeMs))
-            const art = unchanged && !force && previous?.artwork_path ? null : await artworkFor(root, folder, entry.name, console)
+            const art = unchanged && (previous?.artwork_path || (!refreshArtwork && !directoryChanged)) ? null : await artworkFor(root, folder, entry.name, console)
             batch.push({ unchanged: unchanged && !force && !art, id: createHash('sha256').update(`${source.locationId}\0${relativePath}`).digest('hex'), locationId: source.locationId, path: relativePath, name: entry.name, title: titleFor(entry.name), console, core, extension: extname(entry.name).slice(1).toUpperCase(), size: metadata.size, mtime: Math.trunc(metadata.mtimeMs), artworkPath: art, now: Date.now() })
             if (batch.length >= 250) { transaction(batch); batch = [] }
           } else if (metadata.isFile()) diagnostics.skipped++
@@ -753,6 +759,7 @@ export class NativeEmulatorJS {
       if (complete) changed = Boolean(this.libraryDb.prepare('UPDATE emulatorjs_library_games SET available=0 WHERE location_id=? AND available=1 AND id NOT IN (SELECT id FROM emulatorjs_library_scan_seen)').run(source.locationId).changes) || changed
     }
     this.libraryScanDiagnostics = diagnostics
+    if (refreshArtwork) this.libraryArtworkCheckedAt = Date.now()
     return changed
   }
 

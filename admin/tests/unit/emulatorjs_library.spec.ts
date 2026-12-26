@@ -508,3 +508,23 @@ test('cursor pages preserve case-insensitive title ties and incremental reconcil
     assert.isTrue(refreshed.games.some((game) => game.title === 'Delta'))
   } finally { await rm(f.root, { recursive: true, force: true }) }
 })
+
+test('incremental scans detect newly added sidecars without replacing a manual cover', async ({ assert }) => {
+  const f = await fixture()
+  try {
+    await writeFile(join(f.internal, 'New.nes'), 'fixture')
+    const initial = await indexedLibrary(f.app)
+    assert.isNull(initial.games[0].artworkPath)
+    await writeFile(join(f.internal, 'New.webp'), 'cover fixture')
+    const internal = f.app as unknown as { libraryScannedAt: number }
+    internal.libraryScannedAt = 0
+    await f.app.requestLibraryScan()
+    await f.app.waitForLibraryScan()
+    const updated = await f.app.library()
+    assert.equal(updated.games[0].artworkPath, 'New.webp')
+    internal.libraryScannedAt = 0
+    await f.app.requestLibraryScan()
+    await f.app.waitForLibraryScan()
+    assert.equal((await f.app.library()).games[0].artworkPath, 'New.webp')
+  } finally { await rm(f.root, { recursive: true, force: true }) }
+})
