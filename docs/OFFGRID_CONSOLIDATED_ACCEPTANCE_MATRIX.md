@@ -1,16 +1,16 @@
 # OFFGRID Consolidated Acceptance Matrix
 
-## v1.0.0 staged-release correction
+## v1.0.0 controlled production migration
 
-**GO for prepared-release reuse; activation remains unauthorized.** The
-corrected verifier accepted all 58,241 files and 59 signed symlinks on the
-Moto. Five verifier and two reconciliation tests passed. The supported
-non-activating reconciliation returned the retained transaction to
-`prepared`. Production remains `a35452f`, HTTP 200, SQLite `ok`,
-ledger 33, with zero downtime. No new release copy was made. Estimated
-incremental activation storage is 213.8 MiB including a safety margin.
-Fresh paired checkpoint and separate activation approval remain required.
-See the [production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
+**PASS — production is `39032f8`.** The existing prepared release was
+activated using the corrected driver. HTTP 200, SQLite integrity, schema 0,
+ledger 33, paired checkpoints, configuration and all 13 storage roots passed.
+Optional-service presence and observed availability remained unchanged.
+The only changed table was `installed_resources`, with five timestamp-only
+updates and no added or removed rows. Stop-to-health upper bound was
+29.419 s; 9.98 GiB remained. No rollback, cleanup or `3a9bd83`
+deployment occurred. See the
+[production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
 
 ## Release closeout
 

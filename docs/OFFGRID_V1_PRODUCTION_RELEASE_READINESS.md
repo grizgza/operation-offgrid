@@ -1,4 +1,38 @@
 # Operation OFFGRID v1.0.0 — production release readiness
+## Controlled production migration — complete
+
+**PASS for the authorized `a35452f` → `39032f8` migration.**
+Transaction `528cc824-c19e-4fe6-b19e-8ce819847ac7` completed using
+the existing reconciled stage and the corrected driver at `343d644`.
+The signed package SHA-256 remained
+`01aee39b24c889cc1cd729e6029a22a5ed54793121fe6ee0727a18285dee6016`.
+No second extraction or release copy was made. The legacy installation,
+backups and both paired checkpoints remain preserved.
+
+Activation took 60.449 s including signature and staged-file verification.
+The measured stop-to-HTTP-200 upper bound was **29.419 s**. The activation
+transaction completed, the managed pointer and live Node working directory
+matched the full `39032f83a24bffdc21ccaec3dfd79b0011860a84` revision,
+and health returned HTTP 200. SQLite integrity passed, schema remained 0,
+and the migration ledger remained at 33 rows.
+
+All 13 authorized storage roots remained accessible with unchanged assignments.
+Persistent configuration matched, and optional-service presence and observed
+process availability were unchanged. Comparison against the final paired
+checkpoint covered 28 tables. Only `installed_resources` differed, with
+five rows before and after, no additions or removals, and only
+`installed_at` changed on those rows. The existing map/ZIM inventory
+synchronizers write this timestamp on update. No critical user-data tables
+changed. The checkpoint checksums and SQLite integrity passed.
+
+Moto free space was 10.019 GiB before activation, with a sampled minimum
+of 9.87 GiB and 9.98 GiB at verification. A follow-up read-only check
+reported 10,710,413,312 bytes (9.98 GiB). MicroSD had 53,670,272 KiB
+free; Mac Data had 35,967,472 KiB free. The 213.8 MiB incremental budget
+was not breached. No cleanup, rollback, restoration or deployment of
+`3a9bd83` occurred. The separate final-release deployment remains
+unauthorized.
+
 ## Staged-release verifier correction — GO for reuse
 
 The original verifier used `os.walk`'s directory list to recognize links,
