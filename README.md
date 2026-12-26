@@ -5,7 +5,7 @@
   </picture>
   <h1>Operation OFFGRID</h1>
   <p><strong>Digital Basecamp · Always Operational.</strong></p>
-  <p><a href="https://github.com/grizgza/operation-offgrid/releases/tag/v1.0.0">v1.0.0</a> · Android ARM64 · Termux</p>
+  <p><a href="https://github.com/grizgza/operation-offgrid/tree/v1.0.0">v1.0.0</a> · Android ARM64 · Termux</p>
 </div>
 
 Operation OFFGRID is an offline-first digital basecamp for Android. It brings
