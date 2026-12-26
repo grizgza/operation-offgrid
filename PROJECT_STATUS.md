@@ -1,5 +1,21 @@
 # Project status
 
+## v1.0.0 release closeout
+
+Production deployment **PASS** at `3a9bd83`, accepted at `430c83c`.
+Final physical acceptance is **CONDITIONAL**. Read-only health, Home,
+service diagnostics and removable-storage discovery passed. Backup workspace
+first use, authenticated session persistence, boot/battery, crash/network
+and SD reconnection remain unverified on the production device. Full offline
+disaster recovery requires a separate isolated Android environment.
+See the [consolidated closeout](docs/OFFGRID_RELEASE_CLOSEOUT.md).
+
+The feature freeze remains in effect. Proposed tag `v1.0.0` should point to
+the reviewed closeout commit. No tag or cleanup was performed. Production
+and recovery artifacts remain protected.
+
+## Historical acceptance records
+
 ## Production release v1.0.0
 
 **PASS — production is `3a9bd83`.** The authorized managed upgrade from

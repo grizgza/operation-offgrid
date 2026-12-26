@@ -1,0 +1,23 @@
+{
+  "release": "v1.0.0",
+  "applicationRevision": "3a9bd838cfa97c404f3c8becd44e483dbbc8450c",
+  "compiledAssetRevision": "a48a28772a42ed5e1b2bd6f8f46a98a5436ea4e1",
+  "toolingRevision": "c24d99674a3b88246b15ba7be86bc694913ce44c",
+  "upgradeSourceRevision": "39032f83a24bffdc21ccaec3dfd79b0011860a84",
+  "signedEnvelope": {
+    "filename": "offgrid-managed-39032f8-to-3a9bd83.tar.gz",
+    "bytes": 152900965,
+    "sha256": "075f633b0b9d5ac35d0d47d93ec9a944e48dbadda2e9fa78839458d66e01ea9c",
+    "manifestSha256": "6702bb985e41ce7add1bdd6f0c5d7b9d6a9ae214e53f592eba4c39db4096d9d4",
+    "signatureSha256": "945b81958e1318c9e8c6ab3789b116f0bf664659e238ac878c9fc7a529e50db4",
+    "signerSpkiSha256": "43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af"
+  },
+  "productionAcceptanceCommit": "430c83c",
+  "proposedTag": "v1.0.0",
+  "tagStatus": "proposed; no tag created",
+  "notes": [
+    "Application source revision and compiled asset provenance are distinct.",
+    "Signed envelope is the production managed upgrade, not the unsigned fresh-install archive.",
+    "No private signing material is included."
+  ]
+}

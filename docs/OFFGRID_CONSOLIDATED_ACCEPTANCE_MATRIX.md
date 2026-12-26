@@ -1,5 +1,23 @@
 # OFFGRID Consolidated Acceptance Matrix
 
+## v1.0.0 final physical closeout
+
+**Deployment PASS, physical closeout CONDITIONAL.** Production is
+`3a9bd83` with tooling `c24d996`. The signed managed upgrade and both paired
+checkpoints passed at `430c83c`. Read-only Home, health, diagnostics and
+storage discovery passed. Backup page returned 200, but the workspace was
+not initialized. Authentication is disabled, so persistent authenticated
+sessions could not be tested without changing policy. CPU and most process
+metrics were unavailable in the sample.
+
+Boot, battery/background survival, forced recovery, LAN and SD reconnection,
+and independent offline disaster recovery remain owner-authorized checks.
+No reboot, interruption, restore or cleanup was performed. See the
+[consolidated closeout](OFFGRID_RELEASE_CLOSEOUT.md) and
+[physical evidence](evidence/offgrid-v1-closeout-physical.json).
+
+## Historical acceptance records
+
 ## v1.0.0 production activation
 
 **PASS.** Authorized production migration `39032f8` → `3a9bd83` completed

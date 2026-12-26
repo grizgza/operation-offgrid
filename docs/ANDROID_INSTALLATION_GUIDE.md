@@ -1,5 +1,16 @@
 # OFFGRID Android ARM64 Installation Guide
 
+## v1.0.0 production identity
+
+The deployed application is `3a9bd83`. Its authorized managed upgrade from
+`39032f8` used the signed envelope and tooling identified in the
+[release provenance](releases/offgrid-v1.0.0-provenance.json). The fresh
+installer below is for a new runtime only. The separate `a48a287` fresh
+archive is not the signed managed-upgrade envelope. Preserve the production
+runtime and use the managed driver only under a separately authorized
+maintenance window with fresh paired checkpoints. Do not overwrite an
+existing installation with the fresh installer.
+
 This guide installs an existing OFFGRID Android ARM64 package as a new,
 isolated Termux runtime. It does not replace an existing installation or
 include optional service engines and user content.

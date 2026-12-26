@@ -1,0 +1,626 @@
+{
+  "backupPage": {
+    "path": "/settings/backup-recovery",
+    "status": 200
+  },
+  "backupWorkspaceExists": false,
+  "diagnostics": {
+    "path": "/api/system/service-diagnostics",
+    "readiness": {
+      "availableBytes": 7888089088,
+      "batteryOptimization": "unverified",
+      "bootEntry": false,
+      "removableStates": [
+        "available"
+      ],
+      "watchdog": true
+    },
+    "services": [
+      {
+        "cpu": false,
+        "id": "web",
+        "logLines": 60,
+        "memory": true,
+        "status": "running",
+        "uptime": true
+      },
+      {
+        "cpu": false,
+        "id": "worker",
+        "logLines": 60,
+        "memory": false,
+        "status": "running",
+        "uptime": false
+      },
+      {
+        "cpu": false,
+        "id": "redis",
+        "logLines": 60,
+        "memory": false,
+        "status": "running",
+        "uptime": false
+      },
+      {
+        "cpu": false,
+        "id": "kolibri",
+        "logLines": 60,
+        "memory": false,
+        "status": "running",
+        "uptime": false
+      },
+      {
+        "cpu": false,
+        "id": "kiwix",
+        "logLines": 49,
+        "memory": false,
+        "status": "stopped",
+        "uptime": false
+      },
+      {
+        "cpu": false,
+        "id": "ai",
+        "logLines": 0,
+        "memory": false,
+        "status": "stopped",
+        "uptime": false
+      },
+      {
+        "cpu": false,
+        "id": "copyparty",
+        "logLines": 0,
+        "memory": false,
+        "status": "running",
+        "uptime": false
+      }
+    ],
+    "status": 200
+  },
+  "health": {
+    "path": "/api/health",
+    "status": 200
+  },
+  "historicalCandidates": [
+    {
+      "allocatedKiB": 5942663,
+      "classification": "unresolved-retained-test",
+      "path": "$HOME/offgrid-update-6b3a-20261218-6b3d-44ac931",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 4112973,
+      "classification": "unresolved-retained-test",
+      "path": "$HOME/offgrid-update-6b3a-20261218-a12f-5c7d4e",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 4,
+      "classification": "unresolved-retained-test",
+      "path": "$HOME/offgrid-update-6b3a-20261218-unmarked-fixture",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 727540,
+      "classification": "unresolved-retained-test",
+      "path": "$HOME/offgrid-update-6b3a-20261223-6b5b2-39032f8",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 2340526,
+      "classification": "unresolved-retained-test",
+      "path": "$HOME/offgrid-update-6b3a-20261223-6b5b2c-39032f8",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 1029198,
+      "classification": "unresolved-retained-test",
+      "path": "$HOME/offgrid-update-v1-validation-20261225-c24d996",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 24454,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-059de9f",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 28092,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5b2-23000c1",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 27017,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5b2-23080bd",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 29301,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5b3-73dc286",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 27576,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5c3-5b7c471",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 28333,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5c3-artwork-0ac67b7",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 29697,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5c3-artwork-match",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 27744,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5c3-artwork-match-v2",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 27756,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5c3-artwork-match-v3",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 28337,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5c3-artwork-menu-fix",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 28620,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5c3-artwork-menu-fix-final",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 38800,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5d4-6896dae",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 62862,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5f4-348d014",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 62862,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5f4-9997309",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 56711,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5f4-c21c937",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 83171,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5h2-3b486c2",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 83179,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5h2-c33c2db",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 83183,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5h2-d297c68",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 83183,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5h2-df88053",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 90571,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5h4a-396862f",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 90571,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5h4a-812a91d",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 90571,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5h4a-d0c5623",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 90571,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5h4a-d454464",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 90571,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5h4a-d6161a8",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 91374,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5h4b-8eb0427",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 102650,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5h4c-a92ceb4-pre-5h4h4-514b3ca-release",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 4,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5h4h4-514b3ca",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 90914,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5h4h4-514b3ca-release",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 52609,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5h4h4-748c995",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 92990,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5h4h4-f6d878a",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 88370,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5h5c-6b9fe2c",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 71397,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5i4-49e196a",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 86618,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5n-2b23038",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 86618,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5n-7de5349",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 86618,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5n-af8f40e",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 86998,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5n1-6c4b8a1",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 86994,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-5n1-d712eb0",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 24466,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-6e48352",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 52384,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-ai-4e4-0161b93",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 93602,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-ai-4e4-0161b93-r2",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 93586,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-ai-4e4-ba288f8",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 93602,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-ai-4e4-d29d3cb",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 81609,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-ai-a35452f",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 83593,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-ai-f5137e5",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 88490,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-ai-m4e-2505363",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 93418,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-ai-model-d3a91f5",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 87954,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-card-access",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 87146,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-explorer-c9133a1",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 87146,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-explorer-e48f159",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 87966,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-file-sidebar",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 87950,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-file-sort",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 87638,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-format-57afdf1",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 87638,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-format-8a3dcf2",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 87666,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-format-dd5fb47",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 87666,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-format-internal",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 87114,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-kiwix-17c5ef1",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 87098,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-kiwix-7852b89",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 87098,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-kiwix-c4e87ec",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 766404,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-m2b",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 757239,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-m2b-0401f53",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 757197,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-m2b-8738e9e",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 22381,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-m2b-e79fd43",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 22484,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-m3-1c1c5c1",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 22544,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-m3-55512dc",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 23572,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-m3-5a52373",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 23862,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-m3-7f9b032",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 23576,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-m3-935cff1",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 23663,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-m3-e0d9b37",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 23576,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-m3-eabdcf6",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 24062,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-m4b-8369887",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 24429,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-m4b-lifecycle-fix",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 24234,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-m4c-1fe098a",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 13387,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-m4c-c147ae8",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 24238,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-m4c-c147ae8b",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 87030,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-map-8ceb5db",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 87162,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-notes-9ff28cd",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 873469,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-rb6-9fdab0d",
+      "processCwdReference": false
+    },
+    {
+      "allocatedKiB": 82525,
+      "classification": "protected-source",
+      "path": "$HOME/nomad-src-rb6-d307af0",
+      "processCwdReference": false
+    }
+  ],
+  "home": {
+    "path": "/home",
+    "status": 200
+  },
+  "releases": [
+    {
+      "active": false,
+      "allocatedKiB": 62618,
+      "path": "$HOME/nomad-m2b/releases/.staging-dbc1a2b8-6e18-47b1-856d-9ce4cc91aacd"
+    },
+    {
+      "active": false,
+      "allocatedKiB": 727317,
+      "path": "$HOME/nomad-m2b/releases/39032f83a24bffdc21ccaec3dfd79b0011860a84"
+    },
+    {
+      "active": true,
+      "allocatedKiB": 727937,
+      "path": "$HOME/nomad-m2b/releases/3a9bd838cfa97c404f3c8becd44e483dbbc8450c"
+    }
+  ],
+  "revision": "3a9bd838cfa97c404f3c8becd44e483dbbc8450c",
+  "sessionRegistry": {
+    "present": false
+  },
+  "storageBytes": {
+    "internalFree": 7888080896
+  },
+  "authenticationPolicy": {
+    "authenticationEnabled": false,
+    "lanConfigured": true,
+    "passwordlessLanConfirmed": true
+  },
+  "inventoryNotes": [
+    "du -sk allocated estimates; no symlink traversal or full dependency proof",
+    "CWD visibility is limited by Android; absence of a process cwd is not proof of no references",
+    "No artifact removal authorized"
+  ]
+}

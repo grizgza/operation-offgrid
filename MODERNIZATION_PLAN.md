@@ -1,5 +1,17 @@
 # Operation OFFGRID modernization plan
 
+## v1.0.0 closeout
+
+The planned development roadmap is implementation-complete and frozen.
+Production deployment of `3a9bd83` passed at `430c83c`. Final physical
+acceptance is conditional on the remaining owner-operated checks documented
+in the [consolidated closeout](docs/OFFGRID_RELEASE_CLOSEOUT.md). Full offline
+disaster recovery remains deferred to a genuinely isolated Android environment.
+No additional development milestone is planned.
+
+The roadmap records below are historical acceptance evidence. They do not
+authorize deployment, restart, restoration, rollback or cleanup.
+
 ## Release closeout
 
 The planned development roadmap is implementation-complete and the feature

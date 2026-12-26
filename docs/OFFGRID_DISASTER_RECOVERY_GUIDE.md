@@ -1,5 +1,21 @@
 # OFFGRID offline disaster recovery
 
+## v1.0.0 recovery disposition
+
+Production now runs `3a9bd83`. The fresh paired checkpoints from its upgrade
+are retained on the Moto. The independently encrypted Mac vault and microSD
+contain the older verified `a35452f` application-state backup, not a new
+v1.0.0 backup. The Mac vault shares the Mac internal disk failure domain.
+Create a current independently protected encrypted backup only with separate
+authorization and service quiescence as required.
+
+Verify version compatibility and the paired database, configuration and
+APP_KEY before any recovery. Never restore an older database in place.
+The full offline Termux-loss exercise for v1.0.0 remains unverified and
+requires a separate isolated Android environment and explicit restoration
+approval. The historical procedure below documents its original source
+version and must not be treated as a validated v1.0.0 restore procedure.
+
 The backup-compatible application is `a35452f`. The preserved migration candidate `39032f8` has a different purpose and remains unchanged. Recovery stages files into a new isolated runtime. Production restoration, activation, migration and rollback each require separate approval.
 
 ## Kit and trust
