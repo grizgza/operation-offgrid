@@ -2,6 +2,7 @@
 """Owner-confirmed, Termux-only managed upgrade. No automatic rollback or browser entry point."""
 from __future__ import annotations
 import argparse
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -39,9 +40,31 @@ def private_file(path: Path, parent: Path):
     require(stat.S_ISREG(s.st_mode) and s.st_uid == os.geteuid() and not s.st_mode & 0o022
             and s.st_nlink == 1, "unsafe file ownership, type or permissions")
 
+def secure_directory(path, root, private=True):
+    trust.checked_directory(path, root, private=private)
+    cursor = root
+    for part in ("", *path.relative_to(root).parts):
+        cursor = cursor / part
+        require(cursor.stat().st_uid == os.geteuid(), "protected directory owner mismatch")
+
+def acquire_lock(root):
+    directory = root / "update"
+    secure_directory(directory, root)
+    fd = os.open(directory / "update.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    try:
+        info = os.fstat(fd)
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid()
+                and info.st_nlink == 1 and not info.st_mode & 0o077, "unsafe update lock")
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
 def trusted_key(root: Path) -> Path:
     directory = root / "update/trusted-keys"
-    trust.checked_directory(directory, root)
+    secure_directory(directory, root)
     key = directory / (KEY_ID + ".pem")
     private_file(key, directory)
     script = ("const c=require('node:crypto'),f=require('node:fs');"
@@ -78,12 +101,12 @@ def context(pid: int):
     env = trust.read_env(envfile)
     require(env.get("NOMAD_HOME") == str(root), "persistent runtime mismatch")
     require(not os.environ.get("APP_KEY"), "unexpected process application key override")
-    trust.checked_directory(root, root, private=False)
+    secure_directory(root, root, private=False)
     pointer = root / "current"
     require(pointer.is_symlink(), "managed release pointer is missing")
     release = pointer.resolve(strict=True)
     require(release == root / "releases" / SOURCE, "active release is not the approved source")
-    trust.checked_directory(root / "releases", root, private=False)
+    secure_directory(root / "releases", root, private=False)
     require(trust.observe_supervisor_cwd(pid) == release, "running process does not match active release")
     require(json.loads((release / "release.json").read_text()).get("gitRevision") == SOURCE,
             "active release metadata mismatch")
@@ -95,7 +118,7 @@ def context(pid: int):
     db = Path(env.get("DB_FILENAME", str(root / "data/nomad.db")))
     private_file(db, root)
     config = root / "config"
-    trust.checked_directory(config, root, private=False)
+    secure_directory(config, root, private=False)
     key = trusted_key(root)
     app_key_fingerprint(config, env)
     schema, ledger = database_state(db)
@@ -139,7 +162,7 @@ def active_transactions(root):
     directory = root / "update/transactions"
     if not directory.exists():
         return []
-    trust.checked_directory(directory, root)
+    secure_directory(directory, root)
     pending = []
     for entry in directory.iterdir():
         require(not entry.is_symlink(), "unsafe transaction entry")
@@ -170,7 +193,7 @@ def supervisor(release, envfile, root, action):
 def read_tx(root, ident):
     require(re.fullmatch(r"[0-9a-f]{32}", ident or "") is not None, "invalid transaction ID")
     directory = root / "update/transactions" / ident
-    trust.checked_directory(directory, root)
+    secure_directory(directory, root)
     journal = directory / "managed-upgrade.json"
     private_file(journal, directory)
     tx = json.loads(journal.read_text())
@@ -193,7 +216,7 @@ def probe_native(stage):
 
 def prepare(ctx, package, expected):
     root = ctx["root"]
-    fd = migration.acquire_lock(root)
+    fd = acquire_lock(root)
     scratch = None
     directory = None
     try:
@@ -206,7 +229,7 @@ def prepare(ctx, package, expected):
         ident = uuid.uuid4().hex
         parent = root / "update/transactions"
         parent.mkdir(mode=0o700, exist_ok=True)
-        trust.checked_directory(parent, root)
+        secure_directory(parent, root)
         directory = parent / ident
         directory.mkdir(mode=0o700)
         journal = directory / "managed-upgrade.json"
@@ -241,7 +264,7 @@ def prepare(ctx, package, expected):
 
 def activate(ctx, ident):
     root = ctx["root"]
-    fd = migration.acquire_lock(root)
+    fd = acquire_lock(root)
     scratch = None
     journal = None
     quiescing = False
@@ -305,7 +328,7 @@ def activate(ctx, ident):
         os.close(fd)
 
 def cancel(ctx, ident):
-    fd = migration.acquire_lock(ctx["root"])
+    fd = acquire_lock(ctx["root"])
     try:
         directory, journal, tx = read_tx(ctx["root"], ident)
         require(tx["phase"] == "prepared", "only an unactivated prepared transaction can be cancelled")

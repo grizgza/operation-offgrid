@@ -170,6 +170,64 @@ class ManagedUpgradeTests(unittest.TestCase):
         with self.assertRaises(u.UpgradeError):
             u.cancel(self.ctx, ident)
 
+    def test_real_signature_rejects_untrusted_key_and_tampering(self):
+        other_private = self.base / "other-private.pem"
+        other_public = self.base / "other-public.pem"
+        subprocess.run(["node", "-e", """
+          const c=require('node:crypto'), f=require('node:fs'), k=c.generateKeyPairSync('ed25519');
+          f.writeFileSync(process.argv[1],k.privateKey.export({type:'pkcs8',format:'pem'}),{mode:0o600});
+          f.writeFileSync(process.argv[2],k.publicKey.export({type:'spki',format:'pem'}),{mode:0o600});
+        """, str(other_private), str(other_public)], check=True)
+        with self.assertRaises(u.update.UpdateError):
+            u.update.read_outer_package(self.package, other_public)
+        with tarfile.open(self.package, "r:gz") as tar:
+            members = [(m.name, tar.extractfile(m).read()) for m in tar]
+        damaged = self.root / "update/damaged.tar.gz"
+        with tarfile.open(damaged, "w:gz") as tar:
+            for name, data in members:
+                if name == "manifest.sig":
+                    data = bytes([data[0] ^ 1]) + data[1:]
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+        with self.assertRaises(u.update.UpdateError):
+            u.update.read_outer_package(damaged, self.public)
+
+    def test_tampered_link_never_stops_service(self):
+        ident = self.prepared()
+        directory, _, _ = u.read_tx(self.root, ident)
+        link = directory / "release/link"
+        link.unlink()
+        link.symlink_to("../../outside")
+        with patch.object(u, "supervisor") as service:
+            with self.assertRaises(u.migration.MigrationError):
+                u.activate(self.ctx, ident)
+            service.assert_not_called()
+
+    def test_failed_start_does_not_roll_back(self):
+        ident = self.prepared()
+        calls = []
+        def service(release, env, root, action):
+            calls.append(action)
+            if action == "start":
+                raise RuntimeError("startup failure")
+        with patch.object(u, "supervisor", side_effect=service):
+            with self.assertRaises(RuntimeError):
+                u.activate(self.ctx, ident)
+        _, _, tx = u.read_tx(self.root, ident)
+        self.assertEqual(tx["phase"], "recovery-required")
+        self.assertEqual((self.root / "current").resolve().name, u.TARGET)
+        self.assertTrue(self.source.exists())
+        self.assertEqual(calls, ["stop", "start"])
+
+    def test_lock_symlink_is_rejected(self):
+        outside = self.base / "outside"
+        outside.write_text("untouched")
+        (self.root / "update/update.lock").symlink_to(outside)
+        with self.assertRaises(OSError):
+            self.prepared()
+        self.assertEqual(outside.read_text(), "untouched")
+
     def test_native_probe_failure_never_activates(self):
         with patch.object(u, "probe_native", side_effect=u.UpgradeError("native failure")), \
              patch.object(u, "supervisor") as service:
