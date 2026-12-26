@@ -1,5 +1,31 @@
 # OFFGRID Consolidated Acceptance Matrix
 
+## v1.0.0 outstanding operational checks — read-only follow-up
+
+Production deployment remains **PASS** and operational acceptance remains
+**CONDITIONAL**. The following checks used ADB and a temporary local port
+forward, removed after use. No service, access policy, storage assignment or
+production data was changed.
+
+| Check | Result |
+|---|---|
+| Local health and Settings | PASS. `/api/health`, `/settings/service-logs` and `/api/system/service-diagnostics` returned HTTP 200 through USB forwarding. The Settings response is HTML; visual rendering was not confirmed because the Moto was dozing. |
+| Service diagnostics | PASS for read-only API. Web, worker, Redis, Kolibri and Copyparty reported running; Kiwix and AI reported stopped. Web memory was available; CPU and most other process metrics were unavailable. A limited pattern scan of 326 diagnostic lines found no obvious credential assignments or bearer tokens. This is not a comprehensive redaction proof. |
+| Storage and recovery readiness | PASS for read-only discovery. The removable volume reported available, the core watchdog was detected, and the boot entry was not detected. No media disconnect or recovery was exercised. |
+| LAN | UNVERIFIED in this follow-up. The Mac could not reach the Moto's current Wi-Fi address (timeout / host down). USB forwarding does not establish LAN access. Previously accepted LAN evidence remains scoped to its original check. |
+| Background operation | PARTIAL. Android reported standby bucket 10, low-power mode off, and no explicit Termux device-idle whitelist entry. These observations do not prove reboot or background survival. Boot execution, battery settings and physical recovery remain deferred. |
+| Backup and sessions | DEFERRED for physical write or policy-changing checks. Backup creation/import and authenticated session persistence, expiry and revocation require separate authorization. Existing isolated evidence remains valid for its scope. |
+| Independent disaster recovery | DEFERRED until a genuinely isolated Android environment is available. |
+
+Read-only storage readings were 34,215,372 KiB available on Mac Data,
+7,750,024 KiB on Moto shared/internal storage and 53,520,896 KiB on microSD.
+Moto internal space remains below the 10 GiB large-operation threshold.
+No large operation was initiated. Historical archival and retirement are
+deferred because the 5TB HDD is unavailable. All historical artifacts and
+checkpoints remain protected. No builds, deployment, reboot, restoration,
+rollback or cleanup was performed.
+
+
 ## v1.0.0 final physical closeout
 
 **Deployment PASS, physical closeout CONDITIONAL.** Production is
