@@ -1,0 +1,38 @@
+{
+  "applicationRevision": "3a9bd838cfa97c404f3c8becd44e483dbbc8450c",
+  "toolingRevision": "c24d99674a3b88246b15ba7be86bc694913ce44c",
+  "packageSha256": "075f633b0b9d5ac35d0d47d93ec9a944e48dbadda2e9fa78839458d66e01ea9c",
+  "executedHarnessSha256": "b0e5f808eea0e4e2d1dda3f2a29e199e8f63978b186a92ef6a64300663afe064",
+  "production": {
+    "revision": "39032f83a24bffdc21ccaec3dfd79b0011860a84",
+    "health": 200,
+    "sqlite": "ok",
+    "schema": 0,
+    "ledgerRows": 33,
+    "trust": "pinned"
+  },
+  "isolated": {
+    "transaction": "f4a5c1018b4948fa85b1ffef95359990",
+    "prepareSeconds": 101.146,
+    "activationSeconds": 45.519,
+    "signature": "pass",
+    "inventory": "pass",
+    "nativeSqlite": "pass",
+    "invalidTransaction": "rejected",
+    "health": 200,
+    "checkpoint": "verified",
+    "finalHome": "HTTP 500",
+    "cause": "synthetic integer timestamp in CustomServiceCard.created_at",
+    "managedStop": "complete"
+  },
+  "storageBytes": {
+    "initialFree": 10705502208,
+    "minimumFree": 9250361344,
+    "peakFreeDelta": 1455140864,
+    "authorizedBudget": 1932735283,
+    "finalFree": 9409941504
+  },
+  "retainedIsolatedRoot": "$HOME/offgrid-update-v1-validation-20261225-c24d996",
+  "acceptance": "NO-GO",
+  "fixtureCorrection": "local tests only; physical retry not run"
+}

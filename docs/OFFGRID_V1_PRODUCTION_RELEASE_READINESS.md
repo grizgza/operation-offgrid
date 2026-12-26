@@ -1,6 +1,67 @@
 # Operation OFFGRID v1.0.0 — production release readiness
 
-## Final managed-upgrade envelope — GO for local package validation
+## Physical managed-upgrade validation — NO-GO for production activation
+
+The exact signed `39032f8` → `3a9bd83` envelope
+(`075f633b0b9d5ac35d0d47d93ec9a944e48dbadda2e9fa78839458d66e01ea9c`)
+was exercised on the Moto in an isolated synthetic runtime. Production remained
+on `39032f8`, HTTP 200, SQLite integrity ok, schema 0 and 33 ledger rows.
+No production activation or service interruption occurred.
+
+The production trust binding passed read-only against the live runtime.
+The isolated run authenticated the production signature, bootstrapped five
+signed tools, verified sequential extraction and the full staged inventory,
+loaded the native SQLite addon, rejected an invalid transaction ID, and
+verified the paired checkpoints. Preparation took 101.146 seconds. Isolated
+managed activation took 45.519 seconds including verification and startup,
+returned HTTP 200, preserved the schema, ledger, APP_KEY and synthetic content,
+and retained the previous release. The isolated supervisor was stopped.
+
+The final page check failed with HTTP 500 after `/login` redirected to
+`/home`. The isolated baseline inherited a synthetic custom-card fixture with
+integer millisecond timestamps. Lucid rejects the integer
+`CustomServiceCard.created_at` with `E_INVALID_DATE_COLUMN_VALUE`. Both the
+baseline and target contained the same integer fields. The model is unchanged
+between the two revisions, and the live production card uses text timestamps.
+A local focused Lucid check rejected the integer and accepted SQL datetime
+text. This supports a fixture error, but the final Home page and frontend
+asset still require a successful physical check. No package change was made.
+
+The local validation harness now normalizes only the newly copied synthetic
+fixture. Its two focused tests passed. This correction has not been run on the
+Moto. Stop on the failed acceptance gate as instructed. A separately authorized
+narrow retry can reuse the stopped isolated release and transaction without
+another extraction, after correcting only its synthetic fixture. It must
+verify Home, a delivered frontend asset, and managed shutdown. Do not change
+production data or the original retained fixture.
+
+### Storage and retained artifacts
+
+- Initial internal free: 10,705,502,208 bytes (9.970 GiB).
+- Lowest sampled free: 9,250,361,344 bytes (8.615 GiB).
+- Peak observed free-space reduction: 1,455,140,864 bytes (1.355 GiB),
+  within the authorized 1,932,735,283-byte allowance.
+- Final free: approximately 9,409,941,504 bytes (8.764 GiB).
+  The free-space delta includes any unrelated device activity.
+- The isolated root allocated 1,028,943 KiB; the target release allocated
+  727,941 KiB. The signed transport archive remains on microSD at
+  `/storage/FF72-BBDE/Download/offgrid-v1-075f633b.tar.gz`.
+- The stopped isolated runtime is
+  `$HOME/offgrid-update-v1-validation-20261225-c24d996`. Its completed
+  transaction is `f4a5c1018b4948fa85b1ffef95359990`; the target release,
+  signed package, paired checkpoints and source references remain intact.
+  It is not a production prepared transaction and cannot be adopted by the
+  production driver. No retained artifacts were deleted.
+- Production requires a fresh private preparation and fresh paired checkpoints.
+  The current production SQLite page count represents 47,775,744 bytes and
+  configuration files total 31,306 bytes. Recheck these, free space and
+  external assignments before any authorized activation. The 1.80 GiB guard
+  remains conservative. No new production staging was created.
+
+See the [sanitized physical evidence](evidence/offgrid-v1-physical-validation.json)
+and [validation harness](../scripts/termux_v1_managed_validation.py).
+
+## Prior local managed-upgrade envelope readiness
 
 **Physical execution and production activation remain NO-GO pending authorization.**
 The feature freeze remains in effect. Production was last accepted at

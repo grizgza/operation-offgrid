@@ -2,14 +2,13 @@
 
 ## Production release v1.0.0
 
-**Local signed managed-upgrade envelope verified.** Production remains
-`39032f8`; the intended release is `3a9bd83`, with tooling `c24d996`.
-Fourteen focused tests and complete local signed inventory verification
-passed. Physical validation and production activation remain **NO-GO** until
-separately authorized. Moto free space is 9.97 GiB and the conservative
-initial storage guard is about 1.80 GiB. No Moto staging or service changes
-occurred. The feature freeze remains in effect. See the
-[production readiness report](docs/OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
+**NO-GO for production activation.** The signed managed-upgrade envelope
+passed physical trust, extraction, inventory and isolated startup checks.
+The final Home-page check failed on an inherited synthetic timestamp fixture.
+The fixture-only local correction passed two tests; a narrow physical retry
+requires approval. Production remains `39032f8`, HTTP 200 and SQLite ok.
+Peak observed consumption was 1.355 GiB of the approved 1.80 GiB.
+See the [production readiness report](docs/OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
 
 ## Release closeout
 
