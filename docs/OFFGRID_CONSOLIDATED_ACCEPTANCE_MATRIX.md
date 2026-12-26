@@ -1,27 +1,27 @@
 # OFFGRID Consolidated Acceptance Matrix
 
-## v1.0.0 managed-upgrade physical validation
+## v1.0.0 production activation
 
-**GO for controlled activation subject to separate authorization and fresh
-live gates.** The exact signed `075f633b…` envelope passed physical trust,
-sequential preparation, full inventory, native SQLite and isolated managed
-startup checks. The initial Home HTTP 500 was resolved by correcting only
-two timestamp fields in one synthetic card. Home and 24 assets returned
-200 and Android Chrome rendered the Command Center. Ledger unchanged;
-managed isolated stop completed. Production remained `39032f8`, HTTP 200
-and SQLite ok. No production activation occurred.
+**PASS.** Authorized production migration `39032f8` → `3a9bd83` completed
+with signed envelope `075f633b…` and tooling `c24d996`. Health and Home
+returned 200, Android Chrome rendered Home, SQLite integrity passed, and the
+33-row ledger, configuration, APP_KEY, representative user counts and all
+13 storage roots were preserved. Both fresh paired checkpoints and the
+previous release were verified. The observed optional process set was
+unchanged. No rollback or cleanup occurred.
 
-Latest free Moto storage was 8.647 GiB. The conservative 1.80 GiB fresh
-production staging/checkpoint allowance projects 6.85 GiB remaining.
-Revalidate all live gates and obtain owner authorization before activation.
-See the [readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
+Preparation plus activation took 173.207 seconds. Managed interruption was
+at most 33.249 seconds; exact HTTP downtime was not independently sampled.
+Peak free-space reduction was 1.444 GiB of the authorized 1.80 GiB;
+7.352 GiB remained at completion. See the
+[production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md)
+and [sanitized evidence](evidence/offgrid-v1-production-activation.json).
 
 ## Release closeout
 
 The planned development roadmap is implementation-complete and the feature
 freeze remains in force. Milestone 8 is accepted as CONDITIONAL PASS at
-`3a9bd83`. Production is `39032f8`; the final upgrade remains unapproved. The final release is separately packaged from
-`a48a287`. The [production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md)
+`3a9bd83`. Production is now `3a9bd83`; the authorized final upgrade passed. The final package retained the documented `a48a287` compiled-asset provenance. The [production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md)
 records the current protection, trust, verification and authorization gates.
 
 This matrix distinguishes earlier recorded evidence from checks completed in

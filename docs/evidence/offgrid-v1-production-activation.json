@@ -1,0 +1,43 @@
+{
+  "applicationRevision": "3a9bd838cfa97c404f3c8becd44e483dbbc8450c",
+  "sourceRevision": "39032f83a24bffdc21ccaec3dfd79b0011860a84",
+  "toolingRevision": "c24d99674a3b88246b15ba7be86bc694913ce44c",
+  "packageSha256": "075f633b0b9d5ac35d0d47d93ec9a944e48dbadda2e9fa78839458d66e01ea9c",
+  "transaction": "e9c3b4d253fe4dfd8415e4a31191c5fc",
+  "activation": "complete",
+  "acceptance": "PASS",
+  "timingSeconds": {
+    "prepare": 103.023,
+    "activate": 70.184,
+    "preparePlusActivate": 173.207,
+    "managedInterruptionUpperBound": 33.249,
+    "exactHttpDowntime": "not measured"
+  },
+  "storageBytes": {
+    "initialFree": 9284624384,
+    "minimumFree": 7734562816,
+    "peakFreeDelta": 1550061568,
+    "finalFreeAtCompletion": 7894204416,
+    "authorizedBudget": 1932735283,
+    "budgetBreached": false
+  },
+  "postcheck": {
+    "health": 200,
+    "home": 200,
+    "androidChromeHome": "visually rendered",
+    "sqlite": "ok",
+    "ledgerRows": 33,
+    "configuration": "matches final checkpoint",
+    "appKey": "preserved",
+    "checkpoints": "both verified",
+    "previousRelease": "retained",
+    "authorizedRoots": 13,
+    "representativeUserTableCounts": "unchanged",
+    "optionalProcessesBeforeAndAfter": [
+      "copyparty",
+      "kolibri",
+      "redis-server"
+    ],
+    "package": "unchanged"
+  }
+}

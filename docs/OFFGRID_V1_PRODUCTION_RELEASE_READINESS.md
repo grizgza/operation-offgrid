@@ -1,5 +1,56 @@
 # Operation OFFGRID v1.0.0 — production release readiness
 
+## Production activation — PASS
+
+The owner-authorized managed upgrade from `39032f8` to
+`3a9bd838cfa97c404f3c8becd44e483dbbc8450c` completed successfully.
+The driver used tooling `c24d996` and the unchanged signed envelope
+`075f633b0b9d5ac35d0d47d93ec9a944e48dbadda2e9fa78839458d66e01ea9c`.
+Transaction `e9c3b4d253fe4dfd8415e4a31191c5fc` is complete.
+
+### Acceptance and recovery
+
+- Live identity, production trust, signed package, transaction state,
+  independent encrypted backup and storage gates passed.
+- The driver created and verified fresh paired preparation and final
+  database/configuration checkpoints. A read-only postcheck verified both,
+  matched the final configuration and APP_KEY fingerprint, and confirmed the
+  previous managed release remains available.
+- The active pointer and running process match the target. HTTP health and
+  Home returned 200; Android Chrome visibly rendered the Command Center.
+  SQLite integrity is ok and the 33-row migration ledger is unchanged.
+  Representative user table counts were unchanged.
+- All 13 authorized storage roots resolved before and after activation.
+  Storage configuration matched its pre-activation fingerprint. Copyparty,
+  Kolibri and Redis processes were present in the same observed set before
+  and after. This is process-preservation evidence, not a full service
+  functional retest.
+- No rollback, restoration, content relocation or artifact cleanup was
+  performed. The legacy installation, previous managed release, backups and
+  recovery checkpoints remain retained.
+
+### Timing and storage
+
+Preparation took 103.023 seconds and activation took 70.184 seconds,
+173.207 seconds combined, excluding preflight and transport. The measured
+managed interruption **upper bound** was 33.249 seconds from the stop
+request through activation acceptance. Exact HTTP unavailability was not
+sampled independently.
+
+Moto free space began at 9,284,624,384 bytes (8.647 GiB). The lowest sampled
+reading was 7,734,562,816 bytes (7.203 GiB), a peak reduction of
+1,550,061,568 bytes (1.444 GiB), within the authorized 1.80 GiB allowance.
+At completion 7,894,204,416 bytes (7.352 GiB) remained. The live storage
+monitor did not breach its budget or 6.85 GiB floor. Device activity can
+contribute to free-space changes. Moto remains below the storage warning and
+large-operation thresholds.
+
+[Sanitized activation evidence](evidence/offgrid-v1-production-activation.json),
+[execution helper](../scripts/termux_v1_production_activation.py), and
+[read-only postcheck](../scripts/termux_v1_postcheck.py) retain the procedure
+and results. Earlier readiness and isolated validation sections below are
+historical evidence.
+
 ## Targeted physical revalidation — GO for controlled activation, subject to authorization
 
 The retained isolated release passed the authorized fixture-only retry. Only

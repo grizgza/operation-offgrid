@@ -2,21 +2,26 @@
 
 ## Production release v1.0.0
 
-**GO for controlled activation subject to separate authorization and fresh
-live safety gates.** The retained isolated release rendered Home in Android
-Chrome after correction of a synthetic timestamp fixture. Home and all 24
-referenced assets returned 200; the isolated supervisor stopped. Production
-remained `39032f8`, HTTP 200 and SQLite ok. Latest Moto free space was
-8.647 GiB; the conservative 1.80 GiB allowance projects 6.85 GiB remaining.
-See the [production readiness report](docs/OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
+**PASS — production is `3a9bd83`.** The authorized managed upgrade from
+`39032f8` completed with tooling `c24d996`. Health and Home returned 200,
+Android Chrome rendered the Command Center, SQLite integrity passed and the
+33-row ledger was unchanged. Both fresh paired checkpoints and the previous
+release were verified. Configuration, APP_KEY, representative user counts
+and all 13 storage roots were preserved. Optional process presence matched.
+
+Preparation and activation took 173.207 seconds combined. Managed interruption
+was at most 33.249 seconds; exact HTTP downtime was not sampled. Peak storage
+reduction was 1.444 GiB, with 7.352 GiB free at completion. No rollback,
+restoration or cleanup occurred. See the
+[production report](docs/OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
 
 ## Release closeout
 
 The planned development roadmap is implementation-complete and the feature
 freeze remains in force. Milestone 8 is accepted as CONDITIONAL PASS at
-`3a9bd83`. Production is `39032f8`. The final release is separately packaged from
-`a48a287`. Its managed upgrade remains NO-GO pending the gates in the
-[production readiness report](docs/OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
+`3a9bd83`. Production is `3a9bd83` after the authorized managed upgrade. The package
+retains the documented `a48a287` compiled-asset provenance. See the
+[production report](docs/OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
 
 **6D: PARTIAL.** The signed 131-package Termux closure, source-matched Android package, public service archives, isolated installers and recovery guide are locally verified. Physical offline compatibility and separately approved synthetic restoration remain open, as does the independent encrypted HDD copy. No restoration or production changes occurred. See [6D report](docs/MILESTONE_6D_COMPLETE_DISASTER_RECOVERY.md).
 
