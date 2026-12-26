@@ -19,9 +19,9 @@ import offgrid_update_prototype as update
 import offgrid_termux_migration_driver as migration
 import offgrid_production_trust_adapter as trust
 
-SOURCE = "39032f83a24bffdc21ccaec3dfd79b0011860a84"
-TARGET = "3a9bd838cfa97c404f3c8becd44e483dbbc8450c"
-SOURCE_SUPERVISOR_SHA256 = "ce86fd4b45694afe50cb23c0e559750f79f2c33fc43f85f3fdc08b661779bddd"
+SOURCE = "3a9bd838cfa97c404f3c8becd44e483dbbc8450c"
+TARGET = "14c660c6db171b9a2208a8df8a01fe3b390af7e6"
+SOURCE_SUPERVISOR_SHA256 = "6dd3294842e14d2e91b19c27ec678af839d7701fc6cf68225371f77d91a090ec"
 KEY_ID = "offgrid-prod-43ea1c72102a1b0de058af0b"
 KEY_FINGERPRINT = "43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af"
 TERMINAL = {"complete", "cancelled", "failed-preparation"}
