@@ -1,15 +1,17 @@
 # OFFGRID Consolidated Acceptance Matrix
 
-## v1.0.0 final upgrade preparation
+## v1.0.0 managed-upgrade readiness
 
-**6B closed — `39032f8` production migration PASS at `fb0bdbb`.**
-**NO-GO for final `3a9bd83` activation.** The unsigned `a48a287` application
-archive is source-equivalent for packaged runtime code, but contains older
-update tools. Managed-to-managed trust/driver binding, a signed exact-pair
-envelope, fresh recovery protection and targeted physical validation remain
-open. The Moto has 9.97 GiB free; the conservative 1.5 GiB incremental
-estimate projects 8.47 GiB. No production action was taken. See the
-[production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
+**Local signed envelope: PASS. Physical execution and production activation:
+NO-GO pending separate approval.** Production remains `39032f8` and the
+intended release is `3a9bd83`. The signed envelope SHA-256 is
+`075f633b0b9d5ac35d0d47d93ec9a944e48dbadda2e9fa78839458d66e01ea9c`,
+with tooling `c24d996`. Fourteen focused tests, full signed inventory,
+AArch64 ELF checks and authenticated bootstrap verification passed locally.
+Android native loading, isolated managed startup and production acceptance
+remain unverified. Moto free space is 9.97 GiB; the conservative initial
+guard requires about 1.80 GiB and projects about 8.17 GiB remaining.
+See the [production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
 
 ## Release closeout
 

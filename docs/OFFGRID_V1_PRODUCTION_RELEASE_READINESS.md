@@ -1,5 +1,117 @@
 # Operation OFFGRID v1.0.0 — production release readiness
 
+## Final managed-upgrade envelope — GO for local package validation
+
+**Physical execution and production activation remain NO-GO pending authorization.**
+The feature freeze remains in effect. Production was last accepted at
+`39032f8` in `fb0bdbb`. The intended application release is
+`3a9bd838cfa97c404f3c8becd44e483dbbc8450c`. No Moto staging,
+service interruption, migration, restoration, rollback or retained-artifact
+cleanup occurred in this preparation.
+
+### Exact artifact and provenance
+
+- Signed envelope [local artifact](../dist/6b-final/offgrid-managed-39032f8-to-3a9bd83.tar.gz), 152,900,965 bytes.
+- SHA-256 `075f633b0b9d5ac35d0d47d93ec9a944e48dbadda2e9fa78839458d66e01ea9c`.
+- Production Ed25519 SPKI SHA-256 `43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af`.
+- Signed manifest SHA-256 `6702bb985e41ce7add1bdd6f0c5d7b9d6a9ae214e53f592eba4c39db4096d9d4`.
+- Tooling revision `c24d99674a3b88246b15ba7be86bc694913ce44c`.
+  The application revision and tooling revision are distinct. The compiled
+  assets came from the verified `a48a287` Android archive. Runtime application
+  sources, migrations and dependency declarations are unchanged from that
+  build to `3a9bd83`. The package records this provenance. The application
+  package version remains `0.0.0`, with release designation `1.0.0`.
+- The signing key was used in place inside the verified encrypted Mac vault.
+  No private key was transferred or written outside it. The previous candidate,
+  application archive and recovery artifacts remain preserved.
+
+### Driver and verification
+
+The new owner-confirmed Termux driver binds the managed `39032f8` source
+pointer, running Node working directory, pinned source supervisor, private
+runtime and installed production public-key fingerprint. It requires the exact
+signed source/target pair, Node 24 / ABI 137 and the unchanged schema and
+migration ledger. It verifies the staged inventory and native SQLite addon,
+retains the previous release, creates paired checkpoints, uses the shared
+exclusive update lock, and records transaction phases. Failures after
+quiescence require explicit recovery. Browser production activation stays disabled.
+
+The signed envelope includes the sequential extractor, signed-symlink staged
+verifier, managed driver, legacy helpers and a narrow authenticated tool
+bootstrap. The bootstrap extracts only the five signed tools into a new private
+directory. Its independently pinned source SHA-256 is
+`23c2990ea0519cdcc81c98a700ff0c3178caec7ad8a6a34d1112d7769ffeaa9d`.
+The bootstrap must itself be obtained from the pinned trusted source and
+verified before execution. It does not activate a release.
+
+Fourteen focused synthetic tests passed, including real untrusted/tampered
+signature rejection, signed-link and staged-file tampering, lock symlink
+rejection, key continuity, native-probe failure, transaction cancellation and
+failure without automatic rollback. The final production signature, complete
+58,277-file / 59-symlink inventory, checksum list, five AArch64 ELF addons,
+and bundled tool provenance passed local verification. The authenticated
+bootstrap independently extracted the five tools from the exact envelope.
+Android native loading and managed startup remain unverified for this release.
+See the [verification utility](../scripts/verify-offgrid-managed-envelope.py)
+and [sanitized artifact summary](evidence/offgrid-v1-managed-envelope-summary.json).
+
+### Storage and safety gates
+
+Read-only ADB showed Moto internal free space of 10,456,948 KiB before and
+10,456,776 KiB after the local work (9.97 GiB), and microSD free space of
+53,670,272 KiB. Mac Data free space was approximately 34 GiB before and
+after. The local verification used disposable task-owned scratch, removed
+after verification. No Moto artifacts were created or removed. The Moto is
+below the 10 GiB large-operation approval threshold.
+
+The payload is 150,384,102 bytes and expands to 554,693,716 logical bytes.
+A 4 KiB block model for files, directories and links estimates 745,197,568
+bytes on Android. Mac extraction allocated 710,556 KiB. Allowing two
+envelope copies, one payload scratch, the expanded release, two historical
+47,805,284-byte checkpoint estimates, and 80 MiB margin gives approximately
+1.29 GiB incremental peak. This assumes no extra internal transport copy and
+must be refreshed against actual database/configuration sizes and filesystem
+allocation. The implemented signed guard is deliberately more conservative.
+Including the incoming envelope and verification scratch, it requires about
+1.80 GiB free at the start, projecting approximately 8.17 GiB remaining.
+The guard checks 1,536 MiB plus 16 MiB after opening the package. Do not stage
+or run without fresh explicit storage and device authorization.
+
+### Remaining approvals and checks
+
+1. Authorize transfer and isolated physical validation, including the storage
+   budget. Verify the pinned bootstrap hash and envelope SHA-256 before use.
+   A fresh read-only production identity, storage, health, database integrity,
+   key/trust and external assignment check is still needed at execution time.
+   ADB loopback health returned HTTP 200 in this preparation. The old LAN
+   address timed out and the Moto currently reports `192.168.1.66`; LAN
+   reachability was not established from this Mac. Private runtime identity
+   and database integrity were not revalidated over ADB.
+2. Validate the Android native addon, private tool bootstrap, exact-pair
+   preparation, managed startup and state preservation in a genuinely isolated
+   runtime. No browser production activation. Do not use production data for
+   rehearsal. The production CLI is intentionally bound to `nomad-m2b`;
+   an isolated harness must keep that binding intact.
+3. Obtain separate explicit production migration authorization after physical
+   validation. Revalidate the independently encrypted backup and its currency,
+   all 13 authorized roots, existing content assignments and optional services.
+   The Mac encrypted copy is on a different device from the Moto but shares
+   the Mac's disk failure domain. Preserve the external HDD copy requirement
+   when available. Fresh paired DB/config checkpoints are required after
+   managed quiescence. Retain the legacy installation, active release and both
+   prior checkpoints. Stop on any failed gate; no automatic rollback.
+
+The intended sequence is `39032f8` → `3a9bd83`. Do not rerun the legacy
+migration. The prior 29.419-second downtime is historical evidence only;
+final upgrade downtime has not been measured.
+
+### Earlier preparation and migration evidence
+
+The following sections preserve the earlier preparation and acceptance record.
+Their unsigned-package and unimplemented-driver observations are historical
+and superseded by the current section above.
+
+
 ## Final v1.0.0 upgrade preparation — NO-GO for deployment
 
 Milestone 6B is closed for the completed `a35452f` → `39032f8` migration

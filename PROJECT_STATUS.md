@@ -2,12 +2,13 @@
 
 ## Production release v1.0.0
 
-**6B complete.** The authorized production migration to `39032f8` passed
-at checkpoint `fb0bdbb`. **NO-GO for final `3a9bd83` activation.** The
-existing `a48a287` application archive is unsigned and requires a separately
-validated managed-upgrade envelope and driver. Moto free space measured
-9.97 GiB; the provisional 1.5 GiB peak requires explicit storage approval.
-The feature freeze remains in effect. See the
+**Local signed managed-upgrade envelope verified.** Production remains
+`39032f8`; the intended release is `3a9bd83`, with tooling `c24d996`.
+Fourteen focused tests and complete local signed inventory verification
+passed. Physical validation and production activation remain **NO-GO** until
+separately authorized. Moto free space is 9.97 GiB and the conservative
+initial storage guard is about 1.80 GiB. No Moto staging or service changes
+occurred. The feature freeze remains in effect. See the
 [production readiness report](docs/OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
 
 ## Release closeout
