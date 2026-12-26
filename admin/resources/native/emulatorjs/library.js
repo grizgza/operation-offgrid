@@ -50,6 +50,28 @@
   rightsNote.textContent = 'Artwork is user-downloaded from Libretro Thumbnails. Copyright remains with the game publishers and developers; the archive does not grant a blanket redistribution license.'
   $('#download-artwork').parentElement.before(rightsNote)
   let timer
+  let requestController = null
+  let requestVersion = 0
+  let scanTimer = null
+  let nextCursor = null
+  let scanRevision = null
+  const pageCache = new Map()
+  const cacheLifetime = 60000
+  function cachePage(key, data) {
+    if (pageCache.size >= 24) pageCache.delete(pageCache.keys().next().value)
+    pageCache.set(key, { data, expires: Date.now() + cacheLifetime })
+  }
+  async function fetchPage(params, signal) {
+    const key = params.toString()
+    const cached = pageCache.get(key)
+    if (cached && cached.expires > Date.now()) return cached.data
+    const response = await fetch(`/api/emulatorjs/library?${key}`, { credentials: 'same-origin', cache: 'no-store', signal })
+    const data = await response.json()
+    if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+    // A scan may change the result while it is in progress.
+    if (!data.scan?.running) cachePage(key, data)
+    return data
+  }
 
   function apiToken() {
     const item = document.cookie.split('; ').find((value) => value.startsWith('XSRF-TOKEN='))
@@ -60,6 +82,7 @@
     const response = await fetch(url, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': apiToken() }, body: JSON.stringify(body) })
     const data = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error(data.error || `Request failed (HTTP ${response.status})`)
+    pageCache.clear()
     return data
   }
 
@@ -76,44 +99,19 @@
     const art = document.createElement('div')
     art.className = `cover-fallback console-${game.console}`
     art.setAttribute('aria-label', `${consoleNames[game.console] || game.console}: ${game.title}`)
-    const svgNS = 'http://www.w3.org/2000/svg'
-    const device = document.createElementNS(svgNS, 'svg')
-    device.classList.add('cover-console-art')
-    device.setAttribute('viewBox', '0 0 320 220')
-    device.setAttribute('aria-hidden', 'true')
-    const addShape = (tag, attributes, className) => {
-      const shape = document.createElementNS(svgNS, tag)
-      for (const [name, value] of Object.entries(attributes)) shape.setAttribute(name, value)
-      if (className) shape.classList.add(className)
-      device.append(shape)
-      return shape
+    const icons = { nes: 'nes', snes: 'snes', segaMD: 'genesis', gb: 'gb', gbc: 'gbc', gba: 'gba' }
+    const icon = Object.hasOwn(icons, game.console) ? icons[game.console] : null
+    if (icon) {
+      const image = document.createElement('img')
+      image.className = 'cover-console-art'
+      image.alt = ''
+      image.setAttribute('aria-hidden', 'true')
+      image.loading = 'lazy'
+      image.decoding = 'async'
+      image.src = `/emulatorjs/console-${icon}-v1.webp`
+      image.addEventListener('error', () => image.remove(), { once: true })
+      art.append(image)
     }
-    const consoleCode = game.console
-    const isHandheld = ['gb', 'gbc', 'gba'].includes(consoleCode)
-    const isPortableWide = consoleCode === 'gba'
-    addShape('rect', { x: 8, y: 8, width: 304, height: 204, rx: 24 }, 'console-shadow')
-    addShape('rect', isHandheld
-      ? (isPortableWide ? { x: 35, y: 42, width: 250, height: 136, rx: 28 } : { x: 108, y: 6, width: 104, height: 208, rx: 22 })
-      : { x: 24, y: 62, width: 272, height: 104, rx: consoleCode === 'segaMD' ? 48 : 18 }, 'console-shell')
-    if (isHandheld) {
-      const screen = isPortableWide ? { x: 91, y: 56, width: 138, height: 80, rx: 8 } : { x: 122, y: 24, width: 76, height: 82, rx: 5 }
-      addShape('rect', screen, 'console-screen')
-      if (!isPortableWide) {
-        addShape('path', { d: 'M130 139h16v-8h8v8h16v8h-16v16h-8v-16h-16z' }, 'console-button')
-        addShape('circle', { cx: 177, cy: 153, r: 7 }, 'console-button')
-        addShape('circle', { cx: 190, cy: 141, r: 7 }, 'console-button')
-      } else {
-        addShape('path', { d: 'M51 132h15v-9h8v9h15v8H74v15h-8v-15H51z' }, 'console-button')
-        addShape('circle', { cx: 253, cy: 137, r: 9 }, 'console-button')
-        addShape('circle', { cx: 235, cy: 151, r: 9 }, 'console-button')
-      }
-    } else {
-      addShape('rect', { x: 80, y: 82, width: 160, height: 18, rx: 5 }, 'console-detail')
-      addShape('rect', { x: 104, y: 123, width: 92, height: 7, rx: 3 }, 'console-detail')
-      addShape('circle', { cx: 254, cy: 114, r: 7 }, 'console-button')
-      addShape('text', { x: 160, y: 151, 'text-anchor': 'middle' }, 'console-label').textContent = ({ nes: '8-BIT', snes: '16-BIT', segaMD: 'GENESIS' })[consoleCode] || 'RETRO'
-    }
-    art.append(device)
     const mark = document.createElement('span')
     mark.className = 'cover-console'
     mark.textContent = consoleNames[game.console] || 'Retro'
@@ -188,7 +186,25 @@
       waiting.remove()
       window.__nomadInlinePlayer = false
       window.__nomadInitialFullscreenPromise = null
-      window.addEventListener('pageshow', onLibraryPageShow)
+      // Reconcile only while this library is visible. The server coalesces scans and
+  // returns indexed results immediately; no polling is needed on the player.
+  setInterval(async () => {
+    if (document.hidden || state.pending || state.launchPending || !games.isConnected) return
+    try {
+      const params = pageParams(null)
+      params.set('limit', '1')
+      const response = await fetch(`/api/emulatorjs/library?${params}`, { credentials: 'same-origin', cache: 'no-store' })
+      if (!response.ok) return
+      const data = await response.json()
+      if (data.scan?.running) { scheduleScanCheck(); return }
+      if (scanRevision !== null && data.scan?.revision !== scanRevision) {
+        scanRevision = data.scan.revision
+        pageCache.clear()
+        status.textContent = 'Library changes detected. Refresh the library to see updated games.'
+      }
+    } catch { /* retry on the next visible interval */ }
+  }, 60000)
+  window.addEventListener('pageshow', onLibraryPageShow)
       try { if (document.fullscreenElement) await document.exitFullscreen() } catch {}
       state.launchPending = false
       for (const other of document.querySelectorAll('.game-launch')) other.removeAttribute('aria-disabled')
@@ -229,14 +245,16 @@
     return link
   }
 
-  function renderGame(game) {
+  function renderGame(game, index) {
     const card = document.createElement('article')
     card.className = 'game-card'
     card.dataset.gameId = game.id
     const cover = launchLink(game, 'game-cover game-launch', `Play ${game.title}`)
     if (game.artworkPath) {
       const image = document.createElement('img')
-      image.loading = 'lazy'
+      image.loading = state.offset === 0 && index < 8 ? 'eager' : 'lazy'
+      image.decoding = 'async'
+      image.fetchPriority = state.offset === 0 && index < 4 ? 'high' : 'low'
       image.alt = `${game.title} cover`
       image.src = `/api/emulatorjs/library/${encodeURIComponent(game.id)}/artwork`
       image.addEventListener('error', () => image.replaceWith(fallbackArt(game)), { once: true })
@@ -440,18 +458,56 @@
     return state.view === 'all' && state.console === item.id
   }
 
+  function pageParams(cursor, offset = 0) {
+    const params = new URLSearchParams({ search: state.search, console: state.console, view: state.view, sort: state.sort, locationId: state.locationId, offset: String(offset), limit: '48' })
+    if (cursor) { params.set('cursor', cursor); params.delete('offset') }
+    return params
+  }
+
+  function scheduleScanCheck() {
+    clearTimeout(scanTimer)
+    scanTimer = setTimeout(async () => {
+      if (document.hidden) { scheduleScanCheck(); return }
+      try {
+        const params = pageParams(null)
+        params.set('limit', '1')
+        const response = await fetch(`/api/emulatorjs/library?${params}`, { credentials: 'same-origin', cache: 'no-store' })
+        if (!response.ok) return
+        const data = await response.json()
+        if (data.scan?.running) { scheduleScanCheck(); return }
+        pageCache.clear()
+        if (state.offset <= 48 && !state.pending) {
+          const y = window.scrollY
+          await load(false)
+          requestAnimationFrame(() => window.scrollTo(0, y))
+        } else status.textContent = 'Library scan finished. Refresh to see updated results.'
+      } catch { /* a later navigation or manual refresh can retry */ }
+    }, 1200)
+  }
+
   async function load(append) {
-    if (state.pending) return
+    if (append && state.pending) return
+    if (!append) {
+      requestController?.abort()
+      clearTimeout(scanTimer)
+      state.offset = 0
+      nextCursor = null
+      state.expandedId = null
+      state.selected = null
+      games.replaceChildren()
+    }
+    const version = ++requestVersion
+    const controller = new AbortController()
+    requestController = controller
     state.pending = true
-    if (!append) { state.offset = 0; state.expandedId = null; state.selected = null; games.replaceChildren() }
     status.dataset.error = 'false'
-    status.textContent = 'Scanning configured ROM locations…'
-    const params = new URLSearchParams({ search: state.search, console: state.console, view: state.view, sort: state.sort, locationId: state.locationId, offset: String(state.offset), limit: '48' })
+    status.textContent = append ? 'Loading more games…' : 'Loading indexed games…'
+    const params = pageParams(append ? nextCursor : null, append && !nextCursor ? state.offset : 0)
     try {
-      const response = await fetch(`/api/emulatorjs/library?${params}`, { credentials: 'same-origin', cache: 'no-store' })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+      const data = await fetchPage(params, controller.signal)
+      if (version !== requestVersion) return
       const scan = data.scan || { discovered: data.total || 0, skipped: 0, inaccessibleCount: 0, inaccessible: [] }
+      scanRevision = scan.revision ?? scanRevision
       diagnostics.replaceChildren()
       diagnostics.hidden = !(scan.skipped || scan.inaccessibleCount)
       if (scan.skipped) {
@@ -483,7 +539,7 @@
         $('#sort').value = state.sort
         $('#grid-view').setAttribute('aria-pressed', String(state.layout === 'grid'))
         $('#list-view').setAttribute('aria-pressed', String(state.layout === 'list'))
-        if (previous !== `${state.layout}:${state.sort}:${state.locationId}`) { state.pending = false; await load(false); return }
+        if (previous !== `${state.layout}:${state.sort}:${state.locationId}`) { void load(false); return }
       }
       if (!append) {
         renderCategories(data)
@@ -496,17 +552,34 @@
       games.append(...data.games.map(renderGame))
       state.total = data.total
       state.offset += data.games.length
-      $('#load-more').hidden = state.offset >= state.total
-      status.textContent = data.total ? `${data.total.toLocaleString()} game${data.total === 1 ? '' : 's'}${state.search ? ' found' : ''} · ${scan.discovered.toLocaleString()} supported files discovered` : scan.inaccessibleCount ? 'No games are currently available because one or more ROM locations could not be read. See scan details below.' : 'No supported games found. Check the configured ROM locations, supported file extensions, and scan details below.'
-    } catch (error) { state.restoreOffset = 0; status.textContent = `Could not load the game library: ${error.message}`; status.dataset.error = 'true' }
-    finally {
-      state.pending = false
-      if (state.restoreOffset > state.offset && state.offset < state.total) queueMicrotask(() => load(true))
-      else if (state.restoreScroll !== null) {
-        const scrollY = state.restoreScroll
-        state.restoreOffset = 0
-        state.restoreScroll = null
-        requestAnimationFrame(() => window.scrollTo(0, scrollY))
+      nextCursor = data.nextCursor
+      $('#load-more').hidden = !nextCursor && state.offset >= state.total
+      status.textContent = scan.running ? `Scanning ROM locations in the background · ${data.total.toLocaleString()} indexed games`
+        : scan.error ? scan.error
+        : data.total ? `${data.total.toLocaleString()} game${data.total === 1 ? '' : 's'}${state.search ? ' found' : ''}`
+        : scan.inaccessibleCount ? 'No games are currently available because one or more ROM locations could not be read. See scan details below.'
+        : 'No supported games found. Check the configured ROM locations and scan details below.'
+      if (scan.running) scheduleScanCheck()
+      if (nextCursor) {
+        const next = pageParams(nextCursor)
+        // One page ahead, cancelled with the current navigation request.
+        setTimeout(() => { if (!controller.signal.aborted) void fetchPage(next, controller.signal).catch(() => {}) }, 100)
+      }
+    } catch (error) {
+      if (controller.signal.aborted || version !== requestVersion) return
+      state.restoreOffset = 0
+      status.textContent = `Could not load the game library: ${error.message}`
+      status.dataset.error = 'true'
+    } finally {
+      if (version === requestVersion) {
+        state.pending = false
+        if (state.restoreOffset > state.offset && state.offset < state.total) queueMicrotask(() => load(true))
+        else if (state.restoreScroll !== null) {
+          const scrollY = state.restoreScroll
+          state.restoreOffset = 0
+          state.restoreScroll = null
+          requestAnimationFrame(() => window.scrollTo(0, scrollY))
+        }
       }
     }
   }
@@ -572,6 +645,24 @@
     state.launchPending = false
     for (const link of document.querySelectorAll('.game-launch')) link.removeAttribute('aria-disabled')
   }
+  // Reconcile only while this library is visible. The server coalesces scans and
+  // returns indexed results immediately; no polling is needed on the player.
+  setInterval(async () => {
+    if (document.hidden || state.pending || state.launchPending || !games.isConnected) return
+    try {
+      const params = pageParams(null)
+      params.set('limit', '1')
+      const response = await fetch(`/api/emulatorjs/library?${params}`, { credentials: 'same-origin', cache: 'no-store' })
+      if (!response.ok) return
+      const data = await response.json()
+      if (data.scan?.running) { scheduleScanCheck(); return }
+      if (scanRevision !== null && data.scan?.revision !== scanRevision) {
+        scanRevision = data.scan.revision
+        pageCache.clear()
+        status.textContent = 'Library changes detected. Refresh the library to see updated games.'
+      }
+    } catch { /* retry on the next visible interval */ }
+  }, 60000)
   window.addEventListener('pageshow', onLibraryPageShow)
   load(false)
 })()

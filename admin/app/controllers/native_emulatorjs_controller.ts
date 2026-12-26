@@ -141,7 +141,15 @@ export default class NativeEmulatorJSController {
   async playerAsset({ params, response }: HttpContext) {
     if (isDocker) return response.notFound()
     const name = params.name
-    if (!['player.js', 'player.css', 'library.js', 'library.css'].includes(name)) return response.notFound()
+    const consoleIcons = ['nes', 'snes', 'genesis', 'gb', 'gbc', 'gba'].map((console) => `console-${console}-v1.webp`)
+    if (!['player.js', 'player.css', 'library.js', 'library.css', ...consoleIcons].includes(name)) return response.notFound()
+    if (consoleIcons.includes(name)) {
+      response.header('Cache-Control', 'private, max-age=31536000, immutable')
+      response.header('Cross-Origin-Resource-Policy', 'same-origin')
+      response.header('X-Content-Type-Options', 'nosniff')
+      response.header('Content-Type', 'image/webp')
+      return response.download(join(applicationRoot, 'resources/native/emulatorjs', name), false)
+    }
     response.header('Cache-Control', 'private, no-store, max-age=0')
     response.header('Content-Security-Policy', name.startsWith('library.') ? libraryPolicy : policy)
     response.header('Cross-Origin-Resource-Policy', 'same-origin')
@@ -167,7 +175,7 @@ export default class NativeEmulatorJSController {
   async library({ request, response }: HttpContext) {
     if (isDocker) return response.status(503).send({ error: 'Native EmulatorJS is unavailable in Docker mode.' })
     const q = request.qs()
-    return nativeEmulatorJS.library({ search: typeof q.search === 'string' ? q.search : undefined, console: typeof q.console === 'string' ? q.console : undefined, locationId: typeof q.locationId === 'string' ? q.locationId : undefined, view: q.view === 'favorites' || q.view === 'recent' ? q.view : 'all', sort: q.sort === 'recent' ? 'recent' : 'title', offset: Number(q.offset) || 0, limit: Number(q.limit) || 48 })
+    return nativeEmulatorJS.library({ search: typeof q.search === 'string' ? q.search : undefined, console: typeof q.console === 'string' ? q.console : undefined, locationId: typeof q.locationId === 'string' ? q.locationId : undefined, view: q.view === 'favorites' || q.view === 'recent' ? q.view : 'all', sort: q.sort === 'recent' ? 'recent' : 'title', offset: Number(q.offset) || 0, limit: Number(q.limit) || 48, cursor: typeof q.cursor === 'string' ? q.cursor : undefined })
   }
 
   async libraryAction({ request, response, params }: HttpContext) {
@@ -198,7 +206,8 @@ export default class NativeEmulatorJSController {
 
   async rescan({ response }: HttpContext) {
     if (isDocker) return response.status(503).send({ error: 'Native EmulatorJS is unavailable in Docker mode.' })
-    return response.ok(await nativeEmulatorJS.library({}, true))
+    await nativeEmulatorJS.requestLibraryScan(true)
+    return response.ok(await nativeEmulatorJS.library())
   }
 
   async artworkJob({ response }: HttpContext) {
@@ -249,13 +258,16 @@ export default class NativeEmulatorJSController {
     }
   }
 
-  async artwork({ params, response }: HttpContext) {
+  async artwork({ params, request, response }: HttpContext) {
     if (isDocker) return response.notFound()
     const art = await nativeEmulatorJS.artworkFile(String(params.id ?? ''))
     if (!art) return response.notFound()
     const types: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }
     response.header('Content-Type', types[art.type] ?? 'application/octet-stream')
-    response.header('Cache-Control', 'private, max-age=3600')
+    const etag = art.etag
+    response.header('ETag', etag)
+    response.header('Cache-Control', 'private, max-age=300')
+    if (request.header('if-none-match') === etag) return response.status(304).send('')
     response.header('X-Content-Type-Options', 'nosniff')
     response.header('Content-Security-Policy', "default-src 'none'; sandbox")
     return response.stream(createReadStream(art.file))

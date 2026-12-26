@@ -16,6 +16,14 @@ function fakeStorage(roots: Array<{ id: string; label: string; path: string; sta
   }
 }
 
+// Existing behavior tests wait for discovery; production listing remains non-blocking.
+async function indexedLibrary(app: NativeEmulatorJS, query: Parameters<NativeEmulatorJS['library']>[0] = {}, force = false) {
+  if (force) return app.library(query, true)
+  await app.library(query)
+  await app.waitForLibraryScan()
+  return app.library(query)
+}
+
 async function fixture(artworkProvider?: { index: (console: string, signal: AbortSignal) => Promise<{ commit: string; files: string[] }>; download: (console: string, commit: string, name: string, destination: string, signal: AbortSignal) => Promise<void> }) {
   const root = await mkdtemp(join(tmpdir(), 'nomad-rom-library-'))
   const internal = join(root, 'internal', 'ROMs')
@@ -78,7 +86,7 @@ test('console header region detection reads a few bytes and resolves otherwise a
     try {
       await mkdir(join(f.sd, 'Genesis'), { recursive: true })
       await writeFile(join(f.sd, 'Genesis', 'Sonic.bin'), genesis)
-      const game = (await f.app.library()).games[0]
+      const game = (await indexedLibrary(f.app, )).games[0]
       await f.app.startArtworkDownload({ scope: 'game', gameId: game.id })
       for (let retry = 0; retry < 40 && f.app.artworkDownloadStatus()?.state === 'running'; retry++) await delay(5)
       assert.equal(f.app.artworkDownloadStatus()?.matched, 1)
@@ -99,7 +107,7 @@ test('missing artwork downloads to the ROM volume, records attribution and skips
   try {
     await mkdir(join(f.sd, 'SNES'), { recursive: true })
     await writeFile(join(f.sd, 'SNES', 'Chrono.Trigger (U).SMC'), 'rom')
-    const game = (await f.app.library()).games[0]
+    const game = (await indexedLibrary(f.app, )).games[0]
     const started = await f.app.startArtworkDownload({ scope: 'game', gameId: game.id })
     assert.equal(started.total, 1)
     for (let retry = 0; retry < 40 && f.app.artworkDownloadStatus()?.state === 'running'; retry++) await delay(5)
@@ -111,7 +119,7 @@ test('missing artwork downloads to the ROM volume, records attribution and skips
     assert.equal(artwork?.file, await realpath(join(f.sd, 'SNES', 'Chrono.Trigger (U).png')))
     assert.equal((await readFile(artwork!.file)).equals(png), true)
     assert.equal((await f.app.romFile(game.path, game.locationId))?.file, await realpath(join(f.sd, 'SNES', 'Chrono.Trigger (U).SMC')))
-    const listed = (await f.app.library({ console: 'snes' })).games[0]
+    const listed = (await indexedLibrary(f.app, { console: 'snes' })).games[0]
     assert.match(listed.artworkSourceUrl ?? '', /^https:\/\/github\.com\/libretro-thumbnails\/Nintendo_-_Super_Nintendo_Entertainment_System\/blob\//)
     const skipped = await f.app.startArtworkDownload({ scope: 'console', console: 'snes' })
     assert.equal(skipped.total, 1)
@@ -132,7 +140,7 @@ test('failed artwork downloads can be retried and image writes never fall back t
   try {
     await mkdir(join(f.sd, 'SNES'), { recursive: true })
     await writeFile(join(f.sd, 'SNES', 'Chrono Trigger (USA).smc'), 'rom')
-    const game = (await f.app.library()).games[0]
+    const game = (await indexedLibrary(f.app, )).games[0]
     await f.app.startArtworkDownload({ scope: 'game', gameId: game.id })
     for (let retry = 0; retry < 40 && f.app.artworkDownloadStatus()?.state === 'running'; retry++) await delay(5)
     assert.equal(f.app.artworkDownloadStatus()?.failed, 1)
@@ -158,7 +166,7 @@ test('artwork download cancellation stops the current stream and removes its tem
   try {
     await mkdir(join(f.sd, 'SNES'), { recursive: true })
     await writeFile(join(f.sd, 'SNES', 'Chrono Trigger (USA).smc'), 'rom')
-    const game = (await f.app.library()).games[0]
+    const game = (await indexedLibrary(f.app, )).games[0]
     await f.app.startArtworkDownload({ scope: 'game', gameId: game.id })
     await downloadStarted
     assert.isTrue(f.app.cancelArtworkDownload())
@@ -180,7 +188,7 @@ test('ambiguous covers are left unmatched and can be manually selected from the 
     await mkdir(join(f.sd, 'Genesis'), { recursive: true })
     await writeFile(join(f.sd, 'Genesis', 'Sonic.bin'), 'rom')
     await writeFile(join(f.sd, 'Genesis', 'Sonic 2.bin'), 'rom')
-    const games = (await f.app.library()).games
+    const games = (await indexedLibrary(f.app, )).games
     const sonic = games.find((game) => game.name === 'Sonic.bin')!
     await f.app.startArtworkDownload({ scope: 'game', gameId: sonic.id })
     for (let retry = 0; retry < 40 && f.app.artworkDownloadStatus()?.state === 'running'; retry++) await delay(5)
@@ -190,7 +198,7 @@ test('ambiguous covers are left unmatched and can be manually selected from the 
     assert.equal(options.candidates.length, 2, 'the similarly numbered sequel is excluded from manual choices')
     assert.equal(options.automatic.reason, 'ambiguous')
     await f.app.selectArtwork(sonic.id, 'Sonic (Europe).png')
-    assert.equal((await f.app.library({ search: 'Sonic' })).games.find((game) => game.id === sonic.id)?.artworkPath, 'Genesis/Sonic.png')
+    assert.equal((await indexedLibrary(f.app, { search: 'Sonic' })).games.find((game) => game.id === sonic.id)?.artworkPath, 'Genesis/Sonic.png')
     await assert.rejects(() => f.app.selectArtwork(sonic.id, '../Sonic 2 (USA).png'))
     assert.equal((await readdir(join(f.sd, 'Genesis'))).includes('Sonic.png'), true)
     assert.equal((await readdir(f.internal)).length, 0)
@@ -205,7 +213,7 @@ test('library unifies assigned storage, distinguishes duplicate paths and matche
     await writeFile(join(f.internal, 'NES', 'Nested', 'Star Fox (USA).nes'), 'rom-a')
     await writeFile(join(f.sd, 'NES', 'Nested', 'Star Fox (USA).nes'), 'rom-b')
     await writeFile(join(f.internal, 'NES', 'Nested', 'Star Fox (USA).webp'), 'webp')
-    const result = await f.app.library({ limit: 20 })
+    const result = await indexedLibrary(f.app, { limit: 20 })
     assert.equal(result.total, 2)
     assert.notEqual(result.games[0].id, result.games[1].id)
     assert.deepEqual(new Set(result.games.map((game) => game.title)), new Set(['Star Fox']))
@@ -226,17 +234,17 @@ test('console hints, search, categories, location filter and title sorting work'
     await writeFile(join(f.internal, 'Super Nintendo', 'Nested', 'Zelda.sfc'), 's')
     await writeFile(join(f.sd, 'Mega Drive', 'Alex.bin'), 'g')
     await writeFile(join(f.sd, 'Game Boy Advance', 'Metroid.gba'), 'b')
-    const all = await f.app.library({ limit: 20 })
+    const all = await indexedLibrary(f.app, { limit: 20 })
     assert.deepEqual(new Set(all.games.map((game) => game.console)), new Set(['snes', 'segaMD', 'gba']))
     assert.deepEqual(new Map(all.categories.map((item) => [item.console, item.count])), new Map([['gba', 1], ['segaMD', 1], ['snes', 1]]))
     assert.deepEqual(all.games.map((game) => game.title), ['Alex', 'Metroid', 'Zelda'])
-    assert.equal((await f.app.library({ search: 'etroid' })).games[0].title, 'Metroid')
-    assert.equal((await f.app.library({ console: 'snes' })).total, 1)
-    assert.equal((await f.app.library({ locationId: 'removable-AAAA-BBBB' })).total, 2)
+    assert.equal((await indexedLibrary(f.app, { search: 'etroid' })).games[0].title, 'Metroid')
+    assert.equal((await indexedLibrary(f.app, { console: 'snes' })).total, 1)
+    assert.equal((await indexedLibrary(f.app, { locationId: 'removable-AAAA-BBBB' })).total, 2)
     await writeFile(join(f.internal, 'Super Nintendo', 'Nested', 'New Title.sfc'), 'new')
-    assert.equal((await f.app.library({}, true)).total, 4)
+    assert.equal((await indexedLibrary(f.app, {}, true)).total, 4)
     await rm(join(f.internal, 'Super Nintendo', 'Nested', 'New Title.sfc'))
-    assert.equal((await f.app.library({}, true)).total, 3)
+    assert.equal((await indexedLibrary(f.app, {}, true)).total, 3)
   } finally { await rm(f.root, { recursive: true, force: true }) }
 })
 
@@ -247,7 +255,7 @@ test('local artwork can be matched from a console-specific artwork folder', asyn
     await mkdir(join(f.sd, 'artwork', 'SNES'), { recursive: true })
     await writeFile(join(f.sd, 'SNES', 'Chrono Game.sfc'), 'rom')
     await writeFile(join(f.sd, 'artwork', 'SNES', 'Chrono Game.png'), 'cover')
-    const result = await f.app.library()
+    const result = await indexedLibrary(f.app, )
     assert.equal(result.games[0].artworkPath, 'artwork/SNES/Chrono Game.png')
     assert.equal((await f.app.artworkFile(result.games[0].id))?.type, '.png')
   } finally { await rm(f.root, { recursive: true, force: true }) }
@@ -259,13 +267,13 @@ test('large inventories paginate beyond the former 500 ROM limit', async ({ asse
     const dir = join(f.internal, 'NES')
     await mkdir(dir)
     for (let index = 0; index < 1100; index++) await writeFile(join(dir, `Game ${String(index).padStart(4, '0')}.nes`), 'x')
-    const first = await f.app.library({ limit: 100 })
-    const last = await f.app.library({ offset: 1000, limit: 100, sort: 'title' })
+    const first = await indexedLibrary(f.app, { limit: 100 })
+    const last = await indexedLibrary(f.app, { offset: 1000, limit: 100, sort: 'title' })
     assert.equal(first.total, 1100)
     assert.equal(first.games.length, 100)
     assert.equal(last.games.length, 100)
     assert.equal(last.games[0].title, 'Game 1000')
-    assert.equal((await f.app.library({ view: 'favorites' })).total, 0)
+    assert.equal((await indexedLibrary(f.app, { view: 'favorites' })).total, 0)
   } finally { await rm(f.root, { recursive: true, force: true }) }
 }).timeout(30_000)
 
@@ -276,7 +284,7 @@ test('favorites and recent history persist and disconnected storage records reco
     await writeFile(join(f.sd, 'GBA', 'Advance.gba'), 'rom')
     await mkdir(join(f.internal, 'NES'), { recursive: true })
     await writeFile(join(f.internal, 'NES', 'Second.nes'), 'rom2')
-    const found = await f.app.library()
+    const found = await indexedLibrary(f.app, )
     const id = found.games.find((game) => game.title === 'Advance')!.id
     const secondId = found.games.find((game) => game.title === 'Second')!.id
     assert.isTrue(await f.app.setFavorite(id, true))
@@ -285,19 +293,19 @@ test('favorites and recent history persist and disconnected storage records reco
     assert.equal((await f.app.markPlayed(secondId))?.path, 'NES/Second.nes')
     f.app.setPreferences({ view: 'list', sort: 'recent', locationId: 'removable-AAAA-BBBB' })
     const restarted = new NativeEmulatorJS(join(f.root, 'runtime2'), undefined, undefined, undefined, f.storage as never, join(f.root, 'data', 'nomad.db'))
-    assert.equal((await restarted.library({ view: 'favorites' })).games[0].id, id)
-    assert.equal((await restarted.library({ view: 'recent', sort: 'recent' })).games[0].id, secondId)
-    assert.equal((await restarted.library()).preferences.sort, 'recent')
+    assert.equal((await indexedLibrary(restarted, { view: 'favorites' })).games[0].id, id)
+    assert.equal((await indexedLibrary(restarted, { view: 'recent', sort: 'recent' })).games[0].id, secondId)
+    assert.equal((await indexedLibrary(restarted, )).preferences.sort, 'recent')
     f.storage.setState('removable-AAAA-BBBB', 'disconnected')
-    assert.equal((await restarted.library({}, true)).total, 1)
-    assert.equal((await restarted.library({ locationId: 'removable-AAAA-BBBB' })).total, 0)
-    assert.equal((await restarted.library({ view: 'favorites' })).total, 0)
+    assert.equal((await indexedLibrary(restarted, {}, true)).total, 1)
+    assert.equal((await indexedLibrary(restarted, { locationId: 'removable-AAAA-BBBB' })).total, 0)
+    assert.equal((await indexedLibrary(restarted, { view: 'favorites' })).total, 0)
     f.storage.setState('removable-AAAA-BBBB', 'available')
-    const returned = await restarted.library({}, true)
+    const returned = await indexedLibrary(restarted, {}, true)
     const restored = returned.games.find((game) => game.id === id)!
     assert.isTrue(restored.favorite)
     assert.isNotNull(restored.lastPlayedAt)
-    assert.equal((await restarted.library({ view: 'recent', sort: 'recent' })).games[0].id, secondId)
+    assert.equal((await indexedLibrary(restarted, { view: 'recent', sort: 'recent' })).games[0].id, secondId)
   } finally { await rm(f.root, { recursive: true, force: true }) }
 })
 
@@ -305,7 +313,7 @@ test('reports configured ROM roots that are unavailable instead of showing an un
   const f = await fixture()
   try {
     f.storage.setState('removable-AAAA-BBBB', 'unavailable')
-    const result = await f.app.library()
+    const result = await indexedLibrary(f.app, )
     assert.equal(result.total, 0)
     assert.equal(result.scan.inaccessibleCount, 1)
     assert.include(result.scan.inaccessible[0].path, 'NOMAD-Shared/ROMs')
@@ -320,7 +328,7 @@ test('removing and restoring a ROM assignment reconciles every view without losi
     await mkdir(join(f.internal, 'NES'), { recursive: true })
     await writeFile(join(f.sd, 'SNES', 'Adventure.smc'), 'rom')
     await writeFile(join(f.internal, 'NES', 'Other.nes'), 'rom')
-    const initial = await f.app.library()
+    const initial = await indexedLibrary(f.app, )
     const game = initial.games.find((item) => item.title === 'Adventure')!
     await f.app.setFavorite(game.id, true)
     await f.app.markPlayed(game.id)
@@ -329,13 +337,13 @@ test('removing and restoring a ROM assignment reconciles every view without losi
       const snapshot = await original()
       return { ...snapshot, directories: snapshot.directories.filter((dir) => dir.locationId !== game.locationId) }
     }
-    const removed = await f.app.library()
+    const removed = await indexedLibrary(f.app, )
     assert.equal(removed.total, 1)
     assert.isFalse(removed.categories.some((item) => item.console === 'snes'))
-    assert.equal((await f.app.library({ view: 'favorites', search: 'Adventure' })).total, 0)
-    assert.equal((await f.app.library({ view: 'recent' }, true)).total, 0)
+    assert.equal((await indexedLibrary(f.app, { view: 'favorites', search: 'Adventure' })).total, 0)
+    assert.equal((await indexedLibrary(f.app, { view: 'recent' }, true)).total, 0)
     f.storage.snapshot = original
-    const restored = (await f.app.library({ view: 'favorites' })).games[0]
+    const restored = (await indexedLibrary(f.app, { view: 'favorites' })).games[0]
     assert.equal(restored.id, game.id)
     assert.isTrue(restored.favorite)
     assert.isNotNull(restored.lastPlayedAt)
@@ -351,7 +359,7 @@ test('library skips symlink escapes and serves games directly from their selecte
     await writeFile(join(f.internal, 'NES', 'Safe.nes'), 'safe')
     await writeFile(join(outside, 'Secret.nes'), 'secret')
     await symlink(outside, join(f.internal, 'NES', 'escape'))
-    const library = await f.app.library()
+    const library = await indexedLibrary(f.app, )
     assert.equal(library.total, 1)
     assert.equal(library.games[0].path, 'NES/Safe.nes')
     const launch = await f.app.markPlayed(library.games[0].id)
@@ -386,20 +394,20 @@ test('migrates uppercase ROMS into an explicit SD assignment and stops scanning 
   const locations = new StorageLocationsService(internal, config, home, storageRoot)
   const app = new NativeEmulatorJS(join(root, 'runtime'), undefined, undefined, undefined, locations as never, database)
   try {
-    const page = await app.library({ limit: 48 })
+    const page = await indexedLibrary(app, { limit: 48 })
     assert.equal(page.total, 400)
     assert.equal(page.games.length, 48)
     assert.deepEqual(new Map(page.categories.map((item) => [item.console, item.count])), new Map([['segaMD', 200], ['snes', 200]]))
     assert.equal(page.scan.discovered, 400)
     assert.equal(page.scan.skipped, 2)
     assert.equal(page.scan.inaccessibleCount, 0)
-    const snesGame = (await app.library({ console: 'snes', limit: 1 })).games[0]
-    const genesisGame = (await app.library({ console: 'segaMD', search: 'Genesis Game 042', limit: 5 })).games[0]
+    const snesGame = (await indexedLibrary(app, { console: 'snes', limit: 1 })).games[0]
+    const genesisGame = (await indexedLibrary(app, { console: 'segaMD', search: 'Genesis Game 042', limit: 5 })).games[0]
     assert.equal(snesGame.extension, 'SMC')
     assert.isTrue(snesGame.locationLabel.includes('microSD'))
     assert.equal(genesisGame?.extension, 'BIN')
     assert.equal(genesisGame?.path, 'Sega Genesis/Nested/Genesis Game 042.BIN')
-    assert.equal((await app.library({ offset: 384, limit: 48 })).games.length, 16)
+    assert.equal((await indexedLibrary(app, { offset: 384, limit: 48 })).games.length, 16)
     const streamed = await app.romFile(genesisGame!.path, genesisGame!.locationId)
     assert.equal(streamed?.size, 7)
     assert.equal(streamed?.file, await realpath(join(genesis, 'Genesis Game 042.BIN')))
@@ -410,7 +418,7 @@ test('migrates uppercase ROMS into an explicit SD assignment and stops scanning 
     assert.equal((await readdir(join(internal, 'ROMs'))).length, 0)
 
     await locations.setAssignments({ ...before.assignments, roms: ['internal-shared'] })
-    const afterRemoval = await app.library({}, true)
+    const afterRemoval = await indexedLibrary(app, {}, true)
     assert.equal(afterRemoval.total, 0, 'unassigned card ROMs are no longer discovered')
     assert.equal((await locations.snapshot()).romDirectories[0].assigned, false, 'the saved directory can be re-enabled explicitly')
     assert.equal(await readdir(snes).then((files) => files.length), 201, 'the original ROM files remain on the card')
@@ -459,4 +467,44 @@ test('library player assets stay local and layouts adapt to phone viewports', as
   assert.match(playerStyles, /#game \.ejs_settings_parent/)
   assert.equal(library.includes('https://'), false)
   assert.equal(styles.includes('@media'), true)
+})
+
+test('indexed listing returns while discovery runs and shares the pending scan', async ({ assert }) => {
+  const f = await fixture()
+  const internal = f.app as unknown as { performLibraryScan: (force?: boolean) => Promise<boolean> }
+  const original = internal.performLibraryScan.bind(f.app)
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  let calls = 0
+  internal.performLibraryScan = async (force) => { calls++; await gate; return original(force) }
+  try {
+    await writeFile(join(f.internal, 'Example.nes'), 'fixture')
+    const first = await f.app.library()
+    await f.app.requestLibraryScan(true)
+    assert.isTrue(first.scan.running)
+    assert.equal(first.total, 0)
+    release()
+    await f.app.waitForLibraryScan()
+    assert.equal(calls, 1)
+    assert.equal((await f.app.library()).total, 1)
+  } finally { release(); await f.app.waitForLibraryScan(); await rm(f.root, { recursive: true, force: true }) }
+})
+
+test('cursor pages preserve case-insensitive title ties and incremental reconciliation retains metadata', async ({ assert }) => {
+  const f = await fixture()
+  try {
+    await mkdir(join(f.internal, 'Other'))
+    for (const name of ['Alpha.nes', 'Other/alpha.NES', 'Beta.nes', 'Gamma.nes']) await writeFile(join(f.internal, name), 'fixture')
+    const first = await indexedLibrary(f.app, { limit: 2 })
+    assert.isNotNull(first.nextCursor)
+    const second = await f.app.library({ limit: 2, cursor: first.nextCursor! })
+    assert.equal(new Set([...first.games, ...second.games].map((game) => game.id)).size, 4)
+    await f.app.setFavorite(first.games[0].id, true)
+    await writeFile(join(f.internal, 'Delta.nes'), 'new fixture')
+    await rm(join(f.internal, 'Beta.nes'))
+    const refreshed = await indexedLibrary(f.app, {}, true)
+    assert.equal(refreshed.total, 4)
+    assert.isTrue(refreshed.games.find((game) => game.id === first.games[0].id)!.favorite)
+    assert.isTrue(refreshed.games.some((game) => game.title === 'Delta'))
+  } finally { await rm(f.root, { recursive: true, force: true }) }
 })

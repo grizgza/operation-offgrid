@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import type { Dirent } from 'node:fs'
 import { constants, createReadStream, createWriteStream, lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync } from 'node:fs'
 import { access, lstat, mkdir, mkdtemp, open, readdir, realpath, rename, rm, stat } from 'node:fs/promises'
 import { Readable, Transform } from 'node:stream'
@@ -63,7 +64,7 @@ export type ArtworkDownloadRequest = { scope: 'all' | 'console' | 'game' | 'retr
 type Installation = { version: string; directory: string; archiveSha256: string }
 export type Rom = { id: string; path: string; name: string; title: string; size: number; core: string; console: string; extension: string; locationId: string; locationLabel: string; artworkPath: string | null; favorite: boolean; lastPlayedAt: number | null; available: boolean }
 type LibraryRow = { id: string; relative_path: string; filename: string; title: string; console: string; size_bytes: number; core: string; extension: string; location_id: string; artwork_path: string | null; artwork_source_url?: string | null; favorite: number; last_played_at: number | null; available: number }
-type LibraryQuery = { search?: string; console?: string; locationId?: string; view?: 'all' | 'favorites' | 'recent'; sort?: 'title' | 'recent'; offset?: number; limit?: number }
+type LibraryQuery = { search?: string; console?: string; locationId?: string; view?: 'all' | 'favorites' | 'recent'; sort?: 'title' | 'recent'; offset?: number; limit?: number; cursor?: string }
 type StorageLike = Pick<typeof storageLocations, 'directories' | 'snapshot'>
 type ScanDiagnostics = { discovered: number; skipped: number; inaccessibleCount: number; inaccessible: Array<{ path: string; reason: string }> }
 
@@ -374,6 +375,9 @@ export class NativeEmulatorJS {
   private changing: Promise<unknown> | null = null
   private operation = { phase: 'idle', downloadedBytes: 0, totalBytes: 0 }
   private libraryScannedAt = 0
+  private libraryScanError: string | null = null
+  private libraryDirectoryCache = new Map<string, { mtime: number; checked: number; entries: Dirent[] }>()
+  private libraryScanRevision = 0
   private libraryScanSources = ''
   private libraryScanning: Promise<void> | null = null
   private libraryScanDiagnostics: ScanDiagnostics = { discovered: 0, skipped: 0, inaccessibleCount: 0, inaccessible: [] }
@@ -404,6 +408,10 @@ export class NativeEmulatorJS {
     CREATE INDEX IF NOT EXISTS emulatorjs_library_title_idx ON emulatorjs_library_games(title COLLATE NOCASE);
     CREATE INDEX IF NOT EXISTS emulatorjs_library_console_idx ON emulatorjs_library_games(console, available);
     CREATE INDEX IF NOT EXISTS emulatorjs_library_recent_idx ON emulatorjs_library_games(last_played_at DESC);
+    CREATE INDEX IF NOT EXISTS emulatorjs_library_browse_idx ON emulatorjs_library_games(available, title COLLATE NOCASE, location_id, relative_path);
+    CREATE INDEX IF NOT EXISTS emulatorjs_library_console_browse_idx ON emulatorjs_library_games(available, console, title COLLATE NOCASE, location_id, relative_path);
+    CREATE INDEX IF NOT EXISTS emulatorjs_library_favorite_browse_idx ON emulatorjs_library_games(favorite, available, title COLLATE NOCASE, location_id, relative_path);
+    CREATE INDEX IF NOT EXISTS emulatorjs_library_recent_browse_idx ON emulatorjs_library_games(available, COALESCE(last_played_at,-1) DESC, id DESC);
     CREATE TABLE IF NOT EXISTS emulatorjs_library_preferences (id INTEGER PRIMARY KEY CHECK (id = 1), value TEXT NOT NULL);`)
     const columns = this.libraryDb.pragma('table_info(emulatorjs_library_games)') as Array<{ name: string }>
     if (!columns.some((column) => column.name === 'artwork_source_url')) this.libraryDb.exec('ALTER TABLE emulatorjs_library_games ADD COLUMN artwork_source_url TEXT')
@@ -598,30 +606,31 @@ export class NativeEmulatorJS {
     } catch (error) { if (['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) return null; throw error }
   }
 
-  private async scanLibrary(force = false) {
-    const snapshot = await this.locations.snapshot()
-    const currentSources = snapshot.directories.filter((dir) => dir.category === 'roms').map((dir) => JSON.stringify([dir.locationId, dir.path, dir.state])).sort()
-    const sources = JSON.stringify(currentSources)
-    if (!force && sources === this.libraryScanSources && Date.now() - this.libraryScannedAt < 30_000) return
-    // Removing assignments only changes visibility. Keep the scan cache for
-    // unchanged roots; adding or reconnecting a root still triggers discovery.
-    if (!force && Date.now() - this.libraryScannedAt < 30_000) {
-      const previous = new Set(JSON.parse(this.libraryScanSources || '[]') as string[])
-      if (currentSources.every((source) => previous.has(source))) {
-        this.libraryScanSources = sources
-        return
-      }
-    }
-    if (this.libraryScanning) {
-      await this.libraryScanning
-      if (!force) return
-    }
-    const task = this.performLibraryScan()
+  // Listing never waits for filesystem discovery. Forced callers may explicitly
+  // wait via waitForLibraryScan(), useful for maintenance and tests.
+  async requestLibraryScan(force = false, snapshot?: Awaited<ReturnType<StorageLike['snapshot']>>) {
+    const locations = snapshot ?? await this.locations.snapshot()
+    const sources = JSON.stringify(locations.directories.filter((dir) => dir.category === 'roms')
+      .map((dir) => JSON.stringify([dir.locationId, dir.path, dir.state])).sort())
+    if (this.libraryScanning) return
+    if (!force && sources === this.libraryScanSources && Date.now() - this.libraryScannedAt < 60_000) return
+    this.libraryScanError = null
+    // Schedule after the current request has returned its indexed page.
+    const task = new Promise<void>((resolve) => setImmediate(resolve))
+      .then(() => this.performLibraryScan(force))
+      .then((changed) => { this.libraryScanSources = sources; if (changed) this.libraryScanRevision++; this.libraryScannedAt = Date.now() })
+      .catch(() => { this.libraryScanError = 'ROM scan failed. Check storage access and retry.'; this.libraryScannedAt = Date.now() })
+      .finally(() => { if (this.libraryScanning === task) this.libraryScanning = null })
     this.libraryScanning = task
-    try { await task; this.libraryScanSources = sources } finally { if (this.libraryScanning === task) this.libraryScanning = null }
   }
 
-  private async performLibraryScan() {
+  async waitForLibraryScan() { await this.libraryScanning }
+
+  private async performLibraryScan(force = false) {
+    if (force) this.libraryDirectoryCache.clear()
+    let changed = false
+    const directoryCache = this.libraryDirectoryCache
+    const cacheLifetime = 300_000
     const snapshot = await this.locations.snapshot()
     const roots = snapshot.directories.filter((directory) => directory.category === 'roms')
     const diagnostics: ScanDiagnostics = { discovered: 0, skipped: 0, inaccessibleCount: 0, inaccessible: [] }
@@ -634,11 +643,11 @@ export class NativeEmulatorJS {
       VALUES (@id,@locationId,@path,@name,@title,@console,@core,@extension,@size,@mtime,@artworkPath,NULL,1,@now)
       ON CONFLICT(id) DO UPDATE SET filename=excluded.filename, title=excluded.title, console=excluded.console,
       core=excluded.core, extension=excluded.extension, size_bytes=excluded.size_bytes, mtime_ms=excluded.mtime_ms,
-      artwork_path=excluded.artwork_path, artwork_source_url=CASE WHEN excluded.artwork_path IS NULL OR artwork_path IS NOT excluded.artwork_path THEN NULL ELSE artwork_source_url END, available=1, updated_at=excluded.updated_at
-      WHERE size_bytes != excluded.size_bytes OR mtime_ms != excluded.mtime_ms OR title != excluded.title OR core != excluded.core OR artwork_path IS NOT excluded.artwork_path OR available = 0`)
+      artwork_path=COALESCE(artwork_path,excluded.artwork_path), available=1, updated_at=excluded.updated_at
+      WHERE size_bytes != excluded.size_bytes OR mtime_ms != excluded.mtime_ms OR title != excluded.title OR core != excluded.core OR (artwork_path IS NULL AND excluded.artwork_path IS NOT NULL) OR available = 0`)
     this.libraryDb.exec('CREATE TEMP TABLE IF NOT EXISTS emulatorjs_library_scan_seen (id TEXT PRIMARY KEY) WITHOUT ROWID')
     const seen = this.libraryDb.prepare('INSERT OR IGNORE INTO emulatorjs_library_scan_seen(id) VALUES(?)')
-    const transaction = this.libraryDb.transaction((items: Array<Record<string, unknown>>) => { for (const item of items) { upsert.run(item); seen.run(item.id) } })
+    const transaction = this.libraryDb.transaction((items: Array<Record<string, unknown>>) => { for (const item of items) { if (!item.unchanged && upsert.run(item).changes) changed = true; seen.run(item.id) } })
     const titleFor = (filename: string) => basename(filename, extname(filename)).replace(/[._]+/g, ' ').replace(/\s*[[(](?:USA|Europe|Japan|World|Rev(?:ision)?\s*[A-Z0-9]*|En|Fr|De|Es|It|Pt|Beta|Proto)[^\])]*[\])]/gi, '').replace(/\s+/g, ' ').trim() || filename
     const consoleFor = (path: string, extension: string) => {
       const segments = path.split('/').slice(0, -1).map((part) => part.toLowerCase())
@@ -655,6 +664,17 @@ export class NativeEmulatorJS {
       if (['gb','gbc','dmg'].includes(ext)) return ext === 'gbc' ? 'gbc' : 'gb'
       return coreForExtension(extension) === 'segaMD' ? 'segaMD' : 'nes'
     }
+    const directoryEntries = new Map<string, Promise<Set<string>>>()
+    const filesIn = (folder: string) => {
+      let entries = directoryEntries.get(folder)
+      if (!entries) {
+        entries = readdir(folder, { withFileTypes: true })
+          .then((items) => new Set(items.filter((item) => item.isFile() && !item.isSymbolicLink()).map((item) => item.name)))
+          .catch(() => new Set<string>())
+        directoryEntries.set(folder, entries)
+      }
+      return entries
+    }
     const artworkFor = async (sourceRoot: string, folder: string, filename: string, console: string) => {
       const stem = basename(filename, extname(filename))
       const extensions = ['png', 'jpg', 'jpeg', 'webp']
@@ -664,8 +684,7 @@ export class NativeEmulatorJS {
       for (const candidate of candidates) {
         const path = candidate.startsWith('artwork/') || candidate.startsWith('covers/') ? join(sourceRoot, candidate) : join(folder, candidate)
         try {
-          const info = await lstat(path)
-          if (!info.isFile() || info.isSymbolicLink()) continue
+          if (!(await filesIn(dirname(path))).has(basename(path))) continue
           const canonical = await realpath(path)
           if (inside(sourceRoot, canonical)) return relative(sourceRoot, canonical).split(sep).join('/')
         } catch { /* no sidecar */ }
@@ -674,25 +693,40 @@ export class NativeEmulatorJS {
     }
     for (const source of roots) {
       if (source.state !== 'available') {
-        this.libraryDb.prepare('UPDATE emulatorjs_library_games SET available=0 WHERE location_id=?').run(source.locationId)
+        changed = Boolean(this.libraryDb.prepare('UPDATE emulatorjs_library_games SET available=0 WHERE location_id=? AND available=1').run(source.locationId).changes) || changed
         reportInaccessible(source.path, 'Storage is unavailable or cannot be read. Check Android storage access and reconnect the volume if needed.')
         continue
       }
       const root = await realpath(source.path).catch(() => null)
-      if (!root) { this.libraryDb.prepare('UPDATE emulatorjs_library_games SET available=0 WHERE location_id=?').run(source.locationId); reportInaccessible(source.path, 'Configured ROM directory is missing or inaccessible. Check Settings → Storage and the Termux storage grant.'); continue }
+      if (!root) { changed = Boolean(this.libraryDb.prepare('UPDATE emulatorjs_library_games SET available=0 WHERE location_id=? AND available=1').run(source.locationId).changes) || changed; reportInaccessible(source.path, 'Configured ROM directory is missing or inaccessible. Check Settings → Storage and the Termux storage grant.'); continue }
       this.libraryDb.exec('DELETE FROM emulatorjs_library_scan_seen')
+      const existing = new Map((this.libraryDb.prepare('SELECT relative_path,size_bytes,mtime_ms,available,artwork_path FROM emulatorjs_library_games WHERE location_id=?').all(source.locationId) as Array<{ relative_path: string; size_bytes: number; mtime_ms: number; available: number; artwork_path: string | null }>).map((row) => [row.relative_path, row]))
       let batch: Array<Record<string, unknown>> = []
       let complete = true
       const walk = async (folder: string, rel: string): Promise<void> => {
         let entries
-        try { entries = await readdir(folder, { withFileTypes: true }) }
+        try {
+          const info = await lstat(folder)
+          if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('Directory is no longer a regular directory')
+          const cached = directoryCache.get(folder)
+          if (cached && cached.mtime === info.mtimeMs && Date.now() - cached.checked < cacheLifetime) entries = cached.entries
+          else {
+            entries = await readdir(folder, { withFileTypes: true })
+            if (directoryCache.size >= 2048) directoryCache.delete(directoryCache.keys().next().value!)
+            directoryCache.set(folder, { mtime: info.mtimeMs, checked: Date.now(), entries })
+          }
+        }
         catch (error) {
           complete = false
           reportInaccessible(folder, `Could not read directory (${(error as NodeJS.ErrnoException).code ?? 'I/O error'}). Check Android storage access and directory permissions.`)
           return
         }
         for (const entry of entries) {
-          if (entry.name.startsWith('.')) continue
+          if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue
+          if (!entry.isDirectory() && (!entry.isFile() || !coreForExtension(extname(entry.name)))) {
+            if (entry.isFile()) diagnostics.skipped++
+            continue
+          }
           const path = join(folder, entry.name)
           const metadata = await lstat(path).catch((error) => {
             complete = false
@@ -706,37 +740,60 @@ export class NativeEmulatorJS {
             diagnostics.discovered++
             const console = consoleFor(relativePath, extname(entry.name))
             const core = console === 'snes' ? 'snes' : console === 'gba' ? 'gba' : console.startsWith('gb') ? 'gb' : console === 'segaMD' ? 'segaMD' : coreForExtension(extname(entry.name))!
-            const art = await artworkFor(root, folder, entry.name, console)
-            batch.push({ id: createHash('sha256').update(`${source.locationId}\0${relativePath}`).digest('hex'), locationId: source.locationId, path: relativePath, name: entry.name, title: titleFor(entry.name), console, core, extension: extname(entry.name).slice(1).toUpperCase(), size: metadata.size, mtime: Math.trunc(metadata.mtimeMs), artworkPath: art, now: Date.now() })
+            const previous = existing.get(relativePath)
+            const unchanged = Boolean(previous && previous.available && previous.size_bytes === metadata.size && previous.mtime_ms === Math.trunc(metadata.mtimeMs))
+            const art = unchanged && !force && previous?.artwork_path ? null : await artworkFor(root, folder, entry.name, console)
+            batch.push({ unchanged: unchanged && !force && !art, id: createHash('sha256').update(`${source.locationId}\0${relativePath}`).digest('hex'), locationId: source.locationId, path: relativePath, name: entry.name, title: titleFor(entry.name), console, core, extension: extname(entry.name).slice(1).toUpperCase(), size: metadata.size, mtime: Math.trunc(metadata.mtimeMs), artworkPath: art, now: Date.now() })
             if (batch.length >= 250) { transaction(batch); batch = [] }
           } else if (metadata.isFile()) diagnostics.skipped++
         }
       }
       await walk(root, '')
       if (batch.length) transaction(batch)
-      if (complete) this.libraryDb.prepare('UPDATE emulatorjs_library_games SET available=0 WHERE location_id=? AND id NOT IN (SELECT id FROM emulatorjs_library_scan_seen)').run(source.locationId)
+      if (complete) changed = Boolean(this.libraryDb.prepare('UPDATE emulatorjs_library_games SET available=0 WHERE location_id=? AND available=1 AND id NOT IN (SELECT id FROM emulatorjs_library_scan_seen)').run(source.locationId).changes) || changed
     }
     this.libraryScanDiagnostics = diagnostics
-    this.libraryScannedAt = Date.now()
+    return changed
   }
 
   async library(query: LibraryQuery = {}, forceRescan = false) {
-    await this.scanLibrary(forceRescan)
     const locations = await this.locations.snapshot()
     const romRoots = locations.directories.filter((dir) => dir.category === 'roms')
-    const where: string[] = [assignedLocationSql]
+    await this.requestLibraryScan(forceRescan, locations)
+    if (forceRescan) await this.waitForLibraryScan()
+    const where: string[] = [assignedLocationSql, 'available = 1']
     const args: Record<string, unknown> = { assignedLocations: assignedLocations(romRoots.map((dir) => dir.locationId)) }
     if (query.view === 'favorites') where.push('favorite = 1')
     if (query.view === 'recent') where.push('last_played_at IS NOT NULL')
     if (query.console && query.console !== 'all') { where.push('console = @console'); args.console = query.console }
     if (query.locationId) { where.push('location_id = @locationId'); args.locationId = query.locationId }
-    if (query.search?.trim()) { where.push('title LIKE @search ESCAPE \'\\\''); args.search = `%${query.search.trim().replace(/[\\%_]/g, '\\$&')}%` }
-    where.push('available = 1')
-    const clause = where.length ? `WHERE ${where.join(' AND ')}` : ''
-    const sort = query.sort === 'recent' || query.view === 'recent' ? 'last_played_at DESC, title COLLATE NOCASE' : 'title COLLATE NOCASE, location_id, relative_path'
-    const offset = Math.max(0, Math.trunc(query.offset ?? 0))
+    if (query.search?.trim()) { where.push("title LIKE @search ESCAPE '\\'"); args.search = `%${query.search.trim().replace(/[\\%_]/g, '\\$&')}%` }
+    const clause = `WHERE ${where.join(' AND ')}`
+    const recent = query.sort === 'recent' || query.view === 'recent'
+    const sort = recent ? 'COALESCE(last_played_at,-1) DESC, id DESC' : 'title COLLATE NOCASE, location_id, relative_path'
+    const pageWhere: string[] = []
+    const pageArgs = { ...args }
+    if (query.cursor && query.cursor.length <= 4096) {
+      try {
+        const cursor = JSON.parse(Buffer.from(query.cursor, 'base64url').toString('utf8')) as unknown[]
+        if (recent && cursor.length === 2 && typeof cursor[0] === 'number' && typeof cursor[1] === 'string') {
+          pageWhere.push('(COALESCE(last_played_at,-1),id) < (@cursorTime,@cursorId)')
+          Object.assign(pageArgs, { cursorTime: cursor[0], cursorId: cursor[1] })
+        } else if (!recent && cursor.length === 3 && cursor.every((v) => typeof v === 'string')) {
+          pageWhere.push('(title COLLATE NOCASE,location_id,relative_path) > (@cursorTitle,@cursorLocation,@cursorPath)')
+          Object.assign(pageArgs, { cursorTitle: cursor[0], cursorLocation: cursor[1], cursorPath: cursor[2] })
+        }
+      } catch { /* invalid cursors fall back to the first page */ }
+    }
+    const offset = query.cursor ? 0 : Math.max(0, Math.trunc(query.offset ?? 0))
     const limit = Math.min(100, Math.max(1, Math.trunc(query.limit ?? 48)))
-    const items = this.libraryDb.prepare(`SELECT * FROM emulatorjs_library_games ${clause} ORDER BY ${sort} LIMIT @limit OFFSET @offset`).all({ ...args, limit, offset }) as LibraryRow[]
+    const pageClause = pageWhere.length ? `${clause} AND ${pageWhere.join(' AND ')}` : clause
+    const rows = this.libraryDb.prepare(`SELECT * FROM emulatorjs_library_games ${pageClause} ORDER BY ${sort} LIMIT @limit OFFSET @offset`).all({ ...pageArgs, limit: limit + 1, offset }) as LibraryRow[]
+    const hasMore = rows.length > limit
+    const items = rows.slice(0, limit)
+    const last = items.at(-1)
+    const nextCursor = hasMore && last ? Buffer.from(JSON.stringify(recent
+      ? [last.last_played_at ?? -1, last.id] : [last.title, last.location_id, last.relative_path])).toString('base64url') : null
     const total = (this.libraryDb.prepare(`SELECT COUNT(*) AS total FROM emulatorjs_library_games ${clause}`).get(args) as { total: number }).total
     const categories = this.libraryDb.prepare(`SELECT console, COUNT(*) AS count FROM emulatorjs_library_games WHERE available = 1 AND ${assignedLocationSql} GROUP BY console ORDER BY console`).all({ assignedLocations: args.assignedLocations }) as Array<{ console: string; count: number }>
     const rootLabels = new Map(romRoots.map((dir) => [dir.locationId, dir.externalVolumeChild ? 'ROMs · microSD Card' : dir.label]))
@@ -747,7 +804,9 @@ export class NativeEmulatorJS {
         return { id: dir.locationId, label: rootLabels.get(dir.locationId) ?? dir.label, path: dir.path, kind: 'removable-rom-folder', state: dir.state, readOnly: dir.readOnly, totalBytes: null, usedBytes: null, availableBytes: dir.availableBytes, filesystem: volume?.filesystem ?? 'Removable storage' }
       }),
     ]
-    return { games: items.map((row) => ({ id: row.id, path: row.relative_path, name: row.filename, title: row.title, size: row.size_bytes, core: row.core, console: row.console, extension: row.extension, locationId: row.location_id, locationLabel: locations.locations.find((loc) => loc.id === row.location_id)?.label ?? rootLabels.get(row.location_id) ?? row.location_id, artworkPath: row.artwork_path, artworkSourceUrl: row.artwork_source_url, favorite: Boolean(row.favorite), lastPlayedAt: row.last_played_at, available: Boolean(row.available) })), total, offset, limit, categories, locations: libraryLocations, preferences: this.preferences(), scan: this.libraryScanDiagnostics }
+    return { games: items.map((row) => ({ id: row.id, path: row.relative_path, name: row.filename, title: row.title, size: row.size_bytes, core: row.core, console: row.console, extension: row.extension, locationId: row.location_id, locationLabel: locations.locations.find((loc) => loc.id === row.location_id)?.label ?? rootLabels.get(row.location_id) ?? row.location_id, artworkPath: row.artwork_path, artworkSourceUrl: row.artwork_source_url, favorite: Boolean(row.favorite), lastPlayedAt: row.last_played_at, available: Boolean(row.available) })),
+      total, offset, limit, nextCursor, categories, locations: libraryLocations, preferences: this.preferences(),
+      scan: { ...this.libraryScanDiagnostics, running: Boolean(this.libraryScanning), revision: this.libraryScanRevision, error: this.libraryScanError } }
   }
 
   private preferences() {
@@ -790,7 +849,7 @@ export class NativeEmulatorJS {
     const root = await realpath(source.path).catch(() => null)
     if (!root) return null
     const candidate = join(root, ...row.artwork_path.split('/'))
-    try { const canonical = await realpath(candidate); const info = await lstat(candidate); if (!inside(root, canonical) || !info.isFile() || info.isSymbolicLink() || !/\.(png|jpe?g|webp)$/i.test(candidate)) return null; return { file: canonical, type: extname(candidate).toLowerCase() } } catch { return null }
+    try { const canonical = await realpath(candidate); const info = await lstat(candidate); if (!inside(root, canonical) || !info.isFile() || info.isSymbolicLink() || !/\.(png|jpe?g|webp)$/i.test(candidate)) return null; return { file: canonical, type: extname(candidate).toLowerCase(), etag: `W/"${createHash('sha256').update(`${id}:${canonical}:${info.size}:${info.mtimeMs}`).digest('hex')}"` } } catch { return null }
   }
 
   artworkDownloadStatus() { return this.artworkJob ? structuredClone(this.artworkJob) : null }
@@ -802,7 +861,8 @@ export class NativeEmulatorJS {
     if (input.scope === 'game' && !/^[a-f0-9]{64}$/.test(input.gameId ?? '')) throw new EmulatorJSError('Choose a valid game for artwork download.')
     const previousFailures = input.scope === 'retry' ? this.artworkJob?.failedGameIds ?? [] : []
     if (input.scope === 'retry' && !previousFailures.length) throw new EmulatorJSError('There are no failed artwork downloads to retry.')
-    await this.scanLibrary()
+    await this.requestLibraryScan()
+    await this.waitForLibraryScan()
     const roots = await this.libraryRomDirectories()
     let rows = this.libraryDb.prepare(`SELECT id,relative_path,filename,title,console,location_id,artwork_path FROM emulatorjs_library_games WHERE available=1 AND ${assignedLocationSql} ORDER BY console,title COLLATE NOCASE`)
       .all({ assignedLocations: assignedLocations(roots.map((dir) => dir.locationId)) }) as LibraryRow[]

@@ -1,0 +1,152 @@
+{
+  "baseline": {
+    "node": "v24.24.0",
+    "platform": "darwin",
+    "results": [
+      {
+        "count": 500,
+        "coldMs": 513.6,
+        "initialCount": 500,
+        "warmMs": 0.5,
+        "consoleMs": 0.3,
+        "searchMs": 0.5,
+        "nextPageMs": 0.4,
+        "rescanRequestMs": 460.1,
+        "returnPageMs": 0.5,
+        "rssMiB": 189,
+        "blockSize": 4096
+      },
+      {
+        "count": 2000,
+        "coldMs": 1935.8,
+        "initialCount": 2000,
+        "warmMs": 0.9,
+        "consoleMs": 0.7,
+        "searchMs": 0.9,
+        "nextPageMs": 0.9,
+        "rescanRequestMs": 1376.6,
+        "returnPageMs": 0.9,
+        "rssMiB": 150,
+        "blockSize": 4096
+      },
+      {
+        "count": 10000,
+        "coldMs": 11017,
+        "initialCount": 10000,
+        "warmMs": 3.5,
+        "consoleMs": 2.7,
+        "searchMs": 3.5,
+        "nextPageMs": 3.6,
+        "rescanRequestMs": 6178.3,
+        "returnPageMs": 3.4,
+        "rssMiB": 123,
+        "blockSize": 4096
+      }
+    ]
+  },
+  "optimized": {
+    "node": "v24.24.0",
+    "platform": "darwin",
+    "results": [
+      {
+        "count": 500,
+        "coldRequestMs": 1,
+        "initialCount": 0,
+        "scanCompleteMs": 209.7,
+        "scanCpuMs": 119,
+        "indexedPageMs": 1.7,
+        "indexedOpenMs": 1.5,
+        "indexedCount": 500,
+        "plans": {
+          "title": [
+            "SEARCH emulatorjs_library_games USING INDEX emulatorjs_library_browse_idx (available=?)"
+          ],
+          "console": [
+            "SEARCH emulatorjs_library_games USING INDEX emulatorjs_library_console_browse_idx (available=? AND console=?)"
+          ],
+          "favorites": [
+            "SEARCH emulatorjs_library_games USING INDEX emulatorjs_library_favorite_browse_idx (favorite=? AND available=?)"
+          ],
+          "recent": [
+            "SEARCH emulatorjs_library_games USING COVERING INDEX emulatorjs_library_recent_browse_idx (available=?)"
+          ]
+        },
+        "warmMs": 0.4,
+        "consoleMs": 0.3,
+        "searchMs": 0.3,
+        "nextPageMs": 0.3,
+        "incrementalScanMs": 96.9,
+        "forcedScanMs": 107.5,
+        "returnPageMs": 1.1,
+        "rssMiB": 188,
+        "blockSize": 4096
+      },
+      {
+        "count": 2000,
+        "coldRequestMs": 0.2,
+        "initialCount": 0,
+        "scanCompleteMs": 505.5,
+        "scanCpuMs": 248,
+        "indexedPageMs": 1.7,
+        "indexedOpenMs": 1.5,
+        "indexedCount": 2000,
+        "plans": {
+          "title": [
+            "SEARCH emulatorjs_library_games USING INDEX emulatorjs_library_browse_idx (available=?)"
+          ],
+          "console": [
+            "SEARCH emulatorjs_library_games USING INDEX emulatorjs_library_console_browse_idx (available=? AND console=?)"
+          ],
+          "favorites": [
+            "SEARCH emulatorjs_library_games USING INDEX emulatorjs_library_favorite_browse_idx (favorite=? AND available=?)"
+          ],
+          "recent": [
+            "SEARCH emulatorjs_library_games USING COVERING INDEX emulatorjs_library_recent_browse_idx (available=?)"
+          ]
+        },
+        "warmMs": 0.6,
+        "consoleMs": 2.5,
+        "searchMs": 0.8,
+        "nextPageMs": 0.6,
+        "incrementalScanMs": 721.8,
+        "forcedScanMs": 700.5,
+        "returnPageMs": 0.9,
+        "rssMiB": 211,
+        "blockSize": 4096
+      },
+      {
+        "count": 10000,
+        "coldRequestMs": 0.5,
+        "initialCount": 0,
+        "scanCompleteMs": 3110.7,
+        "scanCpuMs": 1341,
+        "indexedPageMs": 4.3,
+        "indexedOpenMs": 12.3,
+        "indexedCount": 10000,
+        "plans": {
+          "title": [
+            "SEARCH emulatorjs_library_games USING INDEX emulatorjs_library_browse_idx (available=?)"
+          ],
+          "console": [
+            "SEARCH emulatorjs_library_games USING INDEX emulatorjs_library_console_browse_idx (available=? AND console=?)"
+          ],
+          "favorites": [
+            "SEARCH emulatorjs_library_games USING INDEX emulatorjs_library_favorite_browse_idx (favorite=? AND available=?)"
+          ],
+          "recent": [
+            "SEARCH emulatorjs_library_games USING COVERING INDEX emulatorjs_library_recent_browse_idx (available=?)"
+          ]
+        },
+        "warmMs": 2,
+        "consoleMs": 1.5,
+        "searchMs": 2.8,
+        "nextPageMs": 1.6,
+        "incrementalScanMs": 2049.8,
+        "forcedScanMs": 3448.1,
+        "returnPageMs": 3.3,
+        "rssMiB": 210,
+        "blockSize": 4096
+      }
+    ]
+  }
+}
