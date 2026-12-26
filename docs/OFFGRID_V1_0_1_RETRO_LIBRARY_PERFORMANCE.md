@@ -2,7 +2,7 @@
 
 ## Scope and result
 
-Development-only maintenance against the v1.0.0 application baseline. The production installation and release tag are unchanged. Local implementation and focused tests pass. Physical Android, LAN and iOS acceptance remains open.
+Maintenance against the v1.0.0 application baseline. The signed v1.0.1 candidate passed isolated Moto validation. Production remains on v1.0.0 and the v1.0.0 tag is unchanged. Production activation requires separate approval.
 
 ## Findings and changes
 
@@ -35,12 +35,60 @@ New scan CPU time was 119, 248 and 1,341 ms respectively. Process RSS after each
 
 ## Verification
 
-Typecheck and 21 focused EmulatorJS tests passed. Tests cover nonblocking deduplication, cursor ties, incremental changes, disconnected storage, preserved favorites, artwork matching, path containment and the player. A disposable local Chrome harness rendered all six supplied icons and a separate existing-cover example in both light and dark themes, with 256-pixel natural widths and contain sizing. The harness used synthetic API responses.
+Typecheck and 22 focused EmulatorJS tests passed after the physical scan correction. Tests cover nonblocking deduplication, cursor ties, incremental changes, disconnected storage, preserved favorites, artwork matching, path containment and the player. A disposable local Chrome harness rendered all six supplied icons and a separate existing-cover example in both light and dark themes, with 256-pixel natural widths and contain sizing. The harness used synthetic API responses.
 
-Physical Moto Chrome and microSD scan speed, actual first visible artwork, real-library paint and scrolling, gameplay return, offline operation, and iOS/LAN browser behavior still need device validation. The sub-second paint and sub-300 ms cached navigation goals are not established by backend timings. No real ROM or artwork was modified.
+The earlier local harness used synthetic responses. Physical Moto results are recorded below. iOS/LAN behavior remains untested. The sub-second paint and sub-300 ms cached navigation goals are not established by backend timings.
 
 ## Storage
 
 The six bundled icons total 87,268 bytes. SQLite indexes add database space depending on library size; no persistent image derivatives are created. Synthetic fixtures and temporary Chrome profiles were removed after verification. No retained artifacts or user content were cleaned up.
 
-Mac available space was 30.01 GiB at the first recorded check and 26.45 GiB at the final device check. The 3.56 GiB decrease is unattributed and cannot be assigned to this task from these measurements. Moto read-only final readings were 13.34 GiB internal and 51.04 GiB microSD; the preceding recorded internal reading was 13.37 GiB. No Moto files were changed. Internal free space is below the 20 GiB warning threshold. No deployment, restart or release-tag change was performed.
+Mac available space was 30.01 GiB at the first recorded check and 26.45 GiB at the final device check. The 3.56 GiB decrease is unattributed and cannot be assigned to this task from these measurements. Moto read-only final readings were 13.34 GiB internal and 51.04 GiB microSD; the preceding recorded internal reading was 13.37 GiB. These were the initial development measurements. Internal free space is below the 20 GiB warning threshold. No production deployment, restart or release-tag change was performed.
+
+## Physical Moto acceptance
+
+The isolated runtime used 2,406 synthetic games and 551 existing games from read-only storage assignments. Production ROMs, artwork, saves and assignments were not changed. The first physical run exposed repeated artwork discovery during scans. The correction in `14c660c` batches directory lookups and skips unchanged artwork during incremental scans, with a periodic refresh for external changes.
+
+| Check | Result |
+| --- | --- |
+| Empty-index first opening | Shell 111 ms, first card 682 ms, scan completed by 2,118 ms |
+| Indexed opening / reopening | 628 / 559 ms |
+| Console switching / search / sort and filter | Passed, including deliberate settling and debounce delays in the harness |
+| Pagination and scrolling | 96 cards after loading the next page |
+| Artwork and placeholders | Existing cover loaded; all six WebP icons decoded at 256 px with contain sizing |
+| Themes | Light and dark rendered with the expected background and placeholder sizing |
+| Gameplay return | Existing read-only ROM reached the player and returned to the library |
+| Full rescan / disconnected fixture / reconnected fixture | 4.56 / 1.26 / 4.55 seconds |
+| Favorites and history | Favorite restored after reconnect; recent entry retained |
+| Browser network | No failed or external requests observed; external requests were blocked by the test harness |
+| Resource use | Web process peak RSS 170,660 KiB and 9.01 CPU seconds over 11.08 seconds of scan tests |
+
+The disconnected test renamed only the synthetic fixture directory. It did not unmount the real card. The browser network restriction exercised local-only requests without changing device radios. Physical radio-off behavior, sustained gameplay and iOS/LAN browser behavior were not verified. Browser timings include automation overhead and are single-run observations. See [physical evidence](evidence/retro-library-physical-v1.0.1.json).
+
+## Signed production candidate
+
+| Item | Value |
+| --- | --- |
+| Source | `3a9bd838cfa97c404f3c8becd44e483dbbc8450c` |
+| Application | `14c660c6db171b9a2208a8df8a01fe3b390af7e6` |
+| Tooling | `64cd0c3fa117fe4e34fb84da116945017fcde55d` |
+| Archive | `dist/6b-final/offgrid-managed-3a9bd83-to-14c660c-v1.0.1.tar.gz` |
+| Size | 153,202,090 bytes |
+| SHA-256 | `76fc2fa5b9bff91ff762c04425381725cd9a5a4691e5b45b229eb190fe23289e` |
+| Signing fingerprint | `43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af` |
+
+The Android native dependency tree came from the authenticated v1.0.0 envelope. The app build and pinned managed-upgrade tools were replaced from the revisions above. The signed inventory has 58,581 files and 59 symlinks. The production key remained in the encrypted vault. The managed driver binds the source supervisor fingerprint, source/target identities and production trust namespace. The database schema version and ledger remain unchanged during the managed upgrade. The app creates additive browse indexes idempotently; the accompanying migration also uses `IF NOT EXISTS`.
+
+The exact envelope passed isolated managed preparation, full signed inventory verification, checkpoint verification, invalid-transaction rejection and activation. Preparation took 102.025 seconds and isolated activation took 34.186 seconds, including verification and checkpoint work. The target returned HTTP 200, SQLite integrity passed, the 33-row ledger and APP_KEY remained intact, and production stayed healthy on `3a9bd83`. Focused managed-driver tests passed 14/14. The isolated services were stopped.
+
+## Storage and activation gate
+
+Moto validation started with 13,846,306,816 bytes free. The measured minimum was 12,386,545,664 bytes, a peak reduction of 1,459,761,152 bytes (1.36 GiB). Allow **1.80 GiB** incremental space for a fresh production staging, signed package retention and paired checkpoints. The manifest requires 1.5 GiB plus a 16 MiB safety margin. Recheck live capacity before activation. The 20 GiB warning applies.
+
+Expected interruption is approximately 30–60 seconds based on the isolated activation, not a measured production outage. No production service was interrupted. A fresh paired database/configuration checkpoint, live identity and trust checks, and explicit production activation approval are required. Preserve the previous release and all recovery checkpoints.
+
+The task-created Retro Games fixture was retired after evidence capture, recovering 392,812,544 allocated bytes. The stopped isolated managed-validation environment and its paired recovery evidence remain retained at `$HOME/offgrid-v101-managed-validation-64cd0c3` in Termux. The verified transport duplicate was removed after validation. The task-created Mac build tree was removed, recovering 130,555,904 allocated bytes; the signed distributable remains in `dist/6b-final`.
+
+Final available space was 12,636,816 KiB (12.05 GiB) on Moto internal storage, 53,520,896 KiB (51.04 GiB) on microSD and 26,834,492 KiB (25.59 GiB) on the Mac. The initial readings were 13,990,048 KiB, 53,520,896 KiB and 28,092,424 KiB respectively. The lowest observed Moto reading was approximately 11.54 GiB. The Mac free-space change includes other filesystem activity and cannot be attributed entirely to this task. At the final Moto reading, the conservative 1.80 GiB activation allowance would leave approximately 10.25 GiB.
+
+**Decision** — GO for an explicitly authorized production activation after live revalidation. Physical local-only browser checks passed within the limits above. Production remains unchanged; no activation has been authorized or performed.

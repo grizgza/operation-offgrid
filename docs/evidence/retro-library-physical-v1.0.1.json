@@ -1,0 +1,147 @@
+{
+  "applicationRevision": "14c660c6db171b9a2208a8df8a01fe3b390af7e6",
+  "toolingRevision": "64cd0c3fa117fe4e34fb84da116945017fcde55d",
+  "packageSha256": "76fc2fa5b9bff91ff762c04425381725cd9a5a4691e5b45b229eb190fe23289e",
+  "browser": {
+    "checks": {
+      "open": {
+        "cards": 48,
+        "status": "Scanning ROM locations in the background \u00b7 2,957 indexed games"
+      },
+      "reopen": true,
+      "consoleSwitch": {
+        "cards": 48,
+        "active": true
+      },
+      "search": {
+        "matches": true,
+        "cards": 1
+      },
+      "sortFilter": {
+        "recent": true,
+        "all": true
+      },
+      "paginationScroll": {
+        "cards": 96,
+        "height": 20509
+      },
+      "artworkAndFavorite": {
+        "artworkUrl": true,
+        "loaded": true
+      },
+      "consolePlaceholders": [
+        {
+          "src": "/emulatorjs/console-gb-v1.webp",
+          "width": 256,
+          "fit": "contain"
+        },
+        {
+          "src": "/emulatorjs/console-gba-v1.webp",
+          "width": 256,
+          "fit": "contain"
+        },
+        {
+          "src": "/emulatorjs/console-gbc-v1.webp",
+          "width": 256,
+          "fit": "contain"
+        },
+        {
+          "src": "/emulatorjs/console-nes-v1.webp",
+          "width": 256,
+          "fit": "contain"
+        },
+        {
+          "src": "/emulatorjs/console-genesis-v1.webp",
+          "width": 256,
+          "fit": "contain"
+        },
+        {
+          "src": "/emulatorjs/console-snes-v1.webp",
+          "width": 256,
+          "fit": "contain"
+        }
+      ],
+      "gameplayReturn": {
+        "available": true,
+        "state": {
+          "started": true,
+          "activation": false,
+          "error": false
+        },
+        "returned": true
+      }
+    },
+    "timings": {
+      "open": 628,
+      "reopen": 559,
+      "consoleSwitch": 957,
+      "search": 1281,
+      "sortFilter": 3172,
+      "paginationScroll": 158,
+      "artworkAndFavorite": 3179,
+      "consolePlaceholders": 15111,
+      "gameplayReturn": 5490
+    },
+    "browserMetrics": {
+      "LayoutDuration": 0.05096,
+      "ScriptDuration": 0.006344,
+      "TaskDuration": 0.421006,
+      "JSHeapUsedSize": 4216480,
+      "JSHeapTotalSize": 7077888
+    },
+    "externalRequests": 0,
+    "failedRequests": 0
+  },
+  "themes": {
+    "light": {
+      "theme": "light",
+      "background": "rgb(240, 237, 228)",
+      "placeholder": true,
+      "fit": "contain"
+    },
+    "dark": {
+      "theme": "dark",
+      "background": "rgb(28, 32, 25)",
+      "placeholder": true,
+      "fit": "contain"
+    }
+  },
+  "cold": {
+    "firstShellMs": 111,
+    "firstCardMs": 682,
+    "scanCompleteMs": 2118,
+    "status": "2,957 games"
+  },
+  "scan": {
+    "scanSeconds": 4.56,
+    "disconnectedScanSeconds": 1.26,
+    "reconnectedScanSeconds": 4.55,
+    "initialTotal": 2957,
+    "disconnectedTotal": 551,
+    "restoredTotal": 2957,
+    "favoriteAbsent": 0,
+    "favoriteRestored": 1,
+    "recentCount": 1,
+    "inaccessibleDuringDisconnect": 1,
+    "scanError": null,
+    "webCpuSeconds": 9.01,
+    "peakWebRssKiB": 170660,
+    "sampleSeconds": 11.08
+  },
+  "managedValidation": {
+    "prepareSeconds": 102.025,
+    "activationSeconds": 34.186,
+    "initialFreeBytes": 13846306816,
+    "minimumFreeBytes": 12386545664,
+    "peakConsumptionBytes": 1459761152,
+    "finalFreeBytes": 12546576384,
+    "signature": "pass",
+    "inventory": "pass",
+    "wrongTransaction": "rejected",
+    "health": 200,
+    "sqlite": "ok",
+    "ledgerRows": 33,
+    "productionUnchanged": true,
+    "isolatedStopped": true
+  }
+}
