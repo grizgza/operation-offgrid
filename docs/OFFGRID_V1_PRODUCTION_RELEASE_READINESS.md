@@ -1,4 +1,48 @@
 # Operation OFFGRID v1.0.0 — production release readiness
+## Staged-release verifier correction — GO for reuse
+
+The original verifier used `os.walk`'s directory list to recognize links,
+but classified links to files in the file list as special files. It now scans
+without following links, checks each exact signed link target, rejects
+escaping or chained targets, resolves each link to its signed in-release
+target, and hashes all regular files. Missing, extra, hard-linked and special
+files are rejected.
+
+The 59-link fixture comes from the authenticated `39032f8` manifest.
+Five focused verifier tests and two reconciliation tests passed. The original
+Ed25519 manifest signature and package SHA-256 were independently checked;
+the package remains
+`01aee39b24c889cc1cd729e6029a22a5ed54793121fe6ee0727a18285dee6016`.
+The corrected driver SHA-256 is
+`6081692d61cb44c04ec1de5c16d60cc51f82685c2410e4dc97e3267f65d7ca66`.
+
+The existing transaction `528cc824-c19e-4fe6-b19e-8ce819847ac7` was
+`failed-preparation` with no pointer switch, service interruption or final
+checkpoint. The supported `reconcile` command revalidated the production
+identity, trusted package, paired checkpoint and entire existing staged
+inventory under the update lock. It recorded the prior failure and returned
+the transaction to `prepared` without activation. All 58,241 files and
+59 links verified on the Moto. Reconciliation took 48.906 s. The existing
+stage is reusable without extraction or a second release copy.
+
+The activation path independently rechecks the signed package and staged
+inventory, validates the live schema and ledger, then creates and verifies
+a fresh paired checkpoint after managed quiescence. Its supervisor and
+runtime paths remain bound to the verified legacy checkout. No other
+pre-activation incompatibility was found in the checked paths. Actual
+activation and post-start acceptance remain untested and require separate
+authorization. Production remains `a35452f`, HTTP 200, SQLite `ok`,
+schema 0 and ledger 33. Downtime was zero.
+
+Moto free space was 10,757,185,536 bytes before reconciliation and
+10,757,656,576 bytes afterward. The conservative incremental estimate for
+a future activation is 224,169,920 bytes (213.8 MiB), comprising up to
+159,587,420 bytes of package-verification scratch, approximately 47,805,284
+bytes for the fresh paired checkpoint and a 16 MiB margin. These allocations
+normally occur sequentially. Allow for database/configuration growth and
+recheck capacity immediately before activation. No second staged release
+or package copy was created. No cleanup or service interruption occurred.
+
 ## Controlled migration attempt — NO-GO after staged verification
 
 The authorized `a35452f` → `39032f8` attempt stopped before service

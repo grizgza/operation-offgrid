@@ -1,15 +1,16 @@
 # OFFGRID Consolidated Acceptance Matrix
 
-## v1.0.0 controlled migration — staged verification blocked
+## v1.0.0 staged-release correction
 
-**NO-GO.** The corrected extraction completed in 63.885 s and the paired
-checkpoint verified. Activation stopped before any service interruption or
-pointer switch because the driver rejects the 59 signed file symlinks as
-special files. Read-only inventory found zero mismatches. Production remains
-`a35452f`, HTTP 200, SQLite `ok`, ledger 33, with zero downtime.
-The failed-preparation transaction and all artifacts are retained.
-Post-activation acceptance is unverified. See the
-[production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
+**GO for prepared-release reuse; activation remains unauthorized.** The
+corrected verifier accepted all 58,241 files and 59 signed symlinks on the
+Moto. Five verifier and two reconciliation tests passed. The supported
+non-activating reconciliation returned the retained transaction to
+`prepared`. Production remains `a35452f`, HTTP 200, SQLite `ok`,
+ledger 33, with zero downtime. No new release copy was made. Estimated
+incremental activation storage is 213.8 MiB including a safety margin.
+Fresh paired checkpoint and separate activation approval remain required.
+See the [production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
 
 ## Release closeout
 

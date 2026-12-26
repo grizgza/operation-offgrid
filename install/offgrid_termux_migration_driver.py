@@ -18,6 +18,7 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
 import time
@@ -244,33 +245,74 @@ def validate_signed_candidate(manifest: dict, schema: int, key_id: str) -> None:
 def verify_staged_release(stage: Path, manifest: dict) -> None:
     if stage.is_symlink() or not stage.is_dir() or stage.resolve(strict=True) != stage:
         fail("staged release is missing or ambiguous")
-    files = {str(updater.safe_relative(str(item["path"]), "payload")): item
-             for item in manifest["package"]["files"]}
-    links = {str(updater.safe_relative(str(item["path"]), "payload link")): item
-             for item in manifest["package"].get("symlinks", [])}
+    file_items = manifest["package"]["files"]
+    link_items = manifest["package"].get("symlinks", [])
+    files = {str(updater.safe_relative(str(item["path"]), "payload")): item for item in file_items}
+    links = {str(updater.safe_relative(str(item["path"]), "payload link")): item for item in link_items}
+    if (len(files) != len(file_items) or len(links) != len(link_items) or set(files) & set(links)
+            or any(name != item["path"] for name, item in [*files.items(), *links.items()])):
+        fail("staged release inventory contains duplicate or noncanonical paths")
+    all_names = set(files) | set(links)
+    directories = {str(parent) for name in all_names for parent in PurePosixPath(name).parents
+                   if str(parent) != "."}
+    if directories & all_names:
+        fail("staged release inventory has a non-directory parent")
+    targets = {}
+    for name, item in links.items():
+        target = item.get("target")
+        if (not isinstance(target, str) or not target or "\x00" in target
+                or "\n" in target or PurePosixPath(target).is_absolute()):
+            fail("staged release link has an unsafe target")
+        parts = list(PurePosixPath(name).parent.parts)
+        for part in PurePosixPath(target).parts:
+            if part == "..":
+                if not parts:
+                    fail("staged release link escapes the release")
+                parts.pop()
+            elif part != ".":
+                parts.append(part)
+                if "/".join(parts) in links:
+                    fail("staged release link chains are not permitted")
+        resolved = "/".join(parts)
+        if resolved not in files and resolved not in directories:
+            fail("staged release link target is not in the signed inventory")
+        targets[name] = stage.joinpath(*parts)
     seen_files: set[str] = set()
     seen_links: set[str] = set()
-    for current, dirs, names in os.walk(stage, followlinks=False):
-        base = Path(current)
-        for name in list(dirs):
-            path = base / name
-            if path.is_symlink():
+    pending = [stage]
+    while pending:
+        base = pending.pop()
+        with os.scandir(base) as entries:
+            for entry in entries:
+                path = Path(entry.path)
                 rel = path.relative_to(stage).as_posix()
-                seen_links.add(rel)
-                if rel not in links or os.readlink(path) != links[rel].get("target"):
-                    fail("staged release link differs from the signed manifest")
-                dirs.remove(name)
-        for name in names:
-            path = base / name
-            rel = path.relative_to(stage).as_posix()
-            if path.is_symlink() or not path.is_file() or path.stat().st_nlink != 1:
-                fail("staged release contains an unexpected special file")
-            seen_files.add(rel)
-            record = files.get(rel)
-            if record is None or path.stat().st_size != record["size"] or digest(path) != record["sha256"]:
-                fail("staged release file differs from the signed manifest")
+                info = entry.stat(follow_symlinks=False)
+                if stat.S_ISLNK(info.st_mode):
+                    if rel not in links or os.readlink(path) != links[rel]["target"]:
+                        fail("staged release link differs from the signed manifest")
+                    seen_links.add(rel)
+                elif stat.S_ISDIR(info.st_mode):
+                    if rel not in directories:
+                        fail("staged release contains an unexpected directory")
+                    pending.append(path)
+                elif stat.S_ISREG(info.st_mode):
+                    record = files.get(rel)
+                    if (record is None or info.st_nlink != 1 or info.st_size != record["size"]
+                            or digest(path) != record["sha256"]):
+                        fail("staged release file differs from the signed manifest")
+                    seen_files.add(rel)
+                else:
+                    fail("staged release contains an unexpected special file")
     if seen_files != set(files) or seen_links != set(links):
         fail("staged release inventory differs from the signed manifest")
+    # Resolve only after inventory and all target bytes have been checked.
+    for name, target in targets.items():
+        try:
+            actual = (stage / name).resolve(strict=True)
+        except (OSError, RuntimeError) as exc:
+            raise MigrationError("staged release link cannot be resolved") from exc
+        if actual != target or not updater.under(actual, stage):
+            fail("staged release link resolves outside its signed target")
 
 
 def confirm(expected: str, supplied: str | None, prompt: bool) -> None:
@@ -629,6 +671,63 @@ def cancel(args: argparse.Namespace) -> dict:
         os.close(fd)
 
 
+def reconcile(args: argparse.Namespace) -> dict:
+    """Revalidate a failed pre-switch preparation without activating anything."""
+    ctx, _ = production_context(Path(args.home), Path(args.runtime_root), Path(args.environment_file),
+        Path(args.source_admin), args.supervisor_pid, args.key_id)
+    root = ctx["root"]
+    confirm(f"RECONCILE {args.update_id}", args.confirm, True)
+    fd = acquire_lock(root)
+    try:
+        tx_path, tx = read_transaction(root, args.update_id)
+        if (tx.get("phase") != "failed-preparation" or tx.get("failureType") != "MigrationError"
+                or tx.get("pointerSwitched") is not False or tx.get("serviceInterrupted") is not False
+                or any(k in tx for k in ("finalCheckpoint", "sourceRestartedAfterFailure",
+                                          "candidateStoppedAfterFailure", "recoveryRequiredReason"))
+                or tx.get("sourceRoot") != str(ctx["source"]) or tx.get("signerKeyId") != args.key_id):
+            fail("only a verified pre-switch staged failure can be reconciled")
+        if active_transaction(root):
+            fail("another nonterminal transaction exists")
+        stage = root / "releases" / (".staging-" + args.update_id)
+        if (tx.get("stagePath") != stage.relative_to(root).as_posix()
+                or tx.get("releasePath") != "releases/" + TARGET_REVISION
+                or (root / "releases" / TARGET_REVISION).exists()
+                or (root / "releases" / TARGET_REVISION).is_symlink()):
+            fail("transaction stage or release binding differs")
+        db, config, env, schema, ledger = live_state(ctx)
+        health_check(env)
+        if (str(db) != tx.get("databasePath") or schema != tx.get("schemaBefore")
+                or ledger != tx.get("migrationLedger")):
+            fail("live database identity or migration ledger changed")
+        package = tx_path.parent / "signed-package.tar.gz"
+        if package.is_symlink() or digest(package) != tx.get("packageSha256"):
+            fail("retained package differs from transaction")
+        trust.verify_production_package(str(package), args.key_id, runtime_root=str(root),
+            environment_file=str(ctx["env"]), termux_home=str(ctx["home"]),
+            source_admin=str(ctx["source"]), supervisor_cwds=ctx["observedCwds"])
+        manifest, scratch, _ = updater.read_outer_package(package, ctx["key"])
+        try:
+            validate_signed_candidate(manifest, schema, args.key_id)
+            checkpoint = tx.get("checkpoint", {})
+            if checkpoint.get("path") != f"transactions/{args.update_id}/paired-checkpoint":
+                fail("paired checkpoint binding differs")
+            verify_checkpoint(tx_path.parent, checkpoint)
+            verify_staged_release(stage, manifest)
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+        # Keep failure evidence. Activation still independently verifies the stage
+        # and creates a fresh paired checkpoint after managed quiescence.
+        tx["reconciliation"] = {"previousPhase": tx["phase"], "failureType": tx["failureType"],
+                                "verifiedAt": int(time.time())}
+        tx["phase"] = "prepared"
+        tx["updatedAt"] = int(time.time())
+        atomic_json(tx_path, tx)
+        return {"updateId": args.update_id, "phase": "prepared", "activation": "not performed",
+                "checkpoint": checkpoint["path"], "stagedRelease": "verified"}
+    finally:
+        os.close(fd)
+
+
 def verify_checkpoint(txdir: Path, record: dict) -> None:
     checkpoint = (txdir.parent.parent / record["path"]).resolve(strict=True)
     if txdir not in checkpoint.parents:
@@ -649,7 +748,7 @@ def verify_checkpoint(txdir: Path, record: dict) -> None:
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ("prepare", "activate", "cancel"):
+    for name in ("prepare", "activate", "cancel", "reconcile"):
         q = sub.add_parser(name)
         q.add_argument("--home", required=True)
         q.add_argument("--runtime-root", required=True)
@@ -668,6 +767,8 @@ def main() -> int:
             result = prepare(args)
         elif args.command == "activate":
             result = activate(args)
+        elif args.command == "reconcile":
+            result = reconcile(args)
         else:
             result = cancel(args)
         print(json.dumps(result, sort_keys=True))

@@ -238,6 +238,41 @@ class DriverCase(unittest.TestCase):
         self.assertFalse((self.root / "current").exists())
         self.assertEqual(self.events, [])
 
+    def test_reconcile_revalidates_retained_stage_without_starting_services(self):
+        package = self.make_package()
+        prepared = driver.prepare(self.args(package, f"PREPARE {driver.SOURCE_REVISION[:7]} TO {driver.TARGET_REVISION[:7]}"))
+        txid = prepared["updateId"]
+        path, tx = driver.read_transaction(self.root, txid)
+        tx.update(phase="failed-preparation", failureType="MigrationError")
+        driver.atomic_json(path, tx)
+        result = driver.reconcile(self.args(confirm=f"RECONCILE {txid}", update_id=txid))
+        self.assertEqual(result["phase"], "prepared")
+        self.assertEqual(self.events, [])
+        _, saved = driver.read_transaction(self.root, txid)
+        self.assertEqual(saved["reconciliation"]["previousPhase"], "failed-preparation")
+        self.assertEqual(saved["checkpoint"], tx["checkpoint"])
+        self.assertFalse((self.root / "current").exists())
+
+    def test_reconcile_rejects_interruption_and_tampered_stage(self):
+        package = self.make_package()
+        prepared = driver.prepare(self.args(package, f"PREPARE {driver.SOURCE_REVISION[:7]} TO {driver.TARGET_REVISION[:7]}"))
+        txid = prepared["updateId"]
+        path, tx = driver.read_transaction(self.root, txid)
+        tx.update(phase="failed-preparation", failureType="MigrationError", serviceInterrupted=True)
+        driver.atomic_json(path, tx)
+        args = self.args(confirm=f"RECONCILE {txid}", update_id=txid)
+        with self.assertRaises(driver.MigrationError):
+            driver.reconcile(args)
+        tx["serviceInterrupted"] = False
+        driver.atomic_json(path, tx)
+        target = self.root / tx["stagePath"] / "build/bin/server.js"
+        target.chmod(0o600)
+        target.write_text("tampered")
+        with self.assertRaises(driver.MigrationError):
+            driver.reconcile(args)
+        self.assertEqual(driver.read_transaction(self.root, txid)[1]["phase"], "failed-preparation")
+        self.assertEqual(self.events, [])
+
     def test_post_switch_failure_is_recovery_required_without_auto_rollback(self):
         package = self.make_package()
         prepared = driver.prepare(self.args(package, f"PREPARE {driver.SOURCE_REVISION[:7]} TO {driver.TARGET_REVISION[:7]}"))
