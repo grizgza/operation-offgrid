@@ -1,5 +1,16 @@
 # v1.0.0 release checkpoint and retention review
 
+## Subsequent Termux storage retirement
+
+The six exact extracted installer directories approved in the
+[Termux storage audit](OFFGRID_TERMUX_STORAGE_AUDIT.md) were retired after
+fresh archive, inventory, link, process and transaction checks. Their retained
+archives were verified again. Production health and SQLite integrity passed.
+The two large historical recovery environments and all production and
+recovery assets remain protected. Package caches were assessed only and
+remain in place pending complete offline recovery verification.
+
+
 ## Published release
 
 Annotated tag `v1.0.0` points to the accepted closeout commit
