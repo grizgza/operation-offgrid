@@ -1,25 +1,23 @@
 # OFFGRID Consolidated Acceptance Matrix
 
-## v1.0.0 controlled production migration
+## v1.0.0 final upgrade preparation
 
-**PASS — production is `39032f8`.** The existing prepared release was
-activated using the corrected driver. HTTP 200, SQLite integrity, schema 0,
-ledger 33, paired checkpoints, configuration and all 13 storage roots passed.
-Optional-service presence and observed availability remained unchanged.
-The only changed table was `installed_resources`, with five timestamp-only
-updates and no added or removed rows. Stop-to-health upper bound was
-29.419 s; 9.98 GiB remained. No rollback, cleanup or `3a9bd83`
-deployment occurred. See the
+**6B closed — `39032f8` production migration PASS at `fb0bdbb`.**
+**NO-GO for final `3a9bd83` activation.** The unsigned `a48a287` application
+archive is source-equivalent for packaged runtime code, but contains older
+update tools. Managed-to-managed trust/driver binding, a signed exact-pair
+envelope, fresh recovery protection and targeted physical validation remain
+open. The Moto has 9.97 GiB free; the conservative 1.5 GiB incremental
+estimate projects 8.47 GiB. No production action was taken. See the
 [production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
 
 ## Release closeout
 
 The planned development roadmap is implementation-complete and the feature
 freeze remains in force. Milestone 8 is accepted as CONDITIONAL PASS at
-`3a9bd83`. Production remains `a35452f` and the approved migration candidate
-remains `39032f8`. The final release is separately packaged from `a48a287`.
-Production migration remains NO-GO pending the protection, trust, verification
-and authorization gates in the [consolidated release closeout](OFFGRID_RELEASE_CLOSEOUT.md).
+`3a9bd83`. Production is `39032f8`; the final upgrade remains unapproved. The final release is separately packaged from
+`a48a287`. The [production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md)
+records the current protection, trust, verification and authorization gates.
 
 This matrix distinguishes earlier recorded evidence from checks completed in
 5J.1–5J.4B and 6B.4C–6B.5B.2. A feature being listed as verified means

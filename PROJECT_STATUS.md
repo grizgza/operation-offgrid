@@ -2,22 +2,21 @@
 
 ## Production release v1.0.0
 
-**NO-GO for activation.** The interim encrypted Mac vault, independent backup
-copy and production signature for `39032f8` passed verification. Public trust
-installation, live Termux preflight and explicit migration authorization remain
-open. No production service was changed. See the
+**6B complete.** The authorized production migration to `39032f8` passed
+at checkpoint `fb0bdbb`. **NO-GO for final `3a9bd83` activation.** The
+existing `a48a287` application archive is unsigned and requires a separately
+validated managed-upgrade envelope and driver. Moto free space measured
+9.97 GiB; the provisional 1.5 GiB peak requires explicit storage approval.
+The feature freeze remains in effect. See the
 [production readiness report](docs/OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
-
-
 
 ## Release closeout
 
 The planned development roadmap is implementation-complete and the feature
 freeze remains in force. Milestone 8 is accepted as CONDITIONAL PASS at
-`3a9bd83`. Production remains `a35452f` and the approved migration candidate
-remains `39032f8`. The final release is separately packaged from `a48a287`.
-Production migration remains NO-GO pending the protection, trust, verification
-and authorization gates in the [consolidated release closeout](docs/OFFGRID_RELEASE_CLOSEOUT.md).
+`3a9bd83`. Production is `39032f8`. The final release is separately packaged from
+`a48a287`. Its managed upgrade remains NO-GO pending the gates in the
+[production readiness report](docs/OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md).
 
 **6D: PARTIAL.** The signed 131-package Termux closure, source-matched Android package, public service archives, isolated installers and recovery guide are locally verified. Physical offline compatibility and separately approved synthetic restoration remain open, as does the independent encrypted HDD copy. No restoration or production changes occurred. See [6D report](docs/MILESTONE_6D_COMPLETE_DISASTER_RECOVERY.md).
 

@@ -1,4 +1,109 @@
 # Operation OFFGRID v1.0.0 — production release readiness
+
+## Final v1.0.0 upgrade preparation — NO-GO for deployment
+
+Milestone 6B is closed for the completed `a35452f` → `39032f8` migration
+accepted at `fb0bdbb`. Production remains on
+`39032f83a24bffdc21ccaec3dfd79b0011860a84`. The proposed final release is
+`3a9bd838cfa97c404f3c8becd44e483dbbc8450c`. The feature freeze remains in force.
+No production activation, restart, restoration, rollback or cleanup occurred.
+
+### Candidate and compatibility
+
+The existing unsigned archive
+`dist/8-final/offgrid-android-arm64-a48a287.tar.gz` is 153,020,121 bytes,
+SHA-256 `fcdd93812fd6f60e1596abb7277eebde119f79a2864d705fbdc4b0d5ac1b7a79`.
+Its metadata identifies `a48a28772a42ed5e1b2bd6f8f46a98a5436ea4e1`, not
+`3a9bd83`. The latter adds documentation and a focused test plus a Compose
+change outside the packaged runtime. The existing compiled application can
+be reused after validating this source equivalence and recording provenance.
+The archive's applicationVersion field is `0.0.0`; v1.0.0 is the release
+designation. Do not silently relabel it as an already signed production update.
+
+The archive contains 58,275 regular files and 59 symlinks, with 554,659,989
+logical extracted bytes. It targets Android ARM64/Bionic, Node 24 / ABI 137.
+The lockfile and dependency declarations match `39032f8`; database migration
+sources and update resources are unchanged between the two revisions.
+The previous build, typecheck and archive checks remain valid evidence for the
+existing archive. Final managed-upgrade startup has not been physically tested.
+Session defaults change from two to 24 hours and the final release adds the
+persistent session registry and runtime identity guard. Verify session behavior,
+configuration, APP_KEY continuity, LAN/loopback listeners, Kolibri gateway and
+all storage assignments in the targeted isolated rehearsal.
+
+### Tooling and signing
+
+The sequential extractor and staged-link verifier are host-side operations.
+They do not require rebuilding application JavaScript or native dependencies.
+The existing archive nevertheless bundles the old updater
+(`783d256f…`) and first-migration driver (`da27038d…`). Refresh the bundled
+installation tools from the corrected source when repackaging, recording their
+hashes and provenance. The verified driver at `343d644` is pinned to the
+legacy `a35452f` → `39032f8` transition. Its identity check requires a
+legacy checkout with no managed pointer. The production trust adapter likewise
+binds the supervisor to that checkout. The browser adapter explicitly marks
+managed production releases ineligible. None may be bypassed or used unchanged
+for this managed-to-managed upgrade.
+
+Prepare and review a narrowly scoped managed `39032f8` → `3a9bd83` driver
+and trust binding, including source pointer and process identity, exact
+signed target, safe sequential extraction, signed staged-link verification,
+paired checkpoints, transaction locking and failure handling. Keep browser
+activation disabled. Produce a production-format signed envelope with
+`supportedFrom` bound to the actual managed source and validated schema,
+exact release identity, file/link inventory, storage bounds and native ABI.
+The existing fresh-install archive is not that envelope. Record the new archive
+and signature hashes only after it is built and verified.
+
+The mounted vault's public Ed25519 SPKI fingerprint matches the established
+production key `43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af`.
+Reuse that key in the encrypted vault only after the manifest and driver are
+reviewed. No private key was read or copied and no new signature was created.
+Confirm the installed public trust and fingerprint at the managed preflight;
+no new key or trust installation is proposed.
+
+### Recovery and storage
+
+The completed migration retained the legacy release and verified paired
+checkpoints. Its final checkpoint is a pre-activation snapshot, and the
+independent encrypted backup predates this release. Establish backup currency
+and recoverability for the active managed runtime before deployment. Capture
+and verify a fresh paired database/configuration checkpoint after quiescence,
+preserve APP_KEY, the active release and all external assignments, and retain
+a current independently encrypted backup. Do not restore or downgrade
+automatically. External libraries remain separately protected.
+
+Read-only ADB storage measured 10,459,412 KiB (9.97 GiB) free on the Moto
+internal volume and 53,670,272 KiB on microSD. Mac Data had 35,799,164 KiB
+free. The Moto is below the 10 GiB large-install threshold. No large install
+was started. Plan conservatively for **1.5 GiB incremental**, leaving about
+**8.47 GiB**, subject to fresh approval and measurement. This is an estimate:
+two private package copies up to 220 MiB each, up to two verification
+scratch allocations of 210 MiB each, 529 MiB expanded release, two roughly
+46 MiB checkpoints and 16 MiB margin total about 1,497 MiB. The existing
+release and recovery artifacts are already present and retained. An additional
+transport copy on internal storage would add its full size. Recalculate from
+the signed manifest, actual checkpoint size and allocation before transfer.
+Mac repackaging should reuse compiled assets and dependencies; budget a
+separate task-owned temporary workspace and final package, and recheck space.
+
+### Decision and remaining approvals
+
+**NO-GO for activation.** The final application payload is a suitable
+candidate for a separately validated managed upgrade. The host-side managed
+driver/trust integration, corrected tooling repack, signed exact-pair envelope,
+current recovery protection and targeted isolated managed-upgrade validation
+remain outstanding. Reuse the accepted first migration and existing build
+evidence. Do not repeat the legacy migration.
+
+Obtain approval for any physical isolated rehearsal and its storage, then
+explicit authorization for the exact signed package, storage reduction below
+10 GiB, managed interruption, fresh final checkpoint and activation. Confirm
+health, revision, SQLite/ledger, user state, configuration, all authorized
+roots, optional services, LAN and private listeners after startup. Stop on
+failure and request separate recovery authorization. No production operation
+is authorized by this report.
+
 ## Controlled production migration — complete
 
 **PASS for the authorized `a35452f` → `39032f8` migration.**

@@ -1,5 +1,11 @@
 # OFFGRID release closeout
 
+**Current disposition:** 6B completed the production migration to `39032f8`
+at `fb0bdbb`. The separate `3a9bd83` upgrade remains NO-GO. The historical
+gates below describe the earlier release closeout. See the
+[production readiness report](OFFGRID_V1_PRODUCTION_RELEASE_READINESS.md)
+for the current managed-upgrade requirements and storage estimate.
+
 The planned development roadmap is implementation-complete. Milestone 8 is
 accepted as CONDITIONAL PASS. The feature freeze remains in force. Deployment
 and operational acceptance are separate owner-authorized activities.
