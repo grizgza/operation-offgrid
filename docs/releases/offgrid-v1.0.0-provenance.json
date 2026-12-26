@@ -14,10 +14,16 @@
   },
   "productionAcceptanceCommit": "430c83c",
   "proposedTag": "v1.0.0",
-  "tagStatus": "proposed; no tag created",
+  "tagStatus": "published annotated tag",
   "notes": [
     "Application source revision and compiled asset provenance are distinct.",
     "Signed envelope is the production managed upgrade, not the unsigned fresh-install archive.",
     "No private signing material is included."
-  ]
+  ],
+  "tagTarget": "d04be0e8a80a10f6b61d992ea33150387258b429",
+  "tagObject": "db604420ec0d47f8b34cce0cc19bfb00d30e3b73",
+  "acceptance": {
+    "productionDeployment": "PASS",
+    "operational": "CONDITIONAL"
+  }
 }

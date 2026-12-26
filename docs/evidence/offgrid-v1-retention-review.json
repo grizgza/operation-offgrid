@@ -1,0 +1,357 @@
+{
+  "dependencyScan": {
+    "candidates": [
+      {
+        "allocatedKiB": 5942663,
+        "canonical": true,
+        "checkpoints": [
+          {
+            "configFiles": 1,
+            "databaseBytes": 294912,
+            "path": "update/transactions/ea362879-d5c6-4ed5-a212-cad6bdc7c935/preparation-checkpoint/checkpoint.json"
+          },
+          {
+            "configFiles": 1,
+            "databaseBytes": 294912,
+            "path": "update/transactions/ea362879-d5c6-4ed5-a212-cad6bdc7c935/final-checkpoint/checkpoint.json"
+          },
+          {
+            "configFiles": 1,
+            "databaseBytes": 294912,
+            "path": "update/transactions/95909cfd-0e94-4e2b-a86d-6ba457a6576b/preparation-checkpoint/checkpoint.json"
+          },
+          {
+            "configFiles": 1,
+            "databaseBytes": 294912,
+            "path": "update/transactions/0aeffad9-30e5-4cb1-a726-f835cceabb0a/preparation-checkpoint/checkpoint.json"
+          },
+          {
+            "configFiles": 1,
+            "databaseBytes": 294912,
+            "path": "update/transactions/0aeffad9-30e5-4cb1-a726-f835cceabb0a/final-checkpoint/checkpoint.json"
+          },
+          {
+            "configFiles": 1,
+            "databaseBytes": 294912,
+            "path": "update/transactions/f2ffd80a-1f07-4c50-8370-e649fbf89e81/preparation-checkpoint/checkpoint.json"
+          },
+          {
+            "configFiles": 1,
+            "databaseBytes": 294912,
+            "path": "update/transactions/f2ffd80a-1f07-4c50-8370-e649fbf89e81/final-checkpoint/checkpoint.json"
+          },
+          {
+            "configFiles": 1,
+            "databaseBytes": 294912,
+            "path": "update/transactions/9e2091cb-0cea-4cfd-a210-f433a1c75326/preparation-checkpoint/checkpoint.json"
+          },
+          {
+            "configFiles": 1,
+            "databaseBytes": 294912,
+            "path": "update/transactions/9e2091cb-0cea-4cfd-a210-f433a1c75326/final-checkpoint/checkpoint.json"
+          }
+        ],
+        "currentRelease": "releases/e380522ce65948d1e880ace43d26205ed4f31d28",
+        "hardlinkedFiles": 0,
+        "inboundLinks": 0,
+        "inboundSamples": [],
+        "markerIdMatches": true,
+        "markerPresent": true,
+        "outboundLinks": {
+          "same-root": 414
+        },
+        "ownerTermux": true,
+        "path": "$HOME/offgrid-update-6b3a-20261218-6b3d-44ac931",
+        "processReferences": {
+          "cmdline": 0,
+          "cwd": 0,
+          "fd": 0,
+          "maps": 0
+        },
+        "productionTargetingDisabled": true,
+        "runtimeDescriptorPresent": true,
+        "transactions": []
+      },
+      {
+        "allocatedKiB": 4112973,
+        "canonical": true,
+        "checkpoints": [
+          {
+            "configFiles": 1,
+            "databaseBytes": 233472,
+            "path": "update/transactions/7dc46e0d-731b-4b03-9e3e-07950f2752d4/preparation-checkpoint/checkpoint.json"
+          },
+          {
+            "configFiles": 1,
+            "databaseBytes": 233472,
+            "path": "update/transactions/26a0ef2f-dd82-4ac8-944d-88ed58f57213/preparation-checkpoint/checkpoint.json"
+          },
+          {
+            "configFiles": 1,
+            "databaseBytes": 233472,
+            "path": "update/transactions/26a0ef2f-dd82-4ac8-944d-88ed58f57213/final-checkpoint/checkpoint.json"
+          },
+          {
+            "configFiles": 1,
+            "databaseBytes": 294912,
+            "path": "update/transactions/8889c2ff-9d2b-4228-ab48-ec0e19a7fde3/preparation-checkpoint/checkpoint.json"
+          },
+          {
+            "configFiles": 1,
+            "databaseBytes": 294912,
+            "path": "update/transactions/8889c2ff-9d2b-4228-ab48-ec0e19a7fde3/final-checkpoint/checkpoint.json"
+          }
+        ],
+        "currentRelease": "releases/6b3b-test-a9c10d2",
+        "hardlinkedFiles": 0,
+        "inboundLinks": 0,
+        "inboundSamples": [],
+        "markerIdMatches": true,
+        "markerPresent": true,
+        "outboundLinks": {
+          "same-root": 297
+        },
+        "ownerTermux": true,
+        "path": "$HOME/offgrid-update-6b3a-20261218-a12f-5c7d4e",
+        "processReferences": {
+          "cmdline": 0,
+          "cwd": 0,
+          "fd": 0,
+          "maps": 0
+        },
+        "productionTargetingDisabled": true,
+        "runtimeDescriptorPresent": true,
+        "transactions": []
+      }
+    ],
+    "processAccessErrors": 1,
+    "scanErrors": 0,
+    "scope": "production release/update/config/run/supervisor, isolated update roots and source trees; no user content traversal"
+  },
+  "checkpointVerification": [
+    {
+      "checkpoints": [
+        {
+          "configHashes": true,
+          "databaseHash": true,
+          "path": "update/transactions/0aeffad9-30e5-4cb1-a726-f835cceabb0a/final-checkpoint/checkpoint.json",
+          "sqliteIntegrity": true
+        },
+        {
+          "configHashes": true,
+          "databaseHash": true,
+          "path": "update/transactions/0aeffad9-30e5-4cb1-a726-f835cceabb0a/preparation-checkpoint/checkpoint.json",
+          "sqliteIntegrity": true
+        },
+        {
+          "configHashes": true,
+          "databaseHash": true,
+          "path": "update/transactions/95909cfd-0e94-4e2b-a86d-6ba457a6576b/preparation-checkpoint/checkpoint.json",
+          "sqliteIntegrity": true
+        },
+        {
+          "configHashes": true,
+          "databaseHash": true,
+          "path": "update/transactions/9e2091cb-0cea-4cfd-a210-f433a1c75326/final-checkpoint/checkpoint.json",
+          "sqliteIntegrity": true
+        },
+        {
+          "configHashes": true,
+          "databaseHash": true,
+          "path": "update/transactions/9e2091cb-0cea-4cfd-a210-f433a1c75326/preparation-checkpoint/checkpoint.json",
+          "sqliteIntegrity": true
+        },
+        {
+          "configHashes": true,
+          "databaseHash": true,
+          "path": "update/transactions/ea362879-d5c6-4ed5-a212-cad6bdc7c935/final-checkpoint/checkpoint.json",
+          "sqliteIntegrity": true
+        },
+        {
+          "configHashes": true,
+          "databaseHash": true,
+          "path": "update/transactions/ea362879-d5c6-4ed5-a212-cad6bdc7c935/preparation-checkpoint/checkpoint.json",
+          "sqliteIntegrity": true
+        },
+        {
+          "configHashes": true,
+          "databaseHash": true,
+          "path": "update/transactions/f2ffd80a-1f07-4c50-8370-e649fbf89e81/final-checkpoint/checkpoint.json",
+          "sqliteIntegrity": true
+        },
+        {
+          "configHashes": true,
+          "databaseHash": true,
+          "path": "update/transactions/f2ffd80a-1f07-4c50-8370-e649fbf89e81/preparation-checkpoint/checkpoint.json",
+          "sqliteIntegrity": true
+        }
+      ],
+      "path": "$HOME/offgrid-update-6b3a-20261218-6b3d-44ac931",
+      "productionControlReferences": [],
+      "transactionInventory": [
+        {
+          "jsonFiles": [],
+          "transaction": "ea362879-d5c6-4ed5-a212-cad6bdc7c935"
+        },
+        {
+          "jsonFiles": [],
+          "transaction": "95909cfd-0e94-4e2b-a86d-6ba457a6576b"
+        },
+        {
+          "fixtureOnly": false,
+          "journal": "ea362879-d5c6-4ed5-a212-cad6bdc7c935.json",
+          "phase": "complete",
+          "previousRevision": "a35452f499538117374483e21d0d40764a9324a6",
+          "proposedRevision": "85f4c82d27f029b8990f8556a549f9def9fd72f2"
+        },
+        {
+          "jsonFiles": [],
+          "transaction": "0aeffad9-30e5-4cb1-a726-f835cceabb0a"
+        },
+        {
+          "fixtureOnly": false,
+          "journal": "95909cfd-0e94-4e2b-a86d-6ba457a6576b.json",
+          "phase": "failed-preparation",
+          "previousRevision": "85f4c82d27f029b8990f8556a549f9def9fd72f2",
+          "proposedRevision": "628da82eb5d52ecda720e9d1ee8e66843f5ad1cf"
+        },
+        {
+          "jsonFiles": [],
+          "transaction": "f2ffd80a-1f07-4c50-8370-e649fbf89e81"
+        },
+        {
+          "fixtureOnly": false,
+          "journal": "0aeffad9-30e5-4cb1-a726-f835cceabb0a.json",
+          "phase": "complete",
+          "previousRevision": "85f4c82d27f029b8990f8556a549f9def9fd72f2",
+          "proposedRevision": "628da82eb5d52ecda720e9d1ee8e66843f5ad1cf"
+        },
+        {
+          "jsonFiles": [],
+          "transaction": "9e2091cb-0cea-4cfd-a210-f433a1c75326"
+        },
+        {
+          "fixtureOnly": false,
+          "journal": "f2ffd80a-1f07-4c50-8370-e649fbf89e81.json",
+          "phase": "complete",
+          "previousRevision": "628da82eb5d52ecda720e9d1ee8e66843f5ad1cf",
+          "proposedRevision": "d9f7052801494b5df91645a9275ab32217756b3f"
+        },
+        {
+          "fixtureOnly": false,
+          "journal": "9e2091cb-0cea-4cfd-a210-f433a1c75326.json",
+          "phase": "complete",
+          "previousRevision": "d9f7052801494b5df91645a9275ab32217756b3f",
+          "proposedRevision": "e380522ce65948d1e880ace43d26205ed4f31d28"
+        }
+      ]
+    },
+    {
+      "checkpoints": [
+        {
+          "configHashes": true,
+          "databaseHash": true,
+          "path": "update/transactions/26a0ef2f-dd82-4ac8-944d-88ed58f57213/final-checkpoint/checkpoint.json",
+          "sqliteIntegrity": true
+        },
+        {
+          "configHashes": true,
+          "databaseHash": true,
+          "path": "update/transactions/26a0ef2f-dd82-4ac8-944d-88ed58f57213/preparation-checkpoint/checkpoint.json",
+          "sqliteIntegrity": true
+        },
+        {
+          "configHashes": true,
+          "databaseHash": true,
+          "path": "update/transactions/7dc46e0d-731b-4b03-9e3e-07950f2752d4/preparation-checkpoint/checkpoint.json",
+          "sqliteIntegrity": true
+        },
+        {
+          "configHashes": true,
+          "databaseHash": true,
+          "path": "update/transactions/8889c2ff-9d2b-4228-ab48-ec0e19a7fde3/final-checkpoint/checkpoint.json",
+          "sqliteIntegrity": true
+        },
+        {
+          "configHashes": true,
+          "databaseHash": true,
+          "path": "update/transactions/8889c2ff-9d2b-4228-ab48-ec0e19a7fde3/preparation-checkpoint/checkpoint.json",
+          "sqliteIntegrity": true
+        }
+      ],
+      "path": "$HOME/offgrid-update-6b3a-20261218-a12f-5c7d4e",
+      "productionControlReferences": [],
+      "transactionInventory": [
+        {
+          "jsonFiles": [],
+          "transaction": "7dc46e0d-731b-4b03-9e3e-07950f2752d4"
+        },
+        {
+          "jsonFiles": [],
+          "transaction": "26a0ef2f-dd82-4ac8-944d-88ed58f57213"
+        },
+        {
+          "fixtureOnly": false,
+          "journal": "7dc46e0d-731b-4b03-9e3e-07950f2752d4.json",
+          "phase": "cancelled",
+          "previousRevision": "85f4c82d27f029b8990f8556a549f9def9fd72f2",
+          "proposedRevision": "6b3a-test-a12f5c7d"
+        },
+        {
+          "jsonFiles": [],
+          "transaction": "e45748a7-69d0-4301-a740-9bec3d2f2b44"
+        },
+        {
+          "fixtureOnly": false,
+          "journal": "26a0ef2f-dd82-4ac8-944d-88ed58f57213.json",
+          "phase": "complete",
+          "previousRevision": "85f4c82d27f029b8990f8556a549f9def9fd72f2",
+          "proposedRevision": "6b3b-test-a9c10d2"
+        },
+        {
+          "jsonFiles": [],
+          "transaction": "8889c2ff-9d2b-4228-ab48-ec0e19a7fde3"
+        },
+        {
+          "fixtureOnly": false,
+          "journal": "e45748a7-69d0-4301-a740-9bec3d2f2b44.json",
+          "phase": "failed-preparation",
+          "previousRevision": "6b3b-test-a9c10d2",
+          "proposedRevision": "6b3c-test-interrupted-startup"
+        },
+        {
+          "fixtureOnly": false,
+          "journal": "8889c2ff-9d2b-4228-ab48-ec0e19a7fde3.json",
+          "phase": "recovered",
+          "previousRevision": "6b3b-test-a9c10d2",
+          "proposedRevision": "6b3c-test-interrupted-startup"
+        }
+      ]
+    }
+  ],
+  "productionControlScan": {
+    "matches": [
+      [],
+      []
+    ],
+    "filesExamined": 66159,
+    "readErrors": 0,
+    "markers": [
+      {
+        "canonicalRootMatches": true,
+        "runtimeIdsMatch": true,
+        "productionTargetingDisabled": true
+      },
+      {
+        "canonicalRootMatches": true,
+        "runtimeIdsMatch": true,
+        "productionTargetingDisabled": true
+      }
+    ]
+  },
+  "limitations": [
+    "Android process access was incomplete",
+    "No independently verified archive of either root was available for inspection",
+    "No deletion or permission changes authorized"
+  ]
+}

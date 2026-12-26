@@ -5,7 +5,7 @@ feature freeze remains in force. Production runs `3a9bd83` in
 `$HOME/nomad-m2b`. The managed upgrade was accepted at `430c83c`.
 This closeout adds read-only evidence and documentation only.
 
-## Release identity and proposed tag
+## Release identity and published tag
 
 - Application source `3a9bd838cfa97c404f3c8becd44e483dbbc8450c`.
 - Compiled asset provenance `a48a28772a42ed5e1b2bd6f8f46a98a5436ea4e1`. The
@@ -16,9 +16,9 @@ This closeout adds read-only evidence and documentation only.
   SHA-256 `075f633b0b9d5ac35d0d47d93ec9a944e48dbadda2e9fa78839458d66e01ea9c`.
   Production signer SPKI SHA-256
   `43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af`.
-- Propose annotated tag `v1.0.0` on the release-closeout commit after review.
+- Annotated tag `v1.0.0` is published at accepted closeout commit `d04be0e`.
   The [provenance manifest](releases/offgrid-v1.0.0-provenance.json) pins the
-  actual application, tools and signed artifact. No tag was created here.
+  actual application, tools and signed artifact.
   The separate fresh-install archive is not the signed upgrade envelope.
 
 ## Acceptance
@@ -72,7 +72,7 @@ four test roots retain candidate, recovery or validation evidence and stay
 protected. The full exact-path inventory is in the physical evidence file.
 No process cwd reference was observed, but Android limits process visibility
 and this does not establish absence of symlink, dependency or recovery
-references. No path is approved for deletion.
+references. No path is approved for deletion. See the subsequent [retention review](OFFGRID_RELEASE_RETENTION_REVIEW.md).
 
 The Mac's `dist/6b-final` holds the signed envelope and must be retained.
 `dist/6b5b1` holds the previous candidate; `dist/6d-recovery` holds

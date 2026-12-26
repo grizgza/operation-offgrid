@@ -10,9 +10,9 @@ and SD reconnection remain unverified on the production device. Full offline
 disaster recovery requires a separate isolated Android environment.
 See the [consolidated closeout](docs/OFFGRID_RELEASE_CLOSEOUT.md).
 
-The feature freeze remains in effect. Proposed tag `v1.0.0` should point to
-the reviewed closeout commit. No tag or cleanup was performed. Production
-and recovery artifacts remain protected.
+The feature freeze remains in effect. Annotated tag `v1.0.0` is published at
+`d04be0e`. No cleanup was performed. Production and recovery artifacts remain
+protected. See the [retention review](docs/OFFGRID_RELEASE_RETENTION_REVIEW.md).
 
 ## Historical acceptance records
 
