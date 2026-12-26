@@ -55,6 +55,15 @@ class ManagedUpgradeTests(unittest.TestCase):
         self.ctx = dict(root=self.root, release=self.source, envfile=self.env, env={},
                         db=self.db, config=self.config, key=self.public, schema=schema, ledger=ledger)
         self.package = self.make_package()
+        # Synthetic payloads contain no Android native addon.
+        real_extract = u.update.verify_payload
+        self.extract_patch = patch.object(u.update, "verify_payload",
+            side_effect=lambda payload, manifest, destination: real_extract(payload, manifest, destination, False))
+        self.extract_patch.start()
+        self.addCleanup(self.extract_patch.stop)
+        self.probe_patch = patch.object(u, "probe_native")
+        self.probe_patch.start()
+        self.addCleanup(self.probe_patch.stop)
 
     def make_package(self, target=u.TARGET, link_target="build/file"):
         files = {"release.json": json.dumps({"gitRevision": target}).encode(),
@@ -77,7 +86,7 @@ class ManagedUpgradeTests(unittest.TestCase):
             package=dict(format=1, sha256=sha(body), bytes=len(body),
                 files=[dict(path=n, size=len(d), sha256=sha(d)) for n,d in files.items()],
                 symlinks=[dict(path="link", target=link_target)]),
-            storage=dict(requiredBytes=1, safetyMarginBytes=0), nativeModules=[],
+            storage=dict(requiredBytes=1, safetyMarginBytes=0), nativeModules=["better-sqlite3"],
             signer=dict(keyId=u.KEY_ID), releaseProvenance=dict(kind="production-managed-upgrade", keyId=u.KEY_ID))
         raw = u.update.canonical_json(manifest)
         m = self.base / "manifest"
@@ -160,6 +169,22 @@ class ManagedUpgradeTests(unittest.TestCase):
         self.assertEqual((self.root / "current").resolve(), self.source)
         with self.assertRaises(u.UpgradeError):
             u.cancel(self.ctx, ident)
+
+    def test_native_probe_failure_never_activates(self):
+        with patch.object(u, "probe_native", side_effect=u.UpgradeError("native failure")), \
+             patch.object(u, "supervisor") as service:
+            with self.assertRaises(u.UpgradeError):
+                self.prepared()
+            service.assert_not_called()
+        self.assertEqual((self.root / "current").resolve(), self.source)
+
+    def test_changed_application_key_blocks_activation(self):
+        ident = self.prepared()
+        (self.config / "app-key").write_text("changed-synthetic-key-" * 4)
+        with patch.object(u, "supervisor") as service:
+            with self.assertRaises(u.UpgradeError):
+                u.activate(self.ctx, ident)
+            service.assert_not_called()
 
     def test_wrong_key_fingerprint_rejected(self):
         directory = self.root / "update/trusted-keys"

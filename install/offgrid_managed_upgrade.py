@@ -77,6 +77,7 @@ def context(pid: int):
     require(envfile.stat().st_uid == os.geteuid(), "environment owner mismatch")
     env = trust.read_env(envfile)
     require(env.get("NOMAD_HOME") == str(root), "persistent runtime mismatch")
+    require(not os.environ.get("APP_KEY"), "unexpected process application key override")
     trust.checked_directory(root, root, private=False)
     pointer = root / "current"
     require(pointer.is_symlink(), "managed release pointer is missing")
@@ -115,6 +116,7 @@ def validate_manifest(manifest, ctx):
             "incorrect production provenance")
     require(manifest.get("supportedFrom") == [{"installType": "prebuilt", "revision": SOURCE}],
             "unexpected upgrade source")
+    require(manifest.get("nativeModules") == ["better-sqlite3"], "unexpected native dependency set")
     require(manifest["database"] == {"schemaFrom": ctx["schema"], "schemaTo": ctx["schema"], "migrations": []},
             "database migration requires a separately validated driver")
 
@@ -181,6 +183,14 @@ def record(path, tx, phase):
     tx["updatedAt"] = int(time.time())
     migration.atomic_json(path, tx)
 
+def probe_native(stage):
+    # Requiring the JavaScript wrapper alone does not load the native addon.
+    code = "const D=require('better-sqlite3');const db=new D(':memory:');if(db.prepare('select 1 as n').get().n!==1)process.exit(1);db.close();"
+    result = subprocess.run(["node", "-e", code], cwd=stage, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    require(result.returncode == 0, "native SQLite addon failed its isolated probe")
+
+
 def prepare(ctx, package, expected):
     root = ctx["root"]
     fd = migration.acquire_lock(root)
@@ -212,6 +222,7 @@ def prepare(ctx, package, expected):
         stage = directory / "release"
         update.verify_payload(payload, manifest, stage)
         migration.verify_staged_release(stage, manifest)
+        probe_native(stage)
         require(json.loads((stage / "release.json").read_text()).get("gitRevision") == TARGET,
                 "staged application identity mismatch")
         checkpoint = migration.create_checkpoint(directory, ctx["db"], ctx["envfile"], ctx["config"])

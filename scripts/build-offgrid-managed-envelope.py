@@ -169,6 +169,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tooling-revision", required=True)
     parser.add_argument("--sign", action="store_true", required=True)
+    parser.add_argument("--replace-task-output-sha256", help="Replace only the exact task-generated draft envelope")
     args = parser.parse_args()
     tooling = git("rev-parse", args.tooling_revision + "^{commit}").decode().strip()
     check(tooling == args.tooling_revision, "Use a full committed tooling revision.")
@@ -180,7 +181,11 @@ def main():
     out = ROOT / "dist/6b-final"
     out.mkdir(parents=True, exist_ok=True)
     result = out / "offgrid-managed-39032f8-to-3a9bd83.tar.gz"
-    check(not result.exists(), "Refusing to overwrite an existing signed envelope.")
+    if result.exists():
+        check(args.replace_task_output_sha256 and digest(result) == args.replace_task_output_sha256,
+              "Refusing to overwrite an existing signed envelope.")
+    else:
+        check(not args.replace_task_output_sha256, "Expected draft envelope is missing.")
     check(shutil.disk_usage(ROOT).free >= 4 * 1024**3, "Insufficient local packaging space.")
     with tempfile.TemporaryDirectory(prefix="offgrid-envelope-", dir="/private/tmp") as temporary:
         work = Path(temporary)
@@ -215,13 +220,22 @@ def main():
           process.exit(c.verify(null,f.readFileSync(process.argv[1]),f.readFileSync(process.argv[3]),f.readFileSync(process.argv[2]))?0:1);"""
         subprocess.run(["node", "-e", verify, str(mf), str(sig),
                         str(VAULT / ("production-signing/" + KEY_ID + ".pem"))], check=True)
-        with result.open("xb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as gz:
+        envelope = work / "envelope.tar.gz"
+        with envelope.open("xb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as gz:
             with tarfile.open(fileobj=gz, mode="w|") as tar:
                 for path in (mf, sig, payload):
                     info = tarfile.TarInfo(path.name)
                     info.size, info.mode = path.stat().st_size, 0o600
                     with path.open("rb") as stream:
                         tar.addfile(info, stream)
+        # Only a draft explicitly identified by its exact digest may be replaced.
+        if result.exists():
+            check(args.replace_task_output_sha256 and digest(result) == args.replace_task_output_sha256,
+                  "Draft changed during packaging.")
+        pending = out / (result.name + ".building")
+        with envelope.open("rb") as src, pending.open("xb") as dst:
+            shutil.copyfileobj(src, dst, 1024 * 1024)
+        os.replace(pending, result)
         summary = {"archive": str(result.relative_to(ROOT)), "bytes": result.stat().st_size,
                    "sha256": digest(result), "manifestSha256": digest(mf),
                    "signatureSha256": digest(sig), "payloadBytes": payload.stat().st_size,
@@ -229,10 +243,10 @@ def main():
                    "symlinks": len(links), "signerFingerprint": FINGERPRINT,
                    "applicationRevision": TARGET, "toolingRevision": tooling,
                    "compiledAssetRevision": BUILD}
-        with result.with_suffix(result.suffix + ".manifest.json").open("x") as f:
+        with result.with_suffix(result.suffix + ".manifest.json").open("w" if args.replace_task_output_sha256 else "x") as f:
             json.dump(summary, f, indent=2)
             f.write("\n")
-        with result.with_suffix(result.suffix + ".sha256").open("x") as f:
+        with result.with_suffix(result.suffix + ".sha256").open("w" if args.replace_task_output_sha256 else "x") as f:
             f.write(summary["sha256"] + "\n")
         print(json.dumps(summary, indent=2))
 
