@@ -29,7 +29,8 @@ FINGERPRINT = "43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af"
 VAULT = Path("/Volumes/OFFGRID Production Vault")
 IMAGE = Path.home() / "Documents/ChatGPT/OFFGRID-Secure/Offgrid-Production-Vault-2.sparsebundle"
 TOOLS = ("offgrid_update_prototype.py", "offgrid_termux_migration_driver.py",
-         "offgrid_production_trust_adapter.py", "offgrid_managed_upgrade.py")
+         "offgrid_production_trust_adapter.py", "offgrid_managed_upgrade.py",
+         "offgrid_managed_upgrade_bootstrap.py")
 
 def check(ok, message):
     if not ok:
@@ -148,7 +149,7 @@ def make_payload(output, tooling):
                         check(False, "Unsupported base archive member type.")
                 # New tool is not present in the base distribution.
                 for name, data in sorted(replacements.items()):
-                    check(name == "install/offgrid_managed_upgrade.py", "Expected base member missing: " + name)
+                    check(name in {"install/offgrid_managed_upgrade.py", "install/offgrid_managed_upgrade_bootstrap.py"}, "Expected base member missing: " + name)
                     files.append(add_bytes(out, name, data))
                 sums = "".join(f"{r['sha256']}  {r['path']}\n" for r in sorted(files, key=lambda r: r["path"]))
                 files.append(add_bytes(out, "SHA256SUMS", sums.encode()))

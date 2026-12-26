@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "install"))
 import offgrid_managed_upgrade as u
+import offgrid_managed_upgrade_bootstrap as bootstrap
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
@@ -219,6 +220,46 @@ class ManagedUpgradeTests(unittest.TestCase):
         self.assertEqual((self.root / "current").resolve().name, u.TARGET)
         self.assertTrue(self.source.exists())
         self.assertEqual(calls, ["stop", "start"])
+
+    def test_bootstrap_extracts_only_signed_tools(self):
+        contents = {"install/" + name: ("synthetic " + name).encode() for name in bootstrap.TOOLS}
+        contents["unrelated"] = b"never extracted"
+        payload = io.BytesIO()
+        with tarfile.open(fileobj=payload, mode="w:gz") as tar:
+            for name, data in contents.items():
+                member = tarfile.TarInfo(name)
+                member.size = len(data)
+                tar.addfile(member, io.BytesIO(data))
+        body = payload.getvalue()
+        manifest = {"revision": u.TARGET, "sourceRevision": u.TARGET,
+                    "supportedFrom": [{"installType": "prebuilt", "revision": u.SOURCE}],
+                    "signer": {"keyId": u.KEY_ID},
+                    "releaseProvenance": {"kind": "production-managed-upgrade", "toolingRevision": "a" * 40},
+                    "package": {"sha256": sha(body), "bytes": len(body),
+                        "files": [{"path": n, "size": len(d), "sha256": sha(d)} for n,d in contents.items()]}}
+        raw = u.update.canonical_json(manifest)
+        mf = self.base / "bootstrap-manifest"
+        mf.write_bytes(raw)
+        sig = subprocess.check_output(["node", "-e",
+            "const c=require('node:crypto'),f=require('node:fs');process.stdout.write(c.sign(null,f.readFileSync(process.argv[1]),f.readFileSync(process.argv[2])));",
+            str(mf), str(self.private)])
+        archive = self.root / "update/bootstrap.tar.gz"
+        with tarfile.open(archive, "w:gz") as tar:
+            for name, data in (("manifest.json", raw), ("manifest.sig", sig), ("payload.tar.gz", body)):
+                member = tarfile.TarInfo(name)
+                member.size = len(data)
+                tar.addfile(member, io.BytesIO(data))
+        fingerprint = subprocess.check_output(["node", "-e",
+            "const c=require('node:crypto'),f=require('node:fs');process.stdout.write(c.createHash('sha256').update(c.createPublicKey(f.readFileSync(process.argv[1])).export({type:'spki',format:'der'})).digest('hex'));",
+            str(self.public)], text=True)
+        work = self.base / "work"
+        work.mkdir()
+        with patch.object(bootstrap, "FINGERPRINT", fingerprint):
+            tools, revision = bootstrap.extract_tools(archive, self.public, u.migration.digest(archive), work)
+        self.assertEqual(revision, "a" * 40)
+        self.assertEqual({p.name for p in tools.iterdir()}, set(bootstrap.TOOLS))
+        with self.assertRaises(ValueError):
+            bootstrap.extract_tools(archive, self.public, "0" * 64, work)
 
     def test_lock_symlink_is_rejected(self):
         outside = self.base / "outside"
