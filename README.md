@@ -31,8 +31,9 @@ Explore more views · [Command Center — light](docs/assets/screenshots/command
 **New to OFFGRID?** Start with the [step-by-step getting started guide](GETTING_STARTED.md).
 It explains what to install, how to open OFFGRID and how to start it again.
 The [public release page](https://github.com/grizgza/operation-offgrid/releases)
-is the place to look for approved installation downloads. The v1.0.0 fresh-install bundle is being prepared as a release draft.
-Check the Releases page for a published download before installing.
+is the place to get the official installation download. For a new Android
+installation, choose `offgrid-v1.0.0-android-arm64.tar.gz` from the
+[v1.0.0 release](https://github.com/grizgza/operation-offgrid/releases/tag/v1.0.0).
 
 ## What can you do?
 
@@ -90,8 +91,7 @@ marks the accepted production release. Subsequent v1.0.1 maintenance updates
 have been deployed to the reference device. Some physical operational and
 independent recovery checks remain conditional. The
 [changelog](CHANGELOG.md) and [release closeout](docs/OFFGRID_RELEASE_CLOSEOUT.md)
-record the distinction. The v1.0.0 fresh-install bundle requires publication approval before it
-appears on the Releases page.
+record the distinction. The v1.0.0 fresh installer is available from Releases.
 
 ## Technical information
 

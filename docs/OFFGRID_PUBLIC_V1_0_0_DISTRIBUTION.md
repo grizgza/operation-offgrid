@@ -46,8 +46,24 @@ and [local-only browser result](evidence/offgrid-public-v100-local-only.txt).
 
 ## Publication
 
-Publication requires owner approval. The GitHub draft is not a public
-download. The release notes and getting-started guide identify the fresh
+The owner approved publication of [v1.0.0](https://github.com/grizgza/operation-offgrid/releases/tag/v1.0.0)
+as the latest stable release. The existing annotated tag remains at
+`d04be0e` (tag object `db60442`). The 136 temporary transport assets were
+removed, leaving only the two intended public installation assets.
+
+An unauthenticated download of the 150,337,468-byte installer and 102-byte
+checksum sidecar passed SHA-256 verification against the physically accepted
+bundle. The public GitHub API reports v1.0.0 as Latest, non-draft and stable.
+The recommended Android download is
+[`offgrid-v1.0.0-android-arm64.tar.gz`](https://github.com/grizgza/operation-offgrid/releases/download/v1.0.0/offgrid-v1.0.0-android-arm64.tar.gz).
+The 58,277-file payload was scanned for sensitive filenames and private-key
+markers. No credential, database, backup or key filenames were found. The
+bundled upstream `ssh2` dependency includes public test fixtures with
+test-only SSH private-key examples, plus parser source containing PEM marker
+strings. The production signing key and production state are not included.
+These upstream dependency fixtures are distinct from task-created test
+artifacts. Removing them would change the physically accepted signed payload.
+The release notes and getting-started guide identify the fresh
 bundle rather than GitHub's automatically generated source archives. Existing
 installations must follow the [upgrade guidance](../GETTING_STARTED.md) and
 [release guide](OFFGRID_FINAL_RELEASE_GUIDE.md); a fresh installer refuses

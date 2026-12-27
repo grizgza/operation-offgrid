@@ -13,10 +13,9 @@ optional services and content. More space may be required by the live check.
 Do not install on a device that reports an incompatible architecture or Node
 version.
 
-**Download status:** The v1.0.0 fresh-install bundle is prepared as a draft
-release. It becomes available on the [Releases page](https://github.com/grizgza/operation-offgrid/releases)
-only after publication. Do not use GitHub's automatic “Source code” downloads
-or a managed-upgrade archive for a fresh installation.
+The [v1.0.0 release](https://github.com/grizgza/operation-offgrid/releases/tag/v1.0.0)
+provides the fresh-install bundle. Do not use GitHub's automatic “Source code”
+downloads or a managed-upgrade archive for a fresh installation.
 
 ## 1. Install Termux
 
@@ -41,9 +40,8 @@ automatically share your other folders.
 
 ## 3. Download the release
 
-On the [Releases page](https://github.com/grizgza/operation-offgrid/releases),
-open **Operation OFFGRID v1.0.0** when it is published. Download
-`offgrid-v1.0.0-android-arm64.tar.gz` into Android's Downloads folder.
+On the [v1.0.0 release page](https://github.com/grizgza/operation-offgrid/releases/tag/v1.0.0),
+download `offgrid-v1.0.0-android-arm64.tar.gz` into Android's Downloads folder.
 The release notes show its SHA-256 checksum. The bundle contains its signed
 manifest and installer. Do not download the automatic source archives.
 
