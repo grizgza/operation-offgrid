@@ -1,9 +1,8 @@
 # APK.1 Companion foundation acceptance
 
-**CONDITIONAL GO** for APK.2 design and isolated development. The native
-shell and integration protocol work locally. Physical Moto acceptance remains
-pending owner approval. No APK was installed on the Moto and its Termux
-configuration and production services were untouched.
+**CONDITIONAL GO** for APK.2 planning. The native shell and local WebView
+passed physical checks. The official Termux command round trip requires
+separate permission approval; see the physical results below.
 
 ## Build and artifact
 
@@ -77,33 +76,67 @@ loopback origin, disables file and content access and mixed content, and has
 no native JavaScript bridge. First-party sessions remain under OFFGRID's
 control.
 
+## Physical Moto acceptance
+
+- Installed the existing debug APK on the Moto G Power (Android API 36,
+  ARM64). Its installed base APK is 28,564,945 bytes (27.24 MiB). App data
+  and ART allocation are additional and were not separately measured.
+- Native launcher and branding rendered on the 1080 × 2388 display.
+  Light, Dark and System selections worked. System was restored.
+  Cold launch succeeded; the transient system splash was not captured
+  reliably. The app icon is configured as an adaptive compass icon.
+- The app detected the installed F-Droid Termux 0.118.3 service and its
+  pinned signing certificate. Run Command permission was initially absent.
+- The local health indicator showed available and the actual Command Center
+  rendered in the WebView. Android Back returned to the native launcher.
+  The fresh WebView displayed the Command Center without a login prompt;
+  no credentials or authentication settings were changed. Interactive
+  sign-in and a radio-disabled physical offline test were not performed.
+- Closing only the companion left OFFGRID healthy (`/api/health` returned
+  `{"status":"ok"}` over a temporary USB forward, subsequently removed).
+  No service start, stop or restart was issued.
+- Read-only inspection of the existing Termux release pointer identified
+  `6e9598abd22ae98ac1abacb841fa558ff673015c`, with release designation
+  `1.0.1-layout` and applicationVersion `0.0.0` in release.json. The
+  launcher SHA-256 matched the companion's pinned launcher. This identifies
+  the installed pointer, not independently the running process executable.
+  The native app could not yet verify that identity without Run Command.
+- The only matching external-app property line was commented out. No
+  active `allow-external-apps=true` setting was observed. Enabling it and
+  granting Run Command are privileged changes requiring owner approval.
+  The existing permission-not-granted state was displayed correctly in
+  Diagnostics. No production configuration or credentials were changed.
+
+### Physical screenshots
+
+Cropped to exclude the status and navigation bars.
+
+[Dark launcher](screenshots/moto-launcher-dark.png) ·
+[Light launcher](screenshots/moto-launcher-light.png) ·
+[Command Center](screenshots/moto-command-center.png) ·
+[Diagnostics](screenshots/moto-diagnostics.png)
+
 ## Storage
 
-The Mac reported about 17 GiB available before work and 11.57 GiB at
-closeout. Available APFS space fluctuated during builds. The project-local
-SDK uses 3.65 GiB, Gradle cache 1.16 GiB, emulator AVD 0.82 GiB and app
-build 0.07 GiB allocated. These reusable development tools remain in the
-ignored `.android-toolchain/` directory. Temporary SDK and Termux downloads
-were removed. No production or user files were removed.
+Before physical testing the Mac reported 13.14 GiB available and the Moto
+reported 6.65 GiB. After testing they reported 13.02 GiB and 6.62 GiB,
+respectively. Both are below the 20 GiB warning threshold; Moto is also
+below the 10 GiB threshold for large operations. Only the existing small
+debug APK was installed. No production artifacts were removed. Available
+space includes unrelated filesystem activity and is not an exact app-size
+measurement. The reusable local SDK, Gradle cache and AVD remain as
+described in the earlier emulator acceptance evidence.
 
-The last pre-suspension Moto reading was approximately 2.9 GiB free, below
-the 20 GiB warning threshold. No physical ADB, Termux or configuration
-operations were performed after the owner suspended them. A fresh final
-Moto measurement is deferred until the owner clears that restriction.
+## Remaining permission gate
 
-## Remaining physical gate
+Termux external-app command access grants broad command execution as the
+Termux user to authorized clients. The companion requests only its bundled
+read-only probe, but the OS permission is broader. Obtain explicit owner
+approval before enabling external apps or granting Run Command. Then verify
+the real callback, reported release and managed status, and denied-access
+behavior. Restore the original property and permission if temporary access
+was approved. Leave service controls disabled. Physical login/offline
+acceptance remains limited as described above.
 
-1. Wait for explicit approval to install on the Moto and to change any
-   Termux external-app setting or permission.
-2. Identify the installed Termux distribution and signer. If it is not
-   supported, report the limitation without replacing Termux.
-3. With approval, install the local debug APK, grant the permission through
-   Android, and run the fixed read-only check. Verify actual release identity,
-   health and available listener evidence.
-4. Verify the actual OFFGRID Command Center, sign-in, session handling, back
-   navigation, offline use and error recovery. Confirm no service mutation.
-5. Restore any approved temporary test settings and record storage and
-   remaining acceptance results.
-
-No production service restart, migration, rollback or public APK release is
-authorized by APK.1.
+No production service restart, migration, rollback or public APK release
+is authorized by APK.1.
