@@ -1,130 +1,104 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="admin/public/branding/operation-offgrid-dark-transparent.png" />
-    <img src="admin/public/branding/operation-offgrid-light-transparent.png" alt="Operation OFFGRID — Digital Basecamp" width="820" />
+    <source media="(prefers-color-scheme: dark)" srcset="admin/public/branding/operation-offgrid-dark-transparent.png">
+    <img src="admin/public/branding/operation-offgrid-light-transparent.png" alt="Operation OFFGRID — Digital Basecamp" width="720">
   </picture>
-  <h1>Operation OFFGRID</h1>
-  <p><strong>Digital Basecamp · Always Operational.</strong></p>
-  <p><a href="https://github.com/grizgza/operation-offgrid/tree/v1.0.0">v1.0.0</a> · Android ARM64 · Termux</p>
+  <h1>Operation OFFGRID — Digital Basecamp</h1>
+  <p><strong>Your digital world. Without the internet.</strong></p>
 </div>
 
-Operation OFFGRID is an offline-first digital basecamp for Android. It brings
-local knowledge, tools and services together in a browser-based Command Center.
-The native Termux deployment requires no root, Docker or proot.
+Turn a compatible Android phone or tablet into a portable digital basecamp.
+Keep useful knowledge, maps, tools and entertainment close at hand for
+emergency preparedness, camping, remote travel, education and everyday use.
+Open OFFGRID in your browser to explore your locally installed tools.
 
-**Release status:** v1.0.0 is tagged and the production migration passed.
-The active application is `3a9bd83`, with upgrade tooling `c24d996`.
-Operational acceptance remains **conditional**. Physical reboot, background
-survival, authenticated session and backup first-use checks, and a complete
-independent offline disaster-recovery drill remain outstanding. See the
-[release closeout](docs/OFFGRID_RELEASE_CLOSEOUT.md) and
-[acceptance matrix](docs/OFFGRID_CONSOLIDATED_ACCEPTANCE_MATRIX.md).
+**New to OFFGRID?** Start with the [step-by-step getting started guide](GETTING_STARTED.md).
+It explains what to install, how to open OFFGRID and how to start it again.
+The [public release page](https://github.com/grizgza/operation-offgrid/releases)
+is the place to look for approved installation downloads. A current public
+fresh-install bundle is not available yet. See the guide before downloading.
 
-## What is included
+## What can you do?
 
-| Workspace | Capabilities |
+| Workspace | What it helps with |
 | --- | --- |
-| Information Library | Browse and search installed Kiwix ZIM libraries. |
-| Offline Maps | View locally installed map tiles with MapLibre. |
-| AI Assistant | Chat with local GGUF models through the managed llama.cpp runtime, manage models and conversations, and use embeddings. Optional remote providers send requests to the configured provider. |
-| Education | Browse lessons, books, videos and exercises through the managed Kolibri integration. |
-| File Manager & File Sharing | Manage authorized local files and share configured roots through Copyparty. |
-| Books & Documents | Read EPUB and PDF files from configured storage locations. |
-| Notes | Create and organize local notes. |
-| Offline Translator | Translate with installed Bergamot language packs. |
-| Retro Gaming | Play supported user-supplied ROMs in the browser with EmulatorJS. |
-| CyberChef & Data Tools | Work with local data transformation and inspection tools. |
-| Command Center | Organize service cards and shortcuts, including Plex, with manual or cached reachability checks. |
-| Settings & operations | Easy Setup, storage assignments, access policy, model and service management, Service Logs & Metrics, and encrypted Backup & Recovery. |
+| AI Assistant | Chat with a local model and keep conversations on the device. |
+| Offline Maps | Explore map regions you have saved in advance. |
+| Information Library | Search locally installed reference libraries. |
+| Education | Browse lessons, videos and exercises in Kolibri. |
+| Books & Documents | Read your EPUB and PDF files. |
+| Notes | Keep and organize notes locally. |
+| File Manager & File Sharing | Browse authorized folders and share files with trusted devices. |
+| Offline Translator | Translate with installed language packs. |
+| Retro Gaming | Browse and play supported games using your own ROMs. |
+| CyberChef & Data Tools | Inspect and transform data locally. |
+| Command Center | Open your workspaces and check a configured Plex server's reachability. |
+| Settings | Set up services, manage storage, inspect logs and create encrypted application backups. |
 
-Services and content are provisioned separately where required. Availability
-depends on installed engines, device capabilities, storage permissions and
-user-supplied or downloaded content. Initial provisioning and updates may
-require internet access. Installed local features can operate offline.
+### A look inside
 
-## Architecture and privacy
+![Retro Games library in light mode, with cover art and console placeholders](docs/evidence/retro-placeholder-after-desktop-light.png)
 
-The application runs natively in Termux on Android ARM64. The web interface
-and managed service adapters use local processes and SQLite for application
-state. Critical state stays in private Termux storage; authorized content roots
-can point to internal shared storage or removable media. Changing an assignment
-does not move files. Private service backends remain local and access is
-mediated by OFFGRID.
+The library preview uses sample game details and existing cover thumbnails.
+[See the mobile dark view](docs/evidence/retro-placeholder-after-mobile-dark.png).
 
-The server defaults to loopback. LAN access and passwordless LAN access are
-separate settings. Plain HTTP does not encrypt traffic on the LAN. Review
-[security guidance](SECURITY.md) before exposing the interface. A configured
-remote AI provider or explicit downloads and connectivity checks may use the
-network.
+## What you need
 
-## Install
+- A 64-bit ARM Android device with Termux. The verified device was a Moto G Power (2026).
+- At least 2 GiB of free internal space for the core installation, plus room
+  for Termux prerequisites, optional tools and your chosen content.
+- Chrome or another modern browser. Internet access may be needed to install
+  prerequisites and download content the first time.
 
-For a **new** installation, follow the
-[Android installation guide](docs/ANDROID_INSTALLATION_GUIDE.md). Use a matching
-Android ARM64 prebuilt archive, checksum sidecar and installer from a trusted
-distribution. The guide covers Termux prerequisites, Node 24 / ABI 137,
-permissions, storage checks and private runtime paths. The fresh installer
-does not overwrite an existing installation. Optional engines and personal
-content are separate.
+No root or Docker is required. Device support depends on Android, storage
+permissions and the available Termux packages.
 
-Open the URL printed by the installer, normally
-<http://127.0.0.1:8080>. Configure access and storage in Settings. The
-[source-based installation guide](CORE_INSTALLATION.md) remains available
-for development and recovery.
+## Get started
 
-## Upgrade and operate
+1. Read [Getting Started](GETTING_STARTED.md) for the download and installation steps.
+2. After installation, open the local address printed by the installer in Chrome.
+3. Use **Easy Setup** to choose services and content, then review each download.
 
-For an existing installation, use the verified managed-upgrade procedure in
-the [user and operations guide](docs/OFFGRID_FINAL_RELEASE_GUIDE.md). Match the
-signed package to the exact source and target, verify production trust and
-live runtime identity, and create fresh paired recovery checkpoints before
-an owner-authorized maintenance window. The v1.0.0 production upgrade was
-`39032f8` → `3a9bd83`. Browser production activation remains disabled.
-Never use the fresh installer to replace a live runtime.
+For daily use, see the [User Guide](USER_GUIDE.md). If something goes wrong,
+read [Troubleshooting](TROUBLESHOOTING.md) or the [FAQ](FAQ.md).
 
-Settings → **Service Logs & Metrics** provides native status and recent
-diagnostics with manual refresh. Some process metrics are unavailable under
-Android restrictions. The supervisor manages service lifecycle and bounded
-recovery. See the [operations guide](docs/OFFGRID_FINAL_RELEASE_GUIDE.md) and
-[post-reboot guidance](docs/OFFGRID_POST_REBOOT_RECOVERY.md).
+## Offline use and privacy
 
-## Backup and recovery
+Installed local tools work without internet when their required content and
+engines are present. New downloads, updates and optional remote providers need
+a connection. Your files and application state remain on the device unless
+you choose to share or send them elsewhere.
 
-**Settings → Backup & Recovery** creates encrypted application-state backups,
-inspects and verifies archives, and provides read-only restoration planning.
-Keep the passphrase private. Browser restoration is disabled. External
-libraries, models, media and other user content need separate protection;
-storage assignments are not copies of those files. Keep independent encrypted
-copies and follow the [backup CLI guide](docs/OFFGRID_BACKUP_CLI_GUIDE.md) and
-[disaster recovery guide](docs/OFFGRID_DISASTER_RECOVERY_GUIDE.md) for
-separately authorized recovery.
+OFFGRID starts on the device itself. LAN access is optional. Use a trusted
+network and enable authentication before sharing access. Local HTTP traffic
+is not encrypted on the network. Back up application state and protect your
+external libraries separately.
 
-## Release provenance
+## Release status
 
-The release tag is `v1.0.0`. Application source `3a9bd83`, compiled asset
-provenance `a48a287`, tooling `c24d996` and signed upgrade SHA-256 are recorded
-in the [release provenance manifest](docs/releases/offgrid-v1.0.0-provenance.json).
-The fresh-install archive and signed managed-upgrade envelope are distinct.
-See [release notes](docs/releases/OFFGRID_V1_0_0_RELEASE_NOTES.md) for scope
-and [project status](PROJECT_STATUS.md) for outstanding acceptance items.
+The official [v1.0.0 tag](https://github.com/grizgza/operation-offgrid/tree/v1.0.0)
+marks the accepted production release. Subsequent v1.0.1 maintenance updates
+have been deployed to the reference device. Some physical operational and
+independent recovery checks remain conditional. The
+[changelog](CHANGELOG.md) and [release closeout](docs/OFFGRID_RELEASE_CLOSEOUT.md)
+record the distinction. A fresh public installation package needs separate
+validation and publication approval.
 
-## Project origin and acknowledgments
+## Technical information
 
-Operation OFFGRID is independently maintained at
-[grizgza/operation-offgrid](https://github.com/grizgza/operation-offgrid).
-It derives from [Project N.O.M.A.D.](https://github.com/Crosstalk-Solutions/project-nomad),
+[Advanced installation and operations](docs/ANDROID_INSTALLATION_GUIDE.md) ·
+[Backup and recovery](docs/OFFGRID_DISASTER_RECOVERY_GUIDE.md) ·
+[Security](SECURITY.md) · [Project status](PROJECT_STATUS.md) ·
+[Development guide](CONTRIBUTING.md)
+
+## Credits and license
+
+Operation OFFGRID is an independent adaptation of
+[Project N.O.M.A.D.](https://github.com/Crosstalk-Solutions/project-nomad),
 originally authored and maintained by Crosstalk Solutions LLC. OFFGRID is not
 an official upstream release and is not affiliated with, sponsored or endorsed
-by the upstream maintainers. Compatibility identifiers may retain the NOMAD
-name to preserve existing installations and data.
+by its maintainers. Compatibility names are retained where existing
+installations depend on them.
 
-The repository retains the original [Apache License 2.0](LICENSE), copyright
-notices and third-party license material. Third-party components and content
-have their own terms. See [About & Legal](admin/inertia/pages/settings/legal.tsx)
-and shipped notices. Components include Kiwix, Kolibri, Copyparty, llama.cpp,
-MapLibre, Bergamot, EmulatorJS, PDF.js, Foliate and CyberChef.
-
-## License
-
-Distributed under the [Apache License, Version 2.0](LICENSE), subject to
-applicable upstream notices and third-party licenses.
+The project retains its [Apache License 2.0](LICENSE), copyright notices and
+third-party licensing information. Services and content have their own terms.

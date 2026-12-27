@@ -1,23 +1,47 @@
-# Operation OFFGRID FAQ
+# Frequently asked questions
 
-Operation OFFGRID is an independent native Android and Termux adaptation derived from [Project N.O.M.A.D.](https://github.com/Crosstalk-Solutions/project-nomad). Internal names such as `NOMAD_HOME`, `NOMAD_STORAGE_PATH`, `~/.nomad_env`, package IDs and database identifiers remain intentionally compatible with existing installations.
+## Does OFFGRID work without internet?
 
-## Does it work offline?
+Yes, installed local tools work offline when their required engines and content
+are on the device. Initial setup, new downloads, updates and optional remote
+providers may need a connection.
 
-Installed local services work offline when their required application assets, models, language packs and content are available locally. Downloads and updates require network access. Optional external services remain external.
+## What devices are supported?
 
-## How do I open it?
+The prebuilt installer targets 64-bit ARM Android with official Termux and
+compatible packages. The reference device was a Moto G Power (2026).
+See [Getting Started](GETTING_STARTED.md) for storage and setup requirements.
 
-After installing and starting the native core with the documented Termux commands, open `http://127.0.0.1:8080` on the phone. LAN access is opt-in under Settings → Access.
+## How do I open it again?
 
-## Can content use removable storage?
+Open Termux, run the start command for your installation in
+[Getting Started](GETTING_STARTED.md), and open the printed local address in
+Chrome.
 
-Yes, where Android exposes the selected volume to Termux and grants the needed permissions. Settings → Storage assigns content categories independently. Changing a location does not move files, and a disconnected volume is not silently replaced with internal storage.
+## Can I use a microSD card?
 
-## Is local AI private?
+Yes, if Android grants access to the folder. Authorize it in **Settings →
+Storage** and assign the relevant content. Disconnecting a card does not move
+its files elsewhere.
 
-Local inference uses the installed local runtime and model. A configured remote AI provider receives the requests sent to it. Check the selected provider and network settings before use.
+## Is my AI chat private?
 
-## Where are installation and security details?
+Local models run on the device. If you configure a remote provider, requests
+sent to it leave the device. Review the selected provider before chatting.
 
-See [Core Installation](CORE_INSTALLATION.md), [Security](SECURITY.md), [Project Status](PROJECT_STATUS.md), and the in-app documentation.
+## Can I share OFFGRID with other devices?
+
+Enable LAN access in **Settings → Access** on a trusted network and review
+authentication first. Plain HTTP does not encrypt network traffic. See
+[Getting Started](GETTING_STARTED.md#7-optional-local-network-access).
+
+## Does a backup include my books and media?
+
+Application-state backups do not copy external libraries, models or media.
+Keep separate copies of those files and an independent encrypted copy of the
+application backup. See the [recovery guide](docs/OFFGRID_DISASTER_RECOVERY_GUIDE.md).
+
+## Where can I find help?
+
+Read [Troubleshooting](TROUBLESHOOTING.md) or the [User Guide](USER_GUIDE.md).
+For security reports, follow [Security](SECURITY.md).
