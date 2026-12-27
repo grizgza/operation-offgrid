@@ -17,7 +17,7 @@ supervisor_sha=6dd3294842e14d2e91b19c27ec678af839d7701fc6cf68225371f77d91a090ec
 release=$(realpath "$root/current")
 revision=${release##*/}
 case "$revision" in
-  3a9bd838cfa97c404f3c8becd44e483dbbc8450c|14c660c6db171b9a2208a8df8a01fe3b390af7e6) ;;
+  3a9bd838cfa97c404f3c8becd44e483dbbc8450c|14c660c6db171b9a2208a8df8a01fe3b390af7e6|6e9598abd22ae98ac1abacb841fa558ff673015c) ;;
   *) echo 'Unrecognized production release; refusing to operate.' >&2; exit 1 ;;
 esac
 [[ "$release" == "$root/releases/$revision" ]] ||

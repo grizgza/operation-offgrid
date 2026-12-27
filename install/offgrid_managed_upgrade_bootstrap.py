@@ -12,8 +12,8 @@ import sys
 import tarfile
 import tempfile
 
-SOURCE = "3a9bd838cfa97c404f3c8becd44e483dbbc8450c"
-TARGET = "14c660c6db171b9a2208a8df8a01fe3b390af7e6"
+SOURCE = "14c660c6db171b9a2208a8df8a01fe3b390af7e6"
+TARGET = "6e9598abd22ae98ac1abacb841fa558ff673015c"
 KEY_ID = "offgrid-prod-43ea1c72102a1b0de058af0b"
 FINGERPRINT = "43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af"
 TOOLS = ("offgrid_update_prototype.py", "offgrid_termux_migration_driver.py",
