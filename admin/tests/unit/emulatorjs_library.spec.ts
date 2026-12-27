@@ -460,6 +460,8 @@ test('library player assets stay local and layouts adapt to phone viewports', as
   assert.match(styles, /--page: var\(--page-background, #f0ede4\)/)
   assert.match(styles, /\[data-theme="dark"\]/)
   assert.match(styles, /@media \(max-width: 620px\)/)
+  assert.notInclude(library, 'unsupported or empty file')
+  assert.match(library, /diagnostics\.hidden = !scan\.inaccessibleCount/)
   assert.notInclude(library, "className = 'cover-copy'")
   assert.notInclude(library, "className = 'cover-console'")
   assert.match(library, /image\.className = 'cover-console-art'[\s\S]*image\.loading = 'lazy'/)

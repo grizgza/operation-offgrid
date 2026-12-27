@@ -504,12 +504,7 @@
       const scan = data.scan || { discovered: data.total || 0, skipped: 0, inaccessibleCount: 0, inaccessible: [] }
       scanRevision = scan.revision ?? scanRevision
       diagnostics.replaceChildren()
-      diagnostics.hidden = !(scan.skipped || scan.inaccessibleCount)
-      if (scan.skipped) {
-        const skipped = document.createElement('span')
-        skipped.textContent = `${scan.skipped} unsupported or empty file${scan.skipped === 1 ? '' : 's'} skipped. `
-        diagnostics.append(skipped)
-      }
+      diagnostics.hidden = !scan.inaccessibleCount
       if (scan.inaccessibleCount) {
         const summary = document.createElement('strong')
         summary.textContent = `${scan.inaccessibleCount} ROM location${scan.inaccessibleCount === 1 ? '' : 's'} could not be scanned. Check Settings → Storage, confirm Termux storage access, and reconnect any unavailable card.`
