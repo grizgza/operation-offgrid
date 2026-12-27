@@ -110,3 +110,24 @@ Production returned HTTP 200 for health and Home over USB and Wi-Fi. The active 
 The Moto's Wi-Fi address during verification was `172.20.10.10` on the iPhone hotspot. Direct Mac HTTP access passed there. This does not establish connectivity on the original home network. Storage remains below the 10 GiB warning threshold. No cleanup or rollback was performed.
 
 **Decision** — Production deployment PASS. Physical browser acceptance limitations described above remain open; no additional physical radio or iOS tests were performed.
+
+## Placeholder layout refinement
+
+Console placeholders now occupy the full artwork width and are centered with
+contain sizing. The card information retains the title, console, storage, size,
+Favorite and Details controls. Existing cover art still takes precedence.
+Missing or unreadable placeholder assets show a neutral fallback. No WebP
+assets, ROM metadata, artwork assignments or scan behavior changed.
+
+Focused Retro Games tests passed 19/19. Desktop (1440 px) and mobile (390 px)
+Chrome screenshots were captured in both themes with all six placeholders and
+two read-only existing cover samples. The screenshots use an isolated local
+page with synthetic library metadata and the actual card code and styles.
+No production deployment was performed.
+
+| View | Before | After |
+| --- | --- | --- |
+| Desktop light | [Before](evidence/retro-placeholder-before-desktop-light.png) | [After](evidence/retro-placeholder-after-desktop-light.png) |
+| Desktop dark | [Before](evidence/retro-placeholder-before-desktop-dark.png) | [After](evidence/retro-placeholder-after-desktop-dark.png) |
+| Mobile light | [Before](evidence/retro-placeholder-before-mobile-light.png) | [After](evidence/retro-placeholder-after-mobile-light.png) |
+| Mobile dark | [Before](evidence/retro-placeholder-before-mobile-dark.png) | [After](evidence/retro-placeholder-after-mobile-dark.png) |

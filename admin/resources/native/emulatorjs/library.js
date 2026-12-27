@@ -98,30 +98,25 @@
   function fallbackArt(game) {
     const art = document.createElement('div')
     art.className = `cover-fallback console-${game.console}`
-    art.setAttribute('aria-label', `${consoleNames[game.console] || game.console}: ${game.title}`)
+    art.setAttribute('aria-hidden', 'true')
     const icons = { nes: 'nes', snes: 'snes', segaMD: 'genesis', gb: 'gb', gbc: 'gbc', gba: 'gba' }
     const icon = Object.hasOwn(icons, game.console) ? icons[game.console] : null
+    const unavailable = () => {
+      const label = document.createElement('span')
+      label.className = 'cover-unavailable'
+      label.textContent = 'No cover artwork'
+      art.replaceChildren(label)
+    }
     if (icon) {
       const image = document.createElement('img')
       image.className = 'cover-console-art'
       image.alt = ''
-      image.setAttribute('aria-hidden', 'true')
       image.loading = 'lazy'
       image.decoding = 'async'
       image.src = `/emulatorjs/console-${icon}-v1.webp`
-      image.addEventListener('error', () => image.remove(), { once: true })
+      image.addEventListener('error', unavailable, { once: true })
       art.append(image)
-    }
-    const mark = document.createElement('span')
-    mark.className = 'cover-console'
-    mark.textContent = consoleNames[game.console] || 'Retro'
-    const copy = document.createElement('div')
-    copy.className = 'cover-copy'
-    const title = document.createElement('strong')
-    title.textContent = game.title
-    title.title = game.title
-    copy.append(mark, title)
-    art.append(copy)
+    } else unavailable()
     return art
   }
 
