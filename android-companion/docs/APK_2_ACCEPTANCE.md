@@ -74,11 +74,13 @@ startup or production permission changes are included.
 
 ## Storage
 
-Mac free space was approximately 13 GiB before and 12 GiB after the local
-build and emulator checks, as reported by `df -h`. This is a rounded
+Mac free space was approximately 13 GiB before, 12 GiB during testing and
+11 GiB at the final check, as reported by `df -h`. This is a rounded
 volume reading, not a precise attribution. The existing 5.7 GiB toolchain
 was reused. The retained APK and screenshots add roughly 28 MiB and
 under 2 MiB respectively; Gradle and emulator state also consume space.
+Task-created temporary screenshots and logs were removed after preserving
+the selected screenshots and test summaries in the report.
 No physical Moto storage was queried or changed. Mac storage is below the
 20 GiB warning threshold. No production or recovery artifacts were removed.
 
