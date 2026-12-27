@@ -179,3 +179,62 @@ approved production release.
 This procedure creates a fresh isolated runtime. It is not a supported upgrade
 or migration method for the existing production installation. Existing-release
 upgrade and recovery remain deferred to Milestone 6B.
+
+## Existing production installation on the Moto
+
+The managed v1.0.0 installation uses `~/nomad-m2b/current` for the active
+release and `~/nomad-m2b` for persistent state. Its environment file is
+`~/.nomad_env`. The supervisor is inside the active release at
+`current/supervisor/termux_core.sh`. The runtime root is not a source checkout,
+so `~/nomad-m2b/install/termux_core.sh` is not the launcher.
+
+The production-pinned [Termux command](../install/offgrid) is installed as
+`$PREFIX/bin/offgrid` on this Moto. Use it from Termux.
+
+```sh
+offgrid start
+offgrid status
+offgrid stop
+offgrid restart
+```
+
+Start and status were verified on the physical device. Stop and restart use
+the same managed supervisor and were not exercised against the healthy
+production service during this repair. Restart briefly interrupts the core
+service. The wrapper checks the expected release and supervisor fingerprint
+and refuses an unrecognized release. After an approved upgrade, update its
+revision and supervisor pin only after verifying the new release.
+
+The direct managed start command, if the wrapper is unavailable, is
+
+```sh
+NOMAD_ENV_FILE="$HOME/.nomad_env" bash "$HOME/nomad-m2b/current/supervisor/termux_core.sh" start
+```
+
+Android Chrome can open `http://127.0.0.1:8080/` on the Moto. The current
+Wi-Fi URL is `http://192.168.1.66:8080/` while the phone retains that address
+and LAN access is enabled. A Mac connected by USB can use
+`http://127.0.0.1:18080/` with the existing ADB forward
+`adb forward tcp:18080 tcp:8080`.
+
+### Startup and LAN maintenance check
+
+The existing production release `3a9bd83` was started through its verified
+supervisor. Redis, web, worker and watchdog reported running, with one web,
+worker and watchdog process each. SQLite integrity was `ok` and the
+migration ledger contained 33 rows. The application key and access settings
+were preserved. Kolibri and File Sharing reported running. Internal shared
+storage and the microSD were available.
+
+LAN was already enabled and the web listener bound `0.0.0.0:8080`. Both
+localhost and the Moto's own Wi-Fi address returned HTTP 200. A Wi-Fi
+reconnect preserved the address but did not restore Mac-to-Moto connectivity.
+The Mac and Moto could reach the gateway, while peer neighbor resolution
+failed in both directions. The exact network policy causing this could not be
+verified. Check that both devices are on a network permitting peer traffic,
+including guest/client isolation and any VPN policy. No router settings were
+changed. USB remains the fallback.
+
+The signed v1.0.1 candidate remains unactivated. Its physical acceptance is
+recorded in [the performance report](OFFGRID_V1_0_1_RETRO_LIBRARY_PERFORMANCE.md).
+A separate production activation approval and live preflight are required.

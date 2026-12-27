@@ -1,0 +1,38 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Manage only the verified production installation. Update the pin after an approved upgrade.
+set -euo pipefail
+
+usage() { echo 'Usage: offgrid {start|stop|restart|status}' >&2; exit 2; }
+[[ $# == 1 ]] || usage
+case "$1" in start|stop|restart|status) ;; *) usage ;; esac
+[[ ${PREFIX:-} == /data/data/com.termux/files/usr && -n ${HOME:-} ]] ||
+  { echo 'Run this command in Termux.' >&2; exit 1; }
+
+root="$HOME/nomad-m2b"
+envfile="$HOME/.nomad_env"
+revision=3a9bd838cfa97c404f3c8becd44e483dbbc8450c
+supervisor_sha=6dd3294842e14d2e91b19c27ec678af839d7701fc6cf68225371f77d91a090ec
+[[ -f "$envfile" && -L "$root/current" ]] ||
+  { echo 'Production configuration or release pointer is missing.' >&2; exit 1; }
+release=$(realpath "$root/current")
+[[ "$release" == "$root/releases/$revision" ]] ||
+  { echo 'Unrecognized production release; refusing to operate.' >&2; exit 1; }
+core="$release/supervisor/termux_core.sh"
+[[ -f "$core" && ! -L "$core" ]] || { echo 'Production supervisor missing.' >&2; exit 1; }
+hash=$(sha256sum "$core")
+[[ ${hash%% *} == "$supervisor_sha" ]] || { echo 'Supervisor fingerprint mismatch.' >&2; exit 1; }
+node -e 'const fs=require("node:fs");const m=JSON.parse(fs.readFileSync(process.argv[1]));if(m.gitRevision!==process.argv[2])process.exit(1)' \
+  "$release/release.json" "$revision" || { echo 'Release identity mismatch.' >&2; exit 1; }
+
+# Do not inherit an unrelated test runtime's settings.
+for name in $(compgen -e); do
+  case "$name" in NOMAD_*|DB_*|REDIS_*|HOST|PORT|APP_KEY|NODE_OPTIONS) unset "$name" ;; esac
+done
+export NOMAD_ENV_FILE="$envfile"
+source "$envfile"
+[[ ${NOMAD_HOME:-} == "$root" && ${NOMAD_ENV_FILE:-} == "$envfile" ]] ||
+  { echo 'Production environment binding mismatch.' >&2; exit 1; }
+case "$1" in
+  restart) bash "$core" stop; bash "$core" start ;;
+  *) bash "$core" "$1" ;;
+esac
