@@ -91,4 +91,22 @@ The task-created Retro Games fixture was retired after evidence capture, recover
 
 Final available space was 12,636,816 KiB (12.05 GiB) on Moto internal storage, 53,520,896 KiB (51.04 GiB) on microSD and 26,834,492 KiB (25.59 GiB) on the Mac. The initial readings were 13,990,048 KiB, 53,520,896 KiB and 28,092,424 KiB respectively. The lowest observed Moto reading was approximately 11.54 GiB. The Mac free-space change includes other filesystem activity and cannot be attributed entirely to this task. At the final Moto reading, the conservative 1.80 GiB activation allowance would leave approximately 10.25 GiB.
 
-**Decision** — GO for an explicitly authorized production activation after live revalidation. Physical local-only browser checks passed within the limits above. Production remains unchanged; no activation has been authorized or performed.
+## Production deployment
+
+The authorized managed upgrade from `3a9bd83` to `14c660c` completed successfully. The exact signed archive and tooling identities are recorded above. Transaction `14b7ca47e91d487ebcc0f1f52998c627` completed with both paired checkpoints verified. The previous managed release, legacy installation and recovery artifacts were retained.
+
+| Measurement | Production result |
+| --- | --- |
+| Preparation | 99.024 seconds |
+| Activation command | 69.137 seconds |
+| Managed stop to healthy upper bound | 34.423 seconds |
+| Total guarded operation | 186.736 seconds |
+| Internal free before / minimum / after | 6,051,332,096 / 4,494,872,576 / 4,656,451,584 bytes |
+| Peak incremental allocation observed | 1,556,459,520 bytes (1.45 GiB) |
+| Authorized incremental limit | 1.80 GiB |
+
+Production returned HTTP 200 for health and Home over USB and Wi-Fi. The active process and release pointer matched `14c660c`. SQLite integrity was `ok`, schema and the 33-row migration ledger were unchanged, and the application key, configuration and all 13 authorized storage roots were preserved. The 28-table comparison found only `installed_resources` changed; no critical user-data tables changed. Optional service presence and process availability were unchanged. The production launcher status passed after its release pin was updated.
+
+The Moto's Wi-Fi address during verification was `172.20.10.10` on the iPhone hotspot. Direct Mac HTTP access passed there. This does not establish connectivity on the original home network. Storage remains below the 10 GiB warning threshold. No cleanup or rollback was performed.
+
+**Decision** — Production deployment PASS. Physical browser acceptance limitations described above remain open; no additional physical radio or iOS tests were performed.

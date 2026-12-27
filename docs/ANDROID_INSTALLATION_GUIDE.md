@@ -235,6 +235,13 @@ verified. Check that both devices are on a network permitting peer traffic,
 including guest/client isolation and any VPN policy. No router settings were
 changed. USB remains the fallback.
 
-The signed v1.0.1 candidate remains unactivated. Its physical acceptance is
-recorded in [the performance report](OFFGRID_V1_0_1_RETRO_LIBRARY_PERFORMANCE.md).
-A separate production activation approval and live preflight are required.
+The signed v1.0.1 candidate `14c660c` was subsequently activated through the
+managed upgrade. The launcher now accepts the verified `3a9bd83` and
+`14c660c` release identities with the pinned supervisor fingerprint.
+See [the performance and deployment report](OFFGRID_V1_0_1_RETRO_LIBRARY_PERFORMANCE.md)
+for the transaction results. Use `offgrid status` to check the managed runtime.
+
+The Wi-Fi address can change with the network. During the v1.0.1 verification,
+`http://172.20.10.10:8080/` worked from the Mac on the iPhone hotspot.
+Android localhost remains `http://127.0.0.1:8080/` and USB forwarding remains
+available at `http://127.0.0.1:18080/` on the Mac.

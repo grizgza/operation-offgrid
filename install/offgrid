@@ -10,13 +10,18 @@ case "$1" in start|stop|restart|status) ;; *) usage ;; esac
 
 root="$HOME/nomad-m2b"
 envfile="$HOME/.nomad_env"
-revision=3a9bd838cfa97c404f3c8becd44e483dbbc8450c
+
 supervisor_sha=6dd3294842e14d2e91b19c27ec678af839d7701fc6cf68225371f77d91a090ec
 [[ -f "$envfile" && -L "$root/current" ]] ||
   { echo 'Production configuration or release pointer is missing.' >&2; exit 1; }
 release=$(realpath "$root/current")
+revision=${release##*/}
+case "$revision" in
+  3a9bd838cfa97c404f3c8becd44e483dbbc8450c|14c660c6db171b9a2208a8df8a01fe3b390af7e6) ;;
+  *) echo 'Unrecognized production release; refusing to operate.' >&2; exit 1 ;;
+esac
 [[ "$release" == "$root/releases/$revision" ]] ||
-  { echo 'Unrecognized production release; refusing to operate.' >&2; exit 1; }
+  { echo 'Production release escaped its managed directory.' >&2; exit 1; }
 core="$release/supervisor/termux_core.sh"
 [[ -f "$core" && ! -L "$core" ]] || { echo 'Production supervisor missing.' >&2; exit 1; }
 hash=$(sha256sum "$core")
