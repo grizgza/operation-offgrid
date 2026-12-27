@@ -1,8 +1,9 @@
 # APK.1 Companion foundation acceptance
 
-**CONDITIONAL GO** for APK.2 planning. The native shell and local WebView
-passed physical checks. The official Termux command round trip requires
-separate permission approval; see the physical results below.
+**CONDITIONAL PASS · GO for APK.2 isolated development.** The native shell,
+local WebView and official Termux read-only command round trip passed on the
+physical Moto. The limitations and restored permissions are recorded below.
+APK.2 requires separate authorization.
 
 ## Build and artifact
 
@@ -38,7 +39,7 @@ emulator explicitly. The emulator is stopped.
   page. Sign-in, sign-out and back navigation worked. With emulator Wi-Fi
   and mobile data disabled, the synthetic sign-in and sign-out still worked.
   The emulator's original network settings were restored. Actual OFFGRID
-  rendering and physical authentication remain to be verified.
+  rendering was verified in the subsequent Moto test. Physical sign-in remains untested.
 - The initial emulator test exposed a background-start restriction. The
   integration now starts Termux's foreground-capable RunCommandService,
   which calls `startForeground` in its creation path.
@@ -70,8 +71,8 @@ Socket inspection may be unavailable on Android and does not establish LAN
 reachability. Unknown states remain unknown.
 
 A one-shot explicit PendingIntent returns results to a non-exported receiver
-with an in-memory random correlation token and timeout. No command output,
-credentials or session cookies are logged. The WebView allows the exact
+with an in-memory random correlation token and timeout. The companion does not log command output,
+credentials or session cookies. The WebView allows the exact
 loopback origin, disables file and content access and mixed content, and has
 no native JavaScript bridge. First-party sessions remain under OFFGRID's
 control.
@@ -94,18 +95,18 @@ control.
   sign-in and a radio-disabled physical offline test were not performed.
 - Closing only the companion left OFFGRID healthy (`/api/health` returned
   `{"status":"ok"}` over a temporary USB forward, subsequently removed).
-  No service start, stop or restart was issued.
+  No production service start, stop or restart was issued.
 - Read-only inspection of the existing Termux release pointer identified
-  `6e9598abd22ae98ac1abacb841fa558ff673015c`, with release designation
+  `6e9598a`, with release designation
   `1.0.1-layout` and applicationVersion `0.0.0` in release.json. The
   launcher SHA-256 matched the companion's pinned launcher. This identifies
   the installed pointer, not independently the running process executable.
-  The native app could not yet verify that identity without Run Command.
+  The native app verified the pointer metadata during the later Run Command test.
 - The only matching external-app property line was commented out. No
-  active `allow-external-apps=true` setting was observed. Enabling it and
-  granting Run Command are privileged changes requiring owner approval.
-  The existing permission-not-granted state was displayed correctly in
-  Diagnostics. No production configuration or credentials were changed.
+  active `allow-external-apps=true` setting was observed. Both privileged
+  changes were later approved for the temporary test below.
+  The original permission-not-granted state was displayed correctly in
+  Diagnostics. No production application configuration or credentials were changed in the initial check.
 
 ### Physical screenshots
 
@@ -127,16 +128,80 @@ space includes unrelated filesystem activity and is not an exact app-size
 measurement. The reusable local SDK, Gradle cache and AVD remain as
 described in the earlier emulator acceptance evidence.
 
-## Remaining permission gate
+## Final physical Termux integration acceptance
 
-Termux external-app command access grants broad command execution as the
-Termux user to authorized clients. The companion requests only its bundled
-read-only probe, but the OS permission is broader. Obtain explicit owner
-approval before enabling external apps or granting Run Command. Then verify
-the real callback, reported release and managed status, and denied-access
-behavior. Restore the original property and permission if temporary access
-was approved. Leave service controls disabled. Physical login/offline
-acceptance remains limited as described above.
+- Exclusive device access was confirmed with the storage-cleanup thread.
+  The existing F-Droid Termux installation was retained. Its signer matched
+  the companion pin.
+- With Run Command temporarily granted and external apps still disabled, the
+  fixed probe was rejected. The companion displayed a refusal and Termux
+  reported the external-app policy error. With the property temporarily
+  enabled, the official foreground-capable RUN_COMMAND service returned
+  stdout, exit code 0 and the parsed result to the companion.
+- The probe recognized the managed launcher and release pointer at
+  `6e9598a`. Release metadata reported applicationVersion `0.0.0` and
+  designation `1.0.1-layout`. This metadata is not a verified semantic
+  application version. Managed PID/start-time records reported running;
+  independent HTTP health returned `{"status":"ok"}`. Listener inspection
+  remained unknown on Android. PID records and the release pointer do not
+  independently authenticate the executable.
+- Moving the companion to the background and back retained the displayed
+  result and granted permission. The Command Center still rendered. No
+  command was initiated from the background.
+- After testing, the original Termux properties file was restored from a
+  private copy with a byte-integrity check. The temporary Run Command grant
+  was revoked and the companion showed permission required again. The
+  temporary helper and its watchdog were removed. The release pointer was
+  unchanged and HTTP health remained OK. No production service was restarted.
 
-No production service restart, migration, rollback or public APK release
-is authorized by APK.1.
+### Output and timeout limitations
+
+The successful stdout contained only the fixed structured probe fields.
+The companion requires a successful exit code and parses the bounded
+stdout format. It does not display raw stderr; the refusal used a generic
+message. A forced nonzero shell exit and a timed-out real command were not
+induced on production. The 20-second UI timeout and late-result rejection
+were reviewed in source. Cancelling the pending callback does not terminate
+a command already running in Termux. Add isolated fault-injection coverage
+before expanding service controls.
+
+### Permission and setup assessment
+
+The companion declares `com.termux.permission.RUN_COMMAND`. Termux also
+requires `allow-external-apps=true` in its properties file. The pinned
+Termux 0.118.3 service reads that property for each request, so this check
+needed no Termux restart or settings reload. See the
+[Termux integration guide](https://github.com/termux/termux-app/wiki/RUN_COMMAND-Intent)
+and [version-pinned policy check](https://github.com/termux/termux-app/blob/v0.118.3/app/src/main/java/com/termux/app/utils/PluginUtils.java#L278-L291).
+
+The Android grant can persist across app launches until revoked. The
+companion can explain setup and open its app permissions page. The owner
+must grant the permission and explicitly edit the Termux property; the
+companion does not silently edit it. Android 16 restricts background
+foreground-service starts. The companion dispatches from a visible user
+action and reports a bounded timeout; background execution is not
+guaranteed.
+
+For APK.2, keep command access optional and off by default. Grant it only
+for explicit owner-approved operations. Termux's permission allows
+arbitrary commands to be requested by an authorized app, beyond this
+companion's fixed probe. Prefer a narrowly scoped, authenticated service
+interface for future controls if available. Keep the WebView isolated from
+native command dispatch and require separate approval for mutations.
+The official guide warns about the broad access granted to trusted clients.
+
+## Storage after final integration test
+
+Mac available was approximately 12.81 GiB before and 12.83 GiB after.
+Moto internal available was approximately 6.62 GiB before and 6.61 GiB
+after. Filesystem readings include unrelated activity. No large builds or
+downloads were needed. The small temporary configuration helper and
+private backup were removed after restoration. Earlier physical APK
+installation and emulator storage measurements are recorded above.
+
+## Remaining limitations
+
+Physical interactive login, radio-disabled offline behavior, transient
+splash capture and forced timeout handling remain unverified. No settings
+were changed to test them. Service controls remain disabled. The physical
+probe's listener result was unknown.
