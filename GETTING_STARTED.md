@@ -13,11 +13,10 @@ optional services and content. More space may be required by the live check.
 Do not install on a device that reports an incompatible architecture or Node
 version.
 
-**Public download status:** A current, verified fresh-install bundle has not
-yet been published. The [Releases page](https://github.com/grizgza/operation-offgrid/releases)
-is the intended download location. If it does not contain the files described
-below, wait for an approved release. GitHub's automatic “Source code” downloads
-and managed-upgrade archives are not fresh installers.
+**Download status:** The v1.0.0 fresh-install bundle is prepared as a draft
+release. It becomes available on the [Releases page](https://github.com/grizgza/operation-offgrid/releases)
+only after publication. Do not use GitHub's automatic “Source code” downloads
+or a managed-upgrade archive for a fresh installation.
 
 ## 1. Install Termux
 
@@ -40,32 +39,37 @@ Accept Android's storage permission prompt. This lets Termux read the
 Downloads folder. OFFGRID's recommended private installation does not
 automatically share your other folders.
 
-## 3. Download the approved files
+## 3. Download the release
 
-When a verified fresh-install release is available, download its Android
-ARM64 archive, matching `.sha256` file and `install_offgrid_termux.sh` into
-Android's **Downloads** folder. Keep the checksum beside the archive and
-compare the checksum with the one on the release page. Only use files from
-the same official release. The example below assumes the archive is named
-`offgrid-android-arm64.tar.gz`. Use the actual published filename if different.
+On the [Releases page](https://github.com/grizgza/operation-offgrid/releases),
+open **Operation OFFGRID v1.0.0** when it is published. Download
+`offgrid-v1.0.0-android-arm64.tar.gz` into Android's Downloads folder.
+The release notes show its SHA-256 checksum. The bundle contains its signed
+manifest and installer. Do not download the automatic source archives.
+
+The installer requires Android ARM64 Termux with Node 24 / module ABI 137.
+On a new Termux installation, install the compatible Node package before
+running setup. For example, `pkg install nodejs-lts` installs the version
+currently offered by your Termux repository. Check it with
+`node -p 'process.version + " ABI " + process.versions.modules'`.
+Install `diffutils` with `pkg install diffutils` for the management command.
+If it does not report Node 24 and ABI 137, stop and consult
+[Troubleshooting](TROUBLESHOOTING.md). Setup will not replace an existing Node.
 
 ## 4. Run setup
 
-In the Termux app, enter
+After granting storage access, paste this into Termux:
 
 ```sh
-bash ~/storage/downloads/install_offgrid_termux.sh ~/storage/downloads/offgrid-android-arm64.tar.gz
+cd ~/storage/downloads && echo 'b1781639924f0b13034edcdd1fd96a7307b3ef3062c56606c95e335a26da3670  offgrid-v1.0.0-android-arm64.tar.gz' | sha256sum -c - && tar -xzf offgrid-v1.0.0-android-arm64.tar.gz && bash offgrid-v1.0.0-android-arm64/install.sh
 ```
 
-Setup checks the device and the archive. If it lists missing Termux tools,
-review the list before answering `y`. Installing them may need internet access.
-If it reports an incompatible existing tool, stop and review
-[Troubleshooting](TROUBLESHOOTING.md). Setup will not replace it automatically.
-
-Accept the suggested private destination by pressing Enter. Choose `I` for
-private storage when asked. Review the destination, local address and storage
-estimate, then answer `y` to start. Setup shows progress as it prepares the
-application. Do not close Termux while it runs.
+The checksum must match before extraction. Setup also verifies the signed
+manifest and the files inside the bundle. Review any missing Termux
+prerequisites before accepting their installation. These may need internet
+access. Setup will not overwrite an existing runtime. Accept the private
+storage option unless you understand shared storage discovery, review the
+destination and ports, then confirm installation.
 
 ## 5. Open OFFGRID
 
@@ -80,23 +84,27 @@ services need their own installation in Settings. See the [User Guide](USER_GUID
 
 ## 6. Start again after a restart
 
-Open Termux and run the command for your installation. With the default
-destination and the usual local port, use
+If setup installed the `offgrid` command, use
+
+```sh
+offgrid start
+offgrid status
+offgrid stop
+```
+
+Use `offgrid restart` to restart the same installation. If setup preserved an
+existing `offgrid` command, manage the new installation directly instead.
+For the default destination, use
 
 ```sh
 bash ~/offgrid-prebuilt/supervisor/nomad_termux.sh start
-```
-
-Then open the address printed during setup. If you chose another destination,
-replace `~/offgrid-prebuilt` with that path. To check or stop this installation,
-
-```sh
 bash ~/offgrid-prebuilt/supervisor/nomad_termux.sh status
 bash ~/offgrid-prebuilt/supervisor/nomad_termux.sh stop
 ```
 
-Android may stop background apps. Open Termux again if OFFGRID is unavailable.
-See [Troubleshooting](TROUBLESHOOTING.md) for more help.
+Replace the path if you chose another destination. Android may stop background
+apps. Open Termux again if OFFGRID is unavailable. See
+[Troubleshooting](TROUBLESHOOTING.md) for more help.
 
 ## 7. Optional local network access
 

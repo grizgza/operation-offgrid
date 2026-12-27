@@ -12,6 +12,9 @@ Keep useful knowledge, maps, tools and entertainment close at hand for
 emergency preparedness, camping, remote travel, education and everyday use.
 Open OFFGRID in your browser to explore your locally installed tools.
 
+[Download Latest Release](https://github.com/grizgza/operation-offgrid/releases) ·
+[Installation Guide](GETTING_STARTED.md) · [User Guide](USER_GUIDE.md)
+
 ## A look inside
 
 ![Operation OFFGRID Command Center in dark theme](docs/assets/screenshots/command-center-dark.webp)
@@ -28,8 +31,8 @@ Explore more views · [Command Center — light](docs/assets/screenshots/command
 **New to OFFGRID?** Start with the [step-by-step getting started guide](GETTING_STARTED.md).
 It explains what to install, how to open OFFGRID and how to start it again.
 The [public release page](https://github.com/grizgza/operation-offgrid/releases)
-is the place to look for approved installation downloads. A current public
-fresh-install bundle is not available yet. See the guide before downloading.
+is the place to look for approved installation downloads. The v1.0.0 fresh-install bundle is being prepared as a release draft.
+Check the Releases page for a published download before installing.
 
 ## What can you do?
 
@@ -87,8 +90,8 @@ marks the accepted production release. Subsequent v1.0.1 maintenance updates
 have been deployed to the reference device. Some physical operational and
 independent recovery checks remain conditional. The
 [changelog](CHANGELOG.md) and [release closeout](docs/OFFGRID_RELEASE_CLOSEOUT.md)
-record the distinction. A fresh public installation package needs separate
-validation and publication approval.
+record the distinction. The v1.0.0 fresh-install bundle requires publication approval before it
+appears on the Releases page.
 
 ## Technical information
 

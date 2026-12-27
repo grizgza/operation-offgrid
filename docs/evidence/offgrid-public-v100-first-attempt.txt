@@ -1,0 +1,29 @@
+OFFGRID v1.0.0 isolated public installer acceptance
+Initial internal free KiB: 3007100
+Production signature and bundle files verified.
+Local archive integrity verified.
+
+Storage discovery options:
+  I — private isolated HOME; no automatic discovery of another OFFGRID shared or microSD root (recommended).
+  S — use Termux HOME; shared and removable locations configured in Termux may be discoverable.
+
+Ready to install
+Destination: $HOME/offgrid-v100-public-acceptance/runtime
+Storage mode: isolated
+Application: http://127.0.0.1:18080
+Redis: loopback port 16379
+Archive checksum: e21eba46c8b73d2b72b652a31288c21ad8ba73048f35a4cd654fe432a074fd83
+Archive SHA-256 verified: e21eba46c8b73d2b72b652a31288c21ad8ba73048f35a4cd654fe432a074fd83
+
+OFFGRID fresh installation
+Destination: $HOME/offgrid-v100-public-acceptance/runtime
+Storage mode: isolated
+Runtime HOME: $HOME/offgrid-v100-public-acceptance/runtime/private-home
+App port: 18080
+Redis port: 16379
+Free storage: 2792 MiB (minimum estimate: 1563 MiB)
+Private mode: this runtime gets an empty HOME and cannot discover another OFFGRID instance shared or microSD roots. Add content locations later through Settings.
+[1/5] Preparing staging area
+[2/5] Extracting and validating package
+[3/5] Creating runtime configuration and private data directories
+Storage budget reached; stopping isolated installer.

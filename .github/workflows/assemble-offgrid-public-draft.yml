@@ -1,0 +1,41 @@
+name: Assemble verified OFFGRID v1.0.0 draft asset
+
+# Manual transport fallback. This workflow never publishes a release and
+# never receives signing keys. The parts are already signed on the owner's Mac.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify and attach to the existing draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: grizgza/operation-offgrid
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v1.0.0
+          expected=b1781639924f0b13034edcdd1fd96a7307b3ef3062c56606c95e335a26da3670
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          mkdir parts
+          gh release download "$tag" --pattern 'offgrid-v1.0.0-transfer-*' --dir parts
+          test "$(find parts -maxdepth 1 -type f | wc -l | tr -d ' ')" = 144
+          : > offgrid-v1.0.0-android-arm64.tar.gz
+          for i in $(seq 0 143); do
+            part=$(printf 'parts/offgrid-v1.0.0-transfer-%03d' "$i")
+            test -f "$part"
+            cat "$part" >> offgrid-v1.0.0-android-arm64.tar.gz
+          done
+          echo "$expected  offgrid-v1.0.0-android-arm64.tar.gz" | sha256sum -c -
+          python3 scripts/verify-offgrid-public-installer.py offgrid-v1.0.0-android-arm64.tar.gz
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          gh release upload "$tag" offgrid-v1.0.0-android-arm64.tar.gz

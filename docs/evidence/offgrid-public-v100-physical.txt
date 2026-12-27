@@ -1,0 +1,55 @@
+OFFGRID v1.0.0 isolated public installer acceptance
+Initial internal free KiB: 3006140
+Production signature and bundle files verified.
+Local archive integrity verified.
+
+Storage discovery options:
+  I — private isolated HOME; no automatic discovery of another OFFGRID shared or microSD root (recommended).
+  S — use Termux HOME; shared and removable locations configured in Termux may be discoverable.
+
+Ready to install
+Destination: $HOME/offgrid-v100-public-acceptance/runtime
+Storage mode: isolated
+Application: http://127.0.0.1:18080
+Redis: loopback port 16379
+Archive checksum: 18d3f80f66f2aea57c8622489214d9ec828d849dca1485becc51ed8c95baa384
+Archive SHA-256 verified: 18d3f80f66f2aea57c8622489214d9ec828d849dca1485becc51ed8c95baa384
+
+OFFGRID fresh installation
+Destination: $HOME/offgrid-v100-public-acceptance/runtime
+Storage mode: isolated
+Runtime HOME: $HOME/offgrid-v100-public-acceptance/runtime/private-home
+App port: 18080
+Redis port: 16379
+Free storage: 2791 MiB (minimum estimate: 965 MiB)
+Private mode: this runtime gets an empty HOME and cannot discover another OFFGRID instance shared or microSD roots. Add content locations later through Settings.
+[1/5] Preparing staging area
+[2/5] Extracting and validating package
+[3/5] Creating runtime configuration and private data directories
+[4/5] Initializing database and service catalog (details: logs/install.log)
+[5/5] Starting managed services and checking local health
+
+Installation complete. Application health: HTTP 200
+Local address: http://127.0.0.1:18080
+Runtime: $HOME/offgrid-v100-public-acceptance/runtime
+Management: bash $HOME/offgrid-v100-public-acceptance/runtime/supervisor/nomad_termux.sh {start|stop|restart|status|diagnostics}
+Logs: $HOME/offgrid-v100-public-acceptance/runtime/logs/
+Storage: private HOME; authorize shared or microSD content locations in Settings after installation.
+Existing offgrid command preserved. Manage this installation using: bash $HOME/offgrid-v100-public-acceptance/runtime/supervisor/nomad_termux.sh ACTION
+Minimum free during install KiB: 1894504
+Install seconds: 70
+Production signature and bundle files verified.
+OFFGRID setup: Target already exists; use the existing installation or choose a new directory.
+Existing destination refusal: PASS
+redis: running (managed)
+web: running (managed)
+worker: running (managed)
+watchdog: running (managed)
+HTTP health: ok
+Health: PASS
+Core healthy at http://127.0.0.1:18080
+Managed start/stop/restart/status: PASS
+Home HTML: PASS
+BROWSER_READY port 18080
+Final free KiB: 1892688
+Isolated acceptance complete; runtime retained.
