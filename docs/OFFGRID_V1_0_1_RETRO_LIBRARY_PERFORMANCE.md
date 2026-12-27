@@ -131,3 +131,27 @@ No production deployment was performed.
 | Desktop dark | [Before](evidence/retro-placeholder-before-desktop-dark.png) | [After](evidence/retro-placeholder-after-desktop-dark.png) |
 | Mobile light | [Before](evidence/retro-placeholder-before-mobile-light.png) | [After](evidence/retro-placeholder-after-mobile-light.png) |
 | Mobile dark | [Before](evidence/retro-placeholder-before-mobile-dark.png) | [After](evidence/retro-placeholder-after-mobile-dark.png) |
+
+## Production layout refinement deployment
+
+The layout and skipped-file notice changes were deployed as application
+`6e9598abd22ae98ac1abacb841fa558ff673015c` using tooling
+`6882f7e04cc3873f4ec3f7cdf6e4186482c34b2f`. The signed archive
+`offgrid-managed-14c660c-to-6e9598a-layout.tar.gz` has SHA-256
+`53a6e0470259cc5f97a21437b10aa7c6108b09e5adca2e20abafcc2be4529df9`.
+The existing production signing identity was used in the encrypted vault.
+
+The skipped-file count remains available in scan data and tests, but its
+notice is no longer rendered. Inaccessible-storage warnings remain visible.
+The deployed JavaScript was checked over USB. Home and health returned HTTP
+200. SQLite integrity passed with the unchanged 33-row ledger, configuration
+and 13 storage roots. Both paired checkpoints were verified and optional
+services remained available. Only `installed_resources` differed in the
+28-table comparison, with no critical user tables changed.
+
+Preparation took 104.2 seconds and activation 68.1 seconds. The managed
+stop-to-healthy upper bound was 33.9 seconds. Internal free space started at
+4,631,236,608 bytes, reached 3,073,638,400 bytes and ended at 3,234,107,392
+bytes. Peak incremental allocation was 1,557,598,208 bytes (1.45 GiB), within
+the approved 1.80 GiB allowance. Storage remains below 10 GiB. No retained
+artifacts were cleaned up.
