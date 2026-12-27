@@ -1,0 +1,35 @@
+# Fixed managed lifecycle adapter. Never accepts commands or paths from the UI.
+set -u
+case "${1:-}" in start|stop|restart) action=$1 ;; *) exit 2 ;; esac
+prefix=/data/data/com.termux/files/usr
+[[ ${PREFIX:-} == "$prefix" && -n ${HOME:-} ]] || exit 3
+launcher="$prefix/bin/offgrid"
+[[ -f $launcher && ! -L $launcher && $(realpath "$launcher") == "$launcher" ]] || exit 3
+hash=$(sha256sum "$launcher") || exit 3
+[[ ${hash%% *} == 64b12ebc5291688625337f70b861696c4598a951d1f4e173c9658bd8a43d8584 ]] || exit 3
+root="$HOME/nomad-m2b"
+[[ -d $root && $(realpath "$root") == "$root" && -L $root/current ]] || exit 3
+release=$(realpath "$root/current") || exit 3
+revision=${release##*/}
+# Only explicitly reviewed releases may be operated on. No release switching.
+case "$revision" in
+  3a9bd838cfa97c404f3c8becd44e483dbbc8450c|6e9598abd22ae98ac1abacb841fa558ff673015c) ;;
+  *) exit 3 ;;
+esac
+[[ $release == "$root/releases/$revision" && -f $release/release.json && ! -L $release/release.json ]] || exit 3
+core="$release/supervisor/termux_core.sh"
+[[ -f $core && ! -L $core && $(realpath "$core") == "$core" ]] || exit 3
+hash=$(sha256sum "$core") || exit 3
+[[ ${hash%% *} == 6dd3294842e14d2e91b19c27ec678af839d7701fc6cf68225371f77d91a090ec ]] || exit 3
+node -e 'try { if(JSON.parse(require("fs").readFileSync(process.argv[1])).gitRevision !== process.argv[2]) process.exit(1) } catch { process.exit(1) }' "$release/release.json" "$revision" || exit 3
+[[ -d $root/run && $(realpath "$root/run") == "$root/run" ]] || exit 3
+lock="$root/run/companion-control.lock"
+[[ ! -L $lock && ( ! -e $lock || -f $lock ) ]] || exit 3
+command -v flock >/dev/null || exit 3
+# The adapter lock covers the wrapper's stop/start pair. Close it in the
+# child so managed daemons cannot inherit it. The launcher owns supervision.
+flock --close --nonblock --conflict-exit-code 75 "$lock" "$launcher" "$action" >/dev/null 2>&1
+code=$?
+[[ $code == 0 ]] || exit "$code"
+echo "operation=$action"
+echo 'result=completed'

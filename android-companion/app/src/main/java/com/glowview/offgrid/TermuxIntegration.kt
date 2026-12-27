@@ -1,24 +1,23 @@
 package com.glowview.offgrid
 
-import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import java.security.MessageDigest
 import android.net.Uri
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import kotlinx.coroutines.flow.MutableStateFlow
+import java.security.MessageDigest
 import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
-private const val TERMUX = "com.termux"
-private val supportedSigners = setOf(
-    // Official F-Droid com.termux_1002. GitHub's shared test key is not trusted.
-    "228fb2cfe90831c1499ec3ccaf61e96e8e1ce70766b9474672ce427334d41c42"
-)
+private val TERMUX = if (BuildConfig.DEBUG && BuildConfig.ALLOW_TEST_TERMUX) "com.offgrid.termuxfixture" else "com.termux"
+private val supportedSigners = setOf("228fb2cfe90831c1499ec3ccaf61e96e8e1ce70766b9474672ce427334d41c42")
+const val RUN_PERMISSION = "com.termux.permission.RUN_COMMAND"
+
 private fun signer(context: Context, packageName: String): String? {
     val info = context.packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
     val signatures = info.signingInfo?.apkContentsSigners ?: return null
@@ -26,99 +25,91 @@ private fun signer(context: Context, packageName: String): String? {
     return MessageDigest.getInstance("SHA-256").digest(signatures[0].toByteArray())
         .joinToString("") { "%02x".format(it) }
 }
-const val RUN_PERMISSION = "com.termux.permission.RUN_COMMAND"
 
-data class IntegrationState(
-    val busy: Boolean = false,
-    val message: String = "Not checked",
-    val result: ProbeResult = ProbeResult(),
-    val exitCode: Int? = null
-)
+enum class Command(val argument: String?, val timeoutMs: Long) {
+    PROBE(null, 20_000), START("start", 180_000), STOP("stop", 180_000), RESTART("restart", 180_000)
+}
+data class CommandReply(val exit: Int? = null, val stdout: String = "", val failure: String? = null) {
+    val success get() = failure == null && exit == 0
+}
+suspend fun awaitReply(result: CompletableDeferred<CommandReply>, timeoutMs: Long): CommandReply =
+    withTimeoutOrNull(timeoutMs) { result.await() }
+        ?: CommandReply(failure = "Command timed out; its outcome is unknown. Refresh status before retrying.")
 
-object TermuxIntegration {
-    val state = MutableStateFlow(IntegrationState())
-    private val main = Handler(Looper.getMainLooper())
-    private var pendingToken: String? = null
-    private var pendingIntent: PendingIntent? = null
-
-    fun installed(context: Context): Boolean {
-        return try {
-            val pm = context.packageManager
-            val cert = signer(context, TERMUX)
-            val trusted = cert in supportedSigners ||
-                (cert != null && BuildConfig.DEBUG && BuildConfig.ALLOW_TEST_TERMUX && cert == signer(context, context.packageName))
-            if (!trusted) return false
-            val permission = pm.getPermissionInfo(RUN_PERMISSION, 0)
-            val service = pm.resolveService(Intent().setClassName(TERMUX, "com.termux.app.RunCommandService"), 0)
-            permission.packageName == TERMUX && service?.serviceInfo?.packageName == TERMUX &&
-                service.serviceInfo.exported && service.serviceInfo.permission == RUN_PERMISSION
-        } catch (_: PackageManager.NameNotFoundException) { false }
+object ReplyDecoder {
+    fun decode(exit: Int?, err: Int?, stdout: String): CommandReply = when {
+        exit == null || (err != null && err != -1) -> CommandReply(exit, failure = "Termux refused the command. Check external-app access and permissions.")
+        stdout.length > 8192 -> CommandReply(exit, failure = "Invalid Termux response")
+        exit == 75 -> CommandReply(exit, failure = "Another managed operation is active")
+        exit == 3 -> CommandReply(exit, failure = "Managed installation identity was not verified")
+        exit != 0 -> CommandReply(exit, failure = "Managed command failed (exit $exit)")
+        else -> CommandReply(exit, stdout)
     }
+}
+object TermuxIntegration {
+    // All accesses occur on the main thread, including the receiver.
+    private data class Pending(val token: String, val result: CompletableDeferred<CommandReply>)
+    private var pending: Pending? = null
 
-    fun permitted(context: Context) =
-        context.checkSelfPermission(RUN_PERMISSION) == PackageManager.PERMISSION_GRANTED
+    fun installed(context: Context): Boolean = try {
+        val pm = context.packageManager
+        val cert = signer(context, TERMUX)
+        val trusted = cert in supportedSigners ||
+            (cert != null && BuildConfig.DEBUG && BuildConfig.ALLOW_TEST_TERMUX && cert == signer(context, context.packageName))
+        val permission = pm.getPermissionInfo(RUN_PERMISSION, 0)
+        val service = pm.resolveService(Intent().setClassName(TERMUX, "com.termux.app.RunCommandService"), 0)
+        trusted && (permission.packageName == TERMUX ||
+            (BuildConfig.DEBUG && BuildConfig.ALLOW_TEST_TERMUX && permission.packageName == "com.termux")) && service?.serviceInfo?.packageName == TERMUX &&
+            service.serviceInfo.exported && service.serviceInfo.permission == RUN_PERMISSION
+    } catch (_: PackageManager.NameNotFoundException) { false }
 
-    fun probe(activity: Activity) {
-        if (pendingToken != null) return
-        if (!installed(activity)) { state.value = IntegrationState(message = "Supported Termux integration not found"); return }
-        if (!permitted(activity)) { state.value = IntegrationState(message = "Run Command permission not granted"); return }
-        val script = try { activity.assets.open("probe.sh").bufferedReader().use { it.readText() } }
-            catch (_: Exception) { state.value = IntegrationState(message = "Probe unavailable"); return }
+    fun permitted(context: Context) = context.checkSelfPermission(RUN_PERMISSION) == PackageManager.PERMISSION_GRANTED
+
+    suspend fun execute(activity: Context, command: Command): CommandReply = withContext(Dispatchers.Main.immediate) {
+        if (pending != null) return@withContext CommandReply(failure = "Another command is in progress")
+        if (!installed(activity)) return@withContext CommandReply(failure = "Supported Termux not found")
+        if (!permitted(activity)) return@withContext CommandReply(failure = "Run Command permission required")
+        val script = try {
+            activity.assets.open(if (command == Command.PROBE) "probe.sh" else "control.sh").bufferedReader().use { it.readText() }
+        } catch (_: Exception) { return@withContext CommandReply(failure = "Command adapter unavailable") }
         val token = UUID.randomUUID().toString()
         val callback = Intent(activity, CommandResultReceiver::class.java)
             .setAction("com.glowview.offgrid.COMMAND_RESULT")
-            .setData(Uri.parse("offgrid-result://probe/$token"))
+            .setData(Uri.parse("offgrid-result://command/$token"))
         val flags = PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_CANCEL_CURRENT or
             (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
         val result = PendingIntent.getBroadcast(activity, 0, callback, flags)
-        pendingToken = token
-        pendingIntent = result
-        state.value = IntegrationState(busy = true, message = "Checking Termux")
+        val deferred = CompletableDeferred<CommandReply>()
+        pending = Pending(token, deferred)
         val intent = Intent("com.termux.RUN_COMMAND")
             .setClassName(TERMUX, "com.termux.app.RunCommandService")
             .putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
-            .putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("-c", script))
+            .putExtra("com.termux.RUN_COMMAND_ARGUMENTS",
+                if (command.argument == null) arrayOf("-c", script) else arrayOf("-c", script, "offgrid-companion", command.argument))
             .putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
             .putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", result)
         try {
             activity.startForegroundService(intent)
-            main.postDelayed({
-                if (pendingToken == token) {
-                    pendingIntent?.cancel(); pendingIntent = null; pendingToken = null
-                    state.value = IntegrationState(message = "Termux did not respond. Check its permissions and external-app setting.")
-                }
-            }, 20000)
+            awaitReply(deferred, command.timeoutMs)
         } catch (_: Exception) {
-            result.cancel(); pendingIntent = null; pendingToken = null
-            state.value = IntegrationState(message = "Termux command service unavailable")
+            CommandReply(failure = "Termux command service unavailable")
+        } finally {
+            result.cancel()
+            if (pending?.token == token) pending = null
         }
     }
 
     fun receive(intent: Intent) {
         val token = intent.data?.lastPathSegment
-        if (intent.action != "com.glowview.offgrid.COMMAND_RESULT" ||
-            intent.data?.scheme != "offgrid-result" || intent.data?.host != "probe" ||
-            token == null || token != pendingToken) return
-        pendingToken = null
-        pendingIntent?.cancel(); pendingIntent = null
+        val current = pending ?: return
+        if (intent.action != "com.glowview.offgrid.COMMAND_RESULT" || intent.data?.scheme != "offgrid-result" ||
+            intent.data?.host != "command" || token != current.token) return
         val bundle = try { intent.getBundleExtra("result") } catch (_: Exception) { null }
-        if (bundle == null || !bundle.containsKey("exitCode") ||
-            (bundle.containsKey("err") && bundle.getInt("err") != -1) || bundle.getInt("exitCode") != 0) {
-            state.value = IntegrationState(message = "Termux refused or could not complete the read-only probe. Check allow-external-apps and permissions.",
-                exitCode = bundle?.takeIf { it.containsKey("exitCode") }?.getInt("exitCode"))
-            return
-        }
-        val parsed = ProbeParser.parse(bundle.getString("stdout").orEmpty())
-        val message = when (parsed.state) {
-            "ok" -> "Read-only probe completed"
-            "launcher_missing" -> "No supported OFFGRID launcher found"
-            "identity_unknown" -> "OFFGRID launcher or release identity is unrecognized"
-            else -> "Read-only probe returned an unsupported result"
-        }
-        state.value = IntegrationState(message = message, result = parsed, exitCode = 0)
+        val exit = bundle?.takeIf { it.containsKey("exitCode") }?.getInt("exitCode")
+        val err = bundle?.takeIf { it.containsKey("err") }?.getInt("err")
+        current.result.complete(ReplyDecoder.decode(exit, err, bundle?.getString("stdout").orEmpty()))
     }
 }
-
 class CommandResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = TermuxIntegration.receive(intent)
 }

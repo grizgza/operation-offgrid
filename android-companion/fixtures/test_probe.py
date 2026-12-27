@@ -38,7 +38,7 @@ class ProbeFixture(unittest.TestCase):
         result = self.run_probe()
         self.assertIn("installed=yes", result)
         self.assertIn("version=1.0.0", result)
-        self.assertIn("managed=not_ready", result)
+        self.assertIn("managed=unknown", result)
         self.assertFalse((self.root / "run").exists())
     def test_rejects_unknown_launcher(self):
         self.command("sha256sum", "#!/bin/sh\necho invalid\n")

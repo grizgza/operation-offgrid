@@ -28,13 +28,27 @@ revision=$(node -e 'try {const r=JSON.parse(require("fs").readFileSync(process.a
   { echo 'probe=identity_unknown'; exit 0; }
 echo 'installed=yes'
 echo "revision=$revision"
+# Native controls support only the pinned production launcher and supervisor.
+control=unsupported
+if [[ $hash == 64b12ebc5291688625337f70b861696c4598a951d1f4e173c9658bd8a43d8584 &&
+      $root == "$HOME/nomad-m2b" && -f "$release/supervisor/termux_core.sh" &&
+      ! -L "$release/supervisor/termux_core.sh" ]]; then
+  core_hash=$(sha256sum "$release/supervisor/termux_core.sh" 2>/dev/null)
+  [[ ${core_hash%% *} != 6dd3294842e14d2e91b19c27ec678af839d7701fc6cf68225371f77d91a090ec ]] || control=verified
+fi
+echo "control=$control"
 version=$(node -e 'try {const v=JSON.parse(require("fs").readFileSync(process.argv[1])).applicationVersion; if(typeof v==="string" && /^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][a-zA-Z0-9.-]+)?$/.test(v)) process.stdout.write(v)} catch {}' "$release/release.json" 2>/dev/null)
 [[ -z $version ]] || echo "version=$version"
-# The existing status command opens a lock file for writing. Inspect its
-# recorded PID/start-time pairs instead, without invoking it.
+# Read-only process evidence. Missing/stale records are not proof of a stop.
 ready=yes
+absent=yes
+if [[ ! -d "$root/run/core" || -L "$root/run/core" ]]; then
+  ready=no; absent=no
+fi
 for role in redis web worker watchdog; do
   pidfile="$root/run/core/$role.pid"
+  if [[ ! -e $pidfile && ! -L $pidfile ]]; then ready=no; continue; fi
+  absent=no
   [[ -f $pidfile && ! -L $pidfile ]] || { ready=no; continue; }
   read -r pid stamp < "$pidfile" || { ready=no; continue; }
   [[ $pid =~ ^[1-9][0-9]*$ && $stamp =~ ^[0-9]+$ && -r /proc/$pid/stat ]] ||
@@ -42,9 +56,21 @@ for role in redis web worker watchdog; do
   IFS= read -r statline < "/proc/$pid/stat" || { ready=no; continue; }
   statline=${statline##*) }
   actual=$(awk '{print $20}' <<< "$statline")
-  [[ $actual == "$stamp" ]] || ready=no
+  [[ $actual == "$stamp" ]] || { ready=no; continue; }
+  # The web process is launched with the active release as its working directory.
+  # A pointer switch alone must not identify an old process as the new release.
+  if [[ $role == web && $(realpath "/proc/$pid/cwd" 2>/dev/null || true) != "$release" ]]; then
+    ready=no
+  fi
 done
-if [[ $ready == yes ]]; then echo 'managed=running'; else echo 'managed=not_ready'; fi
+if [[ $ready == yes ]]; then echo 'managed=running'
+elif [[ $absent == yes ]]; then echo 'managed=stopped'
+else echo 'managed=unknown'; fi
+lock="$root/run/companion-control.lock"
+if [[ -f $lock && ! -L $lock ]] && command -v flock >/dev/null 2>&1; then
+  if flock -n "$lock" true 2>/dev/null; then echo 'operation=idle'; else echo 'operation=busy'; fi
+elif [[ ! -e $lock && ! -L $lock && -d "$root/run" ]]; then echo 'operation=idle'
+else echo 'operation=unknown'; fi
 # Android may restrict socket inspection. Never infer LAN exposure from HTTP health.
 if command -v ss >/dev/null 2>&1; then
   sockets=$(ss -H -ltn 2>/dev/null | awk '$4 ~ /:8080$/ {print $4}' || true)

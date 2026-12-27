@@ -1,9 +1,10 @@
 # Operation OFFGRID Companion
 
 The companion is a native Android launcher for the existing Termux-hosted
-OFFGRID server. It does not install or replace the server. APK.1 provides a
-read-only integration check and an embedded local Command Center. Start, Stop
-and Restart remain disabled pending safe management validation.
+OFFGRID server. It does not install or replace the server. APK.2 provides a
+native launcher, managed Start/Stop/Restart controls and an embedded local
+Command Center. APK.2 controls are validated with isolated fixtures only;
+physical lifecycle testing requires separate authorization.
 
 ## Build
 
@@ -16,10 +17,11 @@ and verifies its distribution checksum.
 cd android-companion
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 python3 fixtures/test_probe.py
+python3 fixtures/test_control.py
 ```
 
 The APK is `app/build/outputs/apk/debug/app-debug.apk`. The acceptance build
-is retained locally in `artifacts/offgrid-companion-0.1.0-debug.apk` with
+is retained locally in `artifacts/offgrid-companion-0.2.0-debug.apk` with
 its checksum. APKs and SDK caches are intentionally excluded from Git.
 The debug signature is for development only. No release signing key is
 created or distributed by this project.
@@ -27,9 +29,19 @@ created or distributed by this project.
 ## Use
 
 Install the debug APK only on an authorized test device. The app expects
-OFFGRID at `http://127.0.0.1:8080/`. Start the server through its existing
-supported Termux launcher. Refresh status, then open Command Center when
-local health succeeds. OFFGRID handles its own login and sessions.
+OFFGRID at `http://127.0.0.1:8080/`. Refresh status to inspect the existing
+installation. Start is available only for a verified stopped managed runtime;
+Stop and Restart require confirmation. The launcher waits for local HTTP health
+and checks managed process evidence after the command completes. A timeout
+leaves the outcome unknown. Refresh before retrying.
+
+Settings includes System, Light and Dark appearance and persistent launch
+preferences. Automatic startup is off by default and runs only when the
+Companion opens. Automatic navigation opens the Command Center when healthy.
+“Show launcher first” keeps the launcher visible unless an automatic start
+has completed and automatic navigation is enabled. “Stay on launcher” cancels
+automatic navigation while work is in progress; it cannot cancel a command
+already sent to Termux. There is no boot receiver.
 
 The optional **Request permission** action asks Android for Termux's
 Run Command permission. This permission allows an app to run commands as
@@ -51,8 +63,11 @@ guessing a runtime path.
 
 The fixed probe verifies the installed launcher hash, resolves its managed
 release pointer, reads version metadata and checks recorded PID/start-time
-pairs. It does not execute the launcher: its status command opens a lock
-file for writing. A listener bind is reported only when socket inspection is
+pairs and the web process working directory. It does not execute the launcher:
+its status command opens a lock file for writing. Native controls additionally
+require the pinned production launcher, supervisor and a reviewed release.
+A fixed adapter calls the existing managed launcher under a nonblocking lock;
+it never accepts a command, path or release from web content or user input. A listener bind is reported only when socket inspection is
 available. A wildcard bind does not establish reachability from another device.
 The HTTP health check, Termux permission, managed process evidence and LAN
 reachability are separate signals.
@@ -73,10 +88,12 @@ that identity. Never distribute a fixture-enabled build.
 ./gradlew -PtermuxFixture=true :fixtures:termux:assembleDebug :app:assembleDebug
 ```
 
-The synthetic HTTP fixture is `python3 fixtures/http_server.py`, bound to
-host loopback only. For an emulator, forward its loopback port 8080 to host
-18081 using an explicitly selected emulator serial. Rebuild without
-`-PtermuxFixture=true` before retaining the normal debug APK.
+The fixture has a separate package identity and simulates the managed service
+and local HTTP endpoint inside the emulator. It never executes shell commands.
+The test-only build targets the fixture package, while the normal build
+targets official Termux. Rebuild without `-PtermuxFixture=true` before
+retaining the normal debug APK. Select an isolated emulator explicitly for
+all ADB operations.
 
-See [APK.1 acceptance](docs/APK_1_ACCEPTANCE.md) for results and the
+See [APK.2 acceptance](docs/APK_2_ACCEPTANCE.md), [APK.1 acceptance](docs/APK_1_ACCEPTANCE.md) and the
 [development roadmap](docs/ROADMAP.md).

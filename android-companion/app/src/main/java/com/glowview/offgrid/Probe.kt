@@ -6,6 +6,8 @@ data class ProbeResult(
     val version: String? = null,
     val managed: String = "unknown",
     val listener: String = "unknown",
+    val operation: String = "unknown",
+    val controlVerified: Boolean = false,
     val state: String = "unknown"
 )
 
@@ -16,7 +18,7 @@ object ProbeParser {
         val entries = mutableMapOf<String, String>()
         for (line in output.lineSequence().filter { it.isNotBlank() }) {
             val pair = line.split('=', limit = 2)
-            if (pair.size != 2 || pair[0] !in setOf("installed", "revision", "version", "managed", "listener", "probe") ||
+            if (pair.size != 2 || pair[0] !in setOf("installed", "revision", "version", "managed", "listener", "operation", "control", "probe") ||
                 entries.put(pair[0], pair[1]) != null) return ProbeResult(state = "invalid")
         }
         val state = entries["probe"] ?: return ProbeResult(state = "invalid")
@@ -26,10 +28,15 @@ object ProbeParser {
         val rev = entries["revision"]?.takeIf { revision.matches(it) }
             ?: return ProbeResult(state = "invalid")
         if (entries["installed"] != "yes") return ProbeResult(state = "invalid")
-        return ProbeResult(true, rev, entries["version"]?.takeIf { Regex("[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][a-zA-Z0-9.-]+)?").matches(it) },
-            entries["managed"]?.takeIf { it in setOf("running", "not_ready") } ?: "unknown",
-            entries["listener"]?.takeIf { it in setOf("wildcard", "loopback", "unknown") } ?: "unknown",
-            "ok")
+        return ProbeResult(
+            installed = true, revision = rev,
+            version = entries["version"]?.takeIf { Regex("[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][a-zA-Z0-9.-]+)?").matches(it) },
+            managed = entries["managed"]?.takeIf { it in setOf("running", "stopped", "unknown") } ?: "unknown",
+            listener = entries["listener"]?.takeIf { it in setOf("wildcard", "loopback", "unknown") } ?: "unknown",
+            operation = entries["operation"]?.takeIf { it in setOf("idle", "busy", "unknown") } ?: "unknown",
+            controlVerified = entries["control"] == "verified",
+            state = "ok"
+        )
     }
 }
 
