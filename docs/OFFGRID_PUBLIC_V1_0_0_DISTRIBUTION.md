@@ -52,3 +52,14 @@ bundle rather than GitHub's automatically generated source archives. Existing
 installations must follow the [upgrade guidance](../GETTING_STARTED.md) and
 [release guide](OFFGRID_FINAL_RELEASE_GUIDE.md); a fresh installer refuses
 to overwrite its target.
+
+The complete bundle and checksum were uploaded to the unpublished GitHub
+draft. Both were downloaded again and the archive SHA-256 verified against
+the sidecar. GitHub also reports the expected archive size and digest.
+Publication remains subject to owner approval.
+
+After acceptance, the owner-approved isolated Moto runtime and transferred
+test archive were removed. Available internal space increased from
+1,893,008 KiB to 3,151,940 KiB across the retirement. Both approved paths
+were confirmed absent and production health returned HTTP 200. The Mac
+development volume reported 18 GiB available after verification.
