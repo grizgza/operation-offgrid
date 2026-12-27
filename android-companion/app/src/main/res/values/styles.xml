@@ -1,0 +1,9 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#171B12</item>
+        <item name="android:colorAccent">#A9AF62</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <string name="app_name">Operation OFFGRID</string>
+    <color name="icon_background">#171B12</color>
+</resources>
