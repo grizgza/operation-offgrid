@@ -12,6 +12,19 @@ Keep useful knowledge, maps, tools and entertainment close at hand for
 emergency preparedness, camping, remote travel, education and everyday use.
 Open OFFGRID in your browser to explore your locally installed tools.
 
+## A look inside
+
+![Operation OFFGRID Command Center in dark theme](docs/assets/screenshots/command-center-dark.webp)
+
+Explore more views · [Command Center — light](docs/assets/screenshots/command-center-light.webp) ·
+[Command Center — mobile](docs/assets/screenshots/command-center-mobile.webp) ·
+[Offline Maps](docs/assets/screenshots/offline-maps.webp) ·
+[AI Assistant](docs/assets/screenshots/ai-assistant.webp) ·
+[Offline Knowledge Library](docs/assets/screenshots/information-library.webp) ·
+[Retro Gaming](docs/assets/screenshots/retro-gaming.webp) ·
+[Education](docs/assets/screenshots/education.webp) ·
+[File Sharing](docs/assets/screenshots/file-sharing.webp)
+
 **New to OFFGRID?** Start with the [step-by-step getting started guide](GETTING_STARTED.md).
 It explains what to install, how to open OFFGRID and how to start it again.
 The [public release page](https://github.com/grizgza/operation-offgrid/releases)
@@ -34,13 +47,6 @@ fresh-install bundle is not available yet. See the guide before downloading.
 | CyberChef & Data Tools | Inspect and transform data locally. |
 | Command Center | Open your workspaces and check a configured Plex server's reachability. |
 | Settings | Set up services, manage storage, inspect logs and create encrypted application backups. |
-
-### A look inside
-
-![Retro Games library in light mode, with cover art and console placeholders](docs/evidence/retro-placeholder-after-desktop-light.png)
-
-The library preview uses sample game details and existing cover thumbnails.
-[See the mobile dark view](docs/evidence/retro-placeholder-after-mobile-dark.png).
 
 ## What you need
 
