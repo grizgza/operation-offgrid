@@ -56,8 +56,8 @@ checksum sidecar passed SHA-256 verification against the physically accepted
 bundle. The public GitHub API reports v1.0.0 as Latest, non-draft and stable.
 The recommended Android download is
 [`offgrid-v1.0.0-android-arm64.tar.gz`](https://github.com/grizgza/operation-offgrid/releases/download/v1.0.0/offgrid-v1.0.0-android-arm64.tar.gz).
-The 58,277-file payload was scanned for sensitive filenames and private-key
-markers. No credential, database, backup or key filenames were found. The
+The 58,277-file payload was scanned for common sensitive file extensions and
+private-key markers. No matching sensitive extensions were found. The
 bundled upstream `ssh2` dependency includes public test fixtures with
 test-only SSH private-key examples, plus parser source containing PEM marker
 strings. The production signing key and production state are not included.
