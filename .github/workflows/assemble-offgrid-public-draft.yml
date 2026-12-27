@@ -39,3 +39,15 @@ jobs:
           python3 scripts/verify-offgrid-public-installer.py offgrid-v1.0.0-android-arm64.tar.gz
           test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
           gh release upload "$tag" offgrid-v1.0.0-android-arm64.tar.gz
+          mkdir downloaded
+          gh release download "$tag" --pattern 'offgrid-v1.0.0-android-arm64.tar.gz' --dir downloaded
+          echo "$expected  downloaded/offgrid-v1.0.0-android-arm64.tar.gz" | sha256sum -c -
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          # Remove only the task-created transport assets after verifying the
+          # complete uploaded bundle. The release stays a draft.
+          for i in $(seq 0 143); do
+            gh release delete-asset "$tag" "$(printf 'offgrid-v1.0.0-transfer-%03d' "$i")" --yes
+          done
+          for probe in offgrid-v1.0.0-probe offgrid-v1.0.0-probe1; do
+            gh release delete-asset "$tag" "$probe" --yes
+          done
