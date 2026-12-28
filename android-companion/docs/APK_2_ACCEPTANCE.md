@@ -1,99 +1,97 @@
 # APK.2 — Native launcher and server management
 
-**CONDITIONAL PASS · GO for separately authorized physical acceptance.**
-Implementation and isolated emulator checks are complete. No physical
-lifecycle testing or permanent Termux permission changes were performed.
+**CONDITIONAL PASS · GO for separately authorized APK.3.**
 
-## Artifact and verification
+The physical Moto accepted the managed lifecycle and local WebView flows.
+The limitations below remain open. APK.3 has not started.
+
+## Artifact and prior verification
 
 - Version 0.2.0, application ID `com.glowview.offgrid`, minimum API 29,
-  target API 36. The locally retained, unpublished debug APK is
-  `artifacts/offgrid-companion-0.2.0-debug.apk` (28,740,096 bytes,
-  approximately 27.41 MiB). SHA-256
-  `df528f1e7aa918973cd614bb589c5153c79907699ba8957f5421b6bf33bfa8d2`.
-- Offline Gradle debug build and Android lint passed. Lint reported 0 errors
-  and 13 warnings. Eight JVM tests, four probe fixture tests and four
-  lifecycle adapter fixture tests passed. The APK signature verified and
-  the retained build has `ALLOW_TEST_TERMUX=false`.
-- The ARM64 API 36 emulator used a dedicated ADB server and a separate
-  test-only Termux service package. The fixture never executes shell commands
-  or touches production files. Its debug-only build is not distributed.
-- Exercised simulated start, running-state duplicate-start prevention,
-  confirmed stop and restart, failed start, missing and delayed callbacks,
-  nonzero exit, permission revocation and regrant, manual refresh, app
-  backgrounding during startup, automatic start and navigation, relaunch
-  preferences, light/dark appearance, and local WebView navigation.
-  The fixture WebView remained accessible without command permission and
-  while emulator Wi-Fi and mobile data were disabled. Both radios were
-  restored. An emulator fixture foreground-service timeout interrupted one
-  test interaction; the test-only service configuration was corrected.
-- The actual Termux lifecycle adapter was tested against disposable local
-  shell fixtures, not on the Moto. Actual OFFGRID login, file downloads,
-  fullscreen media and physical lifecycle operations still need device
-  acceptance. The isolated emulator was stopped.
+  target API 36. The retained unpublished debug APK is
+  `artifacts/offgrid-companion-0.2.0-debug.apk`.
+- APK SHA-256 `df528f1e7aa918973cd614bb589c5153c79907699ba8957f5421b6bf33bfa8d2`.
+  The installed base APK measured 28,740,096 bytes (27.41 MiB). Total
+  Android app-data and compilation footprint was not separately measured.
+- Reused offline Gradle build and lint evidence, eight JVM tests, four probe
+  fixture tests and four lifecycle adapter fixture tests. Lint reported zero
+  errors and 13 warnings. The retained APK signature verified and
+  `ALLOW_TEST_TERMUX=false`.
+- The isolated API 36 emulator and shell fixtures covered simulated failures,
+  missing or delayed callbacks, nonzero exit, permission changes, timeout,
+  backgrounding and navigation. No test-only Termux service is distributed.
+
+## Physical Moto acceptance
+
+| Check | Result |
+| --- | --- |
+| Installation and launcher | Installed the existing APK over the Companion. Native launcher, branding, running status and controls rendered. |
+| Appearance | System and explicit light and dark launcher appearances observed. Restored System. |
+| Termux setup | Enabled `allow-external-apps=true` and granted `com.termux.permission.RUN_COMMAND` to the Companion only, as approved. Both remain enabled. |
+| Managed lifecycle | Running state detected, Start disabled while running, Stop confirmation canceled once, Restart completed, Stop completed, stopped state detected, and Start restored service. Controls followed transition states. |
+| Startup preferences | Automatic start and Command Center navigation worked after relaunch. Backgrounding during start did not interrupt startup. Manual Stop did not trigger an unwanted restart. Restored original launch preferences. |
+| WebView | Command Center rendered and local navigation and native Back worked. Closing or force-stopping the Companion left OFFGRID healthy. |
+| Offline | Temporarily disabled Wi-Fi and mobile data, opened a local feature page, and restored both radios to their original enabled state. |
+| Permission failure | Revoked the Companion permission and observed the setup-required state; local viewing remained available. Regranted the approved permission. |
+
+### Observed timings
+
+Times are wall-clock UI confirmation to HTTP observation over USB, sampled
+at approximately 250 ms. These are single observations, not performance
+benchmarks. Restart reached healthy HTTP in 31.60 s, with HTTP unavailable
+for approximately 18.55 s. Stop reached the first unavailable response in
+12.30 s. Start reached the first healthy response in 8.63 s; the launcher
+finished its own state verification afterward.
+
+### Integrity and limitations
+
+The active installed revision remained
+`6e9598abd22ae98ac1abacb841fa558ff673015c` before and after testing.
+This is the identity observed on the device, rather than an assumption based
+on the pending release label. No candidate activation was performed.
+
+Before and after, the pinned launcher/core checks passed, SQLite reported
+`ok` with 33 migration rows and 29 tables, the expected core processes
+were present with one web process, and eight checkpoint manifests verified.
+HTTP health was 200 after testing. APP_KEY was present and the persistent
+key source, environment and storage-assignment configuration matched retained
+checkpoint evidence. The aggregate configuration fingerprint changed during
+WebView use; session files are mutable. A per-file pre-test snapshot was not
+retained, so complete byte-for-byte configuration equality is unverified.
+No content or service configuration was edited.
+
+The existing authenticated/passwordless local session rendered the page.
+A fresh credential login was not exercised. File picker, download and
+fullscreen interactions were not physically verified. Forced command failures,
+timeouts and unknown-listener cases remain covered by isolated fixtures;
+no production process was deliberately hung or corrupted. LAN reachability
+was not established by local or USB health checks.
+
+## Permission and security
+
+The official Termux RUN_COMMAND interface requires both the Android
+permission and `allow-external-apps=true`. This permits broad execution as
+Termux, so grant it only to trusted applications. The Companion uses fixed
+management operations, verifies its launcher and release bindings, and does
+not accept arbitrary user commands. The guided setup explains the settings
+and revocation. Permission denial blocks management, not local viewing.
+No automatic retry follows an uncertain lifecycle timeout.
 
 ## Screenshots
 
-Screenshots use synthetic emulator state.
+Physical screenshots are cropped to omit device status and navigation bars.
 
-[Light stopped](screenshots/apk2-light-stopped.png) ·
-[Light running](screenshots/apk2-light-running.png) ·
-[Dark running](screenshots/apk2-dark-running.png) ·
-[Stop confirmation](screenshots/apk2-stop-confirm.png) ·
-[Termux setup](screenshots/apk2-setup-dark.png) ·
-[Permission setup](screenshots/apk2-setup-permission.png) ·
-[Timeout](screenshots/apk2-timeout.png)
-
-## Safety and limitations
-
-The app uses the official Termux RUN_COMMAND interface and pins the
-F-Droid Termux signer. Android permission and Termux's
-`allow-external-apps=true` grant broad command execution as Termux.
-The guided setup explains both and revocation. The app does not edit private
-Termux configuration or silently grant permission. A refused command may
-also indicate the Termux property is disabled.
-
-The fixed adapter accepts only start, stop and restart. It verifies the
-pinned launcher and supervisor, canonical managed root, selected release
-metadata and reviewed revision before invoking the existing launcher.
-A nonblocking adapter lock spans the operation; the existing supervisor
-remains responsible for processes. Unknown states, unsupported releases and
-unverified control bindings disable mutations. The probe checks PID start
-times and the web process working directory against the selected release.
-This does not independently authenticate executable contents. HTTP health
-is checked separately; neither local health nor a wildcard listener proves
-external LAN reachability. After a timeout the outcome is unknown and no
-lifecycle request is automatically retried.
-
-The WebView restricts requests to the exact loopback origin, keeps first-party
-cookies, blocks mixed content and file/content URL access, and has no
-JavaScript bridge. User-initiated HTTPS links open externally. File selection
-uses Android's picker and local downloads use a user-selected destination.
-Interrupted WebView connections offer explicit reconnection. No reboot
-startup or production permission changes are included.
+[Dark running](screenshots/apk2-moto-dark-running.png) ·
+[Light running](screenshots/apk2-moto-light-running.png) ·
+[Stopped](screenshots/apk2-moto-stopped.png) ·
+[Command Center](screenshots/apk2-moto-command.png) ·
+[Termux setup](screenshots/apk2-moto-setup.png)
 
 ## Storage
 
-Mac free space was approximately 13 GiB before, 12 GiB during testing and
-11 GiB at the final check, as reported by `df -h`. This is a rounded
-volume reading, not a precise attribution. The existing 5.7 GiB toolchain
-was reused. The retained APK and screenshots add roughly 28 MiB and
-under 2 MiB respectively; Gradle and emulator state also consume space.
-Task-created temporary screenshots and logs were removed after preserving
-the selected screenshots and test summaries in the report.
-No physical Moto storage was queried or changed. Mac storage is below the
-20 GiB warning threshold. No production or recovery artifacts were removed.
-
-## Physical acceptance plan
-
-Obtain exclusive Moto access and separate authorization before installing
-the debug APK or changing Termux permissions. Check available storage and
-preserve the original permission and property values. First verify local
-viewing and read-only identity. With explicit service-interruption approval,
-test start, duplicate start prevention, stop confirmation and restart,
-including readiness and failure recovery. Verify launch preferences,
-background/foreground behavior, local login and session persistence,
-file selection, downloads and fullscreen where practical. Restore the
-original Termux property and Android permission state, then verify production
-health and release identity without changing LAN settings. Record storage,
-screenshots and any limitations. Do not activate v1.0.1 or begin APK.3.
+Before: Mac approximately 11 GiB free (`df -h`, rounded), Moto
+6,964,276 KiB (6.64 GiB) free. After: Mac approximately 11 GiB,
+Moto 7,011,444 KiB (6.69 GiB) free. Both are below the 20 GiB warning
+threshold. The Moto difference includes ordinary system activity and is
+not a measure of APK allocation. Only task-created diagnostic files were
+removed; production and recovery artifacts were retained.
