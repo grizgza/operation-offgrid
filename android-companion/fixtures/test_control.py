@@ -85,6 +85,23 @@ with open(sys.argv[5], 'a') as lock:
         (self.root / "current").symlink_to(self.home)
         self.assertEqual(self.execute("start").returncode, 3)
 
+    def test_fresh_install_requires_exact_private_binding(self):
+        fresh = self.home / "offgrid-prebuilt"
+        self.root.rename(fresh)
+        (fresh / "current").unlink()
+        (fresh / "current").symlink_to(Path("releases") / REV)
+        self.launcher.write_text('#!/bin/sh\necho "$1" >> "$HOME/actions"\n# fresh\n')
+        binding = self.home / ".offgrid-command-root"
+        binding.write_text(str(fresh) + "\n")
+        fresh_pin = "42dc5dec1119a1537a4eae17bd16af5bf755f69944d718611a496e00a9ad6e08"
+        self.script.write_text(self.script.read_text().replace(fresh_pin, digest(self.launcher)))
+        self.assertEqual(self.execute("start").returncode, 0)
+        binding.write_text(str(self.home) + "\n")
+        self.assertEqual(self.execute("stop").returncode, 3)
+        binding.unlink()
+        binding.symlink_to(self.home / "actions")
+        self.assertEqual(self.execute("stop").returncode, 3)
+
     def test_concurrent_operation_refused(self):
         with (self.root / "run/companion-control.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

@@ -1,8 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission android:name="com.termux.permission.RUN_COMMAND" android:protectionLevel="dangerous" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <application android:label="Termux integration fixture" android:allowBackup="false">
+    <application android:usesCleartextTraffic="true" android:label="Termux integration fixture" android:allowBackup="false">
         <service android:name="com.termux.app.RunCommandService" android:exported="true"
             android:permission="com.termux.permission.RUN_COMMAND" android:foregroundServiceType="dataSync">
             <intent-filter><action android:name="com.termux.RUN_COMMAND" /></intent-filter>

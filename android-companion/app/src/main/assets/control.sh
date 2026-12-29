@@ -6,8 +6,15 @@ prefix=/data/data/com.termux/files/usr
 launcher="$prefix/bin/offgrid"
 [[ -f $launcher && ! -L $launcher && $(realpath "$launcher") == "$launcher" ]] || exit 3
 hash=$(sha256sum "$launcher") || exit 3
-[[ ${hash%% *} == 64b12ebc5291688625337f70b861696c4598a951d1f4e173c9658bd8a43d8584 ]] || exit 3
-root="$HOME/nomad-m2b"
+case "${hash%% *}" in
+  64b12ebc5291688625337f70b861696c4598a951d1f4e173c9658bd8a43d8584) root="$HOME/nomad-m2b" ;;
+  42dc5dec1119a1537a4eae17bd16af5bf755f69944d718611a496e00a9ad6e08)
+    binding="$HOME/.offgrid-command-root"
+    [[ -f $binding && ! -L $binding ]] || exit 3
+    IFS= read -r root < "$binding" || exit 3
+    [[ $root == "$HOME/offgrid-prebuilt" ]] || exit 3 ;;
+  *) exit 3 ;;
+esac
 [[ -d $root && $(realpath "$root") == "$root" && -L $root/current ]] || exit 3
 release=$(realpath "$root/current") || exit 3
 revision=${release##*/}

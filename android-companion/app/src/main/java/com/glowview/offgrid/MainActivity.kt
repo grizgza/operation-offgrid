@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
                 val server by ServerController.state.collectAsState()
                 var page by rememberSaveable { mutableStateOf("launcher") }
                 var launchHandled by rememberSaveable { mutableStateOf(false) }
+                var setupOffered by rememberSaveable { mutableStateOf(false) }
                 var stay by rememberSaveable { mutableStateOf(false) }
                 var confirm by rememberSaveable { mutableStateOf<Command?>(null) }
                 LaunchedEffect(Unit) {
@@ -103,9 +104,20 @@ class MainActivity : ComponentActivity() {
                             current.health == true && current.phase !in setOf(ServerPhase.STARTING, ServerPhase.STOPPING, ServerPhase.RESTARTING)) page = "web"
                     }
                 }
+                LaunchedEffect(server.phase, server.working) {
+                    if (!setupOffered && !server.working && server.phase != ServerPhase.CHECKING) {
+                        setupOffered = true
+                        if (page == "launcher" && server.health != true &&
+                            server.phase in setOf(ServerPhase.NOT_INSTALLED, ServerPhase.TERMUX_UNAVAILABLE, ServerPhase.PERMISSION_REQUIRED) &&
+                            !SetupCoordinator.pending(this@MainActivity)) page = "wizard"
+                    }
+                }
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
                         when (page) {
+                            "wizard" -> SetupWizard(onClose = { page = "launcher" }, onOpen = { page = "web" },
+                                openTermux = { openTermux() }, requestPermission = { requestPermission() },
+                                appSettings = { appSettings() })
                             "web" -> CommandCenter(onClose = { page = "launcher" })
                             "settings" -> {
                                 BackHandler { page = "launcher" }
@@ -131,7 +143,7 @@ class MainActivity : ComponentActivity() {
                                 onRefresh = { ServerController.refresh(this@MainActivity) },
                                 onCommand = { if (it == Command.START) ServerController.operate(this@MainActivity, it) else confirm = it },
                                 onSettings = { page = "settings" }, onSetup = { page = "setup" },
-                                onStay = { stay = true })
+                                onStay = { stay = true }, onSetupWizard = { page = "wizard" })
                         }
                         confirm?.let { action ->
                             AlertDialog(onDismissRequest = { confirm = null },
@@ -164,7 +176,7 @@ private fun label(phase: ServerPhase) = when (phase) {
 }
 
 @Composable private fun Launcher(server: ServerState, onOpen: () -> Unit, onRefresh: () -> Unit,
-    onCommand: (Command) -> Unit, onSettings: () -> Unit, onSetup: () -> Unit, onStay: () -> Unit) {
+    onCommand: (Command) -> Unit, onSettings: () -> Unit, onSetup: () -> Unit, onStay: () -> Unit, onSetupWizard: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -197,6 +209,9 @@ private fun label(phase: ServerPhase) = when (phase) {
         }
         if (server.phase in setOf(ServerPhase.PERMISSION_REQUIRED, ServerPhase.TERMUX_UNAVAILABLE, ServerPhase.UNKNOWN)) {
             OutlinedButton(onClick = onSetup, modifier = Modifier.fillMaxWidth()) { Text("Termux setup") }
+        }
+        if (server.health != true && server.phase in setOf(ServerPhase.NOT_INSTALLED, ServerPhase.TERMUX_UNAVAILABLE, ServerPhase.PERMISSION_REQUIRED, ServerPhase.UNKNOWN)) {
+            OutlinedButton(onClick = onSetupWizard, modifier = Modifier.fillMaxWidth()) { Text("Guided installation") }
         }
         OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text("Settings & diagnostics") }
     }

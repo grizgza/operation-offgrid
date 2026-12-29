@@ -27,7 +27,7 @@ private fun signer(context: Context, packageName: String): String? {
 }
 
 enum class Command(val argument: String?, val timeoutMs: Long) {
-    PROBE(null, 20_000), START("start", 180_000), STOP("stop", 180_000), RESTART("restart", 180_000)
+    PROBE(null, 20_000), SETUP_PROBE(null, 20_000), INSTALL(null, 1_800_000), START("start", 180_000), STOP("stop", 180_000), RESTART("restart", 180_000)
 }
 data class CommandReply(val exit: Int? = null, val stdout: String = "", val failure: String? = null) {
     val success get() = failure == null && exit == 0
@@ -63,29 +63,43 @@ object TermuxIntegration {
             service.serviceInfo.exported && service.serviceInfo.permission == RUN_PERMISSION
     } catch (_: PackageManager.NameNotFoundException) { false }
 
+    fun version(context: Context): String? = try {
+        context.packageManager.getPackageInfo(TERMUX, 0).versionName?.takeIf { it.matches(Regex("[a-zA-Z0-9.+_-]{1,40}")) }
+    } catch (_: PackageManager.NameNotFoundException) { null }
+
     fun permitted(context: Context) = context.checkSelfPermission(RUN_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
-    suspend fun execute(activity: Context, command: Command): CommandReply = withContext(Dispatchers.Main.immediate) {
+    suspend fun execute(activity: Context, command: Command, port: Int? = null, token: String? = null): CommandReply = withContext(Dispatchers.Main.immediate) {
+        if (command == Command.INSTALL && (port == null || port !in 1024..65535 || token == null || !SetupPolicy.validToken(token)))
+            return@withContext CommandReply(failure = "Invalid installation transport")
         if (pending != null) return@withContext CommandReply(failure = "Another command is in progress")
         if (!installed(activity)) return@withContext CommandReply(failure = "Supported Termux not found")
         if (!permitted(activity)) return@withContext CommandReply(failure = "Run Command permission required")
         val script = try {
-            activity.assets.open(if (command == Command.PROBE) "probe.sh" else "control.sh").bufferedReader().use { it.readText() }
+            activity.assets.open(when (command) {
+                Command.PROBE -> "probe.sh"
+                Command.SETUP_PROBE -> "setup-probe.sh"
+                Command.INSTALL -> "setup-install.sh"
+                else -> "control.sh"
+            }).bufferedReader().use { it.readText() }
         } catch (_: Exception) { return@withContext CommandReply(failure = "Command adapter unavailable") }
-        val token = UUID.randomUUID().toString()
+        val callbackToken = UUID.randomUUID().toString()
         val callback = Intent(activity, CommandResultReceiver::class.java)
             .setAction("com.glowview.offgrid.COMMAND_RESULT")
-            .setData(Uri.parse("offgrid-result://command/$token"))
+            .setData(Uri.parse("offgrid-result://command/$callbackToken"))
         val flags = PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_CANCEL_CURRENT or
             (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
         val result = PendingIntent.getBroadcast(activity, 0, callback, flags)
         val deferred = CompletableDeferred<CommandReply>()
-        pending = Pending(token, deferred)
+        pending = Pending(callbackToken, deferred)
         val intent = Intent("com.termux.RUN_COMMAND")
             .setClassName(TERMUX, "com.termux.app.RunCommandService")
             .putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
             .putExtra("com.termux.RUN_COMMAND_ARGUMENTS",
-                if (command.argument == null) arrayOf("-c", script) else arrayOf("-c", script, "offgrid-companion", command.argument))
+                when (command) {
+                    Command.INSTALL -> arrayOf("-c", script, "offgrid-setup", port.toString(), token!!)
+                    else -> if (command.argument == null) arrayOf("-c", script) else arrayOf("-c", script, "offgrid-companion", command.argument)
+                })
             .putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
             .putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", result)
         try {
@@ -95,7 +109,7 @@ object TermuxIntegration {
             CommandReply(failure = "Termux command service unavailable")
         } finally {
             result.cancel()
-            if (pending?.token == token) pending = null
+            if (pending?.token == callbackToken) pending = null
         }
     }
 

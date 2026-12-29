@@ -41,7 +41,7 @@ object ServerRules {
         return when (command) {
             Command.START -> phase == ServerPhase.STOPPED
             Command.STOP, Command.RESTART -> phase == ServerPhase.RUNNING || phase == ServerPhase.UNREACHABLE
-            Command.PROBE -> false
+            else -> false
         }
     }
     fun completed(reply: CommandReply, command: Command): Boolean =

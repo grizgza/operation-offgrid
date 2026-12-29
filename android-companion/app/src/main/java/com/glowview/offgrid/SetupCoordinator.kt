@@ -1,0 +1,79 @@
+package com.glowview.offgrid
+
+import android.content.Context
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import java.io.Closeable
+
+data class SetupState(val checking: Boolean = false, val installing: Boolean = false,
+    val complete: Boolean = false, val attention: Boolean = false,
+    val probe: SetupProbe? = null, val stage: String = "", val message: String = "")
+
+/** Never retries installation. A process death leaves a durable attention marker. */
+object SetupCoordinator {
+    val state = MutableStateFlow(SetupState())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var job: Job? = null
+    private fun prefs(c: Context) = c.getSharedPreferences("guided-setup", Context.MODE_PRIVATE)
+    fun pending(c: Context) = prefs(c).getBoolean("installPending", false)
+    fun check(c: Context) {
+        if (job?.isActive == true) return
+        val app = c.applicationContext
+        job = scope.launch {
+            state.value = SetupState(checking = true, attention = pending(app))
+            ServerController.state.first { !it.working }
+            if (!TermuxIntegration.installed(app) || !TermuxIntegration.permitted(app) ||
+                !SetupPolicy.termuxVersionSupported(TermuxIntegration.version(app))) {
+                state.value = SetupState(attention = pending(app), message = "Set up supported Termux and command permission first.")
+                return@launch
+            }
+            val reply = TermuxIntegration.execute(app, Command.SETUP_PROBE)
+            val probe = if (reply.success) SetupProbe.parse(reply.stdout) else null
+            state.value = SetupState(probe = probe, attention = pending(app),
+                message = reply.failure ?: if (probe == null) "Could not verify Termux." else "")
+        }
+    }
+    fun install(c: Context, arm64: Boolean) {
+        if (job?.isActive == true || pending(c) || ServerController.state.value.health == true) return
+        val app = c.applicationContext
+        val probe = state.value.probe ?: return
+        val file = SetupTransfer.verifiedFile(app) ?: return
+        if (!SetupProbe.canInstall(probe, true, arm64)) return
+        job = scope.launch {
+            state.value = SetupState(checking = true, stage = "Checking prerequisites")
+            val fresh = TermuxIntegration.execute(app, Command.SETUP_PROBE)
+            val checked = if (fresh.success) SetupProbe.parse(fresh.stdout) else null
+            if (checked == null || !SetupProbe.canInstall(checked, true, arm64) ||
+                withContext(Dispatchers.IO) { localHealth() }) {
+                state.value = SetupState(probe = checked, message = "An existing installation or unmet prerequisite prevents setup.")
+                return@launch
+            }
+            if (!prefs(app).edit().putBoolean("installPending", true).commit()) {
+                state.value = SetupState(attention = true, message = "Could not record the setup operation.")
+                return@launch
+            }
+            var transport: SetupTransport? = null
+            try {
+                transport = SetupTransport(file) { stage ->
+                    state.value = state.value.copy(stage = stage)
+                }
+                state.value = SetupState(installing = true, stage = "checking")
+                val reply = TermuxIntegration.execute(app, Command.INSTALL, transport.port, transport.token)
+                val healthy = reply.success && reply.stdout.trim() == "setup=complete" &&
+                    withContext(Dispatchers.IO) { localHealth() }
+                if (healthy) {
+                    prefs(app).edit().putBoolean("installPending", false).commit()
+                    state.value = SetupState(complete = true, stage = "complete")
+                    ServerController.refresh(app)
+                } else {
+                    // A timeout or failed command can leave an incomplete installation.
+                    state.value = SetupState(attention = true, message =
+                        reply.failure ?: "Setup did not finish. Inspect the Termux installation before taking further action.")
+                }
+            } catch (_: Exception) {
+                state.value = SetupState(attention = true, message = "Setup outcome is unknown. Check Termux before continuing.")
+            } finally { transport?.close() }
+        }
+    }
+}

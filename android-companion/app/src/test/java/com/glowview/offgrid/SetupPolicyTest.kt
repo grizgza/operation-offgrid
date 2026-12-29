@@ -1,0 +1,46 @@
+package com.glowview.offgrid
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class SetupPolicyTest {
+    @Test fun onlyReviewedStableAssetIsAllowed() {
+        assertTrue(SetupPolicy.releaseAllowed("v1.0.0", false, false, SetupPolicy.asset, SetupPolicy.bytes))
+        assertFalse(SetupPolicy.releaseAllowed("v1.0.0", false, true, SetupPolicy.asset, SetupPolicy.bytes))
+        assertFalse(SetupPolicy.releaseAllowed("v1.0.0", true, false, SetupPolicy.asset, SetupPolicy.bytes))
+        assertFalse(SetupPolicy.releaseAllowed("v9.0.0", false, false, SetupPolicy.asset, SetupPolicy.bytes))
+        assertFalse(SetupPolicy.releaseAllowed("v1.0.0", false, false, "../" + SetupPolicy.asset, SetupPolicy.bytes))
+        assertFalse(SetupPolicy.releaseAllowed("v1.0.0", false, false, SetupPolicy.asset, 1))
+    }
+    @Test fun unverifiedOrConflictingStateNeverInstalls() {
+        val ready = SetupProbe(false, true, SetupPolicy.minimumBytes, true, true)
+        assertTrue(SetupProbe.canInstall(ready, true, true))
+        assertFalse(SetupProbe.canInstall(ready, false, true))
+        assertFalse(SetupProbe.canInstall(ready, true, false))
+        assertFalse(SetupProbe.canInstall(ready.copy(conflict = true), true, true))
+        assertFalse(SetupProbe.canInstall(ready.copy(space = SetupPolicy.minimumBytes - 1), true, true))
+        assertFalse(SetupProbe.canInstall(ready.copy(compatible = false), true, true))
+        assertFalse(SetupProbe.canInstall(ready.copy(ready = false), true, true))
+    }
+    @Test fun malformedProbesFailClosed() {
+        assertTrue(SetupProbe.parse("setup_probe=1\nconflict=no\nconflict=yes").conflict)
+        assertTrue(SetupProbe.parse("setup_probe=1\nconflict=maybe").conflict)
+        assertEquals(0L, SetupProbe.parse("setup_probe=1\nconflict=no\nspace_kib=-1").space)
+        val p = SetupProbe.parse("setup_probe=1\nconflict=no\nnode=24-137\nspace_kib=2097152\narch=arm64\ntools=ready")
+        assertTrue(SetupProbe.canInstall(p, true, true))
+    }
+    @Test fun freshTermuxVersionIsStableAndSupported() {
+        assertTrue(SetupPolicy.termuxVersionSupported("0.118.3"))
+        assertTrue(SetupPolicy.termuxVersionSupported("0.119.0"))
+        assertFalse(SetupPolicy.termuxVersionSupported("0.118.2"))
+        assertFalse(SetupPolicy.termuxVersionSupported("0.119.0-beta.1"))
+        assertFalse(SetupPolicy.termuxVersionSupported(null))
+    }
+    @Test fun transportAndResumeAreBounded() {
+        assertTrue(SetupPolicy.validToken("a".repeat(64)))
+        assertFalse(SetupPolicy.validToken("a".repeat(64) + ";id"))
+        assertTrue(SetupPolicy.validRange("bytes 100-150337467/150337468", 100))
+        assertFalse(SetupPolicy.validRange("bytes 0-150337467/150337468", 100))
+        assertFalse(SetupPolicy.validDigest("0".repeat(64)))
+    }
+}

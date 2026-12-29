@@ -1,10 +1,10 @@
 # Operation OFFGRID Companion
 
-The companion is a native Android launcher for the existing Termux-hosted
-OFFGRID server. It does not install or replace the server. APK.2 provides a
-native launcher, managed Start/Stop/Restart controls and an embedded local
-Command Center. APK.2 controls are validated with isolated fixtures only;
-physical lifecycle testing requires separate authorization.
+The Companion is a native Android launcher and guided first-time installer
+for the Termux-hosted OFFGRID server. Existing installations are never replaced.
+It provides managed Start/Stop/Restart controls and an embedded local Command
+Center. Guided setup uses the existing signed v1.0.0 installer. Physical
+fresh-install acceptance requires separate authorization.
 
 ## Build
 
@@ -21,10 +21,25 @@ python3 fixtures/test_control.py
 ```
 
 The APK is `app/build/outputs/apk/debug/app-debug.apk`. The acceptance build
-is retained locally in `artifacts/offgrid-companion-0.2.0-debug.apk` with
+is retained locally in `artifacts/offgrid-companion-0.3.0-debug.apk` with
 its checksum. APKs and SDK caches are intentionally excluded from Git.
 The debug signature is for development only. No release signing key is
 created or distributed by this project.
+
+## First-time setup
+
+Open Guided setup on an ARM64 Android 10+ device. Install the supported
+F-Droid Termux build if needed, open it once, and follow the permission and
+prerequisite checks. Review the broad Run Command permission before granting
+it. The wizard requires Node 24 / ABI 137, Redis, Python and standard Termux
+tools. Keep at least 2 GiB free after downloading the 143.4 MiB installer,
+plus space for missing prerequisites. Optional content requires more space.
+
+Choose the official v1.0.0 download or select a local copy of the same pinned
+archive. Setup verifies its checksum and uses the existing signed installer.
+An interrupted installation requires inspection in Termux; it is never
+automatically retried. Offline installation requires the local package and all
+compatible prerequisites in advance. Existing installations use the launcher.
 
 ## Use
 
@@ -95,5 +110,5 @@ targets official Termux. Rebuild without `-PtermuxFixture=true` before
 retaining the normal debug APK. Select an isolated emulator explicitly for
 all ADB operations.
 
-See [APK.2 acceptance](docs/APK_2_ACCEPTANCE.md), [APK.1 acceptance](docs/APK_1_ACCEPTANCE.md) and the
+See [APK.3 acceptance](docs/APK_3_ACCEPTANCE.md), [APK.2 acceptance](docs/APK_2_ACCEPTANCE.md), [APK.1 acceptance](docs/APK_1_ACCEPTANCE.md) and the
 [development roadmap](docs/ROADMAP.md).
