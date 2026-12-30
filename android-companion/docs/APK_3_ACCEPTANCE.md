@@ -153,3 +153,61 @@ build, below the 20 GiB warning threshold. No large build or device storage
 operation was performed. A read-only ADB filesystem check after the build reported approximately
 28.24 GiB available on the Moto, consistent with the supplied baseline.
 No device files or settings were changed. No cleanup was performed.
+
+## Physical Moto acceptance
+
+**CONDITIONAL PASS. GO for subsequent isolated development.** The approved
+0.3.0 debug APK was installed in place over 0.2.0. The installed and incoming
+APK certificates matched, and Android accepted the upgrade without an
+uninstall. The APK file is 29,011,040 bytes. Its SHA-256 is
+`da0647d46b2df2de956a75da6ebfcff823900c5a7578951794fb9dcbf41f593b`.
+This is the private debug artifact already built at the preceding checkpoint.
+
+The installed Companion detected Termux and the managed installation.
+Its launcher reported Running, and diagnostics showed selected and running
+revision `6e9598abd22ae98ac1abacb841fa558ff673015c`, an idle operation lock and
+local HTTP available. Lifecycle controls were enabled after the pinned
+launcher and supervisor checks. No lifecycle action was invoked. The
+read-only preflight and post-check found zero pending transactions across
+five journals. SQLite integrity returned `ok` with 33 migration rows.
+The application key was present and matched the key records in all eight
+located paired-checkpoint manifests. Configuration remained present.
+This comparison does not establish byte-for-byte equality of every
+configuration file or full verification of every historical checkpoint.
+
+OFFGRID, Kolibri and Copyparty returned HTTP 200 locally, and Redis replied
+PONG. Five managed release directories remained. The saved LAN setting and
+the application's reported active LAN state were both enabled. Independent
+socket inspection was unavailable, so the exact socket address is unknown.
+External LAN reachability was not tested. Authentication was disabled on the
+existing installation, so no fresh credential login was attempted.
+
+The Command Center opened in the WebView. Navigation, Android backgrounding
+and relaunch, and return to the native launcher worked. The File Manager
+opened the Android document picker; it was cancelled without selecting or
+uploading anything. A file download, fullscreen playback, forced command
+timeout and a fresh credential login remain unverified physically. Local
+navigation worked without external requests being needed. Connectivity was
+not disabled for a separate offline test.
+
+System appearance and the original launch preferences were preserved.
+Light and dark launcher appearance were inspected, and the original System
+theme was restored. The existing healthy installation correctly bypassed
+fresh setup. No physical wizard preview or isolated fixture mode exists in
+this build, so the wizard's detailed interactions remain covered by the
+previous emulator evidence. The emulator demonstrated a real isolated
+Termux installation, rather than only a mocked wizard. A clean physical
+installation requires a separate device or genuinely isolated environment.
+
+Physical screenshots, cropped to exclude system bars
+
+[Launcher](screenshots/apk3-moto-launcher.png) ·
+[Light settings](screenshots/apk3-moto-light-settings.png) ·
+[Diagnostics](screenshots/apk3-moto-diagnostics.png)
+
+Mac free space was approximately 13.75 GiB before and 13.70 GiB after;
+Moto internal free space was 28.23 GiB before and 28.22 GiB after. Other
+filesystem activity can affect these readings. The Mac remains below the
+20 GiB warning threshold. Only task-created diagnostic files and temporary
+USB forwarding were removed. No production restart, update, rollback or
+restoration occurred. Physical Moto access is released.
