@@ -4,6 +4,7 @@ import java.security.MessageDigest
 
 /** Only independently reviewed releases can become executable installation inputs. */
 object SetupPolicy {
+    const val version = "1.0.0"
     const val tag = "v1.0.0"
     const val asset = "offgrid-v1.0.0-android-arm64.tar.gz"
     const val url = "https://github.com/grizgza/operation-offgrid/releases/download/v1.0.0/offgrid-v1.0.0-android-arm64.tar.gz"

@@ -9,7 +9,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -19,8 +18,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.first
 
@@ -56,10 +55,11 @@ class MainActivity : ComponentActivity() {
             var autoStart by remember { mutableStateOf(prefs.getBoolean("autoStart", false)) }
             var autoOpen by remember { mutableStateOf(prefs.getBoolean("autoOpen", false)) }
             var launcherFirst by remember { mutableStateOf(prefs.getBoolean("launcherFirst", true)) }
+            val configuration = LocalConfiguration.current
             val dark = when (theme) {
                 "Light" -> false
                 "Dark" -> true
-                else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+                else -> (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             }
             val colors = if (dark) darkColorScheme(
                 primary = Color(0xFFB2B76B), onPrimary = Color(0xFF222710),
@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
                         when (page) {
-                            "wizard" -> SetupWizard(onClose = { page = "launcher" }, onOpen = { page = "web" },
+                            "wizard" -> SetupWizard(dark = dark, onClose = { page = "launcher" }, onOpen = { page = "web" },
                                 openTermux = { openTermux() }, requestPermission = { requestPermission() },
                                 appSettings = { appSettings() })
                             "web" -> CommandCenter(onClose = { page = "launcher" })
@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
                             }
                             "diagnostics" -> DiagnosticsWorkspace(server) { page = "launcher" }
                             "connect" -> ConnectivityScreen(server) { page = "launcher" }
-                            else -> Launcher(server,
+                            else -> Launcher(server, dark = dark,
                                 onOpen = { page = "web" },
                                 onRefresh = { ServerController.refresh(this@MainActivity) },
                                 onCommand = { if (it == Command.START) ServerController.operate(this@MainActivity, it) else confirm = it },
@@ -205,19 +205,12 @@ private fun label(phase: ServerPhase) = when (phase) {
     ServerPhase.UNKNOWN -> "Unknown status"
 }
 
-@Composable private fun Launcher(server: ServerState, onOpen: () -> Unit, onRefresh: () -> Unit,
+@Composable private fun Launcher(server: ServerState, dark: Boolean, onOpen: () -> Unit, onRefresh: () -> Unit,
     onCommand: (Command) -> Unit, onSettings: () -> Unit, onConnect: () -> Unit, onDiagnostics: () -> Unit,
     onMaintenance: () -> Unit, onSetup: () -> Unit, onStay: () -> Unit, onSetupWizard: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Image(painterResource(R.drawable.compass), null, Modifier.size(64.dp))
-            Column {
-                Text("OPERATION", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelLarge)
-                Text("OFFGRID", style = MaterialTheme.typography.headlineLarge)
-                Text("Digital Basecamp", style = MaterialTheme.typography.bodyMedium)
-            }
-        }
+        OffgridBrand(dark)
         HorizontalDivider()
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

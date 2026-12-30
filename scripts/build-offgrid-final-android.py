@@ -35,6 +35,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--revision", required=True, help="full committed Git revision")
     parser.add_argument("--build", action="store_true")
+    parser.add_argument("--base-archive", type=Path, default=BASE,
+                        help="Verified Android dependency archive (checksum is always enforced)")
+    parser.add_argument("--node-modules", type=Path, default=ROOT / "admin/node_modules",
+                        help="Existing host build dependencies")
     args = parser.parse_args()
     if not args.build:
         parser.error("--build is required")
@@ -50,10 +54,14 @@ def main():
     node = subprocess.check_output(["node", "-p", "process.versions.node"], text=True).strip()
     if node.split(".")[0] != "24":
         raise SystemExit("Use the isolated Node 24 toolchain.")
-    if digest(BASE) != BASE_SHA:
+    base = args.base_archive.resolve()
+    modules = args.node_modules.resolve()
+    if not modules.is_dir():
+        raise SystemExit("Host build dependencies are unavailable.")
+    if digest(base) != BASE_SHA:
         raise SystemExit("Verified Android dependency archive checksum mismatch.")
     validate = runpy.run_path(str(ROOT / "scripts/test-android-production-archive.py"))["validate_archive"]
-    validate(str(BASE))
+    validate(str(base))
     env = dict(os.environ, COPYFILE_DISABLE="1")
     with tempfile.TemporaryDirectory(prefix="offgrid-final-", dir="/private/tmp") as tmp:
         work = Path(tmp)
@@ -74,12 +82,12 @@ def main():
         for key in ("dependencies", "optionalDependencies", "engines"):
             if base_pkg.get(key) != new_pkg.get(key):
                 raise SystemExit("Dependency declarations differ: " + key)
-        (src / "admin/node_modules").symlink_to(ROOT / "admin/node_modules", target_is_directory=True)
+        (src / "admin/node_modules").symlink_to(modules, target_is_directory=True)
         run(["npm", "run", "build"], cwd=src / "admin", env=env)
         run(["node", str(ROOT / "scripts/verify-production-resources.mjs"), str(src / "admin/build")], env=env)
         payload = work / "payload"
         payload.mkdir()
-        run(["tar", "-xzf", str(BASE), "-C", str(payload)], env=env)
+        run(["tar", "-xzf", str(base), "-C", str(payload)], env=env)
         roots = list(payload.iterdir())
         if len(roots) != 1 or not roots[0].is_dir():
             raise SystemExit("Unexpected dependency archive layout.")

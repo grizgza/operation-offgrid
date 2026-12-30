@@ -39,7 +39,7 @@ object SetupTransfer {
         job = scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 try {
-                    val f = bundle(c); f.isFile && f.length() == SetupPolicy.bytes && SetupPolicy.validDigest(digest(f))
+                    val f = bundle(c); f.isFile && f.length() == SetupPolicy.bytes && SetupPolicy.validDigest(digest(f)) && InstallerAuthenticity.verify(f)
                 } catch (_: Exception) { false }
             }
             state.value = TransferState(verified = ok, bytes = if (ok) SetupPolicy.bytes else 0,
@@ -93,7 +93,7 @@ object SetupTransfer {
             try {
                 val ok = withContext(Dispatchers.IO) {
                     val dest = bundle(c)
-                    if (dest.isFile && dest.length() == SetupPolicy.bytes && SetupPolicy.validDigest(digest(dest))) return@withContext true
+                    if (dest.isFile && dest.length() == SetupPolicy.bytes && SetupPolicy.validDigest(digest(dest)) && InstallerAuthenticity.verify(dest)) return@withContext true
                     var offset = if (uri == null && dest.isFile && dest.length() < SetupPolicy.bytes) dest.length() else 0L
                     var conn: HttpURLConnection? = null
                     try {
@@ -124,7 +124,7 @@ object SetupTransfer {
                                 }
                             }
                         }
-                        dest.length() == SetupPolicy.bytes && SetupPolicy.validDigest(digest(dest))
+                        dest.length() == SetupPolicy.bytes && SetupPolicy.validDigest(digest(dest)) && InstallerAuthenticity.verify(dest)
                     } finally { conn?.disconnect() }
                 }
                 state.value = if (ok) TransferState(verified = true, bytes = SetupPolicy.bytes, message = "Verified installer ready")

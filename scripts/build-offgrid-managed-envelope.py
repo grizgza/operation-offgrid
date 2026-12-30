@@ -49,14 +49,22 @@ def git(*args):
 def json_bytes(value):
     return (json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n").encode()
 
-def vault_key():
+def vault_location():
     info = plistlib.loads(subprocess.check_output(["hdiutil", "info", "-plist"]))
     images = [i for i in info["images"] if i.get("image-path") == str(IMAGE)]
     check(len(images) == 1 and images[0].get("image-encrypted") is True
-          and images[0].get("writeable") is True
-          and any(e.get("mount-point") == str(VAULT) for e in images[0].get("system-entities", [])),
-          "The expected encrypted writable vault is not mounted.")
-    key = VAULT / "production-signing/private-signing-key.pem"
+          and images[0].get("writeable") is True, "The expected encrypted writable vault is not mounted.")
+    mounts = [Path(e["mount-point"]) for e in images[0].get("system-entities", []) if e.get("mount-point")]
+    import re
+    check(len(mounts) == 1 and mounts[0].parent == Path("/Volumes")
+          and re.fullmatch(r"OFFGRID Production Vault(?: [0-9]+)?", mounts[0].name)
+          and mounts[0].resolve() == mounts[0], "Unexpected production vault mount.")
+    return mounts[0]
+
+
+def vault_key():
+    vault = vault_location()
+    key = vault / "production-signing/private-signing-key.pem"
     check(key.is_file() and key.resolve() == key and not key.stat().st_mode & 0o077,
           "Private key is absent or has unsafe permissions.")
     code = """
@@ -67,7 +75,7 @@ def vault_key():
     """
     fingerprint = subprocess.check_output(["node", "-e", code, str(key)], text=True).strip()
     check(fingerprint == FINGERPRINT, "Production signing key fingerprint mismatch.")
-    public = VAULT / ("production-signing/" + KEY_ID + ".pem")
+    public = vault / ("production-signing/" + KEY_ID + ".pem")
     check(public.is_file() and public.resolve() == public, "Production public key unavailable.")
     public_check = """const c=require('node:crypto'),f=require('node:fs');
       const k=c.createPublicKey(f.readFileSync(process.argv[1]));

@@ -6,7 +6,6 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -15,14 +14,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun SetupWizard(onClose: () -> Unit, onOpen: () -> Unit, openTermux: () -> Unit,
+fun SetupWizard(dark: Boolean, onClose: () -> Unit, onOpen: () -> Unit, openTermux: () -> Unit,
     requestPermission: () -> Unit, appSettings: () -> Unit) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -58,13 +56,7 @@ fun SetupWizard(onClose: () -> Unit, onOpen: () -> Unit, openTermux: () -> Unit,
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Image(painterResource(R.drawable.compass), null, Modifier.size(52.dp))
-            Column {
-                Text("OPERATION", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelLarge)
-                Text("OFFGRID", style = MaterialTheme.typography.headlineSmall)
-            }
-        }
+        OffgridBrand(dark)
         HorizontalDivider()
         Text("Guided setup", style = MaterialTheme.typography.headlineMedium)
         if (state.installing) {
