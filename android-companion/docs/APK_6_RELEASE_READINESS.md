@@ -73,41 +73,47 @@ in an isolated emulator without a clean-install test.
 [Compact setup](screenshots/apk-6b/setup-compact.png) ·
 [Tablet setup](screenshots/apk-6b/setup-tablet.png)
 
-## Future device retirement
+## Physical clean-install preparation
 
-Only the following installed application IDs were detected. Removal requires
-separate owner approval and preservation review. Android uninstall can also
-remove app-specific external data.
+**NO-GO for retirement pending content preservation.** Read-only inventory
+confirmed the two application IDs for the debug Companion and Termux and no
+Termux add-on packages. Android uninstall would remove application-private
+state and may remove app-specific external files. The private inventory and
+exact proposed removal scopes are retained in the encrypted archive vault.
 
-| Application / scope | Size evidence | Consequence |
-| --- | --- | --- |
-| com.glowview.offgrid, /data/user/0/com.glowview.offgrid | Android cached app 27.9 MiB, data 3.6 MiB, cache 3.3 MiB | Removes Companion preferences and app data; necessary for genuine clean app install. |
-| com.termux, /data/user/0/com.termux | Android cached app 140.5 MiB, data 51.26 GiB, cache 5.4 MiB | Removes Termux HOME and PREFIX, including managed and legacy runtimes, Redis, Kolibri, Copyparty, Kiwix, AI state, databases, configuration, logs and checkpoints within the sandbox. Necessary for a genuine fresh Termux install. |
+The Termux runtime contains maps, model files and ZIMs, and removable
+app-specific storage contains additional files. These may be unique content.
+The existing encrypted application-state backup is not evidence that these
+libraries are preserved. Companion app-specific storage could not be read
+through the available non-root interfaces. No separate shared-storage deletion
+is proposed. Protect all unclassified files and independently stored libraries.
 
-These are Android-reported cached sizes, not per-file allocated-block
-measurements. No Termux add-on packages were detected. Review the
-app-specific external directories under Android/data for both IDs on
-internal and removable storage before approval. Their contents may be
-removed by Android during uninstall. The private Termux tree cannot be
-enumerated by non-root ADB. A read-only Termux inventory is needed to
-confirm individual runtime paths, nested content, local checkpoints and
-additional shared-storage residuals before approving a complete manifest.
+The active managed runtime was identified through its current-release pointer.
+The two candidate hashes still match. The historical encrypted backup checksum
+also matches its recorded value. No application was uninstalled, no services
+were stopped, and no permissions or production settings were changed.
 
-A private read-only device inventory is stored in the encrypted archive vault.
-It records OFFGRID-named shared entries for review only. No shared or
-removable path is approved for deletion. Preserve the independent backup
-copies, all HDD archives, signing vaults, source repositories and content
-libraries. In particular, protect ROMs and saves, books, maps, ZIMs, AI and
-translation models, music, videos, educational content and personal files.
-If any reside inside an uninstall scope, stop and arrange separately approved
-preservation. Remove no Android settings or startup helpers until their
-ownership and exact paths are verified. Review Termux permissions,
-notification access and battery settings during the approved fresh setup.
-No factory reset is proposed.
+Internal free space was approximately 28.18 GiB before and after inspection.
+Android's cached app and data accounting indicates up to roughly 51.46 GiB
+for both apps, subject to external-storage accounting and preservation needs.
+This is not a guaranteed amount of reclaimable internal space. The removable
+volume had approximately 50.76 GiB free and the encrypted archive had
+approximately 244 GiB free.
+
+### Approval gate
+
+First approve and verify independent preservation of the protected content
+and resolve inaccessible app-specific storage. Then request separate approval
+for the exact app uninstall scope. Do not delete shared libraries or local
+archives. After removal, verify protected content and the absence of the
+previous runtime before installing the signed Companion and completing the
+real Termux setup wizard. The signed local installer can be selected through
+the system file picker; its authenticity checks remain mandatory.
 
 ## Physical acceptance after separate approval
 
-- [ ] Approve the exact device-specific retirement manifest and protect all
+- [ ] Independently preserve and verify protected content; approve the exact
+  device-specific retirement manifest and protect all
   independent content. Uninstall only approved apps and their verified scopes.
 - [ ] Install the exact signed APK and launch the wizard with Termux and
   OFFGRID genuinely absent. Install supported F-Droid Termux and configure
@@ -127,7 +133,7 @@ The Mac reported approximately 9.8 GiB free before the approved temporary
 2.5 GiB allowance. The two server builds observed net peaks of 1,043 and
 959 MiB respectively; retained local candidate artifacts and build outputs
 remain on disk. A later check reported approximately 14 GiB free, affected
-by unrelated filesystem activity. The Moto reported approximately 28.19 GiB
+by unrelated filesystem activity. The Moto reported approximately 28.18 GiB
 available during read-only inspection. No Moto installation or cleanup ran.
 The existing emulator was reused read-only for screenshots and stopped.
 
