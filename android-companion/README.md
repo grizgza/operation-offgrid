@@ -3,7 +3,7 @@
 The Companion is a native Android launcher and guided first-time installer
 for the Termux-hosted OFFGRID server. Existing installations are never replaced.
 It provides managed Start/Stop/Restart controls and an embedded local Command
-Center. Guided setup uses the existing signed v1.0.0 installer. Physical
+Center. The v1.0.0 Companion candidate uses the separately signed v1.0.2 fresh installer. Physical
 fresh-install acceptance requires separate authorization.
 
 See the [installation and maintenance guide](docs/INSTALLATION.md) for setup, permissions, verification and recovery.
@@ -25,8 +25,8 @@ python3 fixtures/test_control.py
 The APK is `app/build/outputs/apk/debug/app-debug.apk`. The acceptance build
 is retained locally in `artifacts/offgrid-companion-0.4.0-physical-debug.apk` with
 its checksum. APKs and SDK caches are intentionally excluded from Git.
-The debug signature is for development only. No release signing key is
-created or distributed by this project.
+The debug signature is for development only. The permanent release key is
+kept outside the repository in encrypted custody. See the release checklist.
 
 ## First-time setup
 
@@ -34,11 +34,11 @@ Open Guided setup on an ARM64 Android 10+ device. Install the supported
 F-Droid Termux build if needed, open it once, and follow the permission and
 prerequisite checks. Review the broad Run Command permission before granting
 it. The wizard requires Node 24 / ABI 137, Redis, Python and standard Termux
-tools. Keep at least 2 GiB free after downloading the 143.4 MiB installer,
+tools. Keep at least 2 GiB free after downloading the 145.5 MiB installer,
 plus space for missing prerequisites. Optional content requires more space.
 
-Choose the official v1.0.0 download or select a local copy of the same pinned
-archive. Setup verifies its checksum and uses the existing signed installer.
+Choose the official v1.0.2 download after publication or select a local copy of the same pinned
+archive. Setup verifies the checksum and signed inventory before transfer.
 An interrupted installation requires inspection in Termux; it is never
 automatically retried. Offline installation requires the local package and all
 compatible prerequisites in advance. Existing installations use the launcher.

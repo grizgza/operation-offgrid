@@ -1,8 +1,8 @@
 # Android installation and operations
 
 For a first installation, start with [Getting Started](../GETTING_STARTED.md).
-This page covers technical requirements and release handling. The current
-public fresh-install bundle is not yet published.
+This page covers technical requirements and release handling. The v1.0.2
+fresh-install candidate is not yet published.
 
 ## Platform and package requirements
 
@@ -25,8 +25,17 @@ manifest and trusted signing procedure before users execute the installer.
 
 ## Fresh packages and upgrades
 
-The retained fresh-install archive in the release records predates the
-current maintenance changes. It is separate from the signed managed-upgrade
+The v1.0.2 fresh-install candidate includes the Backup & Recovery packaging
+correction. It is separate from the published v1.0.0 assets. Publication and
+physical clean-install acceptance require owner approval. The candidate
+installer SHA-256 is
+`e7659021787754090ffc8e3c060d4e53361012697d5076ea1abff13050e0671e`.
+The Companion verifies the signed distribution manifest against its pinned
+server publisher key before transferring the installer. See the
+[Companion installation guide](../android-companion/docs/INSTALLATION.md).
+
+The retained v1.0.0 fresh-install archive predates the current maintenance
+changes. It is separate from the signed managed-upgrade
 envelopes. See the [distribution readiness review](PUBLIC_DOCUMENTATION_DISTRIBUTION_READINESS.md)
 for the required validation and publication gates.
 

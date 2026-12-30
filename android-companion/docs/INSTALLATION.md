@@ -40,8 +40,8 @@ release when one becomes available.
    This is a powerful permission that permits commands to run as Termux.
    Grant it only to trusted applications. Revoke it and disable external
    access when no longer needed.
-4. Select the official v1.0.0 installer or its local copy. The Companion checks
-   the pinned size and SHA-256 before transferring it. The installer also
+4. Select the approved v1.0.2 installer or its local copy when released. The Companion checks
+   the pinned size, SHA-256 and signed manifest before transferring it. The installer also
    verifies its signed distribution manifest. A checksum downloaded beside
    an untrusted file alone does not establish authenticity.
 5. Review the destination and consent to install and start. Keep the Companion
@@ -85,3 +85,22 @@ first reviewing its preferences and recovery instructions.
 
 Operation OFFGRID derives from Project N.O.M.A.D. by Crosstalk Solutions LLC.
 See the repository LICENSE and upstream attribution for licensing details.
+
+## Release candidate verification
+
+The v1.0.2 server installer and Companion v1.0.0 are unpublished candidates.
+Use the local file picker for authorized candidate testing. The download action
+only recognizes the pinned official stable asset after publication. Do not use
+a debug APK to validate release signing.
+
+The Companion release certificate SHA-256 is
+`a3838bbf7ca32586214a55ef91d6af29a894c8c6d7b4df31997a2703f9dd7e90`.
+Use `apksigner verify --verbose --print-certs FILE.apk` and compare the
+certificate with the independently published fingerprint. Compare the
+installer SHA-256 with the release record. A checksum alone is not publisher
+authentication. The Companion also verifies the pinned server signing key
+and signed file inventory. Never share a signing keystore or passphrase.
+
+The existing v1.0.0 server distribution remains available separately. Do not
+use the fresh installer to overwrite an existing installation. Use the
+supported managed upgrade and recovery procedure for existing servers.
