@@ -76,6 +76,7 @@ def main():
                 raise SystemExit("Dependency declarations differ: " + key)
         (src / "admin/node_modules").symlink_to(ROOT / "admin/node_modules", target_is_directory=True)
         run(["npm", "run", "build"], cwd=src / "admin", env=env)
+        run(["node", str(ROOT / "scripts/verify-production-resources.mjs"), str(src / "admin/build")], env=env)
         payload = work / "payload"
         payload.mkdir()
         run(["tar", "-xzf", str(BASE), "-C", str(payload)], env=env)

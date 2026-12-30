@@ -2,6 +2,7 @@
 # Convert the portable application payload into a Termux ARM64 runtime archive.
 set -euo pipefail
 [[ $# == 2 ]] || { echo "usage: $0 PORTABLE_ARCHIVE OUTPUT_ARCHIVE" >&2; exit 2; }
+script_dir=$(cd "$(dirname "$0")" && pwd)
 input=$(realpath "$1")
 output=$(realpath -m "$2")
 [[ -f "$input" && ! -e "$output" ]] || { echo 'Input missing or output already exists.' >&2; exit 2; }
@@ -42,6 +43,7 @@ print(roots.pop())
 PY
 )
 tar -xzf "$input" --strip-components=1 -C "$stage"
+node "$script_dir/verify-production-resources.mjs" "$stage/build"
 cp "$stage/install/ANDROID_INSTALL.txt" "$stage/INSTALL.txt"
 export npm_config_nodedir="$PREFIX"
 cd "$stage"

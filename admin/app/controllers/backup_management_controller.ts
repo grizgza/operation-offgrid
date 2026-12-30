@@ -14,23 +14,39 @@ async function permitted(ctx: HttpContext) {
   })
 }
 
+// Authorization depends on the backup workspace module. A broken installation
+// must fail closed without exposing exception details or admitting an operation.
+async function accessFailure(ctx: HttpContext, page = false) {
+  try {
+    if (await permitted(ctx)) return null
+    return page ? ctx.response.forbidden('Administrator authentication is required for remote backup access.') : ctx.response.forbidden()
+  } catch {
+    return ctx.response.status(503).send({ error: 'Backup workspace unavailable. Ask the administrator to check the installation.' })
+  }
+}
+
 function failure({ response }: HttpContext) {
   return response.status(400).send({ error: 'Backup operation could not be completed. Check the destination, runtime configuration and operation status.' })
 }
 
 export default class BackupManagementController {
   async page(ctx: HttpContext) {
-    if (!await permitted(ctx)) return ctx.response.forbidden('Administrator authentication is required for remote backup access.')
+    const denied = await accessFailure(ctx, true)
+    if (denied) return denied
     return ctx.inertia.render('settings/backup-recovery')
   }
 
   async status(ctx: HttpContext) {
-    if (!await permitted(ctx)) return ctx.response.forbidden()
-    try { return await backupManagement.overview() } catch { return failure(ctx) }
+    const denied = await accessFailure(ctx)
+    if (denied) return denied
+    try { return await backupManagement.overview() } catch {
+      return ctx.response.status(503).send({ error: 'Backup workspace unavailable. Ask the administrator to check the installation.' })
+    }
   }
 
   async start(ctx: HttpContext) {
-    if (!await permitted(ctx)) return ctx.response.forbidden()
+    const denied = await accessFailure(ctx)
+    if (denied) return denied
     const body = ctx.request.only(['action', 'destinationId', 'name', 'passphrase', 'acknowledgePartial'])
     if (!['create', 'verify', 'plan'].includes(body.action) || typeof body.destinationId !== 'string' ||
       body.destinationId.length > 64 || (body.name !== undefined && (typeof body.name !== 'string' || body.name.length > 100)) ||
@@ -41,18 +57,21 @@ export default class BackupManagementController {
   }
 
   async cancel(ctx: HttpContext) {
-    if (!await permitted(ctx)) return ctx.response.forbidden()
+    const denied = await accessFailure(ctx)
+    if (denied) return denied
     try { return await backupManagement.cancel(ctx.params.id) } catch { return failure(ctx) }
   }
 
   async import(ctx: HttpContext) {
-    if (!await permitted(ctx)) return ctx.response.forbidden()
+    const denied = await accessFailure(ctx)
+    if (denied) return denied
     if (ctx.request.header('content-type')?.split(';')[0].trim() !== 'application/octet-stream') return ctx.response.badRequest({ error: 'An encrypted archive is required.' })
     try { return await backupManagement.import(ctx.request.request) } catch { return failure(ctx) }
   }
 
   async export(ctx: HttpContext) {
-    if (!await permitted(ctx)) return ctx.response.forbidden()
+    const denied = await accessFailure(ctx)
+    if (denied) return denied
     try {
       const name = String(ctx.params.name)
       const handle = await backupManagement.openVerifiedArchive(String(ctx.params.destination), name)

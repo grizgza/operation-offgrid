@@ -14,6 +14,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
 NODE = os.environ.get('NODE24', 'node')
+BUILT = os.environ.get('OFFGRID_TEST_BUILT') == '1'
 REDIS = shutil.which('redis-server')
 if not REDIS:
     raise SystemExit('redis-server is required')
@@ -51,6 +52,13 @@ with tempfile.TemporaryDirectory(prefix='offgrid-backup-http-') as tmp:
                NOMAD_ALLOW_LAN='false', NOMAD_KIWIX_LAN_PORT='')
     env.pop('NOMAD_ENV_FILE', None)
     env.pop('URL', None)
+    build_root = ROOT / 'build'
+    if BUILT and os.environ.get('OFFGRID_TEST_MISSING_WORKSPACE') == '1':
+        # Clone the task's compiled tree with hard links. Rename only a directory
+        # entry in this disposable clone, never a production or source file.
+        build_root = root / 'build'
+        shutil.copytree(ROOT / 'build', build_root, symlinks=True, copy_function=os.link)
+        (root / 'node_modules').symlink_to((ROOT / 'node_modules').resolve(), target_is_directory=True)
     redis = app = None
     with (root / 'process.log').open('w+') as log:
         try:
@@ -58,10 +66,10 @@ with tempfile.TemporaryDirectory(prefix='offgrid-backup-http-') as tmp:
                                       '--save', '', '--appendonly', 'no', '--dir', str(root)],
                                      stdout=log, stderr=log, env=env)
             (runtime / 'data').mkdir()
-            subprocess.run([NODE, 'ace', 'migration:run', '--force'], cwd=ROOT, env=env,
+            subprocess.run([NODE, 'ace.js' if BUILT else 'ace', 'migration:run', '--force'], cwd=build_root if BUILT else ROOT, env=env,
                            stdout=log, stderr=log, check=True, timeout=90)
-            app = subprocess.Popen([NODE, '--import=ts-node-maintained/register/esm', 'bin/server.ts'],
-                                   cwd=ROOT, env=env, stdout=log, stderr=log)
+            app_command = [NODE, 'bin/server.js'] if BUILT else [NODE, '--import=ts-node-maintained/register/esm', 'bin/server.ts']
+            app = subprocess.Popen(app_command, cwd=build_root if BUILT else ROOT, env=env, stdout=log, stderr=log)
             jar = http.cookiejar.CookieJar()
             client = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
             base = 'http://127.0.0.1:' + str(app_port)
@@ -72,6 +80,25 @@ with tempfile.TemporaryDirectory(prefix='offgrid-backup-http-') as tmp:
                         return response.status, response.read()
                 except urllib.error.HTTPError as error:
                     return error.code, error.read()
+            if BUILT and os.environ.get('OFFGRID_TEST_MISSING_WORKSPACE') == '1':
+                for _ in range(120):
+                    try:
+                        if request('/api/health')[0] == 200:
+                            break
+                    except (OSError, urllib.error.URLError):
+                        pass
+                    time.sleep(.5)
+                else:
+                    raise RuntimeError('Isolated compiled app did not start')
+                workspace = build_root / 'resources/backup/backup-workspace.mjs'
+                missing = workspace.with_suffix('.missing')
+                workspace.rename(missing)
+                try:
+                    page_code = request('/settings/backup-recovery')[0]
+                    api_code = request('/api/backup-management')[0]
+                    assert page_code == 503 and api_code == 503, f'Missing workspace: page={page_code}, api={api_code}'
+                finally:
+                    missing.rename(workspace)
             for _ in range(120):
                 if app.poll() is not None:
                     raise RuntimeError('Isolated app exited during startup')
@@ -84,6 +111,9 @@ with tempfile.TemporaryDirectory(prefix='offgrid-backup-http-') as tmp:
                 time.sleep(.5)
             else:
                 raise RuntimeError('Isolated app did not become ready')
+            code, page = request('/settings/backup-recovery')
+            assert code == 200 and b'settings/backup-recovery' in page, 'Backup workspace did not render'
+            assert request('/api/application-updates/status')[0] == 503, 'Unapproved update runtime must remain disabled'
             # Create an encrypted synthetic archive outside the running app's state.
             destination = root / 'destination'
             source = root / 'fixture'
