@@ -39,14 +39,20 @@ def main():
                         help="Verified Android dependency archive (checksum is always enforced)")
     parser.add_argument("--node-modules", type=Path, default=ROOT / "admin/node_modules",
                         help="Existing host build dependencies")
+    parser.add_argument("--release-version", help="Optional application version for a new distribution")
+    parser.add_argument("--output-directory", type=Path, default=ROOT / "dist/8-final")
     args = parser.parse_args()
+    if args.release_version:
+        import re
+        if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.release_version):
+            parser.error("release version must be a numeric semantic version")
     if not args.build:
         parser.error("--build is required")
     revision = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", args.revision + "^{commit}"], text=True).strip()
     if revision != args.revision:
         parser.error("provide the full immutable commit ID")
     name = "offgrid-android-arm64-" + revision[:7] + ".tar.gz"
-    out = ROOT / "dist/8-final"
+    out = args.output_directory.resolve()
     if (out / name).exists() or (out / (name + ".sha256")).exists():
         raise SystemExit("Refusing to overwrite a release artifact.")
     if shutil.disk_usage(ROOT).free < 4 * 1024**3:
@@ -110,6 +116,8 @@ def main():
             path = package / filename
             data = json.loads(path.read_text())
             data.update(gitRevision=revision, sourceTreeDirty=False)
+            if filename == "release.json" and args.release_version:
+                data["applicationVersion"] = args.release_version
             path.write_text(json.dumps(data, indent=2) + "\n")
         shutil.copy2(src / "LICENSE", package / "LICENSE")
         (package / "NOTICE").write_text(
@@ -133,6 +141,7 @@ def main():
             "androidDependencySourceRevision": BASE_REV, "androidDependencySourceSha256": BASE_SHA,
             "packageLockSha256": LOCK_SHA, "productionSigned": False,
             "physicalStartupVerified": False, "migrationTargetUnchanged": BASE_REV,
+            "releaseDesignation": args.release_version,
         }
         (package / "release-build-provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
         files = []

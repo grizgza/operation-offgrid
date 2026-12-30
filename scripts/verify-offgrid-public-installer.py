@@ -26,14 +26,15 @@ def digest(stream):
         h.update(block)
     return h.hexdigest()
 
-def verify(bundle):
+def verify(bundle, revision=REV, version="1.0.0"):
+    root_prefix = "offgrid-v" + version + "-android-arm64/"
     with tempfile.TemporaryDirectory(prefix="offgrid-public-verify-") as tmp:
         root = Path(tmp)
         seen = set()
         with tarfile.open(bundle, "r|gz") as tar:
             for m in tar:
-                check(m.name.startswith(ROOT), "Invalid bundle root")
-                name = m.name[len(ROOT):]
+                check(m.name.startswith(root_prefix), "Invalid bundle root")
+                name = m.name[len(root_prefix):]
                 check(name in NAMES and name not in seen and m.isfile(), "Invalid bundle member")
                 check(m.size <= (256 * 1024**2 if name.endswith(".tar.gz") else 1024**2), "Oversized member")
                 seen.add(name)
@@ -48,17 +49,19 @@ def verify(bundle):
         subprocess.run(["node", "-e", code, str(root/"public-key.pem"), str(root/"distribution.json"),
                         str(root/"distribution.sig"), PIN], check=True)
         manifest = json.loads((root/"distribution.json").read_text())
-        check(manifest["revision"] == REV and manifest["version"] == "1.0.0", "Wrong release")
+        check(manifest["revision"] == revision and manifest["version"] == version, "Wrong release")
         check(set(manifest["files"]) == NAMES - {"distribution.json", "distribution.sig"}, "Incomplete signed file list")
         for name, expected in manifest["files"].items():
             with (root/name).open("rb") as f:
                 check(digest(f) == expected, "Digest mismatch: " + name)
         payload = root/"offgrid-android-arm64.tar.gz"
         check((root/(payload.name+".sha256")).read_text().strip() == manifest["files"][payload.name], "Sidecar mismatch")
-        prefix = ROOT
+        prefix = root_prefix if version == "1.0.0" else "offgrid-android-arm64-" + revision[:7] + "/"
         hashes, links, sums, metadata = {}, {}, None, {}
         with tarfile.open(payload, "r|gz") as tar:
             for m in tar:
+                if m.isdir() and m.name.rstrip("/") == prefix.rstrip("/"):
+                    continue
                 check(m.name.startswith(prefix), "Invalid payload root")
                 n = m.name[len(prefix):].rstrip("/")
                 check(n and all(p not in ("", ".", "..") for p in n.split("/")), "Invalid payload path")
@@ -88,6 +91,10 @@ def verify(bundle):
                             metadata[n] = json.loads(data)
                     else:
                         hashes[n] = digest(stream)
+        if version != "1.0.0":
+            import runpy
+            required = runpy.run_path(str(Path(__file__).with_name("build-offgrid-fresh-candidate.py")))["REQUIRED"]
+            check(required <= hashes.keys(), "Missing maintenance resources")
         check(sums is not None, "Missing checksum inventory")
         inventory = {}
         for line in sums:
@@ -97,12 +104,18 @@ def verify(bundle):
         check(inventory == {n: h for n, h in hashes.items() if n != "SHA256SUMS"}, "Payload inventory mismatch")
         check(all(t in hashes or any(n.startswith(t + "/") for n in hashes) for t in links.values()),
               "Missing link target")
-        check(metadata["release.json"]["gitRevision"] == REV, "Release revision mismatch")
+        check(metadata["release.json"]["gitRevision"] == revision, "Release revision mismatch")
         platform = metadata["runtime-platform.json"]
         check(platform["platform"] == "android" and platform["architecture"] == "arm64"
               and platform["nodeModuleAbi"] == "137", "Runtime mismatch")
-        return {"revision": REV, "files": len(hashes), "symlinks": len(links), "signature": "PASS",
+        return {"revision": revision, "files": len(hashes), "symlinks": len(links), "signature": "PASS",
                 "payloadIntegrity": "PASS", "nativeExecution": "not tested by this verifier"}
 
 if __name__ == "__main__":
-    print(json.dumps(verify(Path(sys.argv[1])), indent=2))
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("bundle", type=Path)
+    parser.add_argument("--revision", default=REV)
+    parser.add_argument("--version", default="1.0.0")
+    args = parser.parse_args()
+    print(json.dumps(verify(args.bundle, args.revision, args.version), indent=2))

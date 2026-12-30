@@ -32,6 +32,19 @@ class InstallerAuthenticityTest {
         return out.toByteArray()
     }
 
+    @Test fun verifiesLocallyPreparedCandidateWhenProvided() {
+        val path = System.getenv("OFFGRID_CANDIDATE_PATH")
+        org.junit.Assume.assumeTrue(path != null)
+        val file = java.io.File(path!!)
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(65536)
+            while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
+        }
+        check(SetupPolicy.validDigest(digest.digest().joinToString("") { "%02x".format(it) }))
+        check(InstallerAuthenticity.verify(file))
+    }
+
     @Test fun verifiesPublisherAndRejectsTamperingAndWrongTrust() {
         val pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
         val names = listOf("offgrid-android-arm64.tar.gz", "offgrid-android-arm64.tar.gz.sha256",

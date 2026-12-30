@@ -75,7 +75,7 @@ fun SetupWizard(dark: Boolean, onClose: () -> Unit, onOpen: () -> Unit, openTerm
             })
             Text("Keep the Companion open. Do not repeat setup while Termux is working.")
         } else if (state.complete) {
-            Text("OFFGRID v1.0.0 is ready", style = MaterialTheme.typography.titleLarge)
+            Text("OFFGRID v1.0.2 is ready", style = MaterialTheme.typography.titleLarge)
             Text("Open the Command Center, then use Easy Setup to select optional services and content.")
             Button(onClick = onOpen) { Text("Open Command Center") }
             TextButton(onClick = onClose) { Text("Return to launcher") }
@@ -151,7 +151,7 @@ fun SetupWizard(dark: Boolean, onClose: () -> Unit, onOpen: () -> Unit, openTerm
                 }
                 3 -> {
                     Text("Choose OFFGRID installer", style = MaterialTheme.typography.titleLarge)
-                    Text("Official stable v1.0.0 · 143.4 MiB. Only the pinned, verified release is accepted.")
+                    Text("OFFGRID v1.0.2 · 145.5 MiB. Only the pinned, signed installer is accepted.")
                     var discovery by remember { mutableStateOf("Release discovery not checked") }
                     LaunchedEffect(Unit) {
                         discovery = if (SetupTransfer.discover()) "Compatible stable release found on GitHub." else "GitHub unavailable or no reviewed release found. A verified local copy can still be used."

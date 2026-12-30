@@ -112,7 +112,7 @@ def main():
             "if(!c.verify(null,f.readFileSync(m),f.readFileSync(k),f.readFileSync(s)))process.exit(1)",
             str(work / "distribution.json"), str(work / "distribution.sig"), str(work / "public-key.pem")], check=True)
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        with args.output.open("xb") as raw, tarfile.open(fileobj=raw, mode="w|gz", compresslevel=1) as tar:
+        with args.output.open("xb") as raw, tarfile.open(fileobj=raw, mode="w:gz", compresslevel=1) as tar:
             for name in [*names, "distribution.json", "distribution.sig"]:
                 path = args.archive if name == payload_name else work / name
                 info = tarfile.TarInfo(NAME + "/" + name)

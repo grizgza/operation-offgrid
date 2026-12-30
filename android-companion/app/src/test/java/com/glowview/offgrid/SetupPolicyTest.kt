@@ -5,12 +5,13 @@ import org.junit.Test
 
 class SetupPolicyTest {
     @Test fun onlyReviewedStableAssetIsAllowed() {
-        assertTrue(SetupPolicy.releaseAllowed("v1.0.0", false, false, SetupPolicy.asset, SetupPolicy.bytes))
-        assertFalse(SetupPolicy.releaseAllowed("v1.0.0", false, true, SetupPolicy.asset, SetupPolicy.bytes))
-        assertFalse(SetupPolicy.releaseAllowed("v1.0.0", true, false, SetupPolicy.asset, SetupPolicy.bytes))
+        assertTrue(SetupPolicy.releaseAllowed(SetupPolicy.tag, false, false, SetupPolicy.asset, SetupPolicy.bytes))
+        assertFalse(SetupPolicy.releaseAllowed(SetupPolicy.tag, false, true, SetupPolicy.asset, SetupPolicy.bytes))
+        assertFalse(SetupPolicy.releaseAllowed(SetupPolicy.tag, true, false, SetupPolicy.asset, SetupPolicy.bytes))
+        assertFalse(SetupPolicy.releaseAllowed("v1.0.0", false, false, SetupPolicy.asset, SetupPolicy.bytes))
         assertFalse(SetupPolicy.releaseAllowed("v9.0.0", false, false, SetupPolicy.asset, SetupPolicy.bytes))
-        assertFalse(SetupPolicy.releaseAllowed("v1.0.0", false, false, "../" + SetupPolicy.asset, SetupPolicy.bytes))
-        assertFalse(SetupPolicy.releaseAllowed("v1.0.0", false, false, SetupPolicy.asset, 1))
+        assertFalse(SetupPolicy.releaseAllowed(SetupPolicy.tag, false, false, "../" + SetupPolicy.asset, SetupPolicy.bytes))
+        assertFalse(SetupPolicy.releaseAllowed(SetupPolicy.tag, false, false, SetupPolicy.asset, 1))
     }
     @Test fun unverifiedOrConflictingStateNeverInstalls() {
         val ready = SetupProbe(false, true, SetupPolicy.minimumBytes, true, true)
@@ -39,8 +40,8 @@ class SetupPolicyTest {
     @Test fun transportAndResumeAreBounded() {
         assertTrue(SetupPolicy.validToken("a".repeat(64)))
         assertFalse(SetupPolicy.validToken("a".repeat(64) + ";id"))
-        assertTrue(SetupPolicy.validRange("bytes 100-150337467/150337468", 100))
-        assertFalse(SetupPolicy.validRange("bytes 0-150337467/150337468", 100))
+        assertTrue(SetupPolicy.validRange("bytes 100-${SetupPolicy.bytes - 1}/${SetupPolicy.bytes}", 100))
+        assertFalse(SetupPolicy.validRange("bytes 0-${SetupPolicy.bytes - 1}/${SetupPolicy.bytes}", 100))
         assertFalse(SetupPolicy.validDigest("0".repeat(64)))
     }
     @Test fun transportRequiresExactLoopbackHostAndTrustedHttps() {

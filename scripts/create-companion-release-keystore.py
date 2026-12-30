@@ -4,6 +4,7 @@
 Run in an interactive terminal. Passwords are entered only at keytool prompts.
 No private key material is emitted or placed in command arguments.
 """
+import argparse
 import hashlib
 import os
 from pathlib import Path
@@ -46,6 +47,9 @@ def private_directory(root):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--verify-existing", action="store_true", help="Reopen the existing encrypted backup")
+    args = parser.parse_args()
     require(sys.stdin.isatty() and sys.stdout.isatty(), "Run this in an interactive terminal.")
     production = mounted_image(PRODUCTION_IMAGE, "OFFGRID Production Vault")
     archive = mounted_image(ARCHIVE_IMAGE, "OFFGRID Archive")
@@ -55,18 +59,22 @@ def main():
     require(keytool, "JDK keytool is unavailable.")
     primary = private_directory(production) / "companion-release.p12"
     backup = private_directory(archive) / "companion-release.p12"
-    require(not primary.exists() and not backup.exists() and not primary.is_symlink() and not backup.is_symlink(),
-            "A signing store already exists. Refusing to replace it.")
     os.umask(0o077)
-    print("Create the Companion signing store. Enter and retain its password privately.", flush=True)
-    subprocess.run([keytool, "-genkeypair", "-alias", ALIAS, "-keyalg", "RSA", "-keysize", "3072",
-                    "-validity", "10000", "-storetype", "PKCS12", "-keystore", str(primary),
-                    "-dname", "CN=Operation OFFGRID Companion"], check=True)
-    require(primary.is_file() and not primary.is_symlink(), "Signing store not created.")
-    with primary.open("rb") as src, backup.open("xb") as dst:
-        shutil.copyfileobj(src, dst)
-        dst.flush()
-        os.fsync(dst.fileno())
+    if not args.verify_existing:
+        require(not primary.exists() and not backup.exists() and not primary.is_symlink() and not backup.is_symlink(),
+                "A signing store already exists. Refusing to replace it.")
+        print("Create the Companion signing store. Enter and retain its password privately.", flush=True)
+        subprocess.run([keytool, "-genkeypair", "-alias", ALIAS, "-keyalg", "RSA", "-keysize", "3072",
+                        "-validity", "10000", "-storetype", "PKCS12", "-keystore", str(primary),
+                        "-dname", "CN=Operation OFFGRID Companion"], check=True)
+        require(primary.is_file() and not primary.is_symlink(), "Signing store not created.")
+        with primary.open("rb") as src, backup.open("xb") as dst:
+            shutil.copyfileobj(src, dst)
+            dst.flush()
+            os.fsync(dst.fileno())
+    require(all(p.is_file() and not p.is_symlink() and p.resolve() == p and
+                p.stat().st_mode & 0o077 == 0 for p in (primary, backup)),
+            "Existing signing stores are missing or unsafe.")
     require(hashlib.sha256(primary.read_bytes()).digest() == hashlib.sha256(backup.read_bytes()).digest(),
             "Encrypted backup differs.")
     print("Verify the independent encrypted backup. Enter the same store password at the prompt.", flush=True)

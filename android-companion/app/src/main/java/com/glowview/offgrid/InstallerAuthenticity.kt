@@ -1,13 +1,11 @@
 package com.glowview.offgrid
 
+import com.google.crypto.tink.subtle.Ed25519Verify
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
-import java.security.KeyFactory
 import java.security.MessageDigest
-import java.security.Signature
-import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 import java.util.zip.GZIPInputStream
 
@@ -86,12 +84,12 @@ object InstallerAuthenticity {
         val der = Base64.getDecoder().decode(pem.replace("-----BEGIN PUBLIC KEY-----", "")
             .replace("-----END PUBLIC KEY-----", "").filterNot { it.isWhitespace() })
         require(sha(der) == fingerprint)
-        val key = KeyFactory.getInstance("Ed25519").generatePublic(X509EncodedKeySpec(der))
-        val verifier = Signature.getInstance("Ed25519")
-        verifier.initVerify(key)
+        // RFC 8410 SubjectPublicKeyInfo prefix for a 32-byte Ed25519 public key.
+        val prefix = byteArrayOf(0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00)
+        require(der.size == prefix.size + 32 && der.copyOfRange(0, prefix.size).contentEquals(prefix))
+        val verifier = Ed25519Verify(der.copyOfRange(prefix.size, der.size))
         val manifest = small.getValue("distribution.json")
-        verifier.update(manifest)
-        require(verifier.verify(small.getValue("distribution.sig")))
+        verifier.verify(small.getValue("distribution.sig"), manifest)
         val m = JSONObject(manifest.toString(Charsets.UTF_8))
         require(m.getInt("format") == 1 && m.getString("version") == version && m.getString("revision") == revision)
         require(m.getString("platform") == "android" && m.getString("architecture") == "arm64")

@@ -36,6 +36,8 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("com.google.zxing:core:3.5.3")
+    // The standalone Ed25519 verifier also supports Android versions before API 33.
+    implementation("com.google.crypto.tink:tink:1.7.0") { isTransitive = false }
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
