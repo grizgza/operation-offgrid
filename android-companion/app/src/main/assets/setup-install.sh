@@ -33,13 +33,13 @@ for port in (8080,6379):
 PY
 work=$(mktemp -d "$HOME/.offgrid-companion-setup-XXXXXXXX")
 report transferring
-curl -fsS --max-time 300 --max-filesize 150337468 "http://127.0.0.1:$port/$token/package" -o "$work/bundle.tar.gz" || exit 4
-echo 'b1781639924f0b13034edcdd1fd96a7307b3ef3062c56606c95e335a26da3670  '"$work/bundle.tar.gz" | sha256sum -c - >/dev/null || exit 4
+curl -fsS --max-time 300 --max-filesize 152586965 "http://127.0.0.1:$port/$token/package" -o "$work/bundle.tar.gz" || exit 4
+echo 'e7659021787754090ffc8e3c060d4e53361012697d5076ea1abff13050e0671e  '"$work/bundle.tar.gz" | sha256sum -c - >/dev/null || exit 4
 report verifying
 # The full archive is pinned above. The signed installer independently verifies its manifest.
 mkdir -m 700 "$work/unpacked"
 tar -xzf "$work/bundle.tar.gz" -C "$work/unpacked"
-bundle="$work/unpacked/offgrid-v1.0.0-android-arm64"
+bundle="$work/unpacked/offgrid-v1.0.2-android-arm64"
 [[ -f $bundle/install.sh && ! -L $bundle/install.sh ]] || exit 4
 report installing
 # Private storage only. Consent was collected in the wizard; prerequisites were checked above.
@@ -60,7 +60,7 @@ done; then
 fi
 report verifying
 root="$HOME/offgrid-prebuilt"
-[[ $(realpath "$root/current") == "$root/releases/3a9bd838cfa97c404f3c8becd44e483dbbc8450c" ]] || exit 5
+[[ $(realpath "$root/current") == "$root/releases/fe7e08ef1e2c8c5b08d4a044cee90c800938050e" ]] || exit 5
 curl -fsS --max-time 10 http://127.0.0.1:8080/api/health >/dev/null || exit 5
 report complete
 # Only the task-created staging directory is removed after successful verification.

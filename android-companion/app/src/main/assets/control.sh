@@ -11,7 +11,7 @@ case "${hash%% *}" in
     relative=$(sed -n 's/^root="\$HOME\/\([^"]*\)"$/\1/p' "$launcher")
     [[ $relative =~ ^[a-zA-Z0-9_-]+$ ]] || exit 3
     root="$HOME/$relative" ;;
-  42dc5dec1119a1537a4eae17bd16af5bf755f69944d718611a496e00a9ad6e08)
+  42dc5dec1119a1537a4eae17bd16af5bf755f69944d718611a496e00a9ad6e08|1b082c41319f45365c5823abb207c004b6c2c2950f47152be54b2851cff5c720)
     binding="$HOME/.offgrid-command-root"
     [[ -f $binding && ! -L $binding ]] || exit 3
     IFS= read -r root < "$binding" || exit 3
