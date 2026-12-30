@@ -38,6 +38,14 @@ class MaintenanceTest {
         assertEquals("Unknown", parseMaintenance("""{"transactions":[{"phase":"arbitrary"}]}""", null).updateState)
         assertEquals("Unknown", parseMaintenance(null, null).updateState)
     }
+    @Test fun failuresDoNotImplySuccessfulOrEmptyTransactions() {
+        assertTrue(maintenanceFailure(503).contains("503"))
+        assertTrue(maintenanceFailure(503, """{"error":"Runtime markers do not positively identify an update-isolated target."}""").contains("restricted"))
+        assertFalse(maintenanceFailure(503, """{"error":"private details"}""").contains("private"))
+        assertTrue(maintenanceFailure(500).contains("500"))
+        assertEquals("Authentication or permission required", maintenanceFailure(403))
+        assertTrue(maintenanceFailure(null).contains("connection"))
+    }
     @Test fun notificationPermissionAndDeduplication() {
         assertEquals(NoticeAction.REQUEST_PERMISSION, NoticePolicy.action(true, false, true))
         assertEquals(NoticeAction.ENABLE, NoticePolicy.action(true, true, true))

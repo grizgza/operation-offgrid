@@ -49,8 +49,7 @@ object SetupTransfer {
     private fun connection(raw: String, offset: Long = 0): HttpURLConnection {
         var address = URL(raw)
         repeat(6) {
-            require(address.protocol == "https" && address.host in setOf("api.github.com", "github.com",
-                "release-assets.githubusercontent.com", "objects.githubusercontent.com", "github-releases.githubusercontent.com"))
+            require(SetupPolicy.allowedDownloadAddress(address))
             val c = address.openConnection() as HttpURLConnection
             c.instanceFollowRedirects = false
             c.connectTimeout = 15000; c.readTimeout = 30000

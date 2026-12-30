@@ -43,4 +43,13 @@ class SetupPolicyTest {
         assertFalse(SetupPolicy.validRange("bytes 0-150337467/150337468", 100))
         assertFalse(SetupPolicy.validDigest("0".repeat(64)))
     }
+    @Test fun transportRequiresExactLoopbackHostAndTrustedHttps() {
+        assertTrue(SetupPolicy.validTransportHost("127.0.0.1:12345", 12345))
+        assertFalse(SetupPolicy.validTransportHost("localhost:12345", 12345))
+        assertFalse(SetupPolicy.validTransportHost(null, 12345))
+        assertTrue(SetupPolicy.allowedDownloadAddress(java.net.URL("https://github.com/example")))
+        assertFalse(SetupPolicy.allowedDownloadAddress(java.net.URL("http://github.com/example")))
+        assertFalse(SetupPolicy.allowedDownloadAddress(java.net.URL("https://github.com:8443/example")))
+        assertFalse(SetupPolicy.allowedDownloadAddress(java.net.URL("https://user@github.com/example")))
+    }
 }

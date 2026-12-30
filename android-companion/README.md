@@ -6,6 +6,8 @@ It provides managed Start/Stop/Restart controls and an embedded local Command
 Center. Guided setup uses the existing signed v1.0.0 installer. Physical
 fresh-install acceptance requires separate authorization.
 
+See the [installation and maintenance guide](docs/INSTALLATION.md) for setup, permissions, verification and recovery.
+
 ## Build
 
 Use JDK 17, Android SDK Platform 36 and Build Tools 35.0.0. Install the SDK

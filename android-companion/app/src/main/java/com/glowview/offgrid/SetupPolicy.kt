@@ -23,6 +23,11 @@ object SetupPolicy {
         return n[0] > 0 || n[1] > 118 || (n[1] == 118 && n[2] >= 3)
     }
     fun sufficient(available: Long) = available >= minimumBytes
+    fun validTransportHost(host: String?, port: Int) = host == "127.0.0.1:$port"
+    fun allowedDownloadAddress(address: java.net.URL): Boolean =
+        address.protocol == "https" && address.userInfo == null &&
+            address.port in setOf(-1, 443) && address.host in setOf("api.github.com", "github.com",
+                "release-assets.githubusercontent.com", "objects.githubusercontent.com", "github-releases.githubusercontent.com")
     fun validToken(token: String) = Regex("[a-f0-9]{64}").matches(token)
     fun validDigest(actual: String) = actual == sha256
     fun validRange(header: String?, offset: Long) =

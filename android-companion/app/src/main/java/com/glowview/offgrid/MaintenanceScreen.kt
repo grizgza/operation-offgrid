@@ -152,7 +152,9 @@ fun MaintenanceScreen(server: ServerState, open: (WebDestination) -> Unit, back:
                 "recovery-required" -> "Recovery is required. Preserve the checkpoint and follow the managed recovery instructions."
                 "failed-preparation" -> "Preparation failed. Inspect the transaction before retrying."
                 "Unknown" -> "Transaction state is unconfirmed. Check the authenticated update workspace."
-                else -> "Last reported transaction: ${snapshot.updateState}"
+                else -> if (snapshot.updateState.startsWith("Unavailable") || snapshot.updateState == "Authentication or permission required")
+                    "Transaction state is unconfirmed: ${snapshot.updateState}."
+                else "Last reported transaction: ${snapshot.updateState}"
             })
             Text("Restoration and rollback are never started here. Inspect the checkpoint in OFFGRID before taking any action.")
             TextButton(onClick = { open(WebDestination.UPDATES) }, enabled = server.health == true) { Text("Inspect update status") }

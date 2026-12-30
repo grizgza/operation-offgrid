@@ -33,19 +33,32 @@ class SetupTransport(private val file: File, private val onStage: (String) -> Un
                         val request = line().split(" ")
                         var length = 0
                         var origin = false
+                        var host: String? = null
+                        var invalidHeaders = false
+                        var hasLength = false
                         for (i in 0 until 64) {
                             val h = line()
                             if (h.isEmpty()) break
                             if (h.startsWith("Origin:", true)) origin = true
-                            if (h.startsWith("Content-Length:", true)) length = h.substringAfter(':').trim().toIntOrNull() ?: -1
+                            if (h.startsWith("Host:", true)) {
+                                if (host != null) invalidHeaders = true
+                                host = h.substringAfter(':').trim()
+                            }
+                            if (h.startsWith("Transfer-Encoding:", true)) invalidHeaders = true
+                            if (h.startsWith("Content-Length:", true)) {
+                                if (hasLength) invalidHeaders = true
+                                hasLength = true
+                                length = h.substringAfter(':').trim().toIntOrNull() ?: -1
+                            }
                             if (i == 63) error("Too many headers")
                         }
                         val output = client.getOutputStream()
-                        if (!origin && request.size == 3 && request[0] == "GET" &&
+                        val permitted = !origin && !invalidHeaders && SetupPolicy.validTransportHost(host, port)
+                        if (permitted && request.size == 3 && request[0] == "GET" &&
                             request[1] == "/$token/package" && file.length() == SetupPolicy.bytes) {
                             output.write("HTTP/1.1 200 OK\r\nContent-Length: ${file.length()}\r\nConnection: close\r\n\r\n".toByteArray())
                             file.inputStream().use { it.copyTo(output, 65536) }
-                        } else if (!origin && request.size == 3 && request[0] == "POST" &&
+                        } else if (permitted && request.size == 3 && request[0] == "POST" &&
                             request[1] == "/$token/stage" && length in 1..16) {
                             val chars = CharArray(length)
                             var n = 0

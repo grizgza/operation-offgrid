@@ -15,7 +15,7 @@ data class HttpEvidence(val health: String = "Unknown", val access: AccessEviden
     val services: List<ServiceEvidence> = emptyList(), val serviceUptimes: Map<String, Long> = emptyMap(),
     val historyCount: Int? = null, val events: List<String> = emptyList())
 
-internal fun requestLocal(port: Int, path: String, cookie: String? = null): Pair<Int, String>? {
+internal fun requestLocal(port: Int, path: String, cookie: String? = null, readError: Boolean = false): Pair<Int, String>? {
     if (port !in 1024..65535 || (cookie != null && port != 8080)) return null
     var c: HttpURLConnection? = null
     return try {
@@ -26,8 +26,9 @@ internal fun requestLocal(port: Int, path: String, cookie: String? = null): Pair
         c.readTimeout = 2500
         c.useCaches = false
         val status = c.responseCode
-        if (status != 200) return status to ""
-        val bytes = c.inputStream.use { input ->
+        if (status != 200 && !readError) return status to ""
+        val stream = if (status == 200) c.inputStream else c.errorStream ?: return status to ""
+        val bytes = stream.use { input ->
             val out = java.io.ByteArrayOutputStream()
             val buf = ByteArray(4096)
             while (out.size() <= 524288) {

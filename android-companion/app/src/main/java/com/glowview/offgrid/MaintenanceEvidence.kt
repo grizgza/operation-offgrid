@@ -58,15 +58,33 @@ fun parseMaintenance(updatePage: String?, backupBody: String?): MaintenanceSnaps
         tx?.optString("updateId")?.takeIf { it.matches(Regex("[a-f0-9-]{36}")) }, operation)
 }
 
+// Never infer an empty transaction or healthy workspace from an HTTP error.
+fun maintenanceFailure(status: Int?, body: String? = null): String = when (status) {
+    null -> "Unavailable (connection failed)"
+    401, 403, 302, 303, 307, 308 -> "Authentication or permission required"
+    503 -> {
+        val reason = body?.let { runCatching { JSONObject(it).optString("error") }.getOrNull() }
+        if (reason == "Runtime markers do not positively identify an update-isolated target." ||
+            reason == "Legacy/source-based and unapproved runtimes cannot use browser updates.")
+            "Unavailable (HTTP 503; browser updates restricted)"
+        else "Unavailable (HTTP 503; capability may be disabled)"
+    }
+    else -> "Unavailable (HTTP $status)"
+}
+
 suspend fun maintenanceSnapshot(port: Int): MaintenanceSnapshot {
     // Only the existing loopback WebView session may be used. Never follow redirects.
     val cookie = if (port == 8080) withContext(Dispatchers.Main) {
         android.webkit.CookieManager.getInstance().getCookie("http://127.0.0.1:8080/")
     } else null
     return withContext(Dispatchers.IO) {
-    val update = requestLocal(port, "/api/application-updates/status", cookie)
+    val update = requestLocal(port, "/api/application-updates/status", cookie, readError = true)
     val backup = requestLocal(port, "/api/backup-management", cookie)
-    parseMaintenance(update?.takeIf { it.first == 200 }?.second, backup?.takeIf { it.first == 200 }?.second)
+    val parsed = parseMaintenance(update?.takeIf { it.first == 200 }?.second, backup?.takeIf { it.first == 200 }?.second)
+    parsed.copy(
+        updateState = if (update?.first == 200) parsed.updateState else maintenanceFailure(update?.first, update?.second),
+        backupState = if (backup?.first == 200) parsed.backupState else maintenanceFailure(backup?.first)
+    )
     }
 }
 
