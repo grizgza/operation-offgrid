@@ -6,4 +6,4 @@ APK.4 artifact is `offgrid-companion-0.4.0-debug.apk`. No APK has been
 publicly distributed. See the [companion guide](../README.md) and
 [APK.3 acceptance](../docs/APK_3_ACCEPTANCE.md).
 
-See [APK.4 acceptance](../docs/APK_4_ACCEPTANCE.md) for the current build and limitations.
+The physical acceptance correction is retained as `offgrid-companion-0.4.0-physical-debug.apk` with its checksum. The original APK.4 build remains available. See [APK.4 acceptance](../docs/APK_4_ACCEPTANCE.md) for limitations.

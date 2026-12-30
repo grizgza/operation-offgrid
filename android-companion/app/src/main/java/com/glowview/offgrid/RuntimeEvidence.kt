@@ -48,7 +48,15 @@ fun parseAccessPage(body: String): AccessEvidence {
             .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
         val access = JSONObject(decoded).optJSONObject("props")?.optJSONObject("access")
             ?: return AccessEvidence(response = "Access information unavailable")
-        AccessEvidence(access.opt("lanEnabled") as? Boolean, access.opt("activeLan") as? Boolean, "Available")
+        val listener = Regex("""http://(0\.0\.0\.0|127\.0\.0\.1|\[::\]|\[::1\]):([0-9]{4,5})""")
+            .matchEntire(access.optString("listeningAddress"))
+        val port = listener?.groupValues?.get(2)?.toIntOrNull()?.takeIf { it in 1024..65535 }
+        val binding = when (listener?.groupValues?.get(1)) {
+            "0.0.0.0", "[::]" -> "wildcard"
+            "127.0.0.1", "[::1]" -> "loopback"
+            else -> "unknown"
+        }
+        AccessEvidence(access.opt("lanEnabled") as? Boolean, access.opt("activeLan") as? Boolean, "Available", port, binding)
     } catch (_: Exception) { AccessEvidence(response = "Access information unavailable") }
 }
 

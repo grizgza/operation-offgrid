@@ -55,15 +55,14 @@ fun shareText(context: Context, text: String, title: String) {
     val changes = remember(context) { networkChanges(context.applicationContext) }.collectAsState(initial = 0L)
     var refresh by remember { mutableIntStateOf(0) }
     val networks = remember(changes.value, refresh) { networkSnapshot(context) }
-    val port = server.probe.port ?: 8080
     var evidence by remember { mutableStateOf(HttpEvidence()) }
+    val port = server.probe.port ?: evidence.access.serverPort ?: 8080
     var selected by remember { mutableStateOf<String?>(null) }
     val candidates = networks.addresses.filter { it.url(port) != null }
     val choice = candidates.firstOrNull { it.address == selected } ?: candidates.firstOrNull()
     var self by remember { mutableStateOf("Not checked") }
     var enlarged by remember { mutableStateOf(false) }
     LaunchedEffect(port, changes.value, refresh) {
-        evidence = HttpEvidence()
         evidence = collectEvidence(port, false)
     }
     LaunchedEffect(choice, port, evidence.access.activeLan, evidence.health, refresh) {
@@ -84,10 +83,11 @@ fun shareText(context: Context, text: String, title: String) {
                 Text("Internet validation: ${when (networks.internetValidated) { true -> "Confirmed by Android"; false -> "Not confirmed"; null -> "Unknown" }}")
                 Text("Internet access is not required for local connections.")
                 networks.addresses.forEach { Text("${it.kind.label} · ${it.address}") }
-                Text("Server port: $port" + if (server.probe.port == null) " (default; not confirmed)" else "")
+                Text("Server port: $port" + if (server.probe.port == null && evidence.access.serverPort == null) " (default; not confirmed)" else "")
                 Text("Localhost: ${evidence.health}")
                 Text("Saved LAN access: ${evidence.access.savedLan?.let { if (it) "Enabled" else "Disabled" } ?: "Unknown"}")
                 Text("Active LAN listener: ${evidence.access.activeLan?.let { if (it) "Enabled" else "Disabled" } ?: "Unknown"}")
+                Text("Server-reported binding: ${evidence.access.serverBinding}")
                 Text("Socket evidence: ${server.probe.listener}")
                 Text("This device's address: $self")
                 Text("Other-device reachability: Not verified")

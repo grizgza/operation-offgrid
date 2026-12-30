@@ -52,6 +52,9 @@ class NetworkPolicyTest {
         assertEquals(true, access.savedLan)
         assertEquals(false, access.activeLan)
         assertNull(parseAccessPage("<html>login</html>").activeLan)
+        val bound = parseAccessPage("""<div data-page="{&quot;props&quot;:{&quot;access&quot;:{&quot;listeningAddress&quot;:&quot;http://0.0.0.0:8080&quot;}}}"></div>""")
+        assertEquals(8080, bound.serverPort)
+        assertEquals("wildcard", bound.serverBinding)
     }
 
     @Test fun reportIsAllowlistedAndAddressesAreOptIn() {

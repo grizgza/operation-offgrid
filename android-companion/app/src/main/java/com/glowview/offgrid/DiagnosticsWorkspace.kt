@@ -35,6 +35,7 @@ fun storageEvidence(context: Context): StorageEvidence {
 
 private fun offlineReadiness(service: ServiceEvidence): String = when {
     service.status == "not-installed" -> "Not installed · offline use unavailable"
+    service.status == "unknown" -> "Installation and offline use unknown"
     service.status == "error" -> "Error · offline use unknown"
     service.status == "stopped" -> "Stopped · offline use unknown"
     service.name in setOf("Kolibri", "Kiwix", "AI", "Retro Games") ->
@@ -80,8 +81,9 @@ private fun sizeLabel(bytes: Long) = if (bytes <= 0) "Unknown" else
                 Text("Run Command permission: ${if (TermuxIntegration.permitted(context)) "Granted" else "Not granted"}")
                 Text("Release: ${server.probe.revision ?: "Unknown"}")
                 Text("Server: ${server.phase.name.lowercase()} · HTTP ${evidence.health}")
-                Text("Web uptime: ${server.probe.uptimeSeconds?.let { "${it / 60} min" } ?: "Unknown"}")
+                Text("Web uptime: ${(server.probe.uptimeSeconds ?: evidence.serviceUptimes["Web server"])?.let { "${it / 60} min" } ?: "Unknown"}")
                 Text("Operation lock: ${server.probe.operation}")
+                Text("Server-reported binding: ${evidence.access.serverBinding}")
                 Text("Socket evidence: ${server.probe.listener}")
             }
         }

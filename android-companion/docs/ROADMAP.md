@@ -8,5 +8,5 @@
 - APK.3 — CONDITIONAL PASS for isolated implementation and emulator validation.
   [Acceptance report](APK_3_ACCEPTANCE.md). Physical fresh-install acceptance
   requires separate approval.
-- APK.4 — CONDITIONAL PASS for isolated connectivity and diagnostics. See
-  [acceptance](APK_4_ACCEPTANCE.md). Physical acceptance remains gated.
+- APK.4 — CONDITIONAL PASS for isolated development and physical Wi-Fi acceptance. See
+  [acceptance](APK_4_ACCEPTANCE.md). Hotspot and remaining physical checks remain gated.

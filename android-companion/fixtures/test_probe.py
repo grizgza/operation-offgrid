@@ -57,6 +57,19 @@ class ProbeFixture(unittest.TestCase):
         core.write_text("modified supervisor")
         self.assertIn("control=unsupported", run())
 
+    def test_managed_legacy_environment_port_fallback(self):
+        launcher = self.bin / "offgrid"
+        digest = hashlib.sha256(launcher.read_bytes()).hexdigest()
+        (self.bin / "sha256sum").unlink()
+        (self.home / ".offgrid-command-root").write_text(str(self.root) + "\n")
+        (self.home / ".nomad_env").write_text("export PORT='9090'\n")
+        script = self.home / "probe-managed.sh"
+        script.write_text(PROBE.read_text().replace(
+            "42dc5dec1119a1537a4eae17bd16af5bf755f69944d718611a496e00a9ad6e08", digest))
+        result = subprocess.check_output(["bash", str(script)], env=self.env, text=True)
+        self.assertIn("port=9090", result)
+        self.assertIn("installed=yes", result)
+
     def test_listener_uses_configured_port(self):
         (self.home / ".nomad_env").write_text("PORT=9090\n")
         self.command("ss", "#!/bin/sh\necho 'LISTEN 0 128 0.0.0.0:9090 0.0.0.0:*'\n")

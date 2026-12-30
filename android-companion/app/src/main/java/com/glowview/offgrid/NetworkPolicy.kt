@@ -52,7 +52,7 @@ object NetworkPolicy {
 }
 
 data class AccessEvidence(val savedLan: Boolean? = null, val activeLan: Boolean? = null,
-    val response: String = "Unknown")
+    val response: String = "Unknown", val serverPort: Int? = null, val serverBinding: String = "unknown")
 
 data class ServiceEvidence(val name: String, val status: String)
 
@@ -76,6 +76,7 @@ object DiagnosticText {
         appendLine("Run Command permission: $permission")
         appendLine("Port: ${port.takeIf { it in 1024..65535 } ?: "Unknown"}")
         appendLine("Saved LAN: ${access.savedLan ?: "Unknown"}; active LAN: ${access.activeLan ?: "Unknown"}")
+        appendLine("Server-reported binding: ${access.serverBinding.takeIf { it in setOf("wildcard", "loopback") } ?: "unknown"}")
         appendLine("Listener: ${listener.takeIf { it in setOf("wildcard", "loopback", "unknown") } ?: "unknown"}")
         appendLine("Networks: ${networkKinds.distinct().joinToString { it.label }.ifBlank { "Unknown" }}")
         if (includeAddresses) addresses.filter { it.url(8080) != null }.take(12).forEach { appendLine("Address: ${it.address.filter { c -> c in "0123456789abcdefABCDEF:." }}") }

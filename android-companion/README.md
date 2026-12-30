@@ -21,7 +21,7 @@ python3 fixtures/test_control.py
 ```
 
 The APK is `app/build/outputs/apk/debug/app-debug.apk`. The acceptance build
-is retained locally in `artifacts/offgrid-companion-0.4.0-debug.apk` with
+is retained locally in `artifacts/offgrid-companion-0.4.0-physical-debug.apk` with
 its checksum. APKs and SDK caches are intentionally excluded from Git.
 The debug signature is for development only. No release signing key is
 created or distributed by this project.

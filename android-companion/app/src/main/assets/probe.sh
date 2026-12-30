@@ -30,7 +30,11 @@ echo 'installed=yes'
 echo "revision=$revision"
 # Read only the numeric port from the verified runtime's environment. Never source it.
 envfile="$HOME/.nomad_env"
-[[ $hash != 42dc5dec1119a1537a4eae17bd16af5bf755f69944d718611a496e00a9ad6e08 ]] || envfile="$root/config/runtime.env"
+if [[ $hash == 42dc5dec1119a1537a4eae17bd16af5bf755f69944d718611a496e00a9ad6e08 ]]; then
+  envfile="$root/config/runtime.env"
+  # Managed releases migrated from a legacy checkout can retain the home environment.
+  [[ -f $envfile || ! -f "$HOME/.nomad_env" ]] || envfile="$HOME/.nomad_env"
+fi
 if [[ -f $envfile && ! -L $envfile ]]; then
   port=$(node -e 'try {const s=require("fs").readFileSync(process.argv[1],"utf8");const m=s.match(/^(?:export\s+)?PORT=["\x27]?([0-9]{1,5})["\x27]?\s*$/m);if(m && +m[1]>=1024 && +m[1]<=65535)process.stdout.write(m[1])} catch {}' "$envfile" 2>/dev/null)
   [[ $port =~ ^[0-9]{4,5}$ ]] && echo "port=$port"
