@@ -57,6 +57,15 @@ class ProbeFixture(unittest.TestCase):
         core.write_text("modified supervisor")
         self.assertIn("control=unsupported", run())
 
+    def test_listener_uses_configured_port(self):
+        (self.home / ".nomad_env").write_text("PORT=9090\n")
+        self.command("ss", "#!/bin/sh\necho 'LISTEN 0 128 0.0.0.0:9090 0.0.0.0:*'\n")
+        result = self.run_probe()
+        self.assertIn("port=9090", result)
+        self.assertIn("listener=wildcard", result)
+        self.command("ss", "#!/bin/sh\necho 'LISTEN 0 128 127.0.0.1:8080 0.0.0.0:*'\n")
+        self.assertIn("listener=unknown", self.run_probe())
+
     def test_rejects_unknown_launcher(self):
         self.command("sha256sum", "#!/bin/sh\necho invalid\n")
         self.assertIn("probe=identity_unknown", self.run_probe())

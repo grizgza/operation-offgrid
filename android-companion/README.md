@@ -21,7 +21,7 @@ python3 fixtures/test_control.py
 ```
 
 The APK is `app/build/outputs/apk/debug/app-debug.apk`. The acceptance build
-is retained locally in `artifacts/offgrid-companion-0.3.0-debug.apk` with
+is retained locally in `artifacts/offgrid-companion-0.4.0-debug.apk` with
 its checksum. APKs and SDK caches are intentionally excluded from Git.
 The debug signature is for development only. No release signing key is
 created or distributed by this project.
@@ -112,3 +112,17 @@ all ADB operations.
 
 See [APK.3 acceptance](docs/APK_3_ACCEPTANCE.md), [APK.2 acceptance](docs/APK_2_ACCEPTANCE.md), [APK.1 acceptance](docs/APK_1_ACCEPTANCE.md) and the
 [development roadmap](docs/ROADMAP.md).
+
+## Connectivity and diagnostics
+
+Use **Connect another device** to inspect local addresses, saved LAN settings,
+and available listener evidence. A connection link and QR code appear only
+when the server reports active LAN access. The code is generated locally;
+Copy and Share contain only the connection URL. A successful local check
+does not establish reachability from another device. Enable LAN access only
+through OFFGRID's own authenticated settings.
+
+**Diagnostics** shows available system and service evidence. The report
+preview excludes addresses by default and never includes raw logs or
+credentials. Review it before sharing. Offline content availability is not
+inferred from an installed service. See the [APK.4 acceptance report](docs/APK_4_ACCEPTANCE.md).

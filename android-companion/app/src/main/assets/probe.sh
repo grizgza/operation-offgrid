@@ -28,6 +28,13 @@ revision=$(node -e 'try {const r=JSON.parse(require("fs").readFileSync(process.a
   { echo 'probe=identity_unknown'; exit 0; }
 echo 'installed=yes'
 echo "revision=$revision"
+# Read only the numeric port from the verified runtime's environment. Never source it.
+envfile="$HOME/.nomad_env"
+[[ $hash != 42dc5dec1119a1537a4eae17bd16af5bf755f69944d718611a496e00a9ad6e08 ]] || envfile="$root/config/runtime.env"
+if [[ -f $envfile && ! -L $envfile ]]; then
+  port=$(node -e 'try {const s=require("fs").readFileSync(process.argv[1],"utf8");const m=s.match(/^(?:export\s+)?PORT=["\x27]?([0-9]{1,5})["\x27]?\s*$/m);if(m && +m[1]>=1024 && +m[1]<=65535)process.stdout.write(m[1])} catch {}' "$envfile" 2>/dev/null)
+  [[ $port =~ ^[0-9]{4,5}$ ]] && echo "port=$port"
+fi
 # Native controls support only the pinned production launcher and supervisor.
 control=unsupported
 if { [[ $hash == 64b12ebc5291688625337f70b861696c4598a951d1f4e173c9658bd8a43d8584 && $root == "$HOME/$relative" ]] ||
@@ -60,11 +67,18 @@ for role in redis web worker watchdog; do
   [[ $actual == "$stamp" ]] || { ready=no; continue; }
   # The web process is launched with the active release as its working directory.
   # A pointer switch alone must not identify an old process as the new release.
+  if [[ $role == web ]]; then web_stamp=$stamp; fi
   if [[ $role == web && $(realpath "/proc/$pid/cwd" 2>/dev/null || true) != "$release" ]]; then
     ready=no
   fi
 done
-if [[ $ready == yes ]]; then echo 'managed=running'
+if [[ $ready == yes ]]; then
+  echo 'managed=running'
+  ticks=$(getconf CLK_TCK 2>/dev/null || true)
+  if [[ ${ticks:-} =~ ^[1-9][0-9]*$ && ${web_stamp:-} =~ ^[0-9]+$ && -r /proc/uptime ]]; then
+    seconds=$(awk -v t="$ticks" -v s="$web_stamp" '{n=int($1-s/t); if(n>=0) print n}' /proc/uptime)
+    [[ $seconds =~ ^[0-9]+$ ]] && echo "uptime=$seconds"
+  fi
 elif [[ $absent == yes ]]; then echo 'managed=stopped'
 else echo 'managed=unknown'; fi
 lock="$root/run/companion-control.lock"
@@ -74,10 +88,11 @@ elif [[ ! -e $lock && ! -L $lock && -d "$root/run" ]]; then echo 'operation=idle
 else echo 'operation=unknown'; fi
 # Android may restrict socket inspection. Never infer LAN exposure from HTTP health.
 if command -v ss >/dev/null 2>&1; then
-  sockets=$(ss -H -ltn 2>/dev/null | awk '$4 ~ /:8080$/ {print $4}' || true)
-  if [[ $sockets == *'0.0.0.0:8080'* || $sockets == *'[::]:8080'* || $sockets == *'*:8080'* ]]; then
+  listener_port=${port:-8080}
+  sockets=$(ss -H -ltn 2>/dev/null | awk -v port="$listener_port" '$4 ~ (":" port "$") {print $4}' || true)
+  if [[ $sockets == *"0.0.0.0:$listener_port"* || $sockets == *"[::]:$listener_port"* || $sockets == *"*:$listener_port"* ]]; then
     echo 'listener=wildcard'
-  elif [[ $sockets == *'127.0.0.1:8080'* || $sockets == *'[::1]:8080'* ]]; then
+  elif [[ $sockets == *"127.0.0.1:$listener_port"* || $sockets == *"[::1]:$listener_port"* ]]; then
     echo 'listener=loopback'
   else echo 'listener=unknown'; fi
 else echo 'listener=unknown'; fi

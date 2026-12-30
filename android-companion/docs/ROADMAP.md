@@ -7,4 +7,6 @@
   completed. See the [acceptance report](APK_2_ACCEPTANCE.md) for limitations.
 - APK.3 — CONDITIONAL PASS for isolated implementation and emulator validation.
   [Acceptance report](APK_3_ACCEPTANCE.md). Physical fresh-install acceptance
-  requires separate approval. APK.4 has not started.
+  requires separate approval.
+- APK.4 — CONDITIONAL PASS for isolated connectivity and diagnostics. See
+  [acceptance](APK_4_ACCEPTANCE.md). Physical acceptance remains gated.

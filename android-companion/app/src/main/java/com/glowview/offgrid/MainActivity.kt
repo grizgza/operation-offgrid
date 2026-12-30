@@ -134,15 +134,14 @@ class MainActivity : ComponentActivity() {
                                     TermuxIntegration.permitted(this@MainActivity),
                                     { requestPermission() }, { appSettings() }, { openTermux() }, { page = "settings" })
                             }
-                            "diagnostics" -> {
-                                BackHandler { page = "settings" }
-                                DiagnosticsScreen(server, { page = "settings" }, { ServerController.refresh(this@MainActivity) })
-                            }
+                            "diagnostics" -> DiagnosticsWorkspace(server) { page = "launcher" }
+                            "connect" -> ConnectivityScreen(server) { page = "launcher" }
                             else -> Launcher(server,
                                 onOpen = { page = "web" },
                                 onRefresh = { ServerController.refresh(this@MainActivity) },
                                 onCommand = { if (it == Command.START) ServerController.operate(this@MainActivity, it) else confirm = it },
-                                onSettings = { page = "settings" }, onSetup = { page = "setup" },
+                                onSettings = { page = "settings" }, onConnect = { page = "connect" },
+                                onDiagnostics = { page = "diagnostics" }, onSetup = { page = "setup" },
                                 onStay = { stay = true }, onSetupWizard = { page = "wizard" })
                         }
                         confirm?.let { action ->
@@ -176,7 +175,8 @@ private fun label(phase: ServerPhase) = when (phase) {
 }
 
 @Composable private fun Launcher(server: ServerState, onOpen: () -> Unit, onRefresh: () -> Unit,
-    onCommand: (Command) -> Unit, onSettings: () -> Unit, onSetup: () -> Unit, onStay: () -> Unit, onSetupWizard: () -> Unit) {
+    onCommand: (Command) -> Unit, onSettings: () -> Unit, onConnect: () -> Unit, onDiagnostics: () -> Unit,
+    onSetup: () -> Unit, onStay: () -> Unit, onSetupWizard: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -213,6 +213,8 @@ private fun label(phase: ServerPhase) = when (phase) {
         if (server.health != true && server.phase in setOf(ServerPhase.NOT_INSTALLED, ServerPhase.TERMUX_UNAVAILABLE, ServerPhase.PERMISSION_REQUIRED, ServerPhase.UNKNOWN)) {
             OutlinedButton(onClick = onSetupWizard, modifier = Modifier.fillMaxWidth()) { Text("Guided installation") }
         }
+        OutlinedButton(onClick = onConnect, modifier = Modifier.fillMaxWidth()) { Text("Connect another device") }
+        OutlinedButton(onClick = onDiagnostics, modifier = Modifier.fillMaxWidth()) { Text("Diagnostics") }
         OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text("Settings & diagnostics") }
     }
 }

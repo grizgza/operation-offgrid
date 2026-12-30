@@ -8,6 +8,8 @@ data class ProbeResult(
     val listener: String = "unknown",
     val operation: String = "unknown",
     val controlVerified: Boolean = false,
+    val port: Int? = null,
+    val uptimeSeconds: Long? = null,
     val state: String = "unknown"
 )
 
@@ -18,7 +20,7 @@ object ProbeParser {
         val entries = mutableMapOf<String, String>()
         for (line in output.lineSequence().filter { it.isNotBlank() }) {
             val pair = line.split('=', limit = 2)
-            if (pair.size != 2 || pair[0] !in setOf("installed", "revision", "version", "managed", "listener", "operation", "control", "probe") ||
+            if (pair.size != 2 || pair[0] !in setOf("installed", "revision", "version", "managed", "listener", "operation", "control", "probe", "port", "uptime") ||
                 entries.put(pair[0], pair[1]) != null) return ProbeResult(state = "invalid")
         }
         val state = entries["probe"] ?: return ProbeResult(state = "invalid")
@@ -35,6 +37,8 @@ object ProbeParser {
             listener = entries["listener"]?.takeIf { it in setOf("wildcard", "loopback", "unknown") } ?: "unknown",
             operation = entries["operation"]?.takeIf { it in setOf("idle", "busy", "unknown") } ?: "unknown",
             controlVerified = entries["control"] == "verified",
+            port = entries["port"]?.toIntOrNull()?.takeIf { it in 1024..65535 },
+            uptimeSeconds = entries["uptime"]?.toLongOrNull()?.takeIf { it in 0..315360000 },
             state = "ok"
         )
     }
