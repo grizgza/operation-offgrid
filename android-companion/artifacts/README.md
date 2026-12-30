@@ -11,3 +11,8 @@ The physical acceptance correction is retained as `offgrid-companion-0.4.0-physi
 APK.5 retains the normal local `offgrid-companion-0.5.0-debug.apk` and its
 checksum. This debug artifact has not been publicly distributed. See
 [APK.5 acceptance](../docs/APK_5_ACCEPTANCE.md).
+
+The focused physical acceptance correction is retained locally as
+`offgrid-companion-0.5.0-physical-debug.apk` with its SHA-256 file.
+The original v0.5.0 debug artifact remains available. See
+[APK.5 physical acceptance](../docs/APK_5_ACCEPTANCE.md).

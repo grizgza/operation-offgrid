@@ -44,6 +44,7 @@ private fun openIntent(context: Context, intent: Intent): Boolean = runCatching 
 @Composable
 fun MaintenanceScreen(server: ServerState, open: (WebDestination) -> Unit, back: () -> Unit) {
     val context = LocalContext.current.applicationContext
+    val installedVersion = MaintenanceCatalog.installedVersion(server.probe.version)
     val scope = rememberCoroutineScope()
     var snapshot by remember { mutableStateOf(MaintenanceSnapshot()) }
     var refreshing by remember { mutableStateOf(false) }
@@ -91,7 +92,7 @@ fun MaintenanceScreen(server: ServerState, open: (WebDestination) -> Unit, back:
         Text("Updates, recovery and local health for your basecamp.", style = MaterialTheme.typography.bodyLarge)
         if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.error)
         MaintenanceCard("Server updates") {
-            Text("Installed ${server.probe.version ?: "unknown"} · ${server.probe.revision?.take(12) ?: "identity unconfirmed"}")
+            Text("Installed ${installedVersion ?: "version unavailable"} · ${server.probe.revision?.take(12) ?: "identity unconfirmed"}")
             Text("Preparation: ${snapshot.updateState}\nCheckpoint: ${snapshot.checkpoint}")
             Text(checkMessage, style = MaterialTheme.typography.bodySmall)
             Button(enabled = !checking, onClick = {
@@ -99,7 +100,11 @@ fun MaintenanceScreen(server: ServerState, open: (WebDestination) -> Unit, back:
                     checking = true
                     try {
                         catalog = discoverMaintenance(server.probe.revision, server.probe.version)
-                        checkMessage = if (catalog?.server == null) "No compatible managed update advertised" else "Candidate advertised · signature not yet verified"
+                        checkMessage = when {
+                            installedVersion == null -> "Installed version metadata unavailable; compatibility cannot be confirmed"
+                            catalog?.server == null -> "No compatible managed update advertised"
+                            else -> "Candidate advertised · signature not yet verified"
+                        }
                         MaintenanceStore.record(context, MaintenanceEvent.UPDATE_CHECK)
                         catalog?.server?.let { item ->
                             MaintenanceStore.record(context, MaintenanceEvent.UPDATE_AVAILABLE, "release_" + item.tag)
@@ -177,6 +182,14 @@ fun MaintenanceScreen(server: ServerState, open: (WebDestination) -> Unit, back:
                         }
                     })
                 }
+            }
+            OutlinedButton(onClick = {
+                MaintenanceStore.record(context, MaintenanceEvent.TEST_NOTICE,
+                    "test_notice_" + (System.currentTimeMillis() / 60000))
+                history = MaintenanceStore.history(context)
+                notice = "Test notification requested. Android settings may suppress delivery."
+            }, enabled = enabled[NoticeGroup.SERVER] == true && MaintenanceStore.permitted(context)) {
+                Text("Send test notification")
             }
             TextButton(onClick = {
                 if (!openIntent(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)

@@ -28,6 +28,8 @@ object MaintenanceCatalog {
     private val serverAsset = Regex("""offgrid-managed-([a-f0-9]{7,40})-to-([a-f0-9]{7,40})(?:-v([0-9]+\.[0-9]+\.[0-9]+)|-layout)?\.tar\.gz""")
     private val versionPattern = Regex("""v([0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5})""")
     private val companionTag = Regex("""companion-v([0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5})""")
+    fun installedVersion(version: String?): String? = version?.takeUnless { it == "0.0.0" }
+
     fun newer(candidate: String, current: String?): Boolean {
         fun parts(s: String?) = s?.takeIf { it.matches(Regex("""[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}""")) }
             ?.split('.')?.map { it.toInt() }
@@ -58,7 +60,7 @@ object MaintenanceCatalog {
                 val bytes = asset.optLong("size", 0)
                 if (bytes !in 1..(4L * 1024 * 1024 * 1024)) continue
                 val match = serverAsset.matchEntire(name)
-                if (sv != null && newer(sv, serverVersion) && match != null && revision != null && revision.matches(Regex("[a-f0-9]{40}")) &&
+                if (sv != null && newer(sv, installedVersion(serverVersion)) && match != null && revision != null && revision.matches(Regex("[a-f0-9]{40}")) &&
                     revision.startsWith(match.groupValues[1]) && !revision.startsWith(match.groupValues[2]) &&
                     (server == null || newer(sv, server.version))) {
                     server = CatalogItem(tag, sv, notes, page, name, bytes, match.groupValues[1])

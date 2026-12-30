@@ -13,6 +13,8 @@ import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 
+const val OPEN_MAINTENANCE = "com.glowview.offgrid.OPEN_MAINTENANCE"
+
 enum class NoticeGroup(val title: String) {
     SERVER("Server health"), UPDATES("Updates and recovery"), BACKUPS("Backups"), STORAGE("Storage")
 }
@@ -24,6 +26,7 @@ enum class MaintenanceEvent(val title: String, val group: NoticeGroup? = null) {
     STOP_COMPLETE("Server stop confirmed"), RESTART_COMPLETE("Server restart confirmed", NoticeGroup.SERVER),
     CONTROL_FAILED("Server operation not confirmed", NoticeGroup.SERVER),
     SERVER_UNAVAILABLE("Server became unavailable", NoticeGroup.SERVER),
+    TEST_NOTICE("Maintenance test notification", NoticeGroup.SERVER),
     UPDATE_CHECK("Official release check"), UPDATE_AVAILABLE("Compatible update hint found", NoticeGroup.UPDATES),
     UPDATE_PREPARED("Update preparation recorded", NoticeGroup.UPDATES),
     RECOVERY_REQUIRED("Recovery requires attention", NoticeGroup.UPDATES),
@@ -68,7 +71,7 @@ object MaintenanceStore {
         if (!manager.areNotificationsEnabled()) return
         val channel = "offgrid_" + group.name.lowercase()
         manager.createNotificationChannel(NotificationChannel(channel, group.title, NotificationManager.IMPORTANCE_DEFAULT))
-        val intent = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java)
+        val intent = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).setAction(OPEN_MAINTENANCE)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = Notification.Builder(c, channel)

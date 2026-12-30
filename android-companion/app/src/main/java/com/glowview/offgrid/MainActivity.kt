@@ -26,6 +26,11 @@ import kotlinx.coroutines.flow.first
 
 class MainActivity : ComponentActivity() {
     private var resumedOnce = false
+    private var openMaintenance by mutableStateOf(false)
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == OPEN_MAINTENANCE) openMaintenance = true
+    }
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         ServerController.refresh(this)
     }
@@ -44,6 +49,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openMaintenance = intent.action == OPEN_MAINTENANCE
         val prefs = getSharedPreferences("appearance", MODE_PRIVATE)
         setContent {
             var theme by remember { mutableStateOf(prefs.getString("theme", "System") ?: "System") }
@@ -89,6 +95,13 @@ class MainActivity : ComponentActivity() {
                 var setupOffered by rememberSaveable { mutableStateOf(false) }
                 var stay by rememberSaveable { mutableStateOf(false) }
                 var confirm by rememberSaveable { mutableStateOf<Command?>(null) }
+                LaunchedEffect(openMaintenance) {
+                    if (openMaintenance) {
+                        page = "maintenance"
+                        openMaintenance = false
+                        intent.action = null
+                    }
+                }
                 var verifiedRunning by remember { mutableStateOf(false) }
                 LaunchedEffect(server.phase) {
                     when (server.phase) {

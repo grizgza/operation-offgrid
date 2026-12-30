@@ -123,7 +123,7 @@ fun CommandCenter(destination: WebDestination = WebDestination.HOME, onClose: ()
         if (full == null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = onClose) { Text("← Launcher") }
-                Text("Command Center", Modifier.padding(12.dp), style = MaterialTheme.typography.titleMedium)
+                Text(destination.title, Modifier.padding(12.dp), style = MaterialTheme.typography.titleMedium)
             }
         }
         Box(Modifier.fillMaxSize()) {

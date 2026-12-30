@@ -41,3 +41,29 @@ The local normal debug APK is `artifacts/offgrid-companion-0.5.0-debug.apk`, 30,
 With separate approval, verify the actual authenticated update and backup workspaces without activating production updates or creating a production backup. Exercise notification grant and denial, user-initiated lifecycle alerts, and storage guidance. Test preparation, interruption, signature rejection and explicit confirmation only in an isolated disposable server environment. Confirm relaunch behavior and Android background limitations. Do not activate the retained v1.0.1 package or roll back OFFGRID or Kolibri.
 
 Carry forward genuine clean installation as a mandatory public-distribution gate, physical fresh credential login, WebView downloads, fullscreen behavior, command timeout injection and independent listener inspection. Hotspot testing remains deferred at the owner's request. A public Companion signing identity, release process and compatibility verification are required before distribution. No APK.6 work is authorized by this result.
+
+## Physical Moto acceptance
+
+**CONDITIONAL PASS** for the non-disruptive Companion checks. **NO-GO for public distribution or APK.6 release work** until the mandatory gates in the [release checklist](APK_6_RELEASE_READINESS.md) are resolved.
+
+The original `ee11f196…` debug APK installed in place with the same debug signer as the installed 0.4.0 build. Physical testing found that the server reports placeholder version metadata and the maintenance screen displayed it as a real version. The focused correction treats that value as unavailable and prevents compatibility claims based on it. Workspace titles now identify their destination. A user-initiated local test notification supports safe delivery testing. The corrected APK was installed in place without clearing data.
+
+- Production revision `6e9598a` remained active. HTTP health passed before and after, SQLite integrity was OK, and the migration ledger had 33 rows. The managed control lock was idle. The inspected transaction directory contained no top-level transaction records. This does not independently verify every recovery journal.
+- Web, worker, Redis, Kolibri and Copyparty reported running. The retained `14c660c` release was present. Configuration and storage configuration fingerprints remained unchanged. The effective APP_KEY could not be independently verified from the inspected configuration sources. No key value was exposed.
+- The app identified the release revision and Companion 0.5.0. The production version field was `0.0.0`, so the corrected UI reports version unavailable. The official catalog check completed with no compatible managed update offered. Fresh installers were excluded. No official Companion release was offered.
+- The update workspace opened read-only. Its status endpoint returned HTTP 503. Backup & Recovery navigation reached the existing workspace, which returned HTTP 500, and its status endpoint also returned HTTP 500. History, destinations and checkpoint integrity could not be established through those endpoints. No backup, update preparation or restoration was attempted. The UI shows unknown status.
+- Android notification denial and grant were tested. The local test notification registered the server channel, delivered once after two quick requests, opened Maintenance when tapped, and could be dismissed. Delivery and dismissal were also checked while the app was backgrounded. The original disabled categories and System appearance were restored and notification permission was revoked. Android retains the newly registered notification channel.
+- Maintenance history survived Companion relaunch. Screen sleep/wake and normal unlock preserved HTTP health. No continuous background monitoring or reboot startup was demonstrated. Existing Termux supervision remained in charge.
+- Fresh credential login, WebView downloads, fullscreen content, physical command timeout injection and independent listener inspection remain unverified. The listener was unknown under Android restrictions. Hotspot testing remains deferred by the owner.
+
+### Physical screenshots
+
+| Dark | Light |
+| --- | --- |
+| [Maintenance dark](screenshots/apk5-moto-dark.png) | [Maintenance light](screenshots/apk5-moto-light.png) |
+
+### Final artifact and storage
+
+The corrected local debug APK is `artifacts/offgrid-companion-0.5.0-physical-debug.apk`, 30,161,739 bytes. SHA-256 `295ebd85136d3bd5f0a9c16a66c38397dee273abcbf490e97d4b48918247ebde`. The original artifact remains retained. The installed app data directory measured 8,572 KiB. Offline build and 23 unit tests passed. Lint reported zero errors and 26 warnings.
+
+Mac available space was approximately 12.14 GiB before and 11.99 GiB at close. Moto available space was approximately 28.22 GiB before and 28.21 GiB at close. These are filesystem readings and include unrelated allocation changes. The temporary Termux helper files and USB forward were removed. Production was not restarted or updated.

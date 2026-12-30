@@ -17,6 +17,8 @@ class MaintenanceTest {
         assertNull(MaintenanceCatalog.parse(release("v1.0.0", managed), revision, "1.0.0", "0.5.0").server)
         assertNull(MaintenanceCatalog.parse(release("v1.2.0", "offgrid-v1.2.0-android-arm64.tar.gz"), revision, "1.0.0", "0.5.0").server)
         assertNull(MaintenanceCatalog.parse("not json", revision, "1.0.0", "0.5.0").server)
+        assertNull(MaintenanceCatalog.installedVersion("0.0.0"))
+        assertNull(MaintenanceCatalog.parse(release("v1.2.0", managed), revision, "0.0.0", "0.5.0").server)
     }
     @Test fun companionIsSeparateAndVersionComparisonIsNumeric() {
         val result = MaintenanceCatalog.parse(release("companion-v0.10.0", "offgrid-companion-v0.10.0.apk"), revision, "1.0.0", "0.5.0")
