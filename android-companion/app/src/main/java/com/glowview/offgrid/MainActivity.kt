@@ -89,7 +89,20 @@ class MainActivity : ComponentActivity() {
                 var setupOffered by rememberSaveable { mutableStateOf(false) }
                 var stay by rememberSaveable { mutableStateOf(false) }
                 var confirm by rememberSaveable { mutableStateOf<Command?>(null) }
+                var verifiedRunning by remember { mutableStateOf(false) }
+                LaunchedEffect(server.phase) {
+                    when (server.phase) {
+                        ServerPhase.RUNNING -> verifiedRunning = true
+                        ServerPhase.UNREACHABLE, ServerPhase.STOPPED -> {
+                            if (verifiedRunning) MaintenanceStore.record(this@MainActivity, MaintenanceEvent.SERVER_UNAVAILABLE)
+                            verifiedRunning = false
+                        }
+                        ServerPhase.STARTING, ServerPhase.STOPPING, ServerPhase.RESTARTING -> verifiedRunning = false
+                        else -> Unit
+                    }
+                }
                 LaunchedEffect(Unit) {
+                    MaintenanceStore.storage(this@MainActivity, internalAvailable())
                     ServerController.refresh(this@MainActivity)
                     if (!launchHandled) {
                         launchHandled = true
@@ -119,6 +132,11 @@ class MainActivity : ComponentActivity() {
                                 openTermux = { openTermux() }, requestPermission = { requestPermission() },
                                 appSettings = { appSettings() })
                             "web" -> CommandCenter(onClose = { page = "launcher" })
+                            "maintenance" -> MaintenanceScreen(server, { destination ->
+                                page = if (destination == WebDestination.UPDATES) "maintenance-updates" else "maintenance-backup"
+                            }, { page = "launcher" })
+                            "maintenance-updates" -> CommandCenter(WebDestination.UPDATES) { page = "maintenance" }
+                            "maintenance-backup" -> CommandCenter(WebDestination.BACKUP) { page = "maintenance" }
                             "settings" -> {
                                 BackHandler { page = "launcher" }
                                 SettingsScreen(theme, { theme = it; prefs.edit().putString("theme", it).apply() },
@@ -141,7 +159,7 @@ class MainActivity : ComponentActivity() {
                                 onRefresh = { ServerController.refresh(this@MainActivity) },
                                 onCommand = { if (it == Command.START) ServerController.operate(this@MainActivity, it) else confirm = it },
                                 onSettings = { page = "settings" }, onConnect = { page = "connect" },
-                                onDiagnostics = { page = "diagnostics" }, onSetup = { page = "setup" },
+                                onDiagnostics = { page = "diagnostics" }, onMaintenance = { page = "maintenance" }, onSetup = { page = "setup" },
                                 onStay = { stay = true }, onSetupWizard = { page = "wizard" })
                         }
                         confirm?.let { action ->
@@ -176,7 +194,7 @@ private fun label(phase: ServerPhase) = when (phase) {
 
 @Composable private fun Launcher(server: ServerState, onOpen: () -> Unit, onRefresh: () -> Unit,
     onCommand: (Command) -> Unit, onSettings: () -> Unit, onConnect: () -> Unit, onDiagnostics: () -> Unit,
-    onSetup: () -> Unit, onStay: () -> Unit, onSetupWizard: () -> Unit) {
+    onMaintenance: () -> Unit, onSetup: () -> Unit, onStay: () -> Unit, onSetupWizard: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -214,6 +232,7 @@ private fun label(phase: ServerPhase) = when (phase) {
             OutlinedButton(onClick = onSetupWizard, modifier = Modifier.fillMaxWidth()) { Text("Guided installation") }
         }
         OutlinedButton(onClick = onConnect, modifier = Modifier.fillMaxWidth()) { Text("Connect another device") }
+        OutlinedButton(onClick = onMaintenance, modifier = Modifier.fillMaxWidth()) { Text("Maintenance") }
         OutlinedButton(onClick = onDiagnostics, modifier = Modifier.fillMaxWidth()) { Text("Diagnostics") }
         OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text("Settings & diagnostics") }
     }

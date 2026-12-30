@@ -126,3 +126,15 @@ through OFFGRID's own authenticated settings.
 preview excludes addresses by default and never includes raw logs or
 credentials. Review it before sharing. Offline content availability is not
 inferred from an installed service. See the [APK.4 acceptance report](docs/APK_4_ACCEPTANCE.md).
+
+## Maintenance Center
+
+Open **Maintenance** from the launcher for local update discovery, observed
+transaction and backup status, storage guidance, local activity history and
+opt-in notifications. Update and backup actions open the existing authenticated
+OFFGRID workspaces. Production activation, restoration and rollback remain
+subject to server restrictions. Notifications are best effort while the app
+is in use; the Companion does not run a background watchdog.
+
+See [APK.5 acceptance](docs/APK_5_ACCEPTANCE.md) for security boundaries,
+screenshots and outstanding physical checks.

@@ -115,10 +115,16 @@ object ServerController {
             Command.RESTART -> ServerPhase.RESTARTING
             else -> return
         }
+        MaintenanceStore.record(app, when (command) {
+            Command.START -> MaintenanceEvent.START_REQUEST
+            Command.STOP -> MaintenanceEvent.STOP_REQUEST
+            else -> MaintenanceEvent.RESTART_REQUEST
+        })
         job = scope.launch {
             state.value = previous.copy(phase = phase, working = true, message = "Waiting for managed ${command.argument}")
             val reply = TermuxIntegration.execute(app, command)
             if (!ServerRules.completed(reply, command)) {
+                MaintenanceStore.record(app, MaintenanceEvent.CONTROL_FAILED)
                 state.value = ServerState(ServerPhase.UNKNOWN, message = reply.failure ?: "Unrecognized command result. Refresh status.")
                 return@launch
             }
@@ -133,12 +139,20 @@ object ServerController {
                 }
             }
             if (!matched) {
+                MaintenanceStore.record(app, MaintenanceEvent.CONTROL_FAILED)
                 state.value = ServerState(ServerPhase.UNKNOWN, message = "Readiness was not confirmed. Refresh status.")
                 return@launch
             }
             inspect(app)
             val expected = if (command == Command.STOP) ServerPhase.STOPPED else ServerPhase.RUNNING
-            if (state.value.phase != expected) {
+            if (state.value.phase == expected) {
+                MaintenanceStore.record(app, when (command) {
+                    Command.START -> MaintenanceEvent.START_COMPLETE
+                    Command.STOP -> MaintenanceEvent.STOP_COMPLETE
+                    else -> MaintenanceEvent.RESTART_COMPLETE
+                })
+            } else {
+                MaintenanceStore.record(app, MaintenanceEvent.CONTROL_FAILED)
                 state.value = state.value.copy(message = "Command completed; final state is unconfirmed. ${state.value.message}")
             }
         }

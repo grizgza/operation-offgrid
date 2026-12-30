@@ -27,8 +27,14 @@ import java.net.HttpURLConnection
 import java.net.Proxy
 import java.net.URL
 
+enum class WebDestination(val path: String, val title: String) {
+    HOME("/", "Command Center"),
+    UPDATES("/settings/application-updates", "Application Updates"),
+    BACKUP("/settings/backup-recovery", "Backup & Recovery")
+}
+
 @Composable
-fun CommandCenter(onClose: () -> Unit) {
+fun CommandCenter(destination: WebDestination = WebDestination.HOME, onClose: () -> Unit) {
     val activity = LocalActivity.current ?: return
     var web by remember { mutableStateOf<WebView?>(null) }
     var frame by remember { mutableStateOf<FrameLayout?>(null) }
@@ -191,7 +197,7 @@ fun CommandCenter(onClose: () -> Unit) {
                         catch (_: Exception) { downloadUrl = null }
                     }
                 }
-                view.loadUrl(LocalNavigation.HOME)
+                view.loadUrl("http://127.0.0.1:8080" + destination.path)
             }
         }, modifier = Modifier.fillMaxSize())
         if (disconnected && full == null) {

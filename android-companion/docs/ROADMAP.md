@@ -10,3 +10,6 @@
   requires separate approval.
 - APK.4 — CONDITIONAL PASS for isolated development and physical Wi-Fi acceptance. See
   [acceptance](APK_4_ACCEPTANCE.md). Hotspot and remaining physical checks remain gated.
+- APK.5 — CONDITIONAL PASS for isolated development. See
+  [acceptance](APK_5_ACCEPTANCE.md). Physical maintenance checks and public
+  distribution gates remain open. APK.6 has not started.

@@ -1,0 +1,199 @@
+package com.glowview.offgrid
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.StatFs
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
+
+fun internalAvailable(): Long = runCatching { StatFs(Environment.getDataDirectory().absolutePath).availableBytes }.getOrDefault(-1)
+fun gibText(bytes: Long): String = if (bytes < 0) "Unknown" else String.format(Locale.US, "%.2f GiB", bytes / 1073741824.0)
+private fun timeText(time: Long) = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(time))
+private fun openIntent(context: Context, intent: Intent): Boolean = runCatching {
+    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+}.getOrDefault(false)
+
+@Composable private fun MaintenanceCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+            content()
+        }
+    }
+}
+
+@Composable
+fun MaintenanceScreen(server: ServerState, open: (WebDestination) -> Unit, back: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var snapshot by remember { mutableStateOf(MaintenanceSnapshot()) }
+    var refreshing by remember { mutableStateOf(false) }
+    var storage by remember { mutableLongStateOf(internalAvailable()) }
+    var catalog by remember { mutableStateOf<ReleaseCatalog?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    var checkMessage by remember { mutableStateOf("Not checked in this session") }
+    var history by remember { mutableStateOf(MaintenanceStore.history(context)) }
+    var notice by remember { mutableStateOf("") }
+    var pending by remember { mutableStateOf<NoticeGroup?>(null) }
+    var enabled by remember { mutableStateOf(NoticeGroup.entries.associateWith { MaintenanceStore.enabled(context, it) }) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        pending?.let { group ->
+            if (granted) {
+                MaintenanceStore.enable(context, group, true)
+                enabled = enabled + (group to true)
+            } else notice = "Notifications were not granted. You can enable them in Android app settings."
+        }
+        pending = null
+    }
+    fun refresh() {
+        if (refreshing) return
+        scope.launch {
+            refreshing = true
+            try {
+                storage = internalAvailable()
+                MaintenanceStore.storage(context, storage)
+                snapshot = maintenanceSnapshot(server.probe.port ?: 8080)
+                snapshot.backupEvent?.let { event -> snapshot.eventKey?.let { MaintenanceStore.record(context, event, "backup_" + it) } }
+                val key = snapshot.updateKey
+                if (key != null && snapshot.updateState == "recovery-required")
+                    MaintenanceStore.record(context, MaintenanceEvent.RECOVERY_REQUIRED, "recovery_" + key)
+                if (key != null && snapshot.updateState in setOf("prepared", "staged"))
+                    MaintenanceStore.record(context, MaintenanceEvent.UPDATE_PREPARED, "prepared_" + key)
+                history = MaintenanceStore.history(context)
+            } finally { refreshing = false }
+        }
+    }
+    LaunchedEffect(server.health, server.probe.port) { if (server.health == true) refresh() else storage = internalAvailable() }
+    BackHandler(onBack = back)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        TextButton(onClick = back) { Text("← Launcher") }
+        Text("Maintenance", style = MaterialTheme.typography.headlineLarge)
+        Text("Updates, recovery and local health for your basecamp.", style = MaterialTheme.typography.bodyLarge)
+        if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.error)
+        MaintenanceCard("Server updates") {
+            Text("Installed ${server.probe.version ?: "unknown"} · ${server.probe.revision?.take(12) ?: "identity unconfirmed"}")
+            Text("Preparation: ${snapshot.updateState}\nCheckpoint: ${snapshot.checkpoint}")
+            Text(checkMessage, style = MaterialTheme.typography.bodySmall)
+            Button(enabled = !checking, onClick = {
+                scope.launch {
+                    checking = true
+                    try {
+                        catalog = discoverMaintenance(server.probe.revision, server.probe.version)
+                        checkMessage = if (catalog?.server == null) "No compatible managed update advertised" else "Candidate advertised · signature not yet verified"
+                        MaintenanceStore.record(context, MaintenanceEvent.UPDATE_CHECK)
+                        catalog?.server?.let { item ->
+                            MaintenanceStore.record(context, MaintenanceEvent.UPDATE_AVAILABLE, "release_" + item.tag)
+                        }
+                    } catch (_: Exception) { checkMessage = "Official release catalog unavailable"; catalog = null }
+                    finally { checking = false; history = MaintenanceStore.history(context) }
+                }
+            }) { Text(if (checking) "Checking…" else "Check official releases") }
+            catalog?.server?.let { item ->
+                Text("${item.version} · ${String.format(Locale.US, "%.1f MiB", item.bytes / 1048576.0)}")
+                Text("Advertised source matches this release. Android ARM64 and exact source compatibility must be verified by OFFGRID.")
+                Text("Storage and signature requirements are checked by the server before preparation.")
+                if (item.notes.isNotBlank()) Text(item.notes.take(1000), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = {
+                    if (!openIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse(item.page)))) notice = "No browser is available."
+                }) { Text("View official release and downloads") }
+            }
+            OutlinedButton(onClick = { open(WebDestination.UPDATES) }, enabled = server.health == true) { Text("Open update workspace") }
+            Text("Select or verify a managed package in OFFGRID. Production activation remains subject to server safety gates.", style = MaterialTheme.typography.bodySmall)
+        }
+        MaintenanceCard("Companion updates") {
+            Text("Installed ${BuildConfig.VERSION_NAME}")
+            val item = catalog?.companion
+            if (item == null) Text("No newer official Companion release found in the last check, or no check has been made.")
+            else {
+                Text("Official listing ${item.version} · APK signature not verified")
+                Text(item.notes.take(1000), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = {
+                    if (!openIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse(item.page)))) notice = "No browser is available."
+                }) { Text("View official release") }
+            }
+            Text("Android requires your confirmation to install an APK. Only use an official release signed by the same publisher. This app does not install APKs.")
+        }
+        MaintenanceCard("Backup & Recovery") {
+            Text("Workspace: ${snapshot.backupState}")
+            Text("Last observed creation: ${snapshot.lastBackup ?: "Unknown"}")
+            Text("Latest operation: ${snapshot.operation ?: "Unknown"}")
+            Text("Last verification: ${snapshot.verification ?: "Unknown"}")
+            Text("Destinations: ${snapshot.destinations ?: "Unknown"} · Archives: ${snapshot.archives ?: "Unknown"}")
+            OutlinedButton(onClick = { open(WebDestination.BACKUP) }, enabled = server.health == true) { Text("Open backup workspace") }
+            Text("Create, import, authenticate and plan in the existing OFFGRID workspace. State backups do not include external libraries, ROMs, maps or models.", style = MaterialTheme.typography.bodySmall)
+        }
+        MaintenanceCard("Recovery status") {
+            Text(when (snapshot.updateState) {
+                "recovery-required" -> "Recovery is required. Preserve the checkpoint and follow the managed recovery instructions."
+                "failed-preparation" -> "Preparation failed. Inspect the transaction before retrying."
+                "Unknown" -> "Transaction state is unconfirmed. Check the authenticated update workspace."
+                else -> "Last reported transaction: ${snapshot.updateState}"
+            })
+            Text("Restoration and rollback are never started here. Inspect the checkpoint in OFFGRID before taking any action.")
+            TextButton(onClick = { open(WebDestination.UPDATES) }, enabled = server.health == true) { Text("Inspect update status") }
+        }
+        MaintenanceCard("Storage & health") {
+            Text("${gibText(storage)} available internally")
+            Text(storageLevel(storage).label)
+            Text("Local server: ${if (server.health == true) "Available" else "Unconfirmed"}")
+            Text("Storage thresholds are advisory. Package-specific preflight remains authoritative.")
+            OutlinedButton(onClick = { refresh() }, enabled = !refreshing) { Text(if (refreshing) "Refreshing…" else "Refresh maintenance status") }
+        }
+        MaintenanceCard("Notifications") {
+            Text("Opt in to local alerts. Android may delay or suppress notifications.")
+            NoticeGroup.entries.forEach { group ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(group.title, Modifier.weight(1f))
+                    Switch(checked = enabled[group] == true, onCheckedChange = { on ->
+                        when (NoticePolicy.action(on, MaintenanceStore.permitted(context), Build.VERSION.SDK_INT >= 33)) {
+                            NoticeAction.REQUEST_PERMISSION -> {
+                                pending = group
+                                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            NoticeAction.ENABLE, NoticeAction.DISABLE -> {
+                                MaintenanceStore.enable(context, group, on)
+                                enabled = enabled + (group to on)
+                            }
+                        }
+                    })
+                }
+            }
+            TextButton(onClick = {
+                if (!openIntent(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))) notice = "Open Android app settings to manage notifications."
+            }) { Text("Android notification settings") }
+        }
+        MaintenanceCard("Background reliability") {
+            Text("Checks run while this workspace is open or when you refresh. Android may suspend the Companion in the background. OFFGRID remains managed by Termux.")
+            Text("If the server stops when the screen is off, review Android battery settings for Termux and the Companion. No settings are changed automatically.")
+            TextButton(onClick = {
+                if (!openIntent(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))))
+                    notice = "Android settings unavailable."
+            }) { Text("Open Companion app settings") }
+        }
+        MaintenanceCard("Activity history") {
+            if (history.isEmpty()) Text("No maintenance activity recorded yet.")
+            history.take(30).forEach { Text("${timeText(it.time)} · ${it.event.title}", style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}

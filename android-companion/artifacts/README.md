@@ -7,3 +7,7 @@ publicly distributed. See the [companion guide](../README.md) and
 [APK.3 acceptance](../docs/APK_3_ACCEPTANCE.md).
 
 The physical acceptance correction is retained as `offgrid-companion-0.4.0-physical-debug.apk` with its checksum. The original APK.4 build remains available. See [APK.4 acceptance](../docs/APK_4_ACCEPTANCE.md) for limitations.
+
+APK.5 retains the normal local `offgrid-companion-0.5.0-debug.apk` and its
+checksum. This debug artifact has not been publicly distributed. See
+[APK.5 acceptance](../docs/APK_5_ACCEPTANCE.md).

@@ -15,11 +15,12 @@ data class HttpEvidence(val health: String = "Unknown", val access: AccessEviden
     val services: List<ServiceEvidence> = emptyList(), val serviceUptimes: Map<String, Long> = emptyMap(),
     val historyCount: Int? = null, val events: List<String> = emptyList())
 
-private fun requestLocal(port: Int, path: String): Pair<Int, String>? {
-    if (port !in 1024..65535) return null
+internal fun requestLocal(port: Int, path: String, cookie: String? = null): Pair<Int, String>? {
+    if (port !in 1024..65535 || (cookie != null && port != 8080)) return null
     var c: HttpURLConnection? = null
     return try {
         c = URL("http://127.0.0.1:$port$path").openConnection(Proxy.NO_PROXY) as HttpURLConnection
+        if (cookie != null) c.setRequestProperty("Cookie", cookie)
         c.instanceFollowRedirects = false
         c.connectTimeout = 2000
         c.readTimeout = 2500
