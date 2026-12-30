@@ -1,6 +1,6 @@
 # Companion release readiness
 
-**APK.6A — CONDITIONAL PASS. APK.6B — NO-GO for a release candidate.**
+**APK.6A — CONDITIONAL PASS. APK.6B preparation — GO with gates. Public distribution — NO-GO.**
 Feature freeze remains in effect. APK.5 physical evidence is retained in
 [the acceptance report](APK_5_ACCEPTANCE.md). No public APK, permanent signing
 key, server update or production backup was created in this work.
@@ -33,37 +33,97 @@ key, server update or production backup was created in this work.
   activation. Preserve existing releases and checkpoints; do not roll back
   automatically. The retained production package is unchanged.
 
-## Clean-install evidence
+## Revised clean-install strategy
 
-The existing ARM64 Android 16 emulator ran with a read-only base and a
-temporary overlay. The genuine F-Droid Termux 0.118.3 APK matched the
-Companion's pinned certificate. Fresh emulator app data, a fresh Companion
-launch, device/storage checks, supported Termux detection and permission
-grant were exercised. Termux prerequisites were installed from its official
-repository after a stalled mirror and a configuration prompt. The Node
-executable initially reported a missing C++ symbol; the documented libc++
-repair was started. This does not establish a working Node runtime.
+The owner selected the Moto G Power (2026) for the genuine clean-install
+exercise. The emulator clean-install attempt remains incomplete. Preserve its
+existing evidence and do not allocate another emulator image or overlay for
+this purpose. Earlier physical and mocked tests do not establish a fresh
+Companion-driven installation.
 
-The test stopped before downloading or installing OFFGRID when Mac available
-space fell beyond the approved 4 GiB global allowance. The emulator was
-stopped and its temporary overlay removed automatically. The cause of the
-entire global decrease was not established. Do not treat the earlier
-physical installer test or mocked setup as a complete Companion clean install.
+APK.6B may prepare the permanently signed Companion release candidate and
+corrected OFFGRID installer before the physical clean-install test. Signing,
+release publication and destructive device preparation each require their own
+approval. No clean-install operation or device change is authorized now.
+Public distribution remains NO-GO until the real physical wizard passes and
+the owner authorizes publication.
 
-The official v1.0.0 installer is pinned by size and SHA-256 in the Companion.
-Its independently established production-signing fingerprint and prior
-signed-manifest and physical installation evidence are recorded in
-[the public distribution record](../../docs/OFFGRID_PUBLIC_V1_0_0_DISTRIBUTION.md).
-A checksum obtained only from the download location would be insufficient.
-The published bytes were not downloaded again in this attempt.
+The source correction at 2aa9654 checks that backup and update resources are
+present and makes the workspace fail closed when required resources cannot
+load. The isolated compiled-server checks and resource tests passed. The
+published v1.0.0 installer and its pinned checksum remain unchanged. Its
+missing resources are not repaired by changing the Companion alone.
 
-- [ ] Resume a genuine isolated clean install within a newly confirmed storage
-  budget. Verify package download, hash, transfer, prerequisites, actual
-  install, launcher detection, startup, Command Center, Easy Setup, relaunch,
-  restart and offline operation. Preserve the production Moto.
-- [ ] Verify the corrected server through a separately signed managed
-  correction after approval. Test authenticated backup and read-only
-  recovery planning on the corrected isolated release.
+The corrected distributable is still pending. Build from a committed source
+revision with the verified Android dependency base and Node 24, run
+verify-production-resources.mjs against the compiled output, validate the
+Android archive and native ABI, then create and verify a separately identified
+signed fresh-install bundle. The existing public installer builder and
+installer pin the old revision; update their identity checks and manifests for
+the new bundle without replacing the published v1.0.0 asset. Verify every
+resource in the final bundle, its signature, checksum, installation and
+authenticated backup workspace in isolation before updating the Companion
+pin, download policy and wizard labels. Do not claim an unsigned build or
+the old published installer is the corrected distributable.
+
+The production signing vault is not mounted and worktree-local build inputs
+are unavailable. The Mac has approximately 9.7 GiB free, below the 10 GiB
+large-build approval threshold. No large build or signing was performed.
+The verified base archives and dependencies exist in the main checkout;
+reuse them through an explicitly validated build input location rather than
+copying whole trees. Recheck storage and secure vault identity before signing.
+Do not generate new keys or modify the production server. The pinned
+Node 24 toolchain is available separately. Build inputs must be checksum
+verified at their original location before use. The new installer needs a
+distinct immutable identity and a pinned digest in the Companion; do not
+silently change the existing release tag or asset.
+
+## Physical clean-install gate
+
+After a separately approved device retirement and permanent Companion signing,
+use the exact signed Companion and corrected verified installer. Start from
+the genuine fresh Termux state. Do not inject files, preconfigure Termux or
+skip wizard steps. Capture manual interactions, elapsed time, peak storage
+and final footprint. Verify authenticity, transfer, dependency installation,
+progress, interruption/resume, launcher and Command Center, Easy Setup,
+offline operation, LAN/QR sharing, login, downloads, fullscreen, Backup &
+Recovery, update restrictions, notifications, lifecycle, reboot recovery and
+Companion relaunch. Record failed or unavailable checks explicitly.
+
+### Future device retirement manifest — approval required
+
+These are Android application identities and their proposed private-data
+scopes, not an instruction to delete paths. Confirm installed packages,
+canonical paths and actual content before asking for exact retirement
+approval. Use Android's supported uninstall flow for approved applications.
+Never remove shared content using a wildcard.
+
+| Application | Proposed scope | Disposition |
+| --- | --- | --- |
+| Companion, com.glowview.offgrid | /data/user/0/com.glowview.offgrid | Uninstall only after approval; includes app data. |
+| Termux, com.termux | /data/user/0/com.termux | Uninstall only after approval; includes files/home, files/usr, OFFGRID releases, configuration, logs, databases and local checkpoints. |
+| Termux:API, if installed | /data/user/0/com.termux.api | Verify package and scope first. |
+| Termux:Boot, if installed | /data/user/0/com.termux.boot | Verify package and scope first. |
+| Termux:Widget, if installed | /data/user/0/com.termux.widget | Verify package and scope first. |
+| Termux:Styling, if installed | /data/user/0/com.termux.styling | Verify package and scope first. |
+| Termux:Tasker, if installed | /data/user/0/com.termux.tasker | Verify package and scope first. |
+| Termux:Float, if installed | /data/user/0/com.termux.float | Verify package and scope first. |
+
+Android may also remove app-specific external directories when uninstalling.
+Review /storage/emulated/0/Android/data/com.termux and
+/storage/emulated/0/Android/data/com.glowview.offgrid, plus each installed
+add-on's corresponding directory, for unique content first. Check removable
+storage equivalents separately. The exact residual shared-storage paths,
+startup helpers, installation packages, local backup copies and Android
+settings must be inventoried read-only and presented as a separate exact-path
+manifest. Their locations and ownership are unresolved until verified.
+Do not remove any path that cannot be classified safely.
+
+Independently stored ROMs, saves, books, maps, ZIMs, AI models, music,
+videos and educational content are excluded. If any are inside an uninstall
+scope, stop and obtain an approved preservation plan first. Preserve Mac
+repositories, encrypted vaults, signing material, independent backups and
+external archives. No factory reset is proposed.
 
 ## Security and compatibility
 
@@ -135,13 +195,15 @@ a complete release dependency vulnerability review remains a gate.
 
 ## Remaining acceptance
 
-- [ ] Fresh credential login, WebView file downloads and fullscreen behavior
-  in an isolated authenticated runtime.
-- [ ] Physical timeout handling with a disposable command fixture and
-  independent listener inspection where Android permits it.
-- [ ] Permission and notification behavior across supported Android versions.
+- [ ] Approve permanent Companion signing and secure custody, then prepare
+  and verify the release candidate and corrected OFFGRID installer.
+- [ ] Review and separately approve the device-specific retirement manifest.
+- [ ] Execute the genuine physical clean install and checks listed above.
+  Keep production update activation restricted.
+- [ ] Resolve outstanding WebView downloads/fullscreen, command timeout and
+  listener inspection where practical; record any limitations.
+- [ ] Obtain separate publication approval after physical acceptance.
   Hotspot testing remains user-deferred.
-- [ ] Signed release install/update verification and publication authorization.
 
 ## Evidence and storage
 
@@ -150,6 +212,10 @@ HTTP security test passed. Companion unit tests (25), debug build and lint
 passed. The latest debug APK is 30,164,719 bytes, SHA-256
 `98889535755a9997acd2abe60c95a85c4be7a7cb1595e4189df97ca2686ad932`.
 It is a development artifact, not a signed release candidate.
+
+For the revised strategy review the Mac reported approximately 9.7 GiB
+available before documentation edits. No device operations, new builds,
+signing, or emulator allocations were performed for that review.
 
 Mac free space was approximately 12.02 GiB before the work, reached about
 6.15 GiB during the test, and was approximately 7.70 GiB at closeout.
