@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 CONTROL = Path(__file__).resolve().parents[1] / "app/src/main/assets/control.sh"
-REV = "3a9bd838cfa97c404f3c8becd44e483dbbc8450c"
+REV = "b" * 40
 LAUNCHER_PIN = "64b12ebc5291688625337f70b861696c4598a951d1f4e173c9658bd8a43d8584"
 CORE_PIN = "6dd3294842e14d2e91b19c27ec678af839d7701fc6cf68225371f77d91a090ec"
 
@@ -35,7 +35,7 @@ class ControlFixture(unittest.TestCase):
         self.core = self.release / "supervisor/termux_core.sh"
         self.core.write_text("fixture supervisor\n")
         self.launcher = self.bin / "offgrid"
-        self.launcher.write_text('#!/bin/sh\necho "$1" >> "$HOME/actions"\n')
+        self.launcher.write_text('#!/bin/sh\nroot="$HOME/nomad-m2b"\necho "$1" >> "$HOME/actions"\n')
         self.launcher.chmod(0o755)
         # macOS does not ship flock. This shim implements only the flags used
         # by the adapter and holds an OS lock while the fixture child runs.
@@ -101,6 +101,16 @@ with open(sys.argv[5], 'a') as lock:
         binding.unlink()
         binding.symlink_to(self.home / "actions")
         self.assertEqual(self.execute("stop").returncode, 3)
+
+    def test_metadata_mismatch_refused(self):
+        (self.release / "release.json").write_text(json.dumps({"gitRevision": "c" * 40}))
+        self.assertEqual(self.execute("start").returncode, 3)
+        self.assertFalse((self.home / "actions").exists())
+
+    def test_unsafe_launcher_root_refused(self):
+        self.launcher.write_text('#!/bin/sh\nroot="$HOME/../outside"\n')
+        self.script.write_text(self.script.read_text().replace(LAUNCHER_PIN, digest(self.launcher)))
+        self.assertEqual(self.execute("start").returncode, 3)
 
     def test_concurrent_operation_refused(self):
         with (self.root / "run/companion-control.lock").open("a") as lock:

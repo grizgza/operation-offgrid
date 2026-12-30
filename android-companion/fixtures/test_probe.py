@@ -2,6 +2,7 @@
 """Exercise the fixed shell probe against disposable synthetic paths."""
 import json
 import os
+import hashlib
 from pathlib import Path
 import subprocess
 import tempfile
@@ -40,6 +41,22 @@ class ProbeFixture(unittest.TestCase):
         self.assertIn("version=1.0.0", result)
         self.assertIn("managed=unknown", result)
         self.assertFalse((self.root / "run").exists())
+    def test_control_requires_matching_supervisor(self):
+        launcher = self.bin / "offgrid"
+        core = self.release / "supervisor/termux_core.sh"
+        core.parent.mkdir()
+        core.write_text("reviewed supervisor")
+        sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+        script = self.home / "probe.sh"
+        script.write_text(PROBE.read_text().replace(PIN, sha(launcher)).replace(
+            "6dd3294842e14d2e91b19c27ec678af839d7701fc6cf68225371f77d91a090ec", sha(core)))
+        (self.bin / "sha256sum").unlink()
+        def run():
+            return subprocess.check_output(["bash", str(script)], env=self.env, text=True)
+        self.assertIn("control=verified", run())
+        core.write_text("modified supervisor")
+        self.assertIn("control=unsupported", run())
+
     def test_rejects_unknown_launcher(self):
         self.command("sha256sum", "#!/bin/sh\necho invalid\n")
         self.assertIn("probe=identity_unknown", self.run_probe())

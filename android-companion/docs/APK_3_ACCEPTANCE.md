@@ -114,3 +114,42 @@ Check both themes and interrupted transfer recovery. Never uninstall
 production Termux or replace an existing OFFGRID installation. Restore any
 temporary test permissions after verification and preserve evidence. No
 publication or APK.4 work is authorized by this report.
+
+## Managed installation compatibility follow-up
+
+**CONDITIONAL PASS — local implementation and focused verification.** The
+previous isolated fresh-install acceptance above remains valid. The current
+production installation was not accessed or modified for this follow-up.
+
+The Companion no longer duplicates the launcher's historical revision list
+or assumes the production root in the pinned launcher adapter. It derives
+the root from the recognized launcher, checks canonical release containment
+and matching metadata, and requires the pinned supervisor fingerprint.
+The launcher remains responsible for enforcing its own approved release
+identities. An unknown launcher or supervisor remains unsupported; a future
+launcher change requires review of its pin. Fresh setup remains pinned to the
+verified v1.0.0 installer and refuses existing installations.
+
+The shell fixture suite passed 12 tests, including arbitrary synthetic
+revision metadata, unsafe root rejection, metadata mismatch and modified
+supervisor rejection. The cached debug build, 13 Android unit tests and lint
+passed. No new physical or emulator acceptance was performed for this
+adapter-only change. The existing screenshots above show the unchanged wizard.
+
+The updated local debug artifact is
+`artifacts/offgrid-companion-0.3.0-managed-debug.apk` (29,011,040 bytes).
+SHA-256: `da0647d46b2df2de956a75da6ebfcff823900c5a7578951794fb9dcbf41f593b`. It remains private and is not a release-signed APK.
+
+Recommend a separately approved physical check of read-only detection on the
+current managed installation before any lifecycle control test. Verify the
+launcher and supervisor pins, actual revision, health and absence of fresh
+setup on that device. Fresh credential login in WebView, file downloads,
+fullscreen, physical command timeout and authoritative listener inspection
+remain outstanding. Lifecycle actions and any changes to Termux permissions
+or production settings require separate authorization.
+
+Mac free space was approximately 14.0 GiB before and after the cached
+build, below the 20 GiB warning threshold. No large build or device storage
+operation was performed. A read-only ADB filesystem check after the build reported approximately
+28.24 GiB available on the Moto, consistent with the supplied baseline.
+No device files or settings were changed. No cleanup was performed.

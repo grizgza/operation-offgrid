@@ -32,12 +32,8 @@ object ServerRules {
             else -> ServerPhase.UNKNOWN
         }
     }
-    private val controlledReleases = setOf(
-        "3a9bd838cfa97c404f3c8becd44e483dbbc8450c",
-        "6e9598abd22ae98ac1abacb841fa558ff673015c"
-    )
     fun permits(phase: ServerPhase, command: Command, revision: String?, controlVerified: Boolean): Boolean {
-        if (!controlVerified || revision !in controlledReleases) return false
+        if (!controlVerified || revision == null || !Regex("[a-f0-9]{40}").matches(revision)) return false
         return when (command) {
             Command.START -> phase == ServerPhase.STOPPED
             Command.STOP, Command.RESTART -> phase == ServerPhase.RUNNING || phase == ServerPhase.UNREACHABLE

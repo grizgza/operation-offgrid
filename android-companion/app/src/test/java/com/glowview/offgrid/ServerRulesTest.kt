@@ -18,13 +18,15 @@ class ServerRulesTest {
         assertEquals(ServerPhase.UNKNOWN, ServerRules.classify(true, ProbeResult()))
     }
     @Test fun controlsAreFailClosed() {
-        assertFalse(ServerRules.permits(ServerPhase.STOPPED, Command.START, "a".repeat(40), true))
+        assertFalse(ServerRules.permits(ServerPhase.STOPPED, Command.START, "invalid", true))
+        assertFalse(ServerRules.permits(ServerPhase.STOPPED, Command.START, "a".repeat(40), false))
+        assertTrue(ServerRules.permits(ServerPhase.STOPPED, Command.START, "a".repeat(40), true))
         assertFalse(ServerRules.permits(ServerPhase.RUNNING, Command.STOP, null, false))
-        assertFalse(ServerRules.permits(ServerPhase.RUNNING, Command.STOP, "3a9bd838cfa97c404f3c8becd44e483dbbc8450c", false))
+        assertFalse(ServerRules.permits(ServerPhase.RUNNING, Command.STOP, "b".repeat(40), false))
         ServerPhase.entries.forEach { phase ->
-            assertEquals(phase == ServerPhase.STOPPED, ServerRules.permits(phase, Command.START, "3a9bd838cfa97c404f3c8becd44e483dbbc8450c", true))
-            assertEquals(phase in setOf(ServerPhase.RUNNING, ServerPhase.UNREACHABLE), ServerRules.permits(phase, Command.STOP, "3a9bd838cfa97c404f3c8becd44e483dbbc8450c", true))
-            assertEquals(phase in setOf(ServerPhase.RUNNING, ServerPhase.UNREACHABLE), ServerRules.permits(phase, Command.RESTART, "3a9bd838cfa97c404f3c8becd44e483dbbc8450c", true))
+            assertEquals(phase == ServerPhase.STOPPED, ServerRules.permits(phase, Command.START, "b".repeat(40), true))
+            assertEquals(phase in setOf(ServerPhase.RUNNING, ServerPhase.UNREACHABLE), ServerRules.permits(phase, Command.STOP, "b".repeat(40), true))
+            assertEquals(phase in setOf(ServerPhase.RUNNING, ServerPhase.UNREACHABLE), ServerRules.permits(phase, Command.RESTART, "b".repeat(40), true))
         }
     }
     @Test fun completionRequiresMatchingReceipt() {

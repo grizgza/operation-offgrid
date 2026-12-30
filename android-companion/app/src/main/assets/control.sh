@@ -7,7 +7,10 @@ launcher="$prefix/bin/offgrid"
 [[ -f $launcher && ! -L $launcher && $(realpath "$launcher") == "$launcher" ]] || exit 3
 hash=$(sha256sum "$launcher") || exit 3
 case "${hash%% *}" in
-  64b12ebc5291688625337f70b861696c4598a951d1f4e173c9658bd8a43d8584) root="$HOME/nomad-m2b" ;;
+  64b12ebc5291688625337f70b861696c4598a951d1f4e173c9658bd8a43d8584)
+    relative=$(sed -n 's/^root="\$HOME\/\([^"]*\)"$/\1/p' "$launcher")
+    [[ $relative =~ ^[a-zA-Z0-9_-]+$ ]] || exit 3
+    root="$HOME/$relative" ;;
   42dc5dec1119a1537a4eae17bd16af5bf755f69944d718611a496e00a9ad6e08)
     binding="$HOME/.offgrid-command-root"
     [[ -f $binding && ! -L $binding ]] || exit 3
@@ -18,11 +21,9 @@ esac
 [[ -d $root && $(realpath "$root") == "$root" && -L $root/current ]] || exit 3
 release=$(realpath "$root/current") || exit 3
 revision=${release##*/}
-# Only explicitly reviewed releases may be operated on. No release switching.
-case "$revision" in
-  3a9bd838cfa97c404f3c8becd44e483dbbc8450c|6e9598abd22ae98ac1abacb841fa558ff673015c) ;;
-  *) exit 3 ;;
-esac
+# The pinned launcher enforces its own approved release list. The adapter
+# independently verifies the canonical pointer, metadata and supervisor.
+[[ $revision =~ ^[a-f0-9]{40}$ ]] || exit 3
 [[ $release == "$root/releases/$revision" && -f $release/release.json && ! -L $release/release.json ]] || exit 3
 core="$release/supervisor/termux_core.sh"
 [[ -f $core && ! -L $core && $(realpath "$core") == "$core" ]] || exit 3

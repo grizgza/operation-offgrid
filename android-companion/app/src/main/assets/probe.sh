@@ -30,12 +30,12 @@ echo 'installed=yes'
 echo "revision=$revision"
 # Native controls support only the pinned production launcher and supervisor.
 control=unsupported
-if { [[ $hash == 64b12ebc5291688625337f70b861696c4598a951d1f4e173c9658bd8a43d8584 && $root == "$HOME/nomad-m2b" ]] ||
+if { [[ $hash == 64b12ebc5291688625337f70b861696c4598a951d1f4e173c9658bd8a43d8584 && $root == "$HOME/$relative" ]] ||
      [[ $hash == 42dc5dec1119a1537a4eae17bd16af5bf755f69944d718611a496e00a9ad6e08 && $root == "$HOME/offgrid-prebuilt" ]]; } &&
       [[ -f "$release/supervisor/termux_core.sh" &&
       ! -L "$release/supervisor/termux_core.sh" ]]; then
   core_hash=$(sha256sum "$release/supervisor/termux_core.sh" 2>/dev/null)
-  [[ ${core_hash%% *} != 6dd3294842e14d2e91b19c27ec678af839d7701fc6cf68225371f77d91a090ec ]] || control=verified
+  [[ ${core_hash%% *} == 6dd3294842e14d2e91b19c27ec678af839d7701fc6cf68225371f77d91a090ec ]] && control=verified
 fi
 echo "control=$control"
 version=$(node -e 'try {const v=JSON.parse(require("fs").readFileSync(process.argv[1])).applicationVersion; if(typeof v==="string" && /^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][a-zA-Z0-9.-]+)?$/.test(v)) process.stdout.write(v)} catch {}' "$release/release.json" 2>/dev/null)
