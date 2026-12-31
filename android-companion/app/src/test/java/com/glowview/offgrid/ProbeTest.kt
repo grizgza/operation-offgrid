@@ -12,6 +12,11 @@ class ProbeTest {
         assertEquals("1.0.0", result.version)
         assertEquals("wildcard", result.listener)
     }
+    @Test fun parsesOnlyValidWebIdentity() {
+        val base = "installed=yes\nrevision=$rev\nprobe=ok\n"
+        assertEquals("123:456", ProbeParser.parse(base + "webidentity=123:456").webIdentity)
+        assertNull(ProbeParser.parse(base + "webidentity=bad").webIdentity)
+    }
     @Test fun rejectsMalformedAndDuplicateFields() {
         assertEquals("invalid", ProbeParser.parse("probe=ok\nrevision=bad\ninstalled=yes").state)
         assertEquals("invalid", ProbeParser.parse("probe=ok\nprobe=ok").state)

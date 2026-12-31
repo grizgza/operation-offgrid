@@ -16,6 +16,7 @@ android {
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {
         debug {
+            if (providers.gradleProperty("physicalProbe").orNull == "true") applicationIdSuffix = ".diagnostic"
             buildConfigField("boolean", "ALLOW_TEST_TERMUX", (providers.gradleProperty("termuxFixture").orNull == "true").toString())
         }
         release {

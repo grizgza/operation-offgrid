@@ -177,7 +177,8 @@ class MainActivity : ComponentActivity() {
                                 onCommand = { if (it == Command.START) ServerController.operate(this@MainActivity, it) else confirm = it },
                                 onSettings = { page = "settings" }, onConnect = { page = "connect" },
                                 onDiagnostics = { page = "diagnostics" }, onMaintenance = { page = "maintenance" }, onSetup = { page = "setup" },
-                                onStay = { stay = true }, onSetupWizard = { page = "wizard" })
+                                onStay = { stay = true }, onSetupWizard = { page = "wizard" },
+                                onOpenTermux = if (TermuxIntegration.present(this@MainActivity)) { { openTermux() } } else null)
                         }
                         confirm?.let { action ->
                             AlertDialog(onDismissRequest = { confirm = null },
@@ -199,6 +200,7 @@ private fun label(phase: ServerPhase) = when (phase) {
     ServerPhase.CHECKING -> "Checking"
     ServerPhase.RUNNING -> "Running"
     ServerPhase.STOPPED -> "Stopped"
+    ServerPhase.INCOMPLETE -> "Startup incomplete"
     ServerPhase.STARTING -> "Starting"
     ServerPhase.STOPPING -> "Stopping"
     ServerPhase.RESTARTING -> "Restarting"
@@ -211,7 +213,8 @@ private fun label(phase: ServerPhase) = when (phase) {
 
 @Composable private fun Launcher(server: ServerState, dark: Boolean, onOpen: () -> Unit, onRefresh: () -> Unit,
     onCommand: (Command) -> Unit, onSettings: () -> Unit, onConnect: () -> Unit, onDiagnostics: () -> Unit,
-    onMaintenance: () -> Unit, onSetup: () -> Unit, onStay: () -> Unit, onSetupWizard: () -> Unit) {
+    onMaintenance: () -> Unit, onSetup: () -> Unit, onStay: () -> Unit, onSetupWizard: () -> Unit,
+    onOpenTermux: (() -> Unit)?) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         OffgridBrand(dark)
@@ -236,6 +239,9 @@ private fun label(phase: ServerPhase) = when (phase) {
             }
         }
         if (server.phase in setOf(ServerPhase.PERMISSION_REQUIRED, ServerPhase.TERMUX_UNAVAILABLE, ServerPhase.UNKNOWN)) {
+            if (onOpenTermux != null) {
+                OutlinedButton(onClick = onOpenTermux, modifier = Modifier.fillMaxWidth()) { Text("Open Termux") }
+            }
             OutlinedButton(onClick = onSetup, modifier = Modifier.fillMaxWidth()) { Text("Termux setup") }
         }
         if (server.health != true && server.phase in setOf(ServerPhase.NOT_INSTALLED, ServerPhase.TERMUX_UNAVAILABLE, ServerPhase.PERMISSION_REQUIRED, ServerPhase.UNKNOWN)) {

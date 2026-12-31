@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
+import android.util.Log
 import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
@@ -32,7 +34,7 @@ enum class Command(val argument: String?, val timeoutMs: Long) {
     CONNECT(null, 20_000),
     PROBE(null, 20_000), SETUP_PROBE(null, 20_000), COMPONENT_PROBE("probe", 30_000), COMPONENT_INSTALL("install", 900_000), COMPONENT_REPAIR("repair", 660_000), INSTALL(null, 1_800_000), START("start", 180_000), STOP("stop", 180_000), RESTART("restart", 180_000)
 }
-data class CommandReply(val exit: Int? = null, val stdout: String = "", val failure: String? = null, val externalDisabled: Boolean = false) {
+data class CommandReply(val exit: Int? = null, val stdout: String = "", val failure: String? = null, val externalDisabled: Boolean = false, val reason: String? = null) {
     val success get() = failure == null && exit == 0
 }
 suspend fun awaitReply(result: CompletableDeferred<CommandReply>, timeoutMs: Long): CommandReply =
@@ -47,7 +49,16 @@ object ReplyDecoder {
         stdout.length > 8192 -> CommandReply(exit, failure = "Invalid Termux response")
         exit == 75 -> CommandReply(exit, failure = "Another managed operation is active")
         exit == 3 -> CommandReply(exit, failure = "Managed installation identity was not verified")
-        exit != 0 -> CommandReply(exit, failure = "Managed command failed (exit $exit)")
+        exit != 0 -> CommandReply(exit, failure = when (stdout.trim()) {
+            "reason=operation_busy" -> "Another managed operation is active"
+            "reason=redis_unavailable" -> "Redis did not become ready. Check OFFGRID diagnostics."
+            "reason=web_exited" -> "The web server exited during startup. Check OFFGRID diagnostics."
+            "reason=web_unhealthy" -> "The web server did not become healthy. Check OFFGRID diagnostics."
+            "reason=worker_unavailable" -> "The download worker did not become ready. Check OFFGRID diagnostics."
+            "reason=runtime_missing" -> "The runtime configuration or database is missing."
+            "reason=identity_changed" -> "The active release identity could not be verified."
+            else -> "Managed command failed (exit $exit)"
+        }, reason = stdout.trim().takeIf { it == "reason=web_unhealthy" }?.substringAfter('='))
         else -> CommandReply(exit, stdout)
     }
 }
@@ -133,9 +144,13 @@ object TermuxIntegration {
                 })
             .putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
             .putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", result)
+        val started = SystemClock.elapsedRealtime()
         try {
             activity.startForegroundService(intent)
-            awaitReply(deferred, command.timeoutMs)
+            val reply = awaitReply(deferred, command.timeoutMs)
+            if (BuildConfig.DEBUG) Log.i("OffgridLifecycle",
+                "command=${command.name} elapsedMs=${SystemClock.elapsedRealtime() - started} exit=${reply.exit} success=${reply.success} failure=${reply.failure ?: "none"}")
+            reply
         } catch (_: Exception) {
             CommandReply(failure = "Termux command service unavailable")
         } finally {
@@ -152,6 +167,7 @@ object TermuxIntegration {
         val bundle = try { intent.getBundleExtra("result") } catch (_: Exception) { null }
         val exit = bundle?.takeIf { it.containsKey("exitCode") }?.getInt("exitCode")
         val err = bundle?.takeIf { it.containsKey("err") }?.getInt("err")
+        if (BuildConfig.DEBUG) Log.i("OffgridLifecycle", "callback exit=$exit err=$err")
         current.result.complete(ReplyDecoder.decode(exit, err, bundle?.getString("stdout").orEmpty(), bundle?.getString("errmsg")))
     }
 }

@@ -41,6 +41,63 @@ class ProbeFixture(unittest.TestCase):
         self.assertIn("version=1.0.0", result)
         self.assertIn("managed=unknown", result)
         self.assertFalse((self.root / "run").exists())
+    def test_reboot_stale_records_are_stopped_without_removal(self):
+        run = self.root / "run/core"
+        run.mkdir(parents=True)
+        for role in ("redis", "web", "worker", "watchdog"):
+            (run / (role + ".pid")).write_text("99999999 12345\n")
+        self.assertIn("managed=stopped", self.run_probe())
+        self.assertEqual(len(list(run.glob("*.pid"))), 4)
+
+    def test_reused_pid_is_stale_but_live_record_prevents_stopped(self):
+        run = self.root / "run/core"
+        run.mkdir(parents=True)
+        proc = self.home / "proc"
+        (proc / "123").mkdir(parents=True)
+        # Linux stat fields after the command name begin with state.
+        (proc / "123/stat").write_text("123 (process) " + " ".join(["S"] + ["0"] * 18 + ["42"]) + "\n")
+        script = self.home / "probe-proc.sh"
+        script.write_text(PROBE.read_text().replace("/proc/$pid", str(proc) + "/$pid"))
+        def run_probe():
+            return subprocess.check_output(["bash", str(script)], env=self.env, text=True)
+        record = run / "redis.pid"
+        record.write_text("123 41\n")
+        self.assertIn("managed=stopped", run_probe())
+        record.write_text("123 42\n")
+        self.assertIn("managed=unknown", run_probe())
+        (proc / "123/stat").unlink()
+        self.assertIn("managed=unknown", run_probe())
+
+    def test_verified_partial_requires_web_and_redis(self):
+        run = self.root / "run/core"
+        run.mkdir(parents=True)
+        proc = self.home / "proc"
+        for pid in (123, 124):
+            (proc / str(pid)).mkdir(parents=True)
+            (proc / str(pid) / "stat").write_text(
+                f"{pid} (process) " + " ".join(["S"] + ["0"] * 18 + ["42"]) + "\n")
+        (proc / "124/cwd").symlink_to(self.release)
+        (run / "redis.pid").write_text("123 42\n")
+        (run / "web.pid").write_text("124 42\n")
+        script = self.home / "probe-partial.sh"
+        script.write_text(PROBE.read_text().replace("/proc/$pid", str(proc) + "/$pid"))
+        def run_probe():
+            return subprocess.check_output(["bash", str(script)], env=self.env, text=True)
+        self.assertIn("managed=partial", run_probe())
+        self.assertIn("webidentity=124:42", run_probe())
+        (run / "worker.pid").write_text("invalid\n")
+        self.assertIn("managed=unknown", run_probe())
+        (run / "worker.pid").unlink()
+        (proc / "124/cwd").unlink()
+        (proc / "124/cwd").symlink_to(self.home)
+        self.assertIn("managed=unknown", run_probe())
+
+    def test_invalid_records_remain_unknown(self):
+        run = self.root / "run/core"
+        run.mkdir(parents=True)
+        (run / "web.pid").write_text("invalid\n")
+        self.assertIn("managed=unknown", self.run_probe())
+
     def test_control_requires_matching_supervisor(self):
         launcher = self.bin / "offgrid"
         core = self.release / "supervisor/termux_core.sh"

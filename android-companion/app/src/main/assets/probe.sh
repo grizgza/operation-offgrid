@@ -51,29 +51,39 @@ fi
 echo "control=$control"
 version=$(node -e 'try {const v=JSON.parse(require("fs").readFileSync(process.argv[1])).applicationVersion; if(typeof v==="string" && /^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][a-zA-Z0-9.-]+)?$/.test(v)) process.stdout.write(v)} catch {}' "$release/release.json" 2>/dev/null)
 [[ -z $version ]] || echo "version=$version"
-# Read-only process evidence. Missing/stale records are not proof of a stop.
+# A reboot can leave PID files behind. A missing process or a different
+# start time makes a record stale. Unreadable or malformed records remain
+# uncertain. Never remove records here; the supervisor owns them.
 ready=yes
 absent=yes
+uncertain=no
+web_verified=no
+redis_verified=no
 if [[ ! -d "$root/run/core" || -L "$root/run/core" ]]; then
-  ready=no; absent=no
+  ready=no; absent=no; uncertain=yes
 fi
 for role in redis web worker watchdog; do
   pidfile="$root/run/core/$role.pid"
   if [[ ! -e $pidfile && ! -L $pidfile ]]; then ready=no; continue; fi
-  absent=no
-  [[ -f $pidfile && ! -L $pidfile ]] || { ready=no; continue; }
-  read -r pid stamp < "$pidfile" || { ready=no; continue; }
-  [[ $pid =~ ^[1-9][0-9]*$ && $stamp =~ ^[0-9]+$ && -r /proc/$pid/stat ]] ||
-    { ready=no; continue; }
-  IFS= read -r statline < "/proc/$pid/stat" || { ready=no; continue; }
+  [[ -f $pidfile && ! -L $pidfile ]] || { ready=no; absent=no; uncertain=yes; continue; }
+  read -r pid stamp extra < "$pidfile" || { ready=no; absent=no; uncertain=yes; continue; }
+  [[ $pid =~ ^[1-9][0-9]*$ && $stamp =~ ^[0-9]+$ && -z ${extra:-} ]] ||
+    { ready=no; absent=no; uncertain=yes; continue; }
+  if [[ ! -d /proc/$pid ]]; then ready=no; continue; fi
+  [[ -r /proc/$pid/stat ]] || { ready=no; absent=no; uncertain=yes; continue; }
+  IFS= read -r statline < "/proc/$pid/stat" || { ready=no; absent=no; uncertain=yes; continue; }
   statline=${statline##*) }
   actual=$(awk '{print $20}' <<< "$statline")
-  [[ $actual == "$stamp" ]] || { ready=no; continue; }
-  # The web process is launched with the active release as its working directory.
-  # A pointer switch alone must not identify an old process as the new release.
-  if [[ $role == web ]]; then web_stamp=$stamp; fi
-  if [[ $role == web && $(realpath "/proc/$pid/cwd" 2>/dev/null || true) != "$release" ]]; then
-    ready=no
+  [[ $actual =~ ^[0-9]+$ ]] || { ready=no; absent=no; uncertain=yes; continue; }
+  if [[ $actual != "$stamp" ]]; then ready=no; continue; fi
+  absent=no
+  if [[ $role == redis ]]; then redis_verified=yes; fi
+  if [[ $role == web ]]; then
+    if [[ $(realpath "/proc/$pid/cwd" 2>/dev/null || true) == "$release" ]]; then
+      web_verified=yes; web_stamp=$stamp; web_pid=$pid
+    else
+      ready=no; uncertain=yes
+    fi
   fi
 done
 if [[ $ready == yes ]]; then
@@ -84,12 +94,22 @@ if [[ $ready == yes ]]; then
     [[ $seconds =~ ^[0-9]+$ ]] && echo "uptime=$seconds"
   fi
 elif [[ $absent == yes ]]; then echo 'managed=stopped'
+elif [[ $uncertain == no && $web_verified == yes && $redis_verified == yes ]]; then
+  echo 'managed=partial'
 else echo 'managed=unknown'; fi
+if [[ $web_verified == yes && $redis_verified == yes && $uncertain == no ]]; then
+  echo "webidentity=$web_pid:$web_stamp"
+fi
 lock="$root/run/companion-control.lock"
-if [[ -f $lock && ! -L $lock ]] && command -v flock >/dev/null 2>&1; then
-  if flock -n "$lock" true 2>/dev/null; then echo 'operation=idle'; else echo 'operation=busy'; fi
-elif [[ ! -e $lock && ! -L $lock && -d "$root/run" ]]; then echo 'operation=idle'
-else echo 'operation=unknown'; fi
+core_lock="$root/run/core/lock"
+if [[ -L $lock || ( -e $lock && ! -f $lock ) || -L $core_lock || ( -e $core_lock && ! -f $core_lock ) || ! -d $root/run ]]; then
+  echo 'operation=unknown'
+elif [[ ( -e $lock || -e $core_lock ) ]] && ! command -v flock >/dev/null 2>&1; then
+  echo 'operation=unknown'
+elif { [[ ! -f $lock ]] || flock -n "$lock" true 2>/dev/null; } &&
+     { [[ ! -f $core_lock ]] || flock -n "$core_lock" true 2>/dev/null; }; then
+  echo 'operation=idle'
+else echo 'operation=busy'; fi
 # Android may restrict socket inspection. Never infer LAN exposure from HTTP health.
 if command -v ss >/dev/null 2>&1; then
   listener_port=${port:-8080}

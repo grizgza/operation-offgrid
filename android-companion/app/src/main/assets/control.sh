@@ -36,8 +36,21 @@ lock="$root/run/companion-control.lock"
 command -v flock >/dev/null || exit 3
 # The adapter lock covers the wrapper's stop/start pair. Close it in the
 # child so managed daemons cannot inherit it. The launcher owns supervision.
-flock --close --nonblock --conflict-exit-code 75 "$lock" "$launcher" "$action" >/dev/null 2>&1
+output=$(flock --close --nonblock --conflict-exit-code 75 "$lock" "$launcher" "$action" 2>&1)
 code=$?
-[[ $code == 0 ]] || exit "$code"
+if [[ $code != 0 ]]; then
+  # Return only fixed messages. Launcher output can contain private paths.
+  case "$output" in
+    *"Another core operation is active"*|*"Another managed operation"*|*"already in progress"*) echo 'reason=operation_busy' ;;
+    *"Redis did not return PONG"*) echo 'reason=redis_unavailable' ;;
+    *"Web process exited during startup"*) echo 'reason=web_exited' ;;
+    *"Web startup did not return a healthy HTTP response"*) echo 'reason=web_unhealthy' ;;
+    *"Download worker failed"*|*"Download worker never reported readiness"*) echo 'reason=worker_unavailable' ;;
+    *"Configured runtime database is missing"*|*"Persistent runtime configuration is missing"*) echo 'reason=runtime_missing' ;;
+    *"Active release does not match"*|*"Release identity changed"*|*"Release metadata mismatch"*) echo 'reason=identity_changed' ;;
+    *) echo 'reason=launcher_failed' ;;
+  esac
+  exit "$code"
+fi
 echo "operation=$action"
 echo 'result=completed'

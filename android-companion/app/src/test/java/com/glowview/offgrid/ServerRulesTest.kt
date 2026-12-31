@@ -17,6 +17,35 @@ class ServerRulesTest {
         assertEquals(ServerPhase.UNKNOWN, ServerRules.classify(true, probe("running", "busy")))
         assertEquals(ServerPhase.UNKNOWN, ServerRules.classify(true, ProbeResult()))
     }
+    @Test fun reconciliationRequiresMatchingIdentityAndVerifiedState() {
+        val before = probe("running").copy(controlVerified = true, webIdentity = "123:456")
+        val running = ServerState(ServerPhase.RUNNING, true, before.copy(webIdentity = "124:789"))
+        assertTrue(ServerRules.reconciled(Command.START, before.copy(managed = "stopped"), running))
+        assertTrue(ServerRules.reconciled(Command.RESTART, before, running))
+        assertFalse(ServerRules.reconciled(Command.RESTART, before, running.copy(probe = before)))
+        assertFalse(ServerRules.reconciled(Command.START, before, running.copy(probe = before.copy(revision = "b".repeat(40)))))
+        assertFalse(ServerRules.reconciled(Command.START, before, running.copy(probe = before.copy(controlVerified = false))))
+        assertFalse(ServerRules.reconciled(Command.START, before, running.copy(phase = ServerPhase.UNKNOWN)))
+        val stopped = ServerState(ServerPhase.STOPPED, false, before.copy(managed = "stopped"))
+        assertTrue(ServerRules.reconciled(Command.STOP, before, stopped))
+        assertFalse(ServerRules.reconciled(Command.STOP, before, stopped.copy(probe = stopped.probe.copy(operation = "busy"))))
+    }
+    @Test fun resumeRequiresSpecificFailureAndVerifiedIdleInstance() {
+        val before = probe("stopped").copy(controlVerified = true)
+        val partial = before.copy(managed = "partial", webIdentity = "123:456")
+        val observed = ServerState(ServerPhase.INCOMPLETE, true, partial)
+        val failure = CommandReply(exit = 1, failure = "Web unavailable", reason = "web_unhealthy")
+        assertTrue(ServerRules.canResume(Command.START, failure, before, observed))
+        assertFalse(ServerRules.canResume(Command.RESTART, failure, before, observed))
+        assertFalse(ServerRules.canResume(Command.START, failure.copy(reason = null), before, observed))
+        assertFalse(ServerRules.canResume(Command.START, failure, before, observed.copy(health = false)))
+        for (p in listOf(partial.copy(operation = "busy"), partial.copy(controlVerified = false),
+            partial.copy(revision = "b".repeat(40)), partial.copy(webIdentity = null))) {
+            assertFalse(ServerRules.canResume(Command.START, failure, before, observed.copy(probe = p)))
+        }
+        assertEquals(ServerPhase.INCOMPLETE, ServerRules.classify(true, partial))
+        assertEquals(ServerPhase.UNKNOWN, ServerRules.classify(false, partial))
+    }
     @Test fun controlsAreFailClosed() {
         assertFalse(ServerRules.permits(ServerPhase.STOPPED, Command.START, "invalid", true))
         assertFalse(ServerRules.permits(ServerPhase.STOPPED, Command.START, "a".repeat(40), false))
@@ -24,7 +53,7 @@ class ServerRulesTest {
         assertFalse(ServerRules.permits(ServerPhase.RUNNING, Command.STOP, null, false))
         assertFalse(ServerRules.permits(ServerPhase.RUNNING, Command.STOP, "b".repeat(40), false))
         ServerPhase.entries.forEach { phase ->
-            assertEquals(phase == ServerPhase.STOPPED, ServerRules.permits(phase, Command.START, "b".repeat(40), true))
+            assertEquals(phase in setOf(ServerPhase.STOPPED, ServerPhase.INCOMPLETE), ServerRules.permits(phase, Command.START, "b".repeat(40), true))
             assertEquals(phase in setOf(ServerPhase.RUNNING, ServerPhase.UNREACHABLE), ServerRules.permits(phase, Command.STOP, "b".repeat(40), true))
             assertEquals(phase in setOf(ServerPhase.RUNNING, ServerPhase.UNREACHABLE), ServerRules.permits(phase, Command.RESTART, "b".repeat(40), true))
         }
