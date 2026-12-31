@@ -13,7 +13,7 @@ case "$hash" in
     relative=$(sed -n 's/^root="\$HOME\/\([^"]*\)"$/\1/p' "$launcher")
     [[ $relative =~ ^[a-zA-Z0-9_-]+$ ]] || { echo 'probe=identity_unknown'; exit 0; }
     root="$HOME/$relative" ;;
-  42dc5dec1119a1537a4eae17bd16af5bf755f69944d718611a496e00a9ad6e08|1b082c41319f45365c5823abb207c004b6c2c2950f47152be54b2851cff5c720)
+  42dc5dec1119a1537a4eae17bd16af5bf755f69944d718611a496e00a9ad6e08|1b082c41319f45365c5823abb207c004b6c2c2950f47152be54b2851cff5c720|20345e47b0df9a84e0cd9ab124bbabbc599e8cb5ba8407c30961169d687ce339)
     [[ -f "$HOME/.offgrid-command-root" && ! -L "$HOME/.offgrid-command-root" ]] || { echo 'probe=identity_unknown'; exit 0; }
     IFS= read -r root < "$HOME/.offgrid-command-root" ;;
   *) echo 'probe=identity_unknown'; exit 0 ;;
@@ -30,7 +30,7 @@ echo 'installed=yes'
 echo "revision=$revision"
 # Read only the numeric port from the verified runtime's environment. Never source it.
 envfile="$HOME/.nomad_env"
-if [[ $hash == 42dc5dec1119a1537a4eae17bd16af5bf755f69944d718611a496e00a9ad6e08 || $hash == 1b082c41319f45365c5823abb207c004b6c2c2950f47152be54b2851cff5c720 ]]; then
+if [[ $hash == 42dc5dec1119a1537a4eae17bd16af5bf755f69944d718611a496e00a9ad6e08 || $hash == 1b082c41319f45365c5823abb207c004b6c2c2950f47152be54b2851cff5c720 || $hash == 20345e47b0df9a84e0cd9ab124bbabbc599e8cb5ba8407c30961169d687ce339 ]]; then
   envfile="$root/config/runtime.env"
   # Managed releases migrated from a legacy checkout can retain the home environment.
   [[ -f $envfile || ! -f "$HOME/.nomad_env" ]] || envfile="$HOME/.nomad_env"
@@ -42,7 +42,7 @@ fi
 # Native controls support only the pinned production launcher and supervisor.
 control=unsupported
 if { [[ $hash == 64b12ebc5291688625337f70b861696c4598a951d1f4e173c9658bd8a43d8584 && $root == "$HOME/$relative" ]] ||
-     [[ ( $hash == 42dc5dec1119a1537a4eae17bd16af5bf755f69944d718611a496e00a9ad6e08 || $hash == 1b082c41319f45365c5823abb207c004b6c2c2950f47152be54b2851cff5c720 ) && $root == "$HOME/offgrid-prebuilt" ]]; } &&
+     [[ ( $hash == 42dc5dec1119a1537a4eae17bd16af5bf755f69944d718611a496e00a9ad6e08 || $hash == 1b082c41319f45365c5823abb207c004b6c2c2950f47152be54b2851cff5c720 || $hash == 20345e47b0df9a84e0cd9ab124bbabbc599e8cb5ba8407c30961169d687ce339 ) && $root == "$HOME/offgrid-prebuilt" ]]; } &&
       [[ -f "$release/supervisor/termux_core.sh" &&
       ! -L "$release/supervisor/termux_core.sh" ]]; then
   core_hash=$(sha256sum "$release/supervisor/termux_core.sh" 2>/dev/null)

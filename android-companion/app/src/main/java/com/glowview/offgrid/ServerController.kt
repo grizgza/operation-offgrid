@@ -92,7 +92,9 @@ object ServerController {
         val reply = TermuxIntegration.execute(context, Command.PROBE)
         val probe = if (reply.success) ProbeParser.parse(reply.stdout) else ProbeResult()
         val classified = ServerRules.classify(health, probe)
-        val message = reply.failure ?: when (classified) {
+        val message = reply.failure ?: if (probe.state == "identity_unknown")
+            "OFFGRID is reachable, but its managed launcher identity could not be verified. Check the installed Companion version."
+        else when (classified) {
             ServerPhase.RUNNING -> "Managed server and local health verified"
             ServerPhase.STOPPED -> "No managed processes or local health response"
             ServerPhase.UNREACHABLE -> "Managed processes exist, but HTTP health is unavailable"

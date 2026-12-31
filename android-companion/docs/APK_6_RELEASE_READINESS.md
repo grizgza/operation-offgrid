@@ -470,3 +470,28 @@ its certificate matches the permanent Companion identity above.
 Build, lint and focused tests passed. The owner confirmed the Command
 Center opened on the corrected candidate. Remaining physical checks
 are pending.
+
+The owner reported that the QR codes work. After enabling LAN access and
+restarting OFFGRID, Companion 1.0.9 showed Unknown. The signed 1.0.3 launcher
+has SHA-256 `20345e47b0df9a84e0cd9ab124bbabbc599e8cb5ba8407c30961169d687ce339`.
+The probe and lifecycle adapter did not yet recognize this exact launcher.
+Companion 1.0.10 (10011) adds that pinned identity to both adapters while
+retaining the supervisor and canonical-path checks. The server package was
+unchanged. The owner confirmed Running after the corrected APK was installed.
+USB health returned HTTP 200 with `{"status":"ok"}`.
+
+Signed 1.0.10 APK SHA-256
+`bff9f3efb968eae2be80bb47d2ba89c5ecc4ac728ce8cbcf7b5660dd588b21ee`
+uses the same permanent certificate. Release build, lint, 40 Android tests,
+and focused binding tests passed. The launcher pin was checked against the
+signed archive itself. The application was updated in place after the first
+install attempt; neither Termux nor OFFGRID was reset again.
+
+Storage observations in KiB: internal 72,182,212 before removal,
+73,797,348 after removal, and 72,181,264 after installation. The microSD
+remained at 53,665,408 available. These are sampled readings, not a measured
+peak. Mac available space was 9,094,420 KiB before the build and 8,265,476
+KiB at the latest check. The independent physical restart, reboot/recovery,
+offline, Backup & Recovery and update-discovery checks remain pending owner
+confirmation. Full physical acceptance remains conditional and public
+distribution is NO-GO until those checks are recorded.

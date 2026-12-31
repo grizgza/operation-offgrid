@@ -175,3 +175,14 @@ authorize new versions or download locations. The APK must match the pinned
 SHA-256 and F-Droid signing certificate even when metadata is unavailable.
 Paused downloads can resume. Cancelled Android installations can be retried
 without downloading the verified APK again.
+
+### Sharing a LAN connection
+
+On a trusted Wi-Fi network, enable LAN access in OFFGRID Settings → Access
+and apply the restart when prompted. The connection section on that page and
+Companion → Connect show a QR code and address when a LAN listener is active.
+Use Copy Address or Share Address, or scan the QR on another device connected
+to the same network. Sign in normally if prompted. A local listener check does
+not guarantee that the other device can reach the server. If access fails,
+check the network and the saved LAN setting. Local-only access does not
+provide a shareable LAN address.
