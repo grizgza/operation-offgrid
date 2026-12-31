@@ -1,9 +1,8 @@
 # APK.6 release readiness
 
-**APK.6B candidate preparation — CONDITIONAL PASS. Moto cleanup and physical
-acceptance — NO-GO until separately approved. Public distribution — NO-GO.**
-Feature freeze remains in effect. The existing production installation and
-public v1.0.0 assets remain unchanged.
+**APK.6B — CONDITIONAL PASS for signed candidates and authorized cleanup.
+Physical clean-install acceptance is incomplete. Public distribution — NO-GO.**
+Feature freeze remains in effect. The public v1.0.0 release is unchanged.
 
 ## Candidate identities
 
@@ -73,59 +72,50 @@ in an isolated emulator without a clean-install test.
 [Compact setup](screenshots/apk-6b/setup-compact.png) ·
 [Tablet setup](screenshots/apk-6b/setup-tablet.png)
 
-## Physical clean-install preparation
+## Physical clean-install acceptance
 
-**NO-GO for retirement pending content preservation.** Read-only inventory
-confirmed the two application IDs for the debug Companion and Termux and no
-Termux add-on packages. Android uninstall would remove application-private
-state and may remove app-specific external files. The private inventory and
-exact proposed removal scopes are retained in the encrypted archive vault.
+The owner explicitly authorized loss of OFFGRID and Termux application data,
+including content within those environments. No additional backup or
+preservation was requested. General shared storage and unrelated apps were
+not removed. Prior private inventory evidence remains in the encrypted vault.
 
-The Termux runtime contains maps, model files and ZIMs, and removable
-app-specific storage contains additional files. These may be unique content.
-The existing encrypted application-state backup is not evidence that these
-libraries are preserved. Companion app-specific storage could not be read
-through the available non-root interfaces. No separate shared-storage deletion
-is proposed. Protect all unclassified files and independently stored libraries.
+- [x] Verify both candidate SHA-256 hashes, APK v3 signature and certificate,
+  and the server Ed25519 signature and complete payload inventory.
+- [x] Uninstall the existing Companion and Termux through Android. Both
+  uninstalls succeeded. Neither package nor their app-specific external
+  directories remained in the accessible inventory. Port 8080 refused
+  connections and no associated processes were observed.
+- [x] Install and launch the permanently signed Companion. The physical
+  device displayed the dark branded first-time setup screen with Termux
+  absent. Android backup is disabled in the Companion manifest.
+- [x] Place the exact signed server installer in ordinary Downloads for
+  the supported file picker. Its on-device SHA-256 matched.
+- [ ] Owner completes Guided setup with the official supported F-Droid
+  Termux installation, Run Command permission and actual prerequisites.
+  Select the local signed installer and let the wizard run without
+  injecting dependencies or restoring prior state.
+- [ ] Verify genuine installation progress, startup, Command Center,
+  Easy Setup, Backup & Recovery and update restrictions.
+- [ ] Verify light and dark branding, offline operation, LAN and QR sharing,
+  authentication, downloads, fullscreen, lifecycle controls, notifications,
+  reboot recovery and Companion relaunch. Hotspot testing remains deferred.
+- [ ] Record manual steps, installation duration, peak storage and final
+  footprint. No full installation duration or final footprint is available.
 
-The active managed runtime was identified through its current-release pointer.
-The two candidate hashes still match. The historical encrypted backup checksum
-also matches its recorded value. No application was uninstalled, no services
-were stopped, and no permissions or production settings were changed.
+ADB disconnected before Termux installation was observed. The storage
+monitor was stopped. Reconnect the Moto and continue the owner-led wizard.
+Do not repeat cleanup or reinstall the Companion. No public assets were
+published and no previous state was restored.
 
-Internal free space was approximately 28.18 GiB before and after inspection.
-Android's cached app and data accounting indicates up to roughly 51.46 GiB
-for both apps, subject to external-storage accounting and preservation needs.
-This is not a guaranteed amount of reclaimable internal space. The removable
-volume had approximately 50.76 GiB free and the encrypted archive had
-approximately 244 GiB free.
+### Physical storage observations
 
-### Approval gate
-
-First approve and verify independent preservation of the protected content
-and resolve inaccessible app-specific storage. Then request separate approval
-for the exact app uninstall scope. Do not delete shared libraries or local
-archives. After removal, verify protected content and the absence of the
-previous runtime before installing the signed Companion and completing the
-real Termux setup wizard. The signed local installer can be selected through
-the system file picker; its authenticity checks remain mandatory.
-
-## Physical acceptance after separate approval
-
-- [ ] Independently preserve and verify protected content; approve the exact
-  device-specific retirement manifest and protect all
-  independent content. Uninstall only approved apps and their verified scopes.
-- [ ] Install the exact signed APK and launch the wizard with Termux and
-  OFFGRID genuinely absent. Install supported F-Droid Termux and configure
-  permissions through the documented user interaction.
-- [ ] Check compatibility and free space, authenticate the actual local
-  installer, transfer it, install real prerequisites and run the real installer.
-  Do not inject files, preconfigure Termux or bypass the wizard.
-- [ ] Verify startup, Command Center, Easy Setup, Backup & Recovery, update
-  restrictions, offline use, LAN and QR sharing, login, downloads, fullscreen,
-  lifecycle controls, notifications, reboot recovery and Companion relaunch.
-- [ ] Record elapsed time, peak storage, final footprint and manual steps.
-  Hotspot acceptance remains deferred. Obtain separate publication approval.
+Internal availability increased from 28.18 GiB before uninstall to 71.03 GiB
+after uninstall, a measured 42.85 GiB difference. After the signed APK and
+installer transfer it was approximately 70.87 GiB. Removable availability
+changed from 50.75 to 51.18 GiB after uninstall. These are filesystem readings
+and include unrelated filesystem activity. The APK install command took
+598 ms and the installer transfer took 4.29 seconds. No full wizard timing
+or installation peak has been measured.
 
 ## Storage and limitations
 
@@ -133,8 +123,7 @@ The Mac reported approximately 9.8 GiB free before the approved temporary
 2.5 GiB allowance. The two server builds observed net peaks of 1,043 and
 959 MiB respectively; retained local candidate artifacts and build outputs
 remain on disk. A later check reported approximately 14 GiB free, affected
-by unrelated filesystem activity. The Moto reported approximately 28.18 GiB
-available during read-only inspection. No Moto installation or cleanup ran.
+by unrelated filesystem activity. The physical cleanup and partial installation measurements are recorded above.
 The existing emulator was reused read-only for screenshots and stopped.
 
 The installer requires Android ARM64 Termux, Node 24 / ABI 137 and at least
