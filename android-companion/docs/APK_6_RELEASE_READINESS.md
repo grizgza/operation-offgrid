@@ -495,3 +495,13 @@ KiB at the latest check. The independent physical restart, reboot/recovery,
 offline, Backup & Recovery and update-discovery checks remain pending owner
 confirmation. Full physical acceptance remains conditional and public
 distribution is NO-GO until those checks are recorded.
+
+## APK.6B closeout
+
+**CONDITIONAL PASS. Public distribution — NO-GO.** The signed Companion 1.0.11
+(10012) passed in-place physical verification. Server 1.0.3 remains unchanged.
+See [the final acceptance report](APK_6B_FINAL_ACCEPTANCE.md) for identities,
+backup results and limitations. The workspace requires administrator provisioning
+of the first backup destination. Automatic partial-start recovery is regression
+tested but has not been physically observed. Hotspot testing remains deferred.
+No release assets have been published.
