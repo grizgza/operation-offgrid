@@ -39,12 +39,16 @@ object SetupCoordinator {
     }
     fun installComponents(c: Context, repair: Boolean = false) {
         val report = state.value.components
-        if (job?.isActive == true || pending(c) || (if (repair) report?.canRepair else report?.canInstall) != true ||
-            state.value.probe?.conflict != false) return
+        if (job?.isActive == true) return
+        if (pending(c) || (if (repair) report?.canRepair else report?.canInstall) != true ||
+            state.value.probe?.conflict != false) {
+            state.value = state.value.copy(message = "Setup conditions changed. Check required components again.")
+            return
+        }
         val app = c.applicationContext
         job = scope.launch {
             val old = state.value
-            state.value = old.copy(componentInstalling = true, stage = "Installing required components", message = "")
+            state.value = old.copy(componentInstalling = true, stage = "components-checking", message = "")
             ServerController.state.first { !it.working }
             val transport = SetupTransport(null) { stage ->
                 if (stage.startsWith("components-")) state.value = state.value.copy(stage = stage)

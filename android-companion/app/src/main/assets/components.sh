@@ -14,6 +14,7 @@ report() {
     curl -fsS --max-time 2 -X POST --data "$1" "http://127.0.0.1:$port/$token/stage" >/dev/null 2>&1 || true
   fi
 }
+report components-checking
 [[ $(uname -m) == aarch64 ]] || exit 22
 command -v dpkg-query >/dev/null && command -v apt-get >/dev/null && command -v apt-cache >/dev/null || exit 22
 packages=()
@@ -150,23 +151,30 @@ while IFS= read -r line; do
 done <"$log"
 for pkg in "${packages[@]}"; do allowed="$allowed $pkg"; done
 # Permit dependency-required upgrades, but never removals or downgrades.
-# APT's simulation lists the old and new versions for an upgrade.
+# APT lists upgrades as "Inst package [old] (new ...)".
+# Parse the delimiters directly. Android's regex implementation rejected
+# the legacy bracket expression on the physical Termux device.
 validate_plan() {
-  local line old new pkg action rest
+  local line old new pkg action rest tail
   grep -q '^Remv ' "$log" && exit 30
   while IFS= read -r line; do
     read -r action pkg rest <<<"$line"
     pkg=${pkg%%:*}
     [[ $pkg =~ ^[a-z0-9][a-z0-9+.-]*$ ]] || exit 31
     [[ " $allowed " == *" $pkg "* ]] || exit 31
-    if [[ $line =~ ^Inst\ [^[:space:]]+\ \[([^]]+)\]\ \(([^[:space:]]+) ]]; then
-      old=${BASH_REMATCH[1]}; new=${BASH_REMATCH[2]}; new=${new%\)}
+    if [[ ${rest:0:1} == "[" ]]; then
+      old=${rest%%]*}; old=${old#\[}
+      tail=${rest#*] }
+      [[ $tail != "$rest" && ${tail:0:1} == "(" ]] || exit 37
+      new=${tail#\(}; new=${new%% *}; new=${new%\)}
+      [[ -n $old && -n $new ]] || exit 37
       dpkg --compare-versions "$new" gt "$old" || exit 29
-    elif [[ ! $line =~ ^Inst\ [^[:space:]]+\ \( ]]; then
-      exit 26
+    elif [[ ${rest:0:1} != "(" ]]; then
+      exit 37
     fi
   done < <(grep '^Inst ' "$log" || true)
 }
+report components-preparing
 runapt -s --no-remove --no-install-recommends install "${packages[@]}" || classify
 validate_plan
 plan=$(grep '^Inst ' "$log" || true)

@@ -64,6 +64,8 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
             Text("Installing OFFGRID", style = MaterialTheme.typography.titleLarge)
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(when (state.stage) {
+                "components-checking" -> "Checking dependencies and package health"
+                "components-preparing" -> "Preparing and validating the installation plan"
                 "checking" -> "Checking prerequisites"
                 "transferring" -> "Transferring verified installer"
                 "verifying" -> "Verifying installation"
@@ -142,6 +144,7 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
                                 LinearProgressIndicator(Modifier.fillMaxWidth())
                                 Text("Checking required components…")
                             }
+                            if (state.message.isNotEmpty()) Text(state.message)
                             state.probe?.let {
                                 when {
                                     it.conflict -> Text("An existing installation or setup directory was found. Fresh setup is blocked to protect it.")
@@ -187,7 +190,7 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
                             }
                         }
                     }
-                    if (state.message.isNotEmpty()) Text(state.message)
+                    if ((!permitted || !connectionVerified) && state.message.isNotEmpty()) Text(state.message)
                     Button(onClick = { go(3) }, enabled = permitted && connectionVerified && supportedVersion &&
                         state.components?.ready == true && state.probe?.let { !it.conflict && it.compatible && it.ready &&
                             it.architecture && SetupPolicy.sufficient(it.space) } == true) { Text("Choose installer") }

@@ -284,3 +284,37 @@ with zero errors. The original signed candidate and failure screenshot
 remain preserved. A replacement signed candidate and a genuine on-device
 retry are required before accepting the installation workflow. Public
 distribution remains **NO-GO**.
+
+### Physical dependency failure diagnosis
+
+The installed 1.0.3 APK matched its signed candidate SHA-256 and certificate.
+The visible wizard reported that the package plan could not be verified.
+Termux permission was granted and the connection probe succeeded. Read-only
+physical diagnostics found a clean dpkg audit, no active component operation,
+and sufficient storage. The requested packages were missing. APT simulation
+completed successfully for `nodejs-lts redis python`. It required updates to
+`openssl` and `ncurses` alongside new dependencies.
+
+The original bracket-expression parser did not match those upgrade records on
+Termux. Its exit 26 occurred before the download or installation step. The
+older fixtures ran on the Mac and did not reproduce the Android regex behavior.
+The physical diagnostic ran the following read-only command:
+
+```sh
+apt-get -o DPkg::Lock::Timeout=0 -o Acquire::Retries=1 -s --no-remove --no-install-recommends install nodejs-lts redis python
+```
+
+The simulation returned 0. Sanitized relevant records included
+
+```text
+Inst openssl [1:3.4.1] (1:4.1.1 ...)
+Inst ncurses [6.5.20240831-2] (6.6.20260307+really6.5.20250830-1 ...)
+```
+
+The corrected delimiter-based parser and version checks returned 0 against the
+actual simulated plan on the device. The installer still rejects removals,
+downgrades, unrelated changes and changed plans. The actual download and
+installation commands were not reached in the failed attempt. No package
+changes were made by the diagnostics. The new wizard shows checking and
+preparation stages and places failure details beside the component controls.
+Physical installation acceptance remains pending.

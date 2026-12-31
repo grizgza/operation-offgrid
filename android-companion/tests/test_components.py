@@ -28,16 +28,23 @@ elif name == "dpkg":
     if "--configure" in args:
         if case == "repair-fails": sys.exit(1)
         (root / "repaired").touch()
-    if "--compare-versions" in args: sys.exit(0 if args[1] in ("2.0", "3.0") and args[3] == "1.0" else 1)
+    if "--compare-versions" in args:
+        valid = {("2.0", "1.0"), ("3.0", "1.0"), ("1:4.1.1", "1:3.4.1"),
+                 ("6.6.20260307+really6.5.20250830-1", "6.5.20240831-2")}
+        sys.exit(0 if (args[1], args[3]) in valid else 1)
 elif name == "apt-cache":
-    if "depends" in args: print("libc++\npython\nnodejs-lts")
+    if "depends" in args: print("libc++\npython\nnodejs-lts\nopenssl3\nopenssl\nncurses")
     else: print("  Candidate: " + ("26.0.0" if case == "node26" else "24.1.0"))
 elif name == "apt-get":
     with (root / "apt-calls").open("a") as f: f.write(" ".join(args) + "\n")
     if case == "lock": print("Could not get lock"); sys.exit(1)
     if case == "network": print("Failed to fetch"); sys.exit(1)
     if "-s" in args:
-        if case == "upgrade": print("Inst python [1.0] (2.0)")
+        if case == "physical":
+            print("Inst openssl3 (3.6.5 termux-main [aarch64])")
+            print("Inst openssl [1:3.4.1] (1:4.1.1 termux-main [aarch64])")
+            print("Inst ncurses [6.5.20240831-2] (6.6.20260307+really6.5.20250830-1 termux-main [aarch64])")
+        elif case == "upgrade": print("Inst python [1.0] (2.0)")
         elif case == "unrelated": print("Inst unrelated [1.0] (2.0)")
         elif case == "downgrade": print("Inst python [2.0] (1.0)")
         elif case == "changed-plan":
@@ -117,6 +124,11 @@ class ComponentsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr, calls))
         self.assertIn("--force-confold", calls)
         self.assertIn("--no-remove", calls)
+
+    def test_physical_upgrade_entries(self):
+        result, calls = self.fixture("physical")
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr, calls))
+        self.assertIn("--no-download", calls)
 
     def test_fail_closed(self):
         for case, code in [("incompatible", 22), ("node26", 22), ("lock", 21), ("network", 23),

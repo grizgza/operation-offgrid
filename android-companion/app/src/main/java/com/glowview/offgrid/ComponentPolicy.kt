@@ -50,6 +50,7 @@ data class ComponentReport(val states: Map<String, ComponentState>, val busy: Bo
             34 -> "Termux reports broken dependencies. Setup cannot safely resolve them automatically."
             35 -> "The Termux permission configuration changed unexpectedly. Setup stopped."
             36 -> "A required component did not verify after installation."
+            37 -> "Termux returned an unrecognized package plan entry. Setup stopped before installing."
             27 -> "An existing OFFGRID installation or setup was found. Fresh setup was stopped."
             else -> "Component installation did not finish. Check the connection and installed components before retrying."
         }
