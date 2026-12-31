@@ -378,3 +378,50 @@ Companion 1.0.5 (10006) was signed with the existing certificate
 `a3838bbf7ca32586214a55ef91d6af29a894c8c6d7b4df31997a2703f9dd7e90`.
 Signed APK SHA-256
 `9311e0e5cbb4946df035b30c603b0e109f4e4034852fd29682d68a49a2f80cf9`.
+
+### Runtime compatibility and wizard wording
+
+Physical diagnosis on the Moto found Node 24.24.0 could not link because
+the installed libc++ 27c lacked a required C++ symbol. A simulation proposed
+only libc++ 30. The owner authorized that targeted update. Node subsequently
+reported Android ARM64, ABI 137, and Companion 1.0.5 reported all components
+compatible. This was a manual correction and does not prove automatic repair.
+
+The Companion now distinguishes successful execution with unsupported
+platform, architecture, major version or ABI from a linker failure. Automatic
+repair is limited to a C++ linker error for the expected Node package and
+binary, with an available newer runtime package. The existing APT simulation,
+dependency-closure validation, no-removal and no-downgrade checks, download
+revalidation, noninteractive configuration preservation and post-install
+execution checks remain in force. The libc++ version is not pinned. Other
+execution failures and unsafe plans stop setup. No server installer change
+was needed.
+
+The wizard uses the updated installation and progress wording. These
+screenshots are debug previews of the real installation description:
+[Light](screenshots/install-ready-light.png) ·
+[Dark](screenshots/install-ready-dark.png).
+
+Ten shell fixture tests and 40 Android unit tests passed. Release build and
+lint passed with zero lint errors. Fixtures cover the 27c-to-30 linker failure,
+unsafe plans, failed post-update execution, unsupported Node identities,
+existing dependencies and the earlier openssl/ncurses plan entries.
+The signed 1.0.6 Companion (10007) was installed in place on the Moto and
+recognized the already-corrected environment without a package update.
+The subsequent 1.0.7 candidate additionally handles a missing shared-library
+file when a newer validated runtime package is available. It was installed
+in place and also reported all required components compatible. Neither
+physical check exercised the automatic repair.
+Automatic repair on an actual broken fresh Termux installation remains
+unverified. No downgrade or reset was performed.
+
+The APK v3 certificate matches the existing Companion fingerprint
+`a3838bbf7ca32586214a55ef91d6af29a894c8c6d7b4df31997a2703f9dd7e90`.
+Final candidate 1.0.7 (10008) SHA-256
+`1a7951fd3159e1a425e3b90ce4874d0bda5e993c66b3d8bfeba9ee2f6d492308`.
+Mac free space was approximately 9.13 GiB before and 9.06 GiB after this
+work. Moto free space after verification was 69.77 GiB. No server installer
+or production service was changed.
+
+Acceptance is **CONDITIONAL PASS**. Public distribution remains **NO-GO**
+pending genuine fresh-install physical acceptance.

@@ -20,7 +20,34 @@ command -v dpkg-query >/dev/null && command -v apt-get >/dev/null && command -v 
 packages=()
 node_state=compatible
 if command -v node >/dev/null 2>&1; then
-  node -e 'if(process.platform!=="android"||process.arch!=="arm64"||process.versions.node.split(".")[0]!=="24"||process.versions.modules!=="137")process.exit(1)' >/dev/null 2>&1 || node_state=incompatible
+  if node_info=$(node -e 'process.stdout.write([process.platform,process.arch,process.versions.node.split(".")[0],process.versions.modules].join(" "))' 2>&1); then
+    read -r platform arch major abi extra <<<"$node_info"
+    if [[ -n ${extra:-} || -z ${abi:-} ]]; then node_state=unknown
+    elif [[ $platform != android || $arch != arm64 ]]; then node_state=architecture-unsupported
+    elif [[ $major != 24 ]]; then node_state=version-unsupported
+    elif [[ $abi != 137 ]]; then node_state=abi-unsupported
+    fi
+  else
+    # Only a linker failure naming the C++ runtime qualifies for an automatic
+    # repair. Never forward raw executable output to the Companion.
+    node_package=$(dpkg-query -W -f='${Version}' nodejs-lts 2>/dev/null || true)
+    node_package=${node_package##*:}
+    if [[ $(command -v node) == "$PREFIX/bin/node" && $node_package == 24.* &&
+          $node_info == *"CANNOT LINK EXECUTABLE"* ]] &&
+       [[ $node_info == *"libc++_shared.so"* || $node_info == *"__ndk1"* ]]; then
+      node_state=runtime-blocked
+      candidate=$(apt-cache policy libc++ 2>/dev/null | awk '/Candidate:/ {print $2; exit}')
+      installed=$(dpkg-query -W -f='${Version}' libc++ 2>/dev/null || true)
+      if [[ -n $candidate && $candidate != '(none)' ]]; then
+        if [[ -z $installed ]] || dpkg --compare-versions "$candidate" gt "$installed"; then
+          node_state=runtime-update
+          packages+=(libc++)
+        fi
+      fi
+    else
+      node_state=damaged
+    fi
+  fi
 elif dpkg-query -W -f='${Status}' nodejs-lts 2>/dev/null | grep -q '^install ok installed$'; then
   node_state=unknown
 else
@@ -60,9 +87,9 @@ check_group coreutils sha256sum realpath df du mktemp cp chmod mv ln timeout
 cxx=compatible
 if ! dpkg-query -W -f='${Status}' libc++ 2>/dev/null | grep -q '^install ok installed$'; then
   cxx=missing
-  packages+=(libc++)
+  [[ $node_state == runtime-update ]] || packages+=(libc++)
 elif [[ ! -r $PREFIX/lib/libc++_shared.so ]]; then
-  cxx=unknown
+  if [[ $node_state == runtime-update ]]; then cxx=missing; else cxx=unknown; fi
 fi
 echo "libc++=$cxx"
 if [[ $mode == probe ]]; then exit 0; fi
@@ -79,7 +106,8 @@ mkdir -m 700 "$HOME/.offgrid-component-operation" 2>/dev/null || exit 21
 trap 'rmdir -- "$HOME/.offgrid-component-operation" 2>/dev/null || true' EXIT
 # Installation is never attempted for an ambiguous or incompatible existing runtime.
 if [[ $mode != repair ]]; then
-[[ $node_state != incompatible && $node_state != unknown && $cxx != unknown ]] || exit 22
+[[ $node_state == compatible || $node_state == missing || $node_state == runtime-update ]] || exit 22
+[[ $cxx != unknown ]] || exit 22
 # Recheck all emitted states, including damaged installed packages.
 for spec in 'redis:redis-server redis-cli' 'python:python' 'curl:curl' 'tar:tar' 'util-linux:flock' 'findutils:find' 'gawk:awk' 'coreutils:sha256sum realpath df du mktemp cp chmod mv ln timeout'; do
   pkg=${spec%%:*}; tools=${spec#*:}
@@ -186,12 +214,12 @@ runapt -y --download-only --no-remove --no-install-recommends install "${package
 runapt -s --no-remove --no-install-recommends install "${packages[@]}" || classify
 validate_plan
 [[ $(grep '^Inst ' "$log" || true) == "$plan" ]] || exit 32
-report components-installing
+if [[ $node_state == runtime-update ]]; then report components-updating; else report components-installing; fi
 runapt -y --no-download --no-remove --no-install-recommends -o Dpkg::Use-Pty=0 -o Dpkg::Options::=--force-confold install "${packages[@]}" </dev/null || classify
 report components-verifying
 dpkg --audit >"$log" 2>&1 || exit 24
 [[ ! -s $log ]] || exit 24
-node -e 'if(process.platform!=="android"||process.arch!=="arm64"||process.versions.node.split(".")[0]!=="24"||process.versions.modules!=="137")process.exit(1)' >/dev/null 2>&1 || exit 22
+node -e 'if(process.platform!=="android"||process.arch!=="arm64"||process.versions.node.split(".")[0]!=="24"||process.versions.modules!=="137")process.exit(1)' >/dev/null 2>&1 || exit 38
 [[ -r $PREFIX/lib/libc++_shared.so ]] || exit 22
 for spec in 'redis:redis-server redis-cli' 'python:python' 'curl:curl' 'tar:tar' 'util-linux:flock' 'findutils:find' 'gawk:awk' 'coreutils:sha256sum realpath df du mktemp cp chmod mv ln timeout'; do
   pkg=${spec%%:*}; tools=${spec#*:}

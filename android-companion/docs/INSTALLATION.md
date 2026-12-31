@@ -1,5 +1,23 @@
 # OFFGRID Companion installation guide
 
+## Required component compatibility
+
+Choose **Install Required Components** when setup asks for additional files.
+If an installed component needs a compatible C++ runtime, choose **Update
+Required Components**. The Companion checks the proposed Termux package
+changes, keeps existing configuration files and verifies that Node actually
+starts before continuing. It does not replace a working Node installation.
+An internet connection may be needed for these downloads.
+
+If an update cannot be performed safely, open **Show component details**
+and use **Check Required Components** to retry after reviewing the message.
+Unsupported versions, unexpected package removals and failed verification
+stop setup. Do not downgrade packages or remove an existing installation to
+force setup to continue.
+
+When the verified installer is ready, select **Install & Start OFFGRID**.
+After startup is verified, choose **Open Command Center**.
+
 The Companion is an Android launcher for an OFFGRID server running inside Termux.
 It can guide a first installation, open the local Command Center, and manage the
 server through the supported Termux integration. It does not replace Termux.

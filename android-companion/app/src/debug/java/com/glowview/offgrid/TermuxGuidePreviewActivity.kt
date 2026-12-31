@@ -44,10 +44,10 @@ class TermuxGuidePreviewActivity : ComponentActivity() {
                     OffgridBrand(dark)
                     HorizontalDivider()
                     Text("Guided setup", style = MaterialTheme.typography.headlineMedium)
-                    Text("Step 3 of 4", style = MaterialTheme.typography.labelLarge)
-                    LinearProgressIndicator(progress = { 0.75f }, modifier = Modifier.fillMaxWidth())
-                    Text("Set up Termux", style = MaterialTheme.typography.titleLarge)
-                    TermuxInstallGuide(0, true) {}
+                    Text("Step 4 of 4", style = MaterialTheme.typography.labelLarge)
+                    LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth())
+                    InstallReadyDescription()
+                    Button(onClick = {}) { Text("Install & Start OFFGRID") }
                 }
                 }
             }

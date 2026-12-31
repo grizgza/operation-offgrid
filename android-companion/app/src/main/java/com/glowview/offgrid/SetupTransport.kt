@@ -13,7 +13,7 @@ class SetupTransport(private val file: File?, private val onStage: (String) -> U
     private val closed = AtomicBoolean(false)
     val port = socket.localPort
     val token = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-    private val stages = setOf("checking", "transferring", "verifying", "installing", "preparing", "extracting", "configuring", "starting", "failed", "complete", "components-checking", "components-preparing", "components-downloading", "components-installing", "components-verifying")
+    private val stages = setOf("checking", "transferring", "verifying", "installing", "preparing", "extracting", "configuring", "starting", "failed", "complete", "components-checking", "components-preparing", "components-downloading", "components-installing", "components-updating", "components-verifying")
     init {
         Thread {
             while (!closed.get()) {

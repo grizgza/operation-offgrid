@@ -20,6 +20,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 
 @Composable
+fun InstallReadyDescription() {
+    Text("Install Operation OFFGRID", style = MaterialTheme.typography.titleLarge)
+    Text("Everything is ready to install your offline digital basecamp.")
+    Text("OFFGRID will automatically install the server software, configure the required components and start your Command Center.")
+    Text("No additional terminal commands are required.")
+    Text("Installation may take several minutes.")
+}
+
+@Composable
 fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpen: () -> Unit, openTermux: () -> Unit,
     requestPermission: () -> Unit, appSettings: () -> Unit) {
     val context = LocalContext.current
@@ -66,14 +75,14 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
             Text(when (state.stage) {
                 "components-checking" -> "Checking dependencies and package health"
                 "components-preparing" -> "Preparing and validating the installation plan"
-                "checking" -> "Checking prerequisites"
+                "checking" -> "Checking required components..."
                 "transferring" -> "Transferring verified installer"
-                "verifying" -> "Verifying installation"
-                "preparing" -> "Preparing installation"
+                "verifying" -> "Verifying installer..."
+                "preparing" -> "Preparing installation..."
                 "extracting" -> "Extracting application files"
-                "configuring" -> "Configuring runtime and database"
-                "starting" -> "Starting OFFGRID and checking health"
-                "installing" -> "Running the verified installer"
+                "configuring" -> "Configuring OFFGRID"
+                "starting" -> "Starting OFFGRID and checking server status..."
+                "installing" -> "Installing OFFGRID..."
                 else -> "Waiting for Termux"
             })
             Text("Keep the Companion open. Do not repeat setup while Termux is working.")
@@ -82,14 +91,15 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(when (state.stage) {
                 "components-downloading" -> "Downloading required components"
-                "components-installing" -> "Installing required components"
-                "components-verifying" -> "Verifying required components"
+                "components-updating" -> "Updating required components..."
+                "components-installing" -> "Installing required components..."
+                "components-verifying" -> "Checking that all components are ready..."
                 else -> "Waiting for Termux to prepare required components"
             })
             Text("Keep the Companion open. No terminal replies are needed.")
             Text("Existing settings are preserved. Please wait for the verification step.")
         } else if (state.complete) {
-            Text("OFFGRID v1.0.2 is ready", style = MaterialTheme.typography.titleLarge)
+            Text("Your digital basecamp is ready!", style = MaterialTheme.typography.titleLarge)
             Text("Open the Command Center, then use Easy Setup to select optional services and content.")
             Button(onClick = onOpen) { Text("Open Command Center") }
             TextButton(onClick = onClose) { Text("Return to launcher") }
@@ -170,19 +180,21 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
                                     components.audit == PackageAudit.UNKNOWN -> Text("Termux package health could not be checked. Retry the component check.")
                                     components.ready -> Text("All required components are installed and compatible.", color = MaterialTheme.colorScheme.primary)
                                     components.canInstall -> {
-                                        Text("OFFGRID needs a few additional components. Missing components will be downloaded and installed automatically. Existing compatible components will be skipped. Internet access may be needed.")
+                                        Text(if (ComponentState.REPAIRABLE in components.states.values) components.explanation else
+                                            "OFFGRID needs a few additional components. Missing components will be downloaded and installed automatically. Existing compatible components will be skipped. Internet access may be needed.")
                                         Button(onClick = { SetupCoordinator.installComponents(context) },
                                             modifier = Modifier.fillMaxWidth(),
                                             enabled = supportedVersion && state.probe?.let { !it.conflict && it.architecture && SetupPolicy.sufficient(it.space) } == true) {
-                                            Text("Install Required Components")
+                                            Text(if (ComponentState.REPAIRABLE in components.states.values) "Update Required Components" else "Install Required Components")
                                         }
                                     }
-                                    else -> Text("An existing component is incompatible or could not be verified. OFFGRID will not replace it automatically.", color = MaterialTheme.colorScheme.error)
+                                    else -> Text(components.explanation, color = MaterialTheme.colorScheme.error)
                                 }
                                 var details by rememberSaveable { mutableStateOf(false) }
                                 TextButton(onClick = { details = !details }) { Text(if (details) "Hide component details" else "Show component details") }
                                 if (details) {
                                     Text("Node 24 / ABI 137, Redis, Python, shell tools and the libc++ runtime. The C++ runtime is a shared library, not a compiler. It is skipped when already installed and available.")
+                                    Text("Node check: ${components.nodeReason}")
                                     components.states.forEach { (name, status) -> Text("$name · ${status.name.lowercase()}") }
                                 }
                             }
@@ -214,9 +226,10 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
                     }
                     if (transfer.message.isNotEmpty()) Text(transfer.message)
                     if (transfer.verified) {
+                        InstallReadyDescription()
                         Row { Checkbox(checked = consent, onCheckedChange = { consent = it })
-                            Text("Install a new private OFFGRID runtime and start it in Termux.") }
-                        Button(onClick = { SetupCoordinator.install(context, arm64) }, enabled = consent && permitted && !state.checking) { Text("Install and start") }
+                            Text("I’m ready to install OFFGRID.") }
+                        Button(onClick = { SetupCoordinator.install(context, arm64) }, enabled = consent && permitted && !state.checking) { Text("Install & Start OFFGRID") }
                     }
                 }
             }

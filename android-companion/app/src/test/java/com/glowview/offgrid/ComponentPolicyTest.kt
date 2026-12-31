@@ -31,4 +31,16 @@ class ComponentPolicyTest {
         assertFalse(pending.ready)
         assertFalse(pending.canInstall)
     }
+    @Test fun runtimeUpdateIsInstallableButUnsupportedVersionsAreNot() {
+        val repair = ComponentReport.parse(report().replace("node=compatible", "node=runtime-update"))!!
+        assertTrue(repair.canInstall)
+        assertFalse(repair.ready)
+        assertEquals(ComponentState.REPAIRABLE, repair.states["node"])
+        for (reason in listOf("runtime-blocked", "version-unsupported", "architecture-unsupported", "abi-unsupported", "damaged")) {
+            val blocked = ComponentReport.parse(report("redis").replace("node=compatible", "node=$reason"))!!
+            assertFalse(blocked.canInstall)
+            assertTrue(blocked.explanation.isNotBlank())
+        }
+        assertNull(ComponentReport.parse(report().replace("redis=compatible", "redis=runtime-update")))
+    }
 }
