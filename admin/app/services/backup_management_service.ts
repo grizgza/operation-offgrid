@@ -133,6 +133,39 @@ export class BackupManagementService {
     return (await workspace()).backupAccessAllowed(input) as boolean
   }
 
+  private destinationProtectedRoots() {
+    return [paths.root, paths.data, paths.config, applicationRoot, process.env.HOME].filter((x): x is string => Boolean(x))
+  }
+
+  async destinationStorageOptions() {
+    const snapshot = await storageLocations.snapshot({ readOnly: true })
+    const mod = await workspace()
+    const protectedRoots = await Promise.all(this.destinationProtectedRoots().map(root => realpath(root).catch(() => root)))
+    const locations = (await Promise.all(snapshot.locations.map(async location => {
+      const root = await realpath(location.path).catch(() => null)
+      return root && location.state === 'available' && !location.readOnly &&
+        !protectedRoots.some(protectedRoot => mod.contained(root, protectedRoot)) ? location : null
+    }))).filter((location): location is NonNullable<typeof location> => Boolean(location))
+    const ids = new Set(locations.map(location => location.id))
+    return {
+      locations: locations.map(({ id, label, kind, state, readOnly }) => ({ id, label, kind, state, readOnly })),
+      volumes: snapshot.volumes.map(({ id, label, locationIds, state }) => ({
+        id, label, state, locationIds: locationIds.filter(locationId => ids.has(locationId)),
+      })).filter(volume => volume.locationIds.length > 0),
+    }
+  }
+
+  async configureDestination(input: { locationId: string; relativePath: string; area: 'volume' | 'managed' }) {
+    const selected = await storageLocations.resolveBackupDirectory(input)
+    const mod = await workspace()
+    const id = await mod.registerBackupDestination(
+      join(paths.config, 'backup-destinations.json'), selected.path,
+      selected.storageLabel + ' / ' + input.relativePath.split('/').at(-1),
+      this.destinationProtectedRoots()
+    )
+    return { ...await this.overview(), configuredDestinationId: id }
+  }
+
   async overview() {
     await initialize()
     const all = await roots()

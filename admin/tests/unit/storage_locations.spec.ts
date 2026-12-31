@@ -233,6 +233,13 @@ test('picker browses permitted card folders without granting file-sharing access
     assert.deepEqual(nested.directories.map((item) => item.name), ['Photos'])
     assert.isTrue(nested.canSelect)
 
+    const selected = await service.resolveBackupDirectory({ locationId: 'removable-A1B2-C3D4', relativePath: 'XYZ/Manuals', area: 'volume' })
+    assert.equal(selected.path, await realpath(join(volumeRoot, 'XYZ', 'Manuals')))
+    await assert.rejects(() => service.resolveBackupDirectory({ locationId: 'removable-A1B2-C3D4', relativePath: 'Escape', area: 'volume' }))
+    await assert.rejects(() => service.resolveBackupDirectory({ locationId: 'removable-A1B2-C3D4', relativePath: '../outside', area: 'volume' }))
+    await assert.rejects(() => service.resolveBackupDirectory({ locationId: 'removable-A1B2-C3D4', relativePath: 'Android', area: 'volume' }))
+    await assert.rejects(() => service.resolveBackupDirectory({ locationId: 'removable-A1B2-C3D4', relativePath: 'NOMAD-Shared/Books', area: 'managed' }))
+
     const card = await service.browseDirectories('removable-A1B2-C3D4')
     assert.deepEqual(card.directories.map((item) => item.name), ['Books', 'ROMS', 'XYZ'])
     const managed = await service.browseDirectories('removable-A1B2-C3D4', 'NOMAD-Shared', 'managed')

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import axios from 'axios'
 import SettingsLayout from '~/layouts/SettingsLayout'
 import StyledSectionHeader from '~/components/StyledSectionHeader'
+import StorageDirectoryPicker, { type PickedDirectory, type PickerLocation, type PickerVolume } from '~/components/StorageDirectoryPicker'
 
 type Destination = { id: string; label: string; available: boolean; writable: boolean }
 type Archive = { destinationId: string; name: string; bytes: number; modifiedAt: string }
@@ -13,7 +14,7 @@ const size = (n: number) => n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(2) + ' GiB'
 const button = 'rounded-lg border border-border-default px-4 py-2 text-sm font-semibold disabled:opacity-50'
 const field = 'w-full rounded-lg border border-border-default bg-surface-primary px-3 py-2 text-sm'
 
-export default function BackupRecovery() {
+export default function BackupRecovery({ volumes, locations }: { volumes: PickerVolume[]; locations: PickerLocation[] }) {
   const [data, setData] = useState<Overview | null>(null)
   const [destination, setDestination] = useState('')
   const [archive, setArchive] = useState('')
@@ -22,6 +23,24 @@ export default function BackupRecovery() {
   const [partial, setPartial] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [picking, setPicking] = useState(false)
+  const [pendingFolder, setPendingFolder] = useState<PickedDirectory | null>(null)
+  const [configuring, setConfiguring] = useState(false)
+  const [configurationError, setConfigurationError] = useState('')
+  const configure = async () => {
+    if (!pendingFolder) return
+    setConfiguring(true); setNotice(''); setConfigurationError('')
+    try {
+      const response = await axios.post(base + '/destinations', { ...pendingFolder, confirmed: true })
+      setData(response.data)
+      setDestination(response.data.configuredDestinationId)
+      setPendingFolder(null)
+      setNotice('Backup destination verified and authorized.')
+    } catch (cause) {
+      setConfigurationError(axios.isAxiosError(cause) ? cause.response?.data?.error ?? 'Could not configure the destination.' : 'Could not configure the destination.')
+    } finally { setConfiguring(false) }
+  }
+
   const refresh = useCallback(async () => {
     try { setData((await axios.get(base)).data) }
     catch { setNotice('Cannot load backup workspace. Check administrator access and configuration.') }
@@ -82,7 +101,9 @@ export default function BackupRecovery() {
                 {data?.destinations.filter(d => d.writable).map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
               </select>
             </label>
-            {!data?.destinations.some(d => d.writable) && <p className="text-sm text-text-muted">No destination is available. Configure an independent backup directory in the private backup-destinations.json file described in the recovery guide.</p>}
+            <button type="button" className={button} disabled={configuring} onClick={() => setPicking(true)}>Configure Backup Destination</button>
+            {!volumes.length && <p role="status" className="text-sm text-text-muted">No independent writable storage is detected. Check Termux file access and reconnect the microSD if needed.</p>}
+            <p className="text-sm text-text-muted">Choose an existing folder outside OFFGRID and Termux private storage. For Android shared storage or microSD, grant Termux file access in Android Settings if needed. Companion permissions do not grant Termux access.</p>
             <label className="block text-sm">Confirm passphrase
               <input className={field} type="password" autoComplete="off" value={confirmation} onChange={e => setConfirmation(e.target.value)} />
             </label>
@@ -129,6 +150,18 @@ export default function BackupRecovery() {
         <h2 className="text-xl font-semibold">Recovery instructions</h2>
         <p className="text-sm">Authenticate the archive and review its compatibility and exclusions. Restoration and production migration are disabled in this browser. Follow the OFFGRID backup CLI guide on an isolated target, reconnect original external content locations, and review service recovery before activation.</p>
       </section>
+      {picking && <StorageDirectoryPicker title="Choose a backup folder" volumeOnly volumes={volumes} locations={locations}
+        busy={configuring} onCancel={() => setPicking(false)} onSelect={(folder) => { setPicking(false); setConfigurationError(''); setPendingFolder(folder) }}/>}
+      {pendingFolder && <div role="dialog" aria-modal="true" aria-labelledby="backup-folder-title" className="fixed inset-0 z-[110] grid place-items-center bg-black/55 p-4">
+        <section className="w-full max-w-lg space-y-4 rounded-card border border-border-default bg-surface-primary p-5">
+          <h2 id="backup-folder-title" className="text-lg font-semibold">Authorize backup folder?</h2>
+          <p className="break-words text-sm">{pendingFolder.relativePath}</p>
+          <p className="text-sm text-text-muted">Encrypted backups will be written to this folder only after you create a backup. No files will be moved or replaced.</p>
+          {configurationError && <p role="alert" className="text-sm text-state-error">{configurationError}</p>}
+          <div className="flex gap-3"><button type="button" className={button} disabled={configuring} onClick={() => setPendingFolder(null)}>Cancel</button>
+          <button type="button" className={button} disabled={configuring} onClick={() => void configure()}>{configuring ? 'Verifying…' : 'Verify and authorize'}</button></div>
+        </section>
+      </div>}
     </main>
   </SettingsLayout>
 }

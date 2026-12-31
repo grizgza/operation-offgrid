@@ -486,6 +486,25 @@ export class StorageLocationsService {
     return snapshot.directories.filter((item) => item.category === category && item.state === 'available')
   }
 
+  /** Resolve a picker selection without assigning content or granting File Manager access. */
+  async resolveBackupDirectory(input: { locationId: string; relativePath: string; area: StorageBrowseArea }) {
+    if (!input || typeof input.locationId !== 'string' || typeof input.relativePath !== 'string' ||
+      !input.relativePath || input.area !== 'volume') throw new Error('Choose a supported shared-storage folder.')
+    const listing = await this.browseDirectories(input.locationId, input.relativePath, input.area)
+    if (!listing.canSelect || listing.location.readOnly) throw new Error('Choose a writable storage folder.')
+    const location = (await this.snapshot()).locations.find((item) => item.id === input.locationId)
+    if (!location || location.state !== 'available' || location.readOnly) throw new Error('Storage is unavailable or read-only.')
+    const alias = await realpath(location.path)
+    const root = location.kind === 'removable' && input.area === 'volume' ? cardRoot(alias, location.id) : alias
+    if (!root) throw new Error('The removable volume could not be verified.')
+    const candidate = join(root, ...input.relativePath.split('/'))
+    if (await realpath(candidate) !== candidate || !inside(root, candidate)) throw new Error('The folder is outside the selected storage.')
+    const info = await stat(candidate)
+    if (!info.isDirectory()) throw new Error('Choose a directory.')
+    await access(candidate, constants.W_OK)
+    return { path: candidate, storageLabel: location.kind === 'removable' ? 'microSD' : 'Internal storage' }
+  }
+
   /** Lists only selectable, user-content directories inside an approved logical storage root. */
   async browseDirectories(locationId: string, relativePath = '', area: StorageBrowseArea = 'volume') {
     if (typeof locationId !== 'string' || typeof relativePath !== 'string') throw new Error('Choose a valid storage folder.')

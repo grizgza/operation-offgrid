@@ -14,10 +14,11 @@ type Props = {
   onCancel: () => void
   busy?: boolean
   suggestedFolder?: string
+  volumeOnly?: boolean
 }
 type DirectoryListing = { location: PickerLocation; path: string; canSelect: boolean; directories: Array<{ name: string; relativePath: string }> }
 
-export default function StorageDirectoryPicker({ title, volumes, locations, onSelect, onCancel, busy = false, suggestedFolder }: Props) {
+export default function StorageDirectoryPicker({ title, volumes, locations, onSelect, onCancel, busy = false, suggestedFolder, volumeOnly = false }: Props) {
   const usableVolumes = useMemo(() => volumes, [volumes])
   const [volumeId, setVolumeId] = useState(usableVolumes.find((volume) => volume.state === 'available')?.id ?? usableVolumes[0]?.id ?? '')
   const selectedVolume = usableVolumes.find((volume) => volume.id === volumeId)
@@ -75,7 +76,7 @@ export default function StorageDirectoryPicker({ title, volumes, locations, onSe
           </select>
         </label>
       </div>
-      {locations.find((location) => location.id === locationId)?.kind === 'removable' && <label className="mx-4 mb-3 grid gap-1 text-sm font-medium">Browse location
+      {!volumeOnly && locations.find((location) => location.id === locationId)?.kind === 'removable' && <label className="mx-4 mb-3 grid gap-1 text-sm font-medium">Browse location
         <select value={area} onChange={(event) => setArea(event.target.value as typeof area)} className="min-h-11 rounded-control border border-border-default bg-surface-primary px-3">
           <option value="volume">microSD Card shared folders</option><option value="managed">OFFGRID managed folders</option>
         </select>

@@ -1,3 +1,5 @@
+import { access, writeFile, rename } from 'node:fs/promises'
+import { constants } from 'node:fs'
 import { lstat, realpath, readFile, readdir, stat, mkdir, open, unlink } from 'node:fs/promises'
 import { isAbsolute, relative, resolve, join, sep, basename } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -36,12 +38,46 @@ export async function destinations(configFile, protectedRoots = []) {
   for (const item of config) {
     if (!item || !/^[a-zA-Z0-9_-]{1,64}$/.test(item.id) || typeof item.label !== 'string' || !item.label.trim() || ids.has(item.id) || item.id === 'imports') throw new Error('Invalid or duplicate backup destination')
     ids.add(item.id)
-    const path = await realDirectory(item.path).catch(() => null)
+    const path = await realDirectory(item.path).then(async (dir) => { await access(dir, constants.W_OK); return dir }).catch(() => null)
     // An unavailable removable volume must never fall back to another location.
     const blocked = path && protectedReal.some(root => contained(path, root) || contained(root, path))
     result.push({ id: item.id, label: item.label, path: blocked ? null : path })
   }
   return result
+}
+
+// Called only after the server resolves a supported storage-picker selection.
+// Preserve existing administrator entries and never accept a path from HTTP.
+export async function registerBackupDestination(configFile, directory, label, protectedRoots) {
+  const path = await realDirectory(directory)
+  const protectedReal = await Promise.all(protectedRoots.map(root => realpath(root).catch(() => resolve(root))))
+  if (protectedReal.some(root => contained(path, root) || contained(root, path))) throw new Error('Choose a folder outside the application and Termux private storage.')
+  if (typeof label !== 'string' || !label.trim() || label.length > 100) throw new Error('Invalid destination label.')
+  // Confirm actual write access with a new, task-owned file.
+  const probe = join(path, '.offgrid-write-check-' + randomUUID())
+  const handle = await open(probe, 'wx', 0o600)
+  try { await handle.close() } finally { await unlink(probe) }
+  const lockPath = configFile + '.lock'
+  const lock = await open(lockPath, 'wx', 0o600)
+  const temp = configFile + '.' + randomUUID() + '.tmp'
+  try {
+    await lock.close()
+    // Validate ownership mode, type, and existing entries before changing anything.
+    await destinations(configFile, protectedRoots)
+    let entries = []
+    try { entries = JSON.parse(await readFile(configFile, 'utf8')) }
+    catch (e) { if (e.code !== 'ENOENT') throw e }
+    const existing = entries.find(item => item.path === path)
+    if (existing) return existing.id
+    if (entries.length >= 32) throw new Error('The destination limit has been reached.')
+    const id = 'backup-' + randomUUID()
+    await writeFile(temp, JSON.stringify([...entries, { id, label, path }], null, 2) + '\n', { mode: 0o600, flag: 'wx' })
+    await rename(temp, configFile)
+    return id
+  } finally {
+    await unlink(temp).catch(() => {})
+    await unlink(lockPath)
+  }
 }
 
 export async function archivePath(root, name) {

@@ -33,7 +33,7 @@ export default class BackupManagementController {
   async page(ctx: HttpContext) {
     const denied = await accessFailure(ctx, true)
     if (denied) return denied
-    return ctx.inertia.render('settings/backup-recovery')
+    return ctx.inertia.render('settings/backup-recovery', await backupManagement.destinationStorageOptions())
   }
 
   async status(ctx: HttpContext) {
@@ -41,6 +41,23 @@ export default class BackupManagementController {
     if (denied) return denied
     try { return await backupManagement.overview() } catch {
       return ctx.response.status(503).send({ error: 'Backup workspace unavailable. Ask the administrator to check the installation.' })
+    }
+  }
+
+  async configureDestination(ctx: HttpContext) {
+    const denied = await accessFailure(ctx)
+    if (denied) return denied
+    const body = ctx.request.only(['locationId', 'relativePath', 'area', 'confirmed'])
+    if (body.confirmed !== true || typeof body.locationId !== 'string' ||
+      typeof body.relativePath !== 'string' || !['volume', 'managed'].includes(body.area)) {
+      return ctx.response.badRequest({ error: 'Choose and confirm a supported backup folder.' })
+    }
+    try {
+      return await backupManagement.configureDestination({
+        locationId: body.locationId, relativePath: body.relativePath, area: body.area,
+      })
+    } catch {
+      return ctx.response.badRequest({ error: 'Folder could not be authorized. Choose a writable folder outside OFFGRID and Termux private storage. Check Termux file access for shared storage.' })
     }
   }
 

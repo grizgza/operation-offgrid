@@ -38,6 +38,11 @@ with tempfile.TemporaryDirectory(prefix='offgrid-backup-http-') as tmp:
     runtime, home = root / 'runtime', root / 'home'
     runtime.mkdir()
     home.mkdir()
+    shared = root / 'android-shared'
+    (shared / 'Backups').mkdir(parents=True)
+    (home / 'storage').mkdir()
+    (home / 'storage' / 'shared').symlink_to(shared, target_is_directory=True)
+    (shared / 'Escape').symlink_to(runtime, target_is_directory=True)
     app_port, redis_port = port(), port()
     while redis_port == app_port:
         redis_port = port()
@@ -114,6 +119,29 @@ with tempfile.TemporaryDirectory(prefix='offgrid-backup-http-') as tmp:
             code, page = request('/settings/backup-recovery')
             assert code == 200 and b'settings/backup-recovery' in page, 'Backup workspace did not render'
             assert request('/api/application-updates/status')[0] == 503, 'Unapproved update runtime must remain disabled'
+            # Destination provisioning uses the same storage picker boundaries.
+            token = next((urllib.parse.unquote(c.value) for c in jar if c.name == 'XSRF-TOKEN'), None)
+            assert token, 'Missing CSRF cookie'
+            headers = {'Content-Type': 'application/json', 'X-XSRF-TOKEN': token}
+            def configure(path, confirmed=True):
+                return request('/api/backup-management/destinations', json.dumps({
+                    'locationId': 'android-shared', 'relativePath': path, 'area': 'volume',
+                    'confirmed': confirmed
+                }).encode(), headers)
+            assert configure('Backups', False)[0] == 400
+            assert configure('../runtime')[0] == 400
+            assert configure('Escape')[0] == 400
+            code, body = configure('Backups')
+            assert code == 200, 'Destination configuration failed: ' + str(code)
+            result = json.loads(body)
+            selected = result['configuredDestinationId']
+            assert any(d['id'] == selected and d['writable'] for d in result['destinations'])
+            assert json.loads(configure('Backups')[1])['configuredDestinationId'] == selected
+            assert list((shared / 'Backups').iterdir()) == []
+            assert request('/api/backup-management/destinations', b'{}', {'Content-Type': 'application/json'})[0] == 403
+            print('Isolated destination configuration, containment and CSRF PASS')
+            if os.environ.get('OFFGRID_TEST_DESTINATION_ONLY') == '1':
+                raise SystemExit(0)
             # Create an encrypted synthetic archive outside the running app's state.
             destination = root / 'destination'
             source = root / 'fixture'
