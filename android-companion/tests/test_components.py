@@ -24,14 +24,25 @@ elif name == "dpkg-query":
     if args[-1] in installed: print("install ok installed", end="")
     else: sys.exit(1)
 elif name == "dpkg":
-    if "--audit" in args and case == "audit": print("unfinished package")
-elif name == "apt-cache": print("  Candidate: " + ("26.0.0" if case == "node26" else "24.1.0"))
+    if "--audit" in args and case == "audit" and not (root / "repaired").exists(): print("unfinished package")
+    if "--configure" in args:
+        if case == "repair-fails": sys.exit(1)
+        (root / "repaired").touch()
+    if "--compare-versions" in args: sys.exit(0 if args[1] in ("2.0", "3.0") and args[3] == "1.0" else 1)
+elif name == "apt-cache":
+    if "depends" in args: print("libc++\npython\nnodejs-lts")
+    else: print("  Candidate: " + ("26.0.0" if case == "node26" else "24.1.0"))
 elif name == "apt-get":
     with (root / "apt-calls").open("a") as f: f.write(" ".join(args) + "\n")
     if case == "lock": print("Could not get lock"); sys.exit(1)
     if case == "network": print("Failed to fetch"); sys.exit(1)
     if "-s" in args:
         if case == "upgrade": print("Inst python [1.0] (2.0)")
+        elif case == "unrelated": print("Inst unrelated [1.0] (2.0)")
+        elif case == "downgrade": print("Inst python [2.0] (1.0)")
+        elif case == "changed-plan":
+            calls = (root / "apt-calls").read_text()
+            print("Inst python [1.0] (" + ("3.0" if "--download-only" in calls else "2.0") + ")")
         elif case == "remove": print("Remv python [1.0]")
         else: print("Inst " + ("nodejs-lts" if case == "node26" else "libc++") + " (1.0)")
     elif "--no-download" in args:
@@ -83,7 +94,7 @@ class ComponentsTest(unittest.TestCase):
             env = dict(os.environ, PATH=str(bin), PREFIX=str(prefix), HOME=str(home), FIXTURE=tmp, CASE=case,
                        TMPDIR=str(prefix / "tmp"))
             args = ["/bin/bash", str(adapter), mode]
-            if mode == "install": args += ["12345", "a" * 64]
+            if mode != "probe": args += ["12345", "a" * 64]
             result = subprocess.run(args, env=env, text=True, capture_output=True, timeout=15)
             calls = (root / "apt-calls").read_text() if (root / "apt-calls").exists() else ""
             return result, calls
@@ -101,9 +112,16 @@ class ComponentsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(calls, "")
 
+    def test_dependency_upgrade_keeps_configuration(self):
+        result, calls = self.fixture("upgrade")
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr, calls))
+        self.assertIn("--force-confold", calls)
+        self.assertIn("--no-remove", calls)
+
     def test_fail_closed(self):
         for case, code in [("incompatible", 22), ("node26", 22), ("lock", 21), ("network", 23),
-                           ("upgrade", 26), ("remove", 26), ("space", 25), ("audit", 26), ("conflict", 27)]:
+                           ("downgrade", 29), ("changed-plan", 32), ("remove", 30), ("unrelated", 31),
+                           ("space", 25), ("audit", 28), ("conflict", 27)]:
             with self.subTest(case=case):
                 result, calls = self.fixture(case)
                 self.assertEqual(result.returncode, code, (result.stdout, result.stderr, calls))
@@ -114,6 +132,14 @@ class ComponentsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn("busy=no", result.stdout)
         self.assertEqual(calls, "")
+
+    def test_guided_repair_is_separate(self):
+        result, calls = self.fixture("audit", "probe")
+        self.assertIn("audit=pending", result.stdout)
+        self.assertEqual(calls, "")
+        result, calls = self.fixture("audit", "repair")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("install", calls)
 
 if __name__ == "__main__":
     unittest.main()

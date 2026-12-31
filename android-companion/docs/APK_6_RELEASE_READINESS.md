@@ -167,9 +167,17 @@ and Android permission gate remain in place.
 
 The fixed Termux adapter checks Node 24 / ABI 137, Redis, Python, required
 shell utilities and libc++. It skips compatible components, installs missing
-packages after one confirmation, and rejects plans that change installed
-packages or remove packages. APT downloads and installation have separate
-status messages. Existing configuration is retained with dpkg's confold policy.
+packages after one confirmation. The old exit 26 combined a nonempty
+`dpkg --audit` result with any installed package in the simulated plan.
+The device's earlier message cannot distinguish those causes. The adapter now
+reports audit state separately and permits upgrades in the requested packages'
+declared dependency closure. It rejects removals, downgrades, unrelated changes
+and changed plans. APT confirmation is automatic, and dpkg uses confold to
+retain existing configuration. The Termux properties file is checked before and
+after. Pending configuration offers a separate, confirmed `dpkg --configure -a`
+step with confold. Broken dependencies and failed configuration stop setup.
+The adapter verifies package state, required commands, Node ABI and libc++
+before reporting success. Physical acceptance of this revision remains pending.
 Package locks, network failures, insufficient space and interrupted operations
 are reported without automatic repair or retries.
 

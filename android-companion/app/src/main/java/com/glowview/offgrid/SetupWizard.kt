@@ -153,6 +153,17 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
                                 Text("Required components", style = MaterialTheme.typography.titleMedium)
                                 when {
                                     components.busy -> Text("A previous component operation is still active. Wait, then check again.")
+                                    components.audit == PackageAudit.PENDING -> {
+                                        var confirmRepair by rememberSaveable { mutableStateOf(false) }
+                                        Text("Termux has unfinished package configuration. OFFGRID can finish configuring pending packages, keeping existing configuration files.")
+                                        OutlinedButton(onClick = { confirmRepair = true }) { Text("Review configuration repair") }
+                                        if (confirmRepair) AlertDialog(onDismissRequest = { confirmRepair = false },
+                                            title = { Text("Finish Termux configuration?") },
+                                            text = { Text("This runs Termux's pending package configuration scripts. Existing configuration files will be kept. No package upgrades will be requested.") },
+                                            confirmButton = { TextButton(onClick = { confirmRepair = false; SetupCoordinator.installComponents(context, repair = true) }) { Text("Finish configuration") } },
+                                            dismissButton = { TextButton(onClick = { confirmRepair = false }) { Text("Cancel") } })
+                                    }
+                                    components.audit == PackageAudit.UNKNOWN -> Text("Termux package health could not be checked. Retry the component check.")
                                     components.ready -> Text("All required components are installed and compatible.", color = MaterialTheme.colorScheme.primary)
                                     components.canInstall -> {
                                         Text("OFFGRID needs a few additional components. Missing components will be downloaded and installed automatically. Existing compatible components will be skipped. Internet access may be needed.")

@@ -37,8 +37,9 @@ object SetupCoordinator {
                 message = reply.failure ?: componentsReply?.failure ?: if (probe == null) "Could not verify Termux." else previousMessage)
         }
     }
-    fun installComponents(c: Context) {
-        if (job?.isActive == true || pending(c) || state.value.components?.canInstall != true ||
+    fun installComponents(c: Context, repair: Boolean = false) {
+        val report = state.value.components
+        if (job?.isActive == true || pending(c) || (if (repair) report?.canRepair else report?.canInstall) != true ||
             state.value.probe?.conflict != false) return
         val app = c.applicationContext
         job = scope.launch {
@@ -49,7 +50,7 @@ object SetupCoordinator {
                 if (stage.startsWith("components-")) state.value = state.value.copy(stage = stage)
             }
             val reply = try {
-                TermuxIntegration.execute(app, Command.COMPONENT_INSTALL, transport.port, transport.token)
+                TermuxIntegration.execute(app, if (repair) Command.COMPONENT_REPAIR else Command.COMPONENT_INSTALL, transport.port, transport.token)
             } finally { transport.close() }
             // Keep the guide out of composition until all verification replies arrive.
             state.value = old.copy(componentInstalling = true, checking = true, stage = "components-verifying")
@@ -58,7 +59,8 @@ object SetupCoordinator {
             val fresh = TermuxIntegration.execute(app, Command.SETUP_PROBE)
             val probe = fresh.takeIf { it.success }?.let { SetupProbe.parse(it.stdout) }
             state.value = SetupState(probe = probe, components = components, attention = pending(app),
-                message = if (reply.success && components?.ready == true) "Required components are ready."
+                message = if (reply.success && repair && components?.audit == PackageAudit.CLEAN) "Termux configuration is repaired. Continue with required components."
+                else if (reply.success && components?.ready == true) "Required components are ready."
                 else if (reply.exit == null && reply.failure != null) reply.failure
                 else ComponentReport.failure(reply.exit))
         }

@@ -5,7 +5,7 @@ import org.junit.Test
 
 class ComponentPolicyTest {
     private fun report(missing: String? = null, busy: Boolean = false, incompatible: String? = null) =
-        "components=1\nbusy=${if (busy) "yes" else "no"}\n" +
+        "components=1\naudit=clean\nbusy=${if (busy) "yes" else "no"}\n" +
             ComponentReport.required.joinToString("\n") {
                 "$it=${when (it) { missing -> "missing"; incompatible -> "incompatible"; else -> "compatible" }}"
             }
@@ -25,6 +25,10 @@ class ComponentPolicyTest {
         assertFalse(ComponentReport.parse(report("redis", incompatible = "node"))!!.canInstall)
     }
     @Test fun errorsAreActionable() {
-        for (code in listOf(21, 22, 23, 25, 26, 24, null)) assertTrue(ComponentReport.failure(code).isNotBlank())
+        for (code in listOf(21, 22, 23, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 24, null)) assertTrue(ComponentReport.failure(code).isNotBlank())
+        val pending = ComponentReport.parse(report().replace("audit=clean", "audit=pending"))!!
+        assertTrue(pending.canRepair)
+        assertFalse(pending.ready)
+        assertFalse(pending.canInstall)
     }
 }
