@@ -27,7 +27,7 @@ class SetupPolicyTest {
         assertTrue(SetupProbe.parse("setup_probe=1\nconflict=no\nconflict=yes").conflict)
         assertTrue(SetupProbe.parse("setup_probe=1\nconflict=maybe").conflict)
         assertEquals(0L, SetupProbe.parse("setup_probe=1\nconflict=no\nspace_kib=-1").space)
-        val p = SetupProbe.parse("setup_probe=1\nconflict=no\nnode=24-137\nspace_kib=2097152\narch=arm64\ntools=ready")
+        val p = SetupProbe.parse("setup_probe=1\nconflict=no\nnode=24-137\nspace_kib=${SetupPolicy.minimumBytes / 1024}\narch=arm64\ntools=ready")
         assertTrue(SetupProbe.canInstall(p, true, true))
     }
     @Test fun freshTermuxVersionIsStableAndSupported() {

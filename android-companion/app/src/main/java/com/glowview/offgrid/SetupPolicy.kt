@@ -4,16 +4,16 @@ import java.security.MessageDigest
 
 /** Only independently reviewed releases can become executable installation inputs. */
 object SetupPolicy {
-    const val version = "1.0.3"
-    const val tag = "v1.0.3"
-    const val asset = "offgrid-v1.0.3-android-arm64.tar.gz"
-    const val url = "https://github.com/grizgza/operation-offgrid/releases/download/v1.0.3/offgrid-v1.0.3-android-arm64.tar.gz"
+    const val version = "1.0.5"
+    const val tag = "v1.0.5"
+    const val asset = "offgrid-v1.0.5-android-arm64.tar.gz"
+    const val url = "https://github.com/grizgza/operation-offgrid/releases/download/v1.0.5/offgrid-v1.0.5-android-arm64.tar.gz"
     const val api = "https://api.github.com/repos/grizgza/operation-offgrid/releases/latest"
-    const val sha256 = "f6167c977fd81fa2e2b70b8a17eabd1c0f14f8a6218909791aa478a53589a05c"
-    const val bytes = 152591755L
-    // Physical installer peak was ~1.20 GiB including transfer and extraction.
-    const val minimumBytes = 2L * 1024 * 1024 * 1024
-    const val revision = "5fe86739853ca0a05781116825dccee11c7712ed"
+    const val sha256 = "7fc1fda75b495cca5cf72d2ab4fe40057ee6fd312cbc39ac79447c627cbffed0"
+    const val bytes = 152608074L
+    // Allow for transfer, extraction, installation and retained enrollment payload.
+    const val minimumBytes = 3L * 1024 * 1024 * 1024
+    const val revision = "de6a0135f25ed085fce0d6312edca3a5e27c11b7"
     const val fingerprint = "43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af"
     fun releaseAllowed(tagName: String, draft: Boolean, prerelease: Boolean, name: String, size: Long) =
         tagName == tag && !draft && !prerelease && name == asset && size == bytes

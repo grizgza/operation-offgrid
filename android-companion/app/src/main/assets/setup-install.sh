@@ -26,7 +26,7 @@ done
 [[ $(uname -m) == aarch64 ]] || exit 3
 node -e 'if(process.platform!=="android"||process.arch!=="arm64"||process.versions.node.split(".")[0]!=="24"||process.versions.modules!=="137")process.exit(3)'
 space=$(df -Pk "$HOME" | awk 'NR==2 {print $4}')
-[[ $space =~ ^[0-9]+$ ]] && (( space >= 2097152 )) || exit 3
+[[ $space =~ ^[0-9]+$ ]] && (( space >= 3145728 )) || exit 3
 python - <<'PY'
 import socket
 for port in (8080,6379):

@@ -55,7 +55,8 @@ def main():
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", a.version) or tuple(map(int, a.version.split("."))) < (1, 0, 5):
         p.error("new unified version required")
     qualification = json.loads(a.qualification.read_text())
-    if qualification.get("revision") != a.revision or qualification.get("result") != "PASS":
+    if (qualification.get("revision") != a.revision or qualification.get("result") != "PASS"
+            or qualification.get("androidPayloadSha256") != a.sha256):
         p.error("passing revision-bound isolated qualification required")
     if a.output.exists() or sha(a.archive) != a.sha256:
         p.error("output exists or archive checksum differs")

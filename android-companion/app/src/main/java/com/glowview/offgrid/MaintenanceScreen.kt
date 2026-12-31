@@ -20,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -318,8 +320,39 @@ private fun UnifiedUpdateCard(item: CatalogItem?) {
             } finally { busy = false }
         }
     }
+    val importPackage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            busy = true; preview = null; file = null
+            try {
+                val selected = withContext(Dispatchers.IO) {
+                    val dir = java.io.File(context.filesDir, "managed-update").apply { mkdirs() }
+                    val dest = java.io.File(dir, "import-${java.util.UUID.randomUUID()}.tar.gz")
+                    try {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            dest.outputStream().use { output ->
+                                val buffer = ByteArray(65536)
+                                var count = 0L
+                                while (true) {
+                                    val n = input.read(buffer); if (n < 0) break
+                                    count += n; require(count <= 536870912L)
+                                    output.write(buffer, 0, n)
+                                }
+                                require(count > 0)
+                            }
+                        } ?: error("Cannot open selected file")
+                        dest
+                    } catch (e: Exception) { dest.delete(); throw e }
+                }
+                busy = false
+                run(Command.UPDATE_INSPECT, selected)
+            } catch (_: Exception) { busy = false; message = "Could not import the selected package." }
+        }
+    }
     MaintenanceCard("Managed server update") {
         Text("Updates require a signed compatible package and an enrolled installation. Activation stops and restarts OFFGRID.")
+        OutlinedButton(enabled = !busy, onClick = { importPackage.launch(arrayOf("*/*")) }) {
+            Text("Select a signed update file")
+        }
         if (item != null) {
             Text("Advertised version ${item.version} · ${String.format(Locale.US, "%.1f MiB", item.bytes / 1048576.0)}")
             Button(enabled = !busy, onClick = {

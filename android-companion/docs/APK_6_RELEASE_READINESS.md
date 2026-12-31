@@ -513,3 +513,7 @@ No release assets have been published.
 ## APK.6B.CLOSEOUT.3
 
 **FAIL for production update readiness. Public distribution NO-GO.** The production enrollment and launcher compatibility design requires owner review before implementation. See [migration design](APK_6B_CLOSEOUT_3_MIGRATION_DESIGN.md). No new artifacts or device activation were performed.
+
+## APK.6B.CLOSEOUT.4
+
+**CONDITIONAL PASS for isolated qualification. Public distribution NO-GO.** Unified enrollment and signed server update qualification are recorded in [Closeout 4](APK_6B_CLOSEOUT_4_ACCEPTANCE.md). Physical deployment requires owner approval. No active Moto changes or public release publication occurred.
