@@ -16,3 +16,13 @@ export function lanGatewayAddresses(interfaces: NodeJS.Dict<NetworkInterfaceInfo
   }
   return [...addresses].sort()
 }
+
+/** Use local interface addresses and the actual listener, never the request Host. */
+export function connectionUrls(enabled: boolean, listener: { address: string; port: number } | null,
+  interfaces: NodeJS.Dict<NetworkInterfaceInfo[]>) {
+  if (!enabled || !listener || !Number.isInteger(listener.port) || listener.port < 1024 || listener.port > 65535) return []
+  const wildcard = listener.address === '0.0.0.0' || listener.address === '::'
+  return lanGatewayAddresses(interfaces)
+    .filter((ip) => isIPv4(ip) && (wildcard || ip === listener.address))
+    .map((ip) => `http://${ip}:${listener.port}/`)
+}

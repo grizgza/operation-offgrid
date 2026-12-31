@@ -47,6 +47,7 @@ class TermuxGuidePreviewActivity : ComponentActivity() {
                     Text("Step 4 of 4", style = MaterialTheme.typography.labelLarge)
                     LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth())
                     InstallReadyDescription()
+                    InstallConsentRow(false) {}
                     Button(onClick = {}) { Text("Install & Start OFFGRID") }
                 }
                 }

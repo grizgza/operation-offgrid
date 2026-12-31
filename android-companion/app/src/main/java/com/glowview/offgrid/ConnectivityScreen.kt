@@ -61,15 +61,22 @@ fun shareText(context: Context, text: String, title: String) {
     val candidates = networks.addresses.filter { it.url(port) != null }
     val choice = candidates.firstOrNull { it.address == selected } ?: candidates.firstOrNull()
     var self by remember { mutableStateOf("Not checked") }
+    var checkedUrl by remember { mutableStateOf<String?>(null) }
     var enlarged by remember { mutableStateOf(false) }
     LaunchedEffect(port, changes.value, refresh) {
         evidence = collectEvidence(port, false)
+        ServerController.refresh(context)
     }
-    LaunchedEffect(choice, port, evidence.access.activeLan, evidence.health, refresh) {
-        self = if (choice == null || evidence.access.activeLan != true || evidence.health != "Available")
+    // When the protected settings page is unavailable, verify the device's
+    // own LAN address directly. A loopback-only listener is never shared.
+    val lanEvidence = evidence.access.activeLan != false && server.probe.listener != "loopback"
+    LaunchedEffect(choice, port, lanEvidence, evidence.health, changes.value, refresh) {
+        checkedUrl = null
+        self = if (choice == null || !lanEvidence || evidence.health != "Available")
             "Not checked" else withContext(Dispatchers.IO) { selfHealth(choice, port) }
+        if (self == "HTTP 200") checkedUrl = choice?.url(port)
     }
-    val url = choice?.url(port)?.takeIf { evidence.access.activeLan == true && evidence.health == "Available" }
+    val url = choice?.url(port)?.takeIf { it == checkedUrl && lanEvidence && evidence.health == "Available" }
     BackHandler(onBack = back)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -104,8 +111,8 @@ fun shareText(context: Context, text: String, title: String) {
             Text(url, style = MaterialTheme.typography.bodyLarge)
             QrImage(url, Modifier.size(180.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { clipboard.setText(AnnotatedString(url)) }) { Text("Copy") }
-                OutlinedButton(onClick = { shareText(context, url, "Share OFFGRID address") }) { Text("Share") }
+                OutlinedButton(onClick = { clipboard.setText(AnnotatedString(url)) }) { Text("Copy Address") }
+                OutlinedButton(onClick = { shareText(context, url, "Share OFFGRID address") }) { Text("Share Address") }
                 TextButton(onClick = { enlarged = true }) { Text("Enlarge QR") }
             }
         } else Text("A connection link needs an available local address and an active LAN listener. Review OFFGRID access settings first.")

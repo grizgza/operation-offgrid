@@ -4,6 +4,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import { AccessSettingsError, readAccessSettings, updateAccessSettings, verifyAdministrator } from '#services/local_credentials'
 import { boundToLan, configuredLan } from '#services/access_network'
 import { activeAccessInfo, coreInstanceId, coreRestartAvailability, restartNeedsApply, requestCoreRestart } from '#services/core_restart_service'
+import { lanConnectionInfo } from '#services/lan_connection'
 
 const attemptWindow = 60_000
 let windowStart = 0
@@ -69,6 +70,11 @@ export default class AdminController {
         sessions: settings.authEnabled ? adminSessions().list(session.get('adminSession'), settings.revision) : [],
       },
     })
+  }
+
+  async connection({ response }: HttpContext) {
+    const settings = await readAccessSettings()
+    return response.header('Cache-Control', 'no-store').json(lanConnectionInfo(settings.lanEnabled))
   }
 
   async updateAccess({ request, response, session }: HttpContext) {

@@ -14,8 +14,6 @@ import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "1.0.2"
-NAME = "offgrid-v" + VERSION + "-android-arm64"
 OLD_REV = "3a9bd838cfa97c404f3c8becd44e483dbbc8450c"
 KEY_ID = "offgrid-prod-43ea1c72102a1b0de058af0b"
 FINGERPRINT = "43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af"
@@ -67,8 +65,14 @@ def main():
     parser.add_argument("--sha256", required=True)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--version", default="1.0.2")
     parser.add_argument("--sign", action="store_true", required=True)
     args = parser.parse_args()
+    import re
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.version):
+        parser.error("version must be a numeric semantic version")
+    version = args.version
+    name_root = "offgrid-v" + version + "-android-arm64"
     revision = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", args.revision + "^{commit}"], text=True).strip()
     if revision != args.revision or digest(args.archive) != args.sha256:
         raise SystemExit("Immutable revision and independently recorded archive checksum required")
@@ -89,7 +93,7 @@ def main():
             if name in ("offgrid-command.sh", "install.sh"):
                 if OLD_REV.encode() not in data:
                     raise SystemExit("Unexpected installer revision template")
-                data = data.replace(OLD_REV.encode(), revision.encode()).replace(b"1.0.0", VERSION.encode())
+                data = data.replace(OLD_REV.encode(), revision.encode()).replace(b"1.0.0", version.encode())
             (work / name).write_bytes(data)
         (work / "prebuilt_install_lib.sh").write_bytes(git_file(revision, "install/prebuilt_install_lib.sh"))
         (work / "public-key.pem").write_bytes(public.read_bytes())
@@ -99,7 +103,7 @@ def main():
                  "install_offgrid_termux.sh", "install_prebuilt_termux.sh", "prebuilt_install_lib.sh", "public-key.pem"]
         files = {n: digest(work / n) for n in names if n != payload_name}
         files[payload_name] = args.sha256
-        manifest = dict(format=1, version=VERSION, revision=revision, platform="android",
+        manifest = dict(format=1, version=version, revision=revision, platform="android",
                         architecture="arm64", nodeMajor=24, nodeAbi=137, signer=KEY_ID,
                         sourceArchiveSha256=args.sha256, files=files)
         (work / "distribution.json").write_text(json.dumps(manifest, sort_keys=True, separators=(",", ":")) + "\n")
@@ -115,7 +119,7 @@ def main():
         with args.output.open("xb") as raw, tarfile.open(fileobj=raw, mode="w:gz", compresslevel=1) as tar:
             for name in [*names, "distribution.json", "distribution.sig"]:
                 path = args.archive if name == payload_name else work / name
-                info = tarfile.TarInfo(NAME + "/" + name)
+                info = tarfile.TarInfo(name_root + "/" + name)
                 info.size = path.stat().st_size
                 info.mode = 0o755 if name.endswith(".sh") else 0o644
                 with path.open("rb") as stream:

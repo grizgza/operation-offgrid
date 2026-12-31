@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -17,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -26,6 +28,17 @@ fun InstallReadyDescription() {
     Text("OFFGRID will automatically install the server software, configure the required components and start your Command Center.")
     Text("No additional terminal commands are required.")
     Text("Installation may take several minutes.")
+}
+
+@Composable
+fun InstallConsentRow(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Text("I’m ready to install OFFGRID.", Modifier.weight(1f))
+    }
 }
 
 @Composable
@@ -227,8 +240,7 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
                     if (transfer.message.isNotEmpty()) Text(transfer.message)
                     if (transfer.verified) {
                         InstallReadyDescription()
-                        Row { Checkbox(checked = consent, onCheckedChange = { consent = it })
-                            Text("I’m ready to install OFFGRID.") }
+                        InstallConsentRow(consent) { consent = it }
                         Button(onClick = { SetupCoordinator.install(context, arm64) }, enabled = consent && permitted && !state.checking) { Text("Install & Start OFFGRID") }
                     }
                 }
