@@ -509,3 +509,7 @@ No release assets have been published.
 ## APK.6B.CLOSEOUT.2
 
 **CONDITIONAL PASS for package verification. Public distribution NO-GO.** Server 1.0.4 fresh package and a signed, unqualified managed envelope were verified. The current installation is outside the supported production updater's pinned identity. No activation occurred. See [closeout acceptance](APK_6B_CLOSEOUT_2_ACCEPTANCE.md) for checksums, deployment gates and outstanding physical backup UI verification. Companion 1.0.11 remains unchanged.
+
+## APK.6B.CLOSEOUT.3
+
+**FAIL for production update readiness. Public distribution NO-GO.** The production enrollment and launcher compatibility design requires owner review before implementation. See [migration design](APK_6B_CLOSEOUT_3_MIGRATION_DESIGN.md). No new artifacts or device activation were performed.
