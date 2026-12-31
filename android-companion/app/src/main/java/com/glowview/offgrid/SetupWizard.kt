@@ -223,7 +223,7 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
                 }
                 3 -> {
                     Text("Choose OFFGRID installer", style = MaterialTheme.typography.titleLarge)
-                    Text("OFFGRID v1.0.2 · 145.5 MiB. Only the pinned, signed installer is accepted.")
+                    Text("OFFGRID v${SetupPolicy.version} · ${"%.1f".format(java.util.Locale.US, SetupPolicy.bytes / 1048576.0)} MiB. Only the pinned, signed installer is accepted.")
                     var discovery by remember { mutableStateOf("Release discovery not checked") }
                     LaunchedEffect(Unit) {
                         discovery = if (SetupTransfer.discover()) "Compatible stable release found on GitHub." else "GitHub unavailable or no reviewed release found. A verified local copy can still be used."

@@ -4,16 +4,16 @@ import java.security.MessageDigest
 
 /** Only independently reviewed releases can become executable installation inputs. */
 object SetupPolicy {
-    const val version = "1.0.2"
-    const val tag = "v1.0.2"
-    const val asset = "offgrid-v1.0.2-android-arm64.tar.gz"
-    const val url = "https://github.com/grizgza/operation-offgrid/releases/download/v1.0.2/offgrid-v1.0.2-android-arm64.tar.gz"
+    const val version = "1.0.3"
+    const val tag = "v1.0.3"
+    const val asset = "offgrid-v1.0.3-android-arm64.tar.gz"
+    const val url = "https://github.com/grizgza/operation-offgrid/releases/download/v1.0.3/offgrid-v1.0.3-android-arm64.tar.gz"
     const val api = "https://api.github.com/repos/grizgza/operation-offgrid/releases/latest"
-    const val sha256 = "e7659021787754090ffc8e3c060d4e53361012697d5076ea1abff13050e0671e"
-    const val bytes = 152586965L
+    const val sha256 = "f6167c977fd81fa2e2b70b8a17eabd1c0f14f8a6218909791aa478a53589a05c"
+    const val bytes = 152591755L
     // Physical installer peak was ~1.20 GiB including transfer and extraction.
     const val minimumBytes = 2L * 1024 * 1024 * 1024
-    const val revision = "fe7e08ef1e2c8c5b08d4a044cee90c800938050e"
+    const val revision = "5fe86739853ca0a05781116825dccee11c7712ed"
     const val fingerprint = "43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af"
     fun releaseAllowed(tagName: String, draft: Boolean, prerelease: Boolean, name: String, size: Long) =
         tagName == tag && !draft && !prerelease && name == asset && size == bytes

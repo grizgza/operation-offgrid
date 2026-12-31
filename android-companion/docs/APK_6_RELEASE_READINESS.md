@@ -425,3 +425,36 @@ or production service was changed.
 
 Acceptance is **CONDITIONAL PASS**. Public distribution remains **NO-GO**
 pending genuine fresh-install physical acceptance.
+
+### Final clean-install candidate and LAN sharing
+
+The final wizard uses a full-width, vertically centered checkbox row with a
+48 dp minimum touch target. The light and dark previews use the same
+production composable. See [Light](screenshots/install-consent-light.png) and
+[Dark](screenshots/install-consent-dark.png).
+
+Settings → Access now provides an offline QR code, address copying and sharing
+when the saved LAN setting and the actual listener are active. The Companion
+Connect screen checks the device's own LAN address before offering sharing.
+Neither check establishes reachability from a different device. Scan from a
+second device on the same trusted Wi-Fi network to verify that separately.
+
+The new server candidate is 1.0.3, source `5fe86739853ca0a05781116825dccee11c7712ed`.
+Its signed installer is 152,591,755 bytes, SHA-256
+`f6167c977fd81fa2e2b70b8a17eabd1c0f14f8a6218909791aa478a53589a05c`.
+The production signing fingerprint remains
+`43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af`.
+The signed distribution and complete payload inventory passed verification.
+Server typecheck and two focused LAN tests passed, as did the Android release
+build, lint, unit tests and ten package-management fixture tests.
+
+The pre-cleanup physical baseline was Companion 1.0.7, OFFGRID 1.0.2,
+Termux 0.118.3, Node 24.24.0 / ABI 137 and libc++ 30. HTTP health and SQLite
+integrity passed. This baseline followed a manually authorized C++ correction
+and does not establish automatic repair on a fresh device.
+
+Companion 1.0.8 (10009) was signed with the existing certificate
+`a3838bbf7ca32586214a55ef91d6af29a894c8c6d7b4df31997a2703f9dd7e90`.
+APK SHA-256 `fa51f6b0bd8dd4c9f0b4d87155cf285c3d159d38d3be0dcdca88557e425417ad`,
+23,996,465 bytes. Forty Android unit tests passed. The authorized physical
+clean-install retest is underway; public distribution remains NO-GO.
