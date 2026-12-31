@@ -10,8 +10,8 @@ android {
         applicationId = "com.glowview.offgrid"
         minSdk = 29
         targetSdk = 36
-        versionCode = 10012
-        versionName = "1.0.11"
+        versionCode = 10013
+        versionName = "1.0.12"
     }
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {
@@ -42,3 +42,18 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
+
+// Bundle the same reviewed Python tools used by the signed server installer.
+// The Companion passes this immutable APK asset to Termux for enrollment.
+val unifiedTools = tasks.register<Zip>("bundleUnifiedTools") {
+    archiveFileName.set("unified-tools.pyz")
+    destinationDirectory.set(layout.buildDirectory.dir("generated/unified-assets"))
+    from(rootProject.file("../install")) {
+        include("offgrid_unified.py", "offgrid_unified_update.py",
+            "offgrid_update_prototype.py", "offgrid_termux_migration_driver.py",
+            "offgrid_production_trust_adapter.py", "offgrid_unified_entry.py")
+        rename("offgrid_unified_entry.py", "__main__.py")
+    }
+}
+android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/unified-assets"))
+tasks.named("preBuild").configure { dependsOn(unifiedTools) }

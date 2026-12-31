@@ -7,6 +7,9 @@ if [[ -z $launcher || ! -f $launcher || -L $launcher ]]; then
   echo 'installed=unknown'; echo 'probe=launcher_missing'; exit 0
 fi
 hash=$(sha256sum "$launcher" 2>/dev/null); hash=${hash%% *}
+# The stable launcher is independently pinned to the same private binding.
+[[ $hash != 27c36f17e11607018ab5305474696bfcb96ff2e459bb01a9bc47c57867abc3e9 ]] ||
+  hash=20345e47b0df9a84e0cd9ab124bbabbc599e8cb5ba8407c30961169d687ce339
 case "$hash" in
   64b12ebc5291688625337f70b861696c4598a951d1f4e173c9658bd8a43d8584)
     # Read the literal HOME-relative root from the pinned production launcher.

@@ -6,6 +6,8 @@ prefix=/data/data/com.termux/files/usr
 launcher="$prefix/bin/offgrid"
 [[ -f $launcher && ! -L $launcher && $(realpath "$launcher") == "$launcher" ]] || exit 3
 hash=$(sha256sum "$launcher") || exit 3
+[[ ${hash%% *} != 27c36f17e11607018ab5305474696bfcb96ff2e459bb01a9bc47c57867abc3e9 ]] ||
+  hash=20345e47b0df9a84e0cd9ab124bbabbc599e8cb5ba8407c30961169d687ce339
 case "${hash%% *}" in
   64b12ebc5291688625337f70b861696c4598a951d1f4e173c9658bd8a43d8584)
     relative=$(sed -n 's/^root="\$HOME\/\([^"]*\)"$/\1/p' "$launcher")

@@ -91,6 +91,7 @@ fun MaintenanceScreen(server: ServerState, open: (WebDestination) -> Unit, back:
         Text("Maintenance", style = MaterialTheme.typography.headlineLarge)
         Text("Updates, recovery and local health for your basecamp.", style = MaterialTheme.typography.bodyLarge)
         if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.error)
+        UnifiedEnrollmentCard(server)
         MaintenanceCard("Server updates") {
             Text("Installed ${installedVersion ?: "version unavailable"} · ${server.probe.revision?.take(12) ?: "identity unconfirmed"}")
             Text("Preparation: ${snapshot.updateState}\nCheckpoint: ${snapshot.checkpoint}")
@@ -210,5 +211,57 @@ fun MaintenanceScreen(server: ServerState, open: (WebDestination) -> Unit, back:
             if (history.isEmpty()) Text("No maintenance activity recorded yet.")
             history.take(30).forEach { Text("${timeText(it.time)} · ${it.event.title}", style = MaterialTheme.typography.bodySmall) }
         }
+    }
+}
+
+@Composable
+private fun UnifiedEnrollmentCard(server: ServerState) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var eligible by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    fun runEnrollment(action: Command) {
+        scope.launch {
+            busy = true
+            message = "Verifying the original distribution and installation."
+            try {
+                val file = UnifiedEnrollment.acquire(context)
+                val transport = SetupTransport(file, UnifiedEnrollment.bytes) { }
+                val reply = try {
+                    TermuxIntegration.execute(context, action, transport.port, transport.token)
+                } finally { transport.close() }
+                when {
+                    reply.success && reply.stdout.trim() == "enrollment=eligible" -> {
+                        eligible = true
+                        message = "This installation can be enrolled. Review and confirm below."
+                    }
+                    reply.success && reply.stdout.trim() == "enrollment=complete" -> {
+                        eligible = false
+                        message = "Managed update enrollment completed. No server update was activated."
+                    }
+                    else -> { eligible = false; message = reply.failure ?: "Enrollment could not be verified. No update was activated." }
+                }
+            } catch (_: Exception) {
+                eligible = false
+                message = "Could not verify the original OFFGRID distribution. Check connectivity and available storage."
+            } finally { busy = false }
+        }
+    }
+    if (server.probe.revision == UnifiedEnrollment.revision) {
+        MaintenanceCard("Managed update enrollment") {
+            Text("Enroll the verified 1.0.3 installation for future signed updates. This preserves your existing data.")
+            Button(enabled = !busy, onClick = { runEnrollment(Command.ENROLL_CHECK) }) { Text("Check eligibility") }
+            if (eligible) OutlinedButton(enabled = !busy, onClick = { confirm = true }) { Text("Enroll installation") }
+            if (message.isNotEmpty()) Text(message)
+        }
+    }
+    if (confirm) {
+        AlertDialog(onDismissRequest = { confirm = false },
+            title = { Text("Enroll this installation?") },
+            text = { Text("This creates private managed-update identity and trust records. It does not activate an update.") },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { confirm = false; runEnrollment(Command.ENROLL) }) { Text("Enroll") } })
     }
 }
