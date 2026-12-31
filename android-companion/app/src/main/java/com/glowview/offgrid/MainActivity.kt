@@ -25,16 +25,19 @@ import kotlinx.coroutines.flow.first
 
 class MainActivity : ComponentActivity() {
     private var resumedOnce = false
+    private var resumeGeneration by mutableIntStateOf(0)
     private var openMaintenance by mutableStateOf(false)
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == OPEN_MAINTENANCE) openMaintenance = true
     }
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        resumeGeneration++
         ServerController.refresh(this)
     }
     override fun onResume() {
         super.onResume()
+        resumeGeneration++
         if (resumedOnce) ServerController.refresh(this)
         resumedOnce = true
     }
@@ -141,7 +144,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
                         when (page) {
-                            "wizard" -> SetupWizard(dark = dark, onClose = { page = "launcher" }, onOpen = { page = "web" },
+                            "wizard" -> SetupWizard(dark = dark, resumeGeneration = resumeGeneration, onClose = { page = "launcher" }, onOpen = { page = "web" },
                                 openTermux = { openTermux() }, requestPermission = { requestPermission() },
                                 appSettings = { appSettings() })
                             "web" -> CommandCenter(onClose = { page = "launcher" })

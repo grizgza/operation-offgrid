@@ -27,9 +27,10 @@ private fun signer(context: Context, packageName: String): String? {
 }
 
 enum class Command(val argument: String?, val timeoutMs: Long) {
+    CONNECT(null, 20_000),
     PROBE(null, 20_000), SETUP_PROBE(null, 20_000), INSTALL(null, 1_800_000), START("start", 180_000), STOP("stop", 180_000), RESTART("restart", 180_000)
 }
-data class CommandReply(val exit: Int? = null, val stdout: String = "", val failure: String? = null) {
+data class CommandReply(val exit: Int? = null, val stdout: String = "", val failure: String? = null, val externalDisabled: Boolean = false) {
     val success get() = failure == null && exit == 0
 }
 suspend fun awaitReply(result: CompletableDeferred<CommandReply>, timeoutMs: Long): CommandReply =
@@ -37,7 +38,9 @@ suspend fun awaitReply(result: CompletableDeferred<CommandReply>, timeoutMs: Lon
         ?: CommandReply(failure = "Command timed out; its outcome is unknown. Refresh status before retrying.")
 
 object ReplyDecoder {
-    fun decode(exit: Int?, err: Int?, stdout: String): CommandReply = when {
+    fun decode(exit: Int?, err: Int?, stdout: String, errmsg: String? = null): CommandReply = when {
+        (exit == null || (err != null && err != -1)) && errmsg?.contains("allow-external-apps", ignoreCase = true) == true ->
+            CommandReply(exit, failure = "Termux external command access is disabled.", externalDisabled = true)
         exit == null || (err != null && err != -1) -> CommandReply(exit, failure = "Termux refused the command. Check external-app access and permissions.")
         stdout.length > 8192 -> CommandReply(exit, failure = "Invalid Termux response")
         exit == 75 -> CommandReply(exit, failure = "Another managed operation is active")
@@ -77,6 +80,7 @@ object TermuxIntegration {
         if (!permitted(activity)) return@withContext CommandReply(failure = "Run Command permission required")
         val script = try {
             activity.assets.open(when (command) {
+                Command.CONNECT -> "connection.sh"
                 Command.PROBE -> "probe.sh"
                 Command.SETUP_PROBE -> "setup-probe.sh"
                 Command.INSTALL -> "setup-install.sh"
@@ -121,7 +125,7 @@ object TermuxIntegration {
         val bundle = try { intent.getBundleExtra("result") } catch (_: Exception) { null }
         val exit = bundle?.takeIf { it.containsKey("exitCode") }?.getInt("exitCode")
         val err = bundle?.takeIf { it.containsKey("err") }?.getInt("err")
-        current.result.complete(ReplyDecoder.decode(exit, err, bundle?.getString("stdout").orEmpty()))
+        current.result.complete(ReplyDecoder.decode(exit, err, bundle?.getString("stdout").orEmpty(), bundle?.getString("errmsg")))
     }
 }
 class CommandResultReceiver : BroadcastReceiver() {

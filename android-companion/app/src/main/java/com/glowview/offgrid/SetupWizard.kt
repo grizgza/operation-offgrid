@@ -14,13 +14,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun SetupWizard(dark: Boolean, onClose: () -> Unit, onOpen: () -> Unit, openTermux: () -> Unit,
+fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpen: () -> Unit, openTermux: () -> Unit,
     requestPermission: () -> Unit, appSettings: () -> Unit) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -47,9 +47,7 @@ fun SetupWizard(dark: Boolean, onClose: () -> Unit, onOpen: () -> Unit, openTerm
         if (uri != null) SetupTransfer.acquire(context, uri)
     }
     LaunchedEffect(Unit) { SetupTransfer.recheck(context) }
-    LaunchedEffect(installed, permitted, step) {
-        if (installed && permitted && !state.installing && !state.complete) SetupCoordinator.check(context)
-    }
+    var connectionVerified by remember { mutableStateOf(false) }
     BackHandler {
         if (transfer.busy) SetupTransfer.cancel()
         if (!state.installing && !state.checking) { if (step > 0 && !blocked) go(step - 1) else onClose() }
@@ -116,24 +114,25 @@ fun SetupWizard(dark: Boolean, onClose: () -> Unit, onOpen: () -> Unit, openTerm
                         OutlinedButton(onClick = ::officialTermux) { Text("Open official F-Droid page") }
                     } else {
                         if (!supportedVersion) Text("Fresh setup requires stable F-Droid Termux 0.118.3 or newer. Review the existing installation before updating it.")
-                        Text("In Termux, edit ~/.termux/termux.properties and set allow-external-apps=true. Keep other settings intact.")
-                        Text("This allows trusted apps with Run Command permission to execute as Termux. Revoke that permission and disable the setting to undo access.")
-                        OutlinedButton(onClick = openTermux) { Text("Open Termux") }
-                        Button(onClick = requestPermission, enabled = !permitted) { Text(if (permitted) "Permission granted" else "Request Run Command") }
-                        TextButton(onClick = appSettings) { Text("Open app permissions") }
+                        TermuxPermissionGuide(
+                            permitted = permitted, resumeGeneration = resumeGeneration,
+                            openTermux = openTermux, requestPermission = requestPermission,
+                            appSettings = appSettings,
+                            onConnectionChanged = { connected ->
+                                connectionVerified = connected
+                                if (connected) SetupCoordinator.check(context)
+                            }
+                        )
                         Text("Required tools: Termux Node 24 / ABI 137, Redis, Python and standard shell utilities. If missing, review the compatible packages in Termux before installing them.")
-                        Text("Open Termux and edit the settings file, preserving its other lines. If nano is missing, install it from the official Termux repository.")
-                        OutlinedButton(onClick = { clipboard.setText(AnnotatedString("mkdir -p ~/.termux && nano ~/.termux/termux.properties")) }) { Text("Copy settings editor command") }
-                        TextButton(onClick = { clipboard.setText(AnnotatedString("termux-reload-settings")) }) { Text("Copy settings reload command") }
                         Text("Check your Node version with node --version. It must be 24.x. Install missing prerequisites only after checking your repository provides Node 24.")
                         OutlinedButton(onClick = { clipboard.setText(AnnotatedString("pkg install nodejs-lts redis python tar curl util-linux findutils gawk coreutils")) }) { Text("Copy prerequisite command") }
                         Text("If Node reports a missing C++ symbol, review the Termux libc++ package. Copy its repair command only for that error.")
                         TextButton(onClick = { clipboard.setText(AnnotatedString("pkg install libc++")) }) { Text("Copy C++ prerequisite command") }
-                        Text("If Node is already installed or the repository offers another major version, stop and review compatibility before using the package command. Reload Termux settings after editing.")
+                        Text("If Node is already installed or the repository offers another major version, stop and review compatibility before using the package command.")
                         if (state.probe?.compatible == false || state.probe?.ready == false) {
                             Text("Install missing prerequisites in Termux using its official repositories. Do not replace an existing incompatible Node version without reviewing its impact.")
                         }
-                        if (permitted) {
+                        if (permitted && connectionVerified) {
                             OutlinedButton(onClick = { SetupCoordinator.check(context) }, enabled = !state.checking) { Text("Check Termux setup") }
                             state.probe?.let {
                                 Text(when {
@@ -147,7 +146,7 @@ fun SetupWizard(dark: Boolean, onClose: () -> Unit, onOpen: () -> Unit, openTerm
                             if (state.message.isNotEmpty()) Text(state.message)
                         }
                     }
-                    Button(onClick = { go(3) }, enabled = permitted && supportedVersion && state.probe?.let { !it.conflict && it.compatible && it.ready && it.architecture && SetupPolicy.sufficient(it.space) } == true) { Text("Choose installer") }
+                    Button(onClick = { go(3) }, enabled = permitted && connectionVerified && supportedVersion && state.probe?.let { !it.conflict && it.compatible && it.ready && it.architecture && SetupPolicy.sufficient(it.space) } == true) { Text("Choose installer") }
                 }
                 3 -> {
                     Text("Choose OFFGRID installer", style = MaterialTheme.typography.titleLarge)
