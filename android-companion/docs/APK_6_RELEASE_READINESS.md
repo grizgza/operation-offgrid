@@ -318,3 +318,15 @@ installation commands were not reached in the failed attempt. No package
 changes were made by the diagnostics. The new wizard shows checking and
 preparation stages and places failure details beside the component controls.
 Physical installation acceptance remains pending.
+
+Companion 1.0.4 (10005) was signed with the existing certificate
+`a3838bbf7ca32586214a55ef91d6af29a894c8c6d7b4df31997a2703f9dd7e90`.
+Its SHA-256 is
+`e2ae40c154c89c8c1e193fb43f05c107a198f35bb1d1b1c49b1421943f65983f`.
+The in-place installed APK matched this checksum. At the subsequent check,
+Android's package manager no longer listed Termux, including with the
+uninstalled-package query. The wizard displayed the Termux installation step.
+The reason for the package's disappearance is not established. No Termux
+uninstall or reset was performed by this verification. A genuine wizard-driven
+dependency installation still requires Termux to be installed through the
+normal guided flow. Public distribution remains NO-GO.
