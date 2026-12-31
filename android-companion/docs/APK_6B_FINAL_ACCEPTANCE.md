@@ -63,3 +63,7 @@ retained signed APK is 23,996,465 bytes and the encrypted test archive is
 295,115 bytes. The dedicated destination remains configured for owner use.
 The diagnostic application and temporary USB tunnels and scripts were
 removed. The signing vault was detached after signing.
+
+## Closeout 2 addendum
+
+The first-time backup UI correction is committed. Server 1.0.4 packaging is verified, but the installed production runtime lacks a supported managed update path. Physical deployment and backup UI acceptance remain pending. See [Closeout 2](APK_6B_CLOSEOUT_2_ACCEPTANCE.md). Public distribution remains NO-GO.

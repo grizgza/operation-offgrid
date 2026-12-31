@@ -505,3 +505,7 @@ backup results and limitations. The workspace requires administrator provisionin
 of the first backup destination. Automatic partial-start recovery is regression
 tested but has not been physically observed. Hotspot testing remains deferred.
 No release assets have been published.
+
+## APK.6B.CLOSEOUT.2
+
+**CONDITIONAL PASS for package verification. Public distribution NO-GO.** Server 1.0.4 fresh package and a signed, unqualified managed envelope were verified. The current installation is outside the supported production updater's pinned identity. No activation occurred. See [closeout acceptance](APK_6B_CLOSEOUT_2_ACCEPTANCE.md) for checksums, deployment gates and outstanding physical backup UI verification. Companion 1.0.11 remains unchanged.
