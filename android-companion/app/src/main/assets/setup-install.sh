@@ -2,6 +2,9 @@
 set -euo pipefail
 umask 077
 port=${1:-}; token=${2:-}
+expected_version=${3:-}; expected_revision=${4:-}; expected_sha=${5:-}; expected_bytes=${6:-}
+[[ $expected_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $expected_revision =~ ^[a-f0-9]{40}$ &&
+   $expected_sha =~ ^[a-f0-9]{64}$ && $expected_bytes =~ ^[0-9]{1,10}$ ]] || exit 3
 [[ $port =~ ^[0-9]{1,5}$ && $token =~ ^[a-f0-9]{64}$ ]] || exit 3
 (( port > 1023 && port < 65536 )) || exit 3
 [[ ${PREFIX:-} == /data/data/com.termux/files/usr && ${HOME:-} == /data/data/com.termux/files/home ]] || exit 3
@@ -44,17 +47,17 @@ finish() {
 }
 trap finish EXIT
 report transferring
-curl -fsS --max-time 300 --max-filesize 152591755 "http://127.0.0.1:$port/$token/package" -o "$work/bundle.tar.gz" || exit 4
-echo 'f6167c977fd81fa2e2b70b8a17eabd1c0f14f8a6218909791aa478a53589a05c  '"$work/bundle.tar.gz" | sha256sum -c - >/dev/null || exit 4
+curl -fsS --max-time 300 --max-filesize "$expected_bytes" "http://127.0.0.1:$port/$token/package" -o "$work/bundle.tar.gz" || exit 4
+echo "$expected_sha  $work/bundle.tar.gz" | sha256sum -c - >/dev/null || exit 4
 report verifying
 # The full archive is pinned above. Verify its signed inventory before invoking the managed installer.
 mkdir -m 700 "$work/unpacked"
 tar -xzf "$work/bundle.tar.gz" -C "$work/unpacked"
-bundle="$work/unpacked/offgrid-v1.0.3-android-arm64"
+bundle="$work/unpacked/offgrid-v$expected_version-android-arm64"
 [[ -f $bundle/install.sh && ! -L $bundle/install.sh ]] || exit 4
 report installing
 # Same publisher, signature and file checks as the bundled install.sh.
-node - "$bundle" <<'JS' || exit 4
+node - "$bundle" "$expected_version" "$expected_revision" <<'JS' || exit 4
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const root=process.argv[2],read=n=>fs.readFileSync(path.join(root,n));
 const key=crypto.createPublicKey(read('public-key.pem'));
@@ -63,7 +66,7 @@ if(key.asymmetricKeyType!=='ed25519'||fp!=='43ea1c72102a1b0de058af0bc97bf1b7387d
 const bytes=read('distribution.json');
 if(!crypto.verify(null,bytes,key,read('distribution.sig')))process.exit(1);
 const m=JSON.parse(bytes);
-if(m.format!==1||m.version!=='1.0.3'||m.revision!=='5fe86739853ca0a05781116825dccee11c7712ed')process.exit(1);
+if(m.format!==1||m.version!==process.argv[3]||m.revision!==process.argv[4])process.exit(1);
 for(const [name,expected] of Object.entries(m.files)){
  if(!/^[a-zA-Z0-9._-]+$/.test(name)||name==='.'||name==='..')process.exit(1);
  const file=path.join(root,name);
@@ -100,7 +103,8 @@ chmod 700 "$PREFIX/bin/offgrid"
 chmod 600 "$HOME/.offgrid-command-root"
 report verifying
 root="$HOME/offgrid-prebuilt"
-[[ $(realpath "$root/current") == "$root/releases/5fe86739853ca0a05781116825dccee11c7712ed" ]] || exit 5
+[[ $(realpath "$root/current") == "$root/releases/$expected_revision" ]] || exit 5
+python "$root/current/install/offgrid_unified.py" enroll-fresh --bundle "$bundle" --confirm 'ENROLL OFFGRID' >/dev/null || exit 5
 curl -fsS --max-time 10 http://127.0.0.1:8080/api/health >/dev/null || exit 5
 report complete
 # Only the task-created staging directory is removed after successful verification.

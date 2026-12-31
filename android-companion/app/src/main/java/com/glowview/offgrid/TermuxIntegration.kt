@@ -32,7 +32,9 @@ private fun signer(context: Context, packageName: String): String? {
 
 enum class Command(val argument: String?, val timeoutMs: Long) {
     CONNECT(null, 20_000),
-    PROBE(null, 20_000), SETUP_PROBE(null, 20_000), ENROLL_CHECK("preflight", 900_000), ENROLL("enroll", 900_000), COMPONENT_PROBE("probe", 30_000), COMPONENT_INSTALL("install", 900_000), COMPONENT_REPAIR("repair", 660_000), INSTALL(null, 1_800_000), START("start", 180_000), STOP("stop", 180_000), RESTART("restart", 180_000)
+    PROBE(null, 20_000), SETUP_PROBE(null, 20_000), ENROLL_CHECK("preflight", 900_000), ENROLL("enroll", 900_000),
+    UPDATE_INSPECT("inspect-package", 900_000), UPDATE_STATUS("status", 60_000),
+    UPDATE_PREPARE("prepare", 1_800_000), UPDATE_ACTIVATE("activate", 900_000), UPDATE_RECOVER("recover", 900_000), COMPONENT_PROBE("probe", 30_000), COMPONENT_INSTALL("install", 900_000), COMPONENT_REPAIR("repair", 660_000), INSTALL(null, 1_800_000), START("start", 180_000), STOP("stop", 180_000), RESTART("restart", 180_000)
 }
 data class CommandReply(val exit: Int? = null, val stdout: String = "", val failure: String? = null, val externalDisabled: Boolean = false, val reason: String? = null) {
     val success get() = failure == null && exit == 0
@@ -102,14 +104,14 @@ object TermuxIntegration {
 
     fun permitted(context: Context) = context.checkSelfPermission(RUN_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
-    suspend fun execute(activity: Context, command: Command, port: Int? = null, token: String? = null): CommandReply =
+    suspend fun execute(activity: Context, command: Command, port: Int? = null, token: String? = null, value: String? = null): CommandReply =
         withContext(Dispatchers.Main.immediate) {
-            val mutating = command in setOf(Command.INSTALL, Command.ENROLL, Command.COMPONENT_INSTALL, Command.COMPONENT_REPAIR, Command.START, Command.STOP, Command.RESTART)
-            gate.run(mutating) { executeLocked(activity, command, port, token) }
+            val mutating = command in setOf(Command.INSTALL, Command.ENROLL, Command.UPDATE_PREPARE, Command.UPDATE_ACTIVATE, Command.UPDATE_RECOVER, Command.COMPONENT_INSTALL, Command.COMPONENT_REPAIR, Command.START, Command.STOP, Command.RESTART)
+            gate.run(mutating) { executeLocked(activity, command, port, token, value) }
         }
 
-    private suspend fun executeLocked(activity: Context, command: Command, port: Int?, token: String?): CommandReply = withContext(Dispatchers.Main.immediate) {
-        if (command in setOf(Command.INSTALL, Command.ENROLL_CHECK, Command.ENROLL, Command.COMPONENT_INSTALL, Command.COMPONENT_REPAIR) && (port == null || port !in 1024..65535 || token == null || !SetupPolicy.validToken(token)))
+    private suspend fun executeLocked(activity: Context, command: Command, port: Int?, token: String?, value: String?): CommandReply = withContext(Dispatchers.Main.immediate) {
+        if (command in setOf(Command.INSTALL, Command.ENROLL_CHECK, Command.ENROLL, Command.UPDATE_INSPECT, Command.UPDATE_STATUS, Command.UPDATE_PREPARE, Command.UPDATE_ACTIVATE, Command.UPDATE_RECOVER, Command.COMPONENT_INSTALL, Command.COMPONENT_REPAIR) && (port == null || port !in 1024..65535 || token == null || !SetupPolicy.validToken(token)))
             return@withContext CommandReply(failure = "Invalid installation transport")
         if (pending != null) return@withContext CommandReply(failure = "Another command is in progress")
         if (!installed(activity)) return@withContext CommandReply(failure = "Supported Termux not found")
@@ -122,10 +124,12 @@ object TermuxIntegration {
                 Command.COMPONENT_PROBE, Command.COMPONENT_INSTALL, Command.COMPONENT_REPAIR -> "components.sh"
                 Command.INSTALL -> "setup-install.sh"
                 Command.ENROLL_CHECK, Command.ENROLL -> "enroll.sh"
+                Command.UPDATE_INSPECT, Command.UPDATE_STATUS, Command.UPDATE_PREPARE, Command.UPDATE_ACTIVATE, Command.UPDATE_RECOVER -> "update.sh"
                 else -> "control.sh"
             }).bufferedReader().use { it.readText() }
         } catch (_: Exception) { return@withContext CommandReply(failure = "Command adapter unavailable") }
-        val commandScript = if (command in setOf(Command.ENROLL_CHECK, Command.ENROLL)) {
+        val commandScript = if (command in setOf(Command.ENROLL_CHECK, Command.ENROLL, Command.UPDATE_INSPECT, Command.UPDATE_STATUS,
+            Command.UPDATE_PREPARE, Command.UPDATE_ACTIVATE, Command.UPDATE_RECOVER)) {
             val encoded = try {
                 android.util.Base64.encodeToString(activity.assets.open("unified-tools.pyz").use { it.readBytes() }, android.util.Base64.NO_WRAP)
             } catch (_: Exception) { return@withContext CommandReply(failure = "Enrollment tools unavailable") }
@@ -145,8 +149,11 @@ object TermuxIntegration {
             .putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
             .putExtra("com.termux.RUN_COMMAND_ARGUMENTS",
                 when (command) {
-                    Command.INSTALL -> arrayOf("-c", script, "offgrid-setup", port.toString(), token!!)
+                    Command.INSTALL -> arrayOf("-c", script, "offgrid-setup", port.toString(), token!!,
+                        SetupPolicy.version, SetupPolicy.revision, SetupPolicy.sha256, SetupPolicy.bytes.toString())
                     Command.ENROLL_CHECK, Command.ENROLL -> arrayOf("-c", commandScript, "offgrid-enrollment", port.toString(), token!!, command.argument!!)
+                    Command.UPDATE_INSPECT, Command.UPDATE_STATUS, Command.UPDATE_PREPARE, Command.UPDATE_ACTIVATE, Command.UPDATE_RECOVER ->
+                        arrayOf("-c", commandScript, "offgrid-update", port.toString(), token!!, command.argument!!, value ?: "")
                     Command.COMPONENT_INSTALL, Command.COMPONENT_REPAIR -> arrayOf("-c", script, "offgrid-components", command.argument!!, port.toString(), token!!)
                     else -> if (command.argument == null) arrayOf("-c", script) else arrayOf("-c", script, "offgrid-companion", command.argument)
                 })

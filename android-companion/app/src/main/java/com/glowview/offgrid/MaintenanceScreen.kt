@@ -92,6 +92,7 @@ fun MaintenanceScreen(server: ServerState, open: (WebDestination) -> Unit, back:
         Text("Updates, recovery and local health for your basecamp.", style = MaterialTheme.typography.bodyLarge)
         if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.error)
         UnifiedEnrollmentCard(server)
+        UnifiedUpdateCard(catalog?.server)
         MaintenanceCard("Server updates") {
             Text("Installed ${installedVersion ?: "version unavailable"} · ${server.probe.revision?.take(12) ?: "identity unconfirmed"}")
             Text("Preparation: ${snapshot.updateState}\nCheckpoint: ${snapshot.checkpoint}")
@@ -263,5 +264,100 @@ private fun UnifiedEnrollmentCard(server: ServerState) {
             text = { Text("This creates private managed-update identity and trust records. It does not activate an update.") },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
             confirmButton = { TextButton(onClick = { confirm = false; runEnrollment(Command.ENROLL) }) { Text("Enroll") } })
+    }
+}
+
+@Composable
+private fun UnifiedUpdateCard(item: CatalogItem?) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var file by remember { mutableStateOf<java.io.File?>(null) }
+    var preview by remember { mutableStateOf<org.json.JSONObject?>(null) }
+    var transaction by remember { mutableStateOf<String?>(null) }
+    var phase by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf<Command?>(null) }
+    fun run(command: Command, selected: java.io.File? = null, value: String? = null) {
+        scope.launch {
+            busy = true
+            try {
+                val transport = SetupTransport(selected, selected?.length() ?: SetupPolicy.bytes) { }
+                val reply = try {
+                    TermuxIntegration.execute(context, command, transport.port, transport.token, value)
+                } finally { transport.close() }
+                if (!reply.success) {
+                    message = reply.failure ?: "Managed operation failed. Check recovery status before retrying."
+                } else {
+                    val json = org.json.JSONObject(reply.stdout)
+                    when (command) {
+                        Command.UPDATE_INSPECT -> {
+                            preview = json; file = selected
+                            message = "Signature and source compatibility verified."
+                        }
+                        Command.UPDATE_STATUS -> {
+                            val pending = json.optJSONArray("pending")
+                            val first = pending?.optJSONObject(0)
+                            transaction = first?.optString("id")?.takeIf { it.matches(Regex("[a-f0-9-]{36}")) }
+                            phase = first?.optString("phase") ?: ""
+                            message = if (transaction == null) "No pending update." else "Pending update: $phase"
+                        }
+                        Command.UPDATE_PREPARE, Command.UPDATE_ACTIVATE, Command.UPDATE_RECOVER -> {
+                            transaction = json.optString("id").takeIf { it.matches(Regex("[a-f0-9-]{36}")) }
+                            phase = json.optString("phase")
+                            message = "Update transaction: $phase"
+                            if (phase == "complete" || phase == "cancelled") {
+                                transaction = null; preview = null; file = null
+                            }
+                        }
+                        else -> Unit
+                    }
+                }
+            } catch (_: Exception) {
+                message = "Unable to verify the operation result. Check update status before retrying."
+            } finally { busy = false }
+        }
+    }
+    MaintenanceCard("Managed server update") {
+        Text("Updates require a signed compatible package and an enrolled installation. Activation stops and restarts OFFGRID.")
+        if (item != null) {
+            Text("Advertised version ${item.version} · ${String.format(Locale.US, "%.1f MiB", item.bytes / 1048576.0)}")
+            Button(enabled = !busy, onClick = {
+                scope.launch {
+                    busy = true; preview = null; file = null
+                    try {
+                        val downloaded = UnifiedUpdateDownload.acquire(context, item)
+                        busy = false
+                        run(Command.UPDATE_INSPECT, downloaded)
+                    } catch (_: Exception) {
+                        message = "Download failed. Check connectivity and available storage."; busy = false
+                    }
+                }
+            }) { Text("Download and verify") }
+        }
+        preview?.let { p ->
+            Text("Verified ${p.optString("version")} · storage required at least ${gibText(p.optLong("requiredBytes", -1))}")
+            OutlinedButton(enabled = !busy && transaction == null, onClick = {
+                run(Command.UPDATE_PREPARE, file, p.optString("sha256"))
+            }) { Text("Prepare checkpoint") }
+        }
+        OutlinedButton(enabled = !busy, onClick = { run(Command.UPDATE_STATUS) }) { Text("Check transaction status") }
+        if (transaction != null && phase == "prepared") {
+            Button(enabled = !busy, onClick = { confirmation = Command.UPDATE_ACTIVATE }) { Text("Activate update") }
+        }
+        if (transaction != null && phase in setOf("quiescing", "checkpoint-verified", "switching", "starting", "recovery-required")) {
+            Button(enabled = !busy, onClick = { confirmation = Command.UPDATE_RECOVER }) { Text("Reconcile interrupted update") }
+        }
+        if (message.isNotEmpty()) Text(message)
+    }
+    confirmation?.let { action ->
+        AlertDialog(onDismissRequest = { confirmation = null },
+            title = { Text(if (action == Command.UPDATE_ACTIVATE) "Activate signed update?" else "Reconcile update?") },
+            text = { Text("OFFGRID may stop and restart. The verified checkpoint and previous release will be retained. No automatic rollback is performed.") },
+            dismissButton = { TextButton(onClick = { confirmation = null }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = {
+                confirmation = null
+                transaction?.let { run(action, value = it) }
+            }) { Text("Confirm") } })
     }
 }
