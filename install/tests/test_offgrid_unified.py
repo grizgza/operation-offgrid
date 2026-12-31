@@ -25,10 +25,14 @@ class EnrollmentTests(unittest.TestCase):
         self.rev = "a" * 40
         self.release = self.root / "releases" / self.rev
         (self.release / "supervisor").mkdir(parents=True)
-        (self.release / "supervisor/termux_core.sh").write_text("core")
-        (self.release / "release.json").write_text(json.dumps({"gitRevision": self.rev}))
+        self.supervisors = ("termux_core.sh", "termux_watchdog.sh", "termux_boot.sh",
+                            "start_termux.sh", "stop_termux.sh", "nomad_termux.sh")
+        for name in self.supervisors:
+            (self.release / "supervisor" / name).write_text("core " + name)
+        (self.release / "release.json").write_text(json.dumps({"gitRevision": self.rev, "applicationVersion": "1.0.3"}))
         (self.root / "supervisor").mkdir()
-        (self.root / "supervisor/termux_core.sh").write_text("core")
+        for name in self.supervisors:
+            (self.root / "supervisor" / name).write_text("core " + name)
         (self.root / "current").symlink_to("releases/" + self.rev)
         (self.root / "config").mkdir()
         (self.root / "config/runtime.env").write_text("private")

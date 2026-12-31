@@ -74,7 +74,7 @@ def main():
         work = Path(tmp)
         src = work / "source"
         src.mkdir()
-        install_files = (*INSTALL, "offgrid_unified.py", "offgrid-unified-launcher.sh") if args.unified else INSTALL
+        install_files = (*INSTALL, "offgrid_unified.py", "offgrid_unified_update.py", "offgrid-unified-launcher.sh") if args.unified else INSTALL
         export = subprocess.Popen(["git", "-C", str(ROOT), "archive", revision, "admin", "LICENSE", *("install/" + f for f in install_files)], stdout=subprocess.PIPE)
         try:
             run(["tar", "-xf", "-", "-C", str(src)], stdin=export.stdout, env=env)
