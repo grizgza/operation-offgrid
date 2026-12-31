@@ -171,12 +171,12 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
                                     components.states.forEach { (name, status) -> Text("$name · ${status.name.lowercase()}") }
                                 }
                             }
-                            if (state.message.isNotEmpty()) Text(state.message)
                             OutlinedButton(onClick = { SetupCoordinator.check(context) }, enabled = !state.checking) {
                                 Text("Check Required Components")
                             }
                         }
                     }
+                    if (state.message.isNotEmpty()) Text(state.message)
                     Button(onClick = { go(3) }, enabled = permitted && connectionVerified && supportedVersion &&
                         state.components?.ready == true && state.probe?.let { !it.conflict && it.compatible && it.ready &&
                             it.architecture && SetupPolicy.sufficient(it.space) } == true) { Text("Choose installer") }

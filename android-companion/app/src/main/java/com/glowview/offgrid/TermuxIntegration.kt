@@ -13,6 +13,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private val TERMUX = if (BuildConfig.DEBUG && BuildConfig.ALLOW_TEST_TERMUX) "com.offgrid.termuxfixture" else "com.termux"
 private val supportedSigners = setOf("228fb2cfe90831c1499ec3ccaf61e96e8e1ce70766b9474672ce427334d41c42")
@@ -49,7 +51,20 @@ object ReplyDecoder {
         else -> CommandReply(exit, stdout)
     }
 }
+/** Read-only probes wait briefly for each other. Mutations are never queued. */
+class CommandGate {
+    private val mutex = Mutex()
+    suspend fun run(mutating: Boolean, block: suspend () -> CommandReply): CommandReply {
+        if (mutating) {
+            if (!mutex.tryLock()) return CommandReply(failure = "Another command is in progress. Check status and retry.")
+            return try { block() } finally { mutex.unlock() }
+        }
+        return withTimeoutOrNull(30_000) { mutex.withLock { block() } }
+            ?: CommandReply(failure = "Another command is still in progress. Check status and retry.")
+    }
+}
 object TermuxIntegration {
+    private val gate = CommandGate()
     // All accesses occur on the main thread, including the receiver.
     private data class Pending(val token: String, val result: CompletableDeferred<CommandReply>)
     private var pending: Pending? = null
@@ -72,7 +87,13 @@ object TermuxIntegration {
 
     fun permitted(context: Context) = context.checkSelfPermission(RUN_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
-    suspend fun execute(activity: Context, command: Command, port: Int? = null, token: String? = null): CommandReply = withContext(Dispatchers.Main.immediate) {
+    suspend fun execute(activity: Context, command: Command, port: Int? = null, token: String? = null): CommandReply =
+        withContext(Dispatchers.Main.immediate) {
+            val mutating = command in setOf(Command.INSTALL, Command.COMPONENT_INSTALL, Command.START, Command.STOP, Command.RESTART)
+            gate.run(mutating) { executeLocked(activity, command, port, token) }
+        }
+
+    private suspend fun executeLocked(activity: Context, command: Command, port: Int?, token: String?): CommandReply = withContext(Dispatchers.Main.immediate) {
         if (command in setOf(Command.INSTALL, Command.COMPONENT_INSTALL) && (port == null || port !in 1024..65535 || token == null || !SetupPolicy.validToken(token)))
             return@withContext CommandReply(failure = "Invalid installation transport")
         if (pending != null) return@withContext CommandReply(failure = "Another command is in progress")

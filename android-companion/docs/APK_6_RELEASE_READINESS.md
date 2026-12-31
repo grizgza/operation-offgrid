@@ -233,3 +233,36 @@ refinement. The existing server installer and signing identity are unchanged.
 - Acceptance is **CONDITIONAL PASS** for implementation and focused fixtures.
   **GO** for continued physical acceptance, **NO-GO** for public distribution
   until the exact final candidate completes genuine fresh-install acceptance.
+
+### APK.6B.FINAL physical attempt — blocked
+
+The owner reported that **Install Required Components** returned to the
+previous step without a message. The device displayed **Could not connect to
+Termux** after the attempt. Android still reported Run Command permission
+granted and Termux 0.118.3 installed. No Companion crash was observed in
+the limited Android exit diagnostics. The visible failure is recorded in
+[the screenshot](screenshots/apk6b-final-connection-failure.png).
+
+The UI tears down the permission guide during component installation, then
+recreates it while the component verification commands are still running.
+Its automatic connection probe can collide with those commands and report
+a false connection failure. The subsequent automatic recheck also clears
+the component result message. This makes a real package failure impossible
+to distinguish from the UI race. The original package-manager exit cause
+was not captured and remains unverified. No manual package commands or
+permission changes were used to complete installation.
+
+### Corrective build verification
+
+Read-only Termux probes now serialize through a bounded command gate.
+Mutating commands still fail immediately when another command is active.
+The component verification screen stays active until both verification
+replies arrive, and the result remains visible after an automatic recheck.
+This addresses the observed false disconnection and lost-message path;
+it does not establish the original APT failure cause.
+
+The corrected release build passed 34 Android unit tests and release lint
+with zero errors. The original signed candidate and failure screenshot
+remain preserved. A replacement signed candidate and a genuine on-device
+retry are required before accepting the installation workflow. Public
+distribution remains **NO-GO**.

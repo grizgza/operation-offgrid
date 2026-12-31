@@ -21,7 +21,8 @@ object SetupCoordinator {
         if (job?.isActive == true) return
         val app = c.applicationContext
         job = scope.launch {
-            state.value = SetupState(checking = true, attention = pending(app))
+            val previousMessage = state.value.message
+            state.value = SetupState(checking = true, attention = pending(app), message = previousMessage)
             ServerController.state.first { !it.working }
             if (!TermuxIntegration.installed(app) || !TermuxIntegration.permitted(app) ||
                 !SetupPolicy.termuxVersionSupported(TermuxIntegration.version(app))) {
@@ -33,7 +34,7 @@ object SetupCoordinator {
             val componentsReply = if (probe != null) TermuxIntegration.execute(app, Command.COMPONENT_PROBE) else null
             val components = componentsReply?.takeIf { it.success }?.let { ComponentReport.parse(it.stdout) }
             state.value = SetupState(probe = probe, components = components, attention = pending(app),
-                message = reply.failure ?: componentsReply?.failure ?: if (probe == null) "Could not verify Termux." else "")
+                message = reply.failure ?: componentsReply?.failure ?: if (probe == null) "Could not verify Termux." else previousMessage)
         }
     }
     fun installComponents(c: Context) {
@@ -50,14 +51,15 @@ object SetupCoordinator {
             val reply = try {
                 TermuxIntegration.execute(app, Command.COMPONENT_INSTALL, transport.port, transport.token)
             } finally { transport.close() }
-            state.value = old.copy(checking = true, stage = "Verifying dependencies")
+            // Keep the guide out of composition until all verification replies arrive.
+            state.value = old.copy(componentInstalling = true, checking = true, stage = "components-verifying")
             val verification = TermuxIntegration.execute(app, Command.COMPONENT_PROBE)
             val components = verification.takeIf { it.success }?.let { ComponentReport.parse(it.stdout) }
             val fresh = TermuxIntegration.execute(app, Command.SETUP_PROBE)
             val probe = fresh.takeIf { it.success }?.let { SetupProbe.parse(it.stdout) }
             state.value = SetupState(probe = probe, components = components, attention = pending(app),
                 message = if (reply.success && components?.ready == true) "Required components are ready."
-                else if (reply.failure?.contains("timed out") == true) reply.failure
+                else if (reply.exit == null && reply.failure != null) reply.failure
                 else ComponentReport.failure(reply.exit))
         }
     }
