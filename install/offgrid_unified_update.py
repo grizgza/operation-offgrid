@@ -138,7 +138,8 @@ def prepare(ctx, archive, expected, *, probe_native=True):
             directory.mkdir(mode=0o700)
             journal = directory / "journal.json"
             state = dict(id=ident, runtimeId=ctx["descriptor"]["runtimeId"], source=ctx["descriptor"]["revision"],
-                         target=manifest["revision"], packageSha256=expected, phase="preparing")
+                         target=manifest["revision"], targetVersion=manifest["version"],
+                         packageSha256=expected, phase="preparing")
             u.atomic_json(journal, state)
             try:
                 shutil.copyfile(archive, directory / "package.tar.gz")
@@ -355,6 +356,23 @@ def recover(root, launcher, binding, ident, confirmation, *, fingerprint=u.FINGE
             process = get_service_state(ctx)
             if process == "running":
                 verify_process(ctx, active)
+            if active == source and target.exists():
+                u.require(process == "stopped" and "finalCheckpoint" in state,
+                          "interrupted switch requires a stopped server and verified checkpoint")
+                checkpoint.verify_checkpoint(directory, state["finalCheckpoint"])
+                u.verify_release(payload, target, flat=True)
+                u.require(u.digest(target / "install/offgrid-unified-launcher.sh") == u.UNIFIED_LAUNCHER,
+                          "target launcher mismatch")
+                auth = root / "update/release-auth"
+                for name, ext in (("manifest.json", ".json"), ("manifest.sig", ".sig"), ("payload.tar.gz", ".tar.gz")):
+                    u.regular(auth / (state["target"] + ext), root)
+                    u.require(u.digest(auth / (state["target"] + ext)) == u.digest(scratch / name),
+                              "target authorization mismatch")
+                link = root / ("current." + ident + ".recover")
+                os.symlink("releases/" + state["target"], link)
+                os.replace(link, root / "current")
+                u.sync_dir(root)
+                active = target
             if active == target:
                 auth = root / "update/release-auth"
                 for name, ext in (("manifest.json", ".json"), ("manifest.sig", ".sig"), ("payload.tar.gz", ".tar.gz")):
@@ -379,6 +397,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="action", required=True)
     sub.add_parser("status")
+    inspect = sub.add_parser("inspect-package")
+    inspect.add_argument("--package", required=True, type=Path)
     prep = sub.add_parser("prepare")
     prep.add_argument("--package", required=True, type=Path)
     prep.add_argument("--sha256", required=True)
@@ -396,16 +416,40 @@ def main():
     root = home / "offgrid-prebuilt"
     launcher, binding = Path(os.environ["PREFIX"]) / "bin/offgrid", home / ".offgrid-command-root"
     if args.action == "recover":
-        print(json.dumps(recover(root, launcher, binding, args.id, args.confirm)))
+        state = recover(root, launcher, binding, args.id, args.confirm)
+        print(json.dumps(dict(id=state["id"], phase=state["phase"], target=state["target"])))
+        return
+    if args.action == "status":
+        u.private_dir(root)
+        u.private_dir(root / "update")
+        u.regular(root / "update/runtime.json", root)
+        result = []
+        for directory in pending(root):
+            state = json.loads((directory / "journal.json").read_bytes())
+            result.append(dict(id=directory.name, phase=state.get("phase"), version=state.get("targetVersion")))
+        print(json.dumps(dict(pending=result)))
         return
     ctx = context(root, launcher, binding)
     if args.action == "status":
         result = dict(revision=ctx["descriptor"]["revision"], pending=[p.name for p in pending(root)])
+    elif args.action == "inspect-package":
+        archive = args.package
+        u.regular(archive, archive.parent)
+        manifest, scratch, _ = package.read_outer_package(archive, ctx["key"])
+        try:
+            validate_manifest(ctx, manifest)
+            result = dict(version=manifest["version"], revision=manifest["revision"],
+                          sha256=u.digest(archive), requiredBytes=manifest["storage"]["requiredBytes"],
+                          expandedBytes=sum(f["size"] for f in manifest["package"]["files"]))
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
     elif args.action == "prepare":
         u.require(args.confirm == "PREPARE OFFGRID", "explicit preparation confirmation required")
-        result = prepare(ctx, args.package, args.sha256)
+        state = prepare(ctx, args.package, args.sha256)
+        result = dict(id=state["id"], phase=state["phase"], target=state["target"])
     else:
-        result = activate(ctx, args.id, args.confirm)
+        state = activate(ctx, args.id, args.confirm)
+        result = dict(id=state["id"], phase=state["phase"], target=state["target"])
     print(json.dumps(result))
 
 

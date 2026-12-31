@@ -217,9 +217,11 @@ def inspect(root, bundle, launcher, binding, *, fingerprint=FINGERPRINT,
         require(manifest["revision"] == source_revision, "source revision mismatch")
         require(manifest["files"].get("offgrid-command.sh") == launcher_sha, "signed launcher mismatch")
         verify_release(work / "offgrid-android-arm64.tar.gz", release)
+        supervisor_names = {"termux_core.sh", "termux_watchdog.sh", "termux_boot.sh",
+                            "start_termux.sh", "stop_termux.sh", "nomad_termux.sh"}
+        require(set(p.name for p in (root / "supervisor").iterdir()) == supervisor_names,
+                "missing or unexpected supervisor")
         for path in (root / "supervisor").iterdir():
-            require(path.name in {"termux_core.sh", "termux_watchdog.sh", "termux_boot.sh",
-                                   "start_termux.sh", "stop_termux.sh", "nomad_termux.sh"}, "unexpected supervisor")
             regular(path, root)
             require(digest(path) == digest(release / "supervisor" / path.name), "supervisor mismatch")
         for name in ("config/runtime.env", "data/nomad.db"):
@@ -304,6 +306,22 @@ def enroll(root, bundle, launcher, binding, *, interrupt=None, **pins):
             require(set(p.name for p in auth.iterdir()) == {mf.name, sig.name, payload.name}
                     and set(p.name for p in directory.iterdir()) == {"runtime.json", "trusted-keys", "release-auth"}
                     and set(p.name for p in key.parent.iterdir()) == {key.name}, "unexpected enrollment metadata")
+        if not target.exists() and not target.is_symlink() and stage.exists():
+            try:
+                validate_metadata(stage)
+            except (Rejected, OSError, ValueError, KeyError):
+                # Retain incomplete task-owned staging for audit. Never remove it.
+                private_dir(stage)
+                allowed = {"runtime.json", "trusted-keys", "release-auth"}
+                require(set(p.name for p in stage.iterdir()) <= allowed, "unknown enrollment staging")
+                for base, dirs, files in os.walk(stage, followlinks=False):
+                    for name in dirs + files:
+                        require(not (Path(base) / name).is_symlink(), "unsafe enrollment staging")
+                retained = root / (".unified-enrollment-recovery-" + str(uuid.uuid4()))
+                state["retainedIncompleteStage"] = retained.name
+                atomic_json(journal, state)
+                os.rename(stage, retained)
+                sync_dir(root)
         if target.exists() or target.is_symlink():
             validate_metadata(target)
         elif stage.exists() or stage.is_symlink():

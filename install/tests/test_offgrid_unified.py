@@ -106,6 +106,28 @@ class EnrollmentTests(unittest.TestCase):
         with self.assertRaises(u.Rejected):
             self.enroll()
 
+    def test_fresh_signed_distribution_enrolls(self):
+        launcher_source = Path(__file__).resolve().parents[1] / "offgrid-unified-launcher.sh"
+        self.launcher.write_bytes(launcher_source.read_bytes())
+        directory = self.base / "fresh-distribution"
+        directory.mkdir()
+        with tarfile.open(self.bundle, "r:gz") as tar:
+            for member in tar:
+                (directory / Path(member.name).name).write_bytes(tar.extractfile(member).read())
+        manifest = json.loads((directory / "distribution.json").read_bytes())
+        manifest["version"] = "1.0.5"
+        manifest["files"]["offgrid-command.sh"] = u.digest(self.launcher)
+        (directory / "distribution.json").write_text(json.dumps(manifest))
+        subprocess.run(["node", "-e", """
+          const c=require('node:crypto'),f=require('node:fs');
+          f.writeFileSync(process.argv[3],c.sign(null,f.readFileSync(process.argv[1]),f.readFileSync(process.argv[2])));
+        """, str(directory / "distribution.json"), str(self.base / "private"),
+             str(directory / "distribution.sig")], check=True)
+        result = u.enroll(self.root, directory, self.launcher, self.binding,
+                          fingerprint=self.pins["fingerprint"], source_revision=self.rev,
+                          bundle_sha=None, launcher_sha=u.UNIFIED_LAUNCHER)
+        self.assertEqual("complete", result["phase"])
+
 
 if __name__ == "__main__":
     unittest.main()
