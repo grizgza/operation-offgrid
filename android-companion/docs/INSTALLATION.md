@@ -32,22 +32,26 @@ release when one becomes available.
    Python, curl, tar and standard shell tools. Package repositories change.
    Check the offered Node version before installing or changing packages on
    an existing Termux installation.
-3. To authorize the integration, edit `~/.termux/termux.properties` in Termux
-   and set `allow-external-apps=true`, preserving other settings. Reload the
-   Termux settings as described in the
-   [Termux guide](https://github.com/termux/termux-app/wiki/RUN_COMMAND-Intent).
-   In Android settings grant the Companion **Run Command** permission.
-   This is a powerful permission that permits commands to run as Termux.
-   Grant it only to trusted applications. Revoke it and disable external
-   access when no longer needed.
-4. Select the approved v1.0.2 installer or its local copy when released. The Companion checks
+3. In Guided setup, install and open the official F-Droid Termux app if
+   prompted. Choose **Copy setup command**, then **Open Termux**. Paste the
+   command and press Enter. Wait for the success message and return to
+   OFFGRID. The command enables external access while preserving other
+   Termux settings and reloads the settings locally.
+4. Grant **Run commands in Termux environment** to the Companion when
+   prompted. If needed, open OFFGRID app settings → Permissions →
+   Additional permissions. Tap **Verify connection**. OFFGRID also checks
+   when you return. If verification fails, follow the displayed guidance
+   and retry. This permission lets trusted apps run commands as Termux.
+   Revoke it and disable external access when no longer needed.
+5. Choose **Select local installer** for an approved local v1.0.2 copy.
+   Once published, the official download may also be available. The Companion checks
    the pinned size, SHA-256 and signed manifest before transferring it. The installer also
    verifies its signed distribution manifest. A checksum downloaded beside
    an untrusted file alone does not establish authenticity.
-5. Review the destination and consent to install and start. Keep the Companion
+6. Review the destination and consent to install and start. Keep the Companion
    open until completion. If interrupted, inspect Termux and the launcher
    before retrying. Setup does not automatically repeat an uncertain operation.
-6. Open the Command Center. Existing Easy Setup can provision optional services
+7. Open the Command Center. Existing Easy Setup can provision optional services
    and content. Configure storage and authentication in OFFGRID as needed.
 
 ## Daily use and maintenance
@@ -88,7 +92,7 @@ See the repository LICENSE and upstream attribution for licensing details.
 
 ## Release candidate verification
 
-The v1.0.2 server installer and Companion v1.0.0 are unpublished candidates.
+The v1.0.2 server installer and Companion v1.0.1 are unpublished candidates.
 Use the local file picker for authorized candidate testing. The download action
 only recognizes the pinned official stable asset after publication. Do not use
 a debug APK to validate release signing.

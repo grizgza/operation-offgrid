@@ -60,14 +60,14 @@ has completed and automatic navigation is enabled. “Stay on launcher” cancel
 automatic navigation while work is in progress; it cannot cancel a command
 already sent to Termux. There is no boot receiver.
 
-The optional **Request permission** action asks Android for Termux's
-Run Command permission. This permission allows an app to run commands as
-Termux and access its files. Grant it only to an app you trust. Termux also
-requires `allow-external-apps=true` in its own
-`~/.termux/termux.properties`. The companion never changes that file or
-grants permissions. Review the [upstream integration guide](https://github.com/termux/termux-app/wiki/RUN_COMMAND-Intent)
-before changing it. Android may require granting the permission in the
-companion's app settings under Additional permissions.
+Guided setup provides **Copy setup command** and **Open Termux**.
+Paste the command in Termux, press Enter and return to OFFGRID. Grant
+**Run commands in Termux environment** through Android's permission prompt
+or the Companion's app settings. **Verify connection** runs a fixed,
+read-only probe; setup also checks when the Companion resumes. The command
+preserves unrelated Termux settings. This permission allows trusted apps to
+run commands as Termux. Review the
+[upstream integration guide](https://github.com/termux/termux-app/wiki/RUN_COMMAND-Intent).
 
 APK.1 trusts the F-Droid Termux signing certificate only. The upstream GitHub
 build uses a shared test signing key, so it is not accepted as a verified

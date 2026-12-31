@@ -1,7 +1,7 @@
 # APK.6 release readiness
 
-**APK.6B — CONDITIONAL PASS for signed candidates and authorized cleanup.
-Physical clean-install acceptance is incomplete. Public distribution — NO-GO.**
+**APK.6B — CONDITIONAL PASS. The corrected permission flow passed on the
+physical Moto. Full clean-install acceptance remains open. Public distribution — NO-GO.**
 Feature freeze remains in effect. The public v1.0.0 release is unchanged.
 
 ## Candidate identities
@@ -13,10 +13,10 @@ Feature freeze remains in effect. The public v1.0.0 release is unchanged.
 | Server size | 152,586,965 bytes |
 | Server SHA-256 | e7659021787754090ffc8e3c060d4e53361012697d5076ea1abff13050e0671e |
 | Server signing SPKI SHA-256 | 43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af |
-| Companion source | c77ad7fe52e264405d9aeebe3c51f0d942329b8b |
-| Companion ID / version | com.glowview.offgrid / 1.0.0, code 10000 |
-| Companion APK | operation-offgrid-companion-v1.0.0.apk |
-| Companion size / SHA-256 | 23,889,699 bytes / 8b1884256c98804e8d812ef14881ca8e5f83a67fc276c1627318bc3a9cacc360 |
+| Companion source | 624e37cb4f5b61cbc2ea827a8377749090d21475 |
+| Companion ID / version | com.glowview.offgrid / 1.0.1, code 10001 |
+| Companion APK | operation-offgrid-companion-v1.0.1.apk |
+| Companion size / SHA-256 | 23,906,231 bytes / `3816997c7a456c72054938fe79d359af272677a15658bcf401bfd71fa4a1ce81` |
 | Companion certificate SHA-256 | a3838bbf7ca32586214a55ef91d6af29a894c8c6d7b4df31997a2703f9dd7e90 |
 
 The server source preserves the accepted v1.0.1 functionality, adds the
@@ -43,8 +43,10 @@ No keystore, password or private key is in Git. Retain both vaults and the
 owner's credential-manager entry for future updates. Future APKs must use
 this same identity and a higher version code.
 
-The Android release build and lint passed. All 27 JVM tests passed, including
+The Android release build and lint passed with 0 lint errors and 22 warnings. All 29 JVM tests passed across the full suite and the separately enabled
+real-candidate test, including
 the actual signed server candidate, untrusted keys and tampered content.
+The clipboard command passed 6 disposable-home tests.
 The probe and control fixture suites passed 7/7 each, and public installer
 tests passed 5/5. The full server inventory verified 58,282 files and 59
 symlinks, including required Backup & Recovery resources. Native execution
@@ -90,10 +92,12 @@ not removed. Prior private inventory evidence remains in the encrypted vault.
   absent. Android backup is disabled in the Companion manifest.
 - [x] Place the exact signed server installer in ordinary Downloads for
   the supported file picker. Its on-device SHA-256 matched.
-- [ ] Owner completes Guided setup with the official supported F-Droid
-  Termux installation, Run Command permission and actual prerequisites.
-  Select the local signed installer and let the wizard run without
-  injecting dependencies or restoring prior state.
+- [x] Install genuine F-Droid Termux 0.118.3 and grant the Companion
+  Run Command permission through the guided workflow. The physical Moto
+  reached installer selection, which is gated on the successful read-only
+  Termux connection and prerequisite probe. The dark theme was visible.
+- [ ] Select the local signed installer and complete the real server install
+  without injecting dependencies or restoring prior state.
 - [ ] Verify genuine installation progress, startup, Command Center,
   Easy Setup, Backup & Recovery and update restrictions.
 - [ ] Verify light and dark branding, offline operation, LAN and QR sharing,
@@ -102,10 +106,30 @@ not removed. Prior private inventory evidence remains in the encrypted vault.
 - [ ] Record manual steps, installation duration, peak storage and final
   footprint. No full installation duration or final footprint is available.
 
-ADB disconnected before Termux installation was observed. The storage
-monitor was stopped. Reconnect the Moto and continue the owner-led wizard.
+The corrected signed Companion was installed as an in-place update on the
+Moto while Termux was absent. A genuine fresh Termux installation and
+permission grant were observed. The wizard reached installer selection after
+its connection and prerequisite gates. Permission-denial and retry paths were
+covered by local tests and remain unverified on the physical device. The
+earlier storage monitor was stopped.
 Do not repeat cleanup or reinstall the Companion. No public assets were
 published and no previous state was restored.
+
+### Guided permission correction
+
+The wizard now copies a self-contained local command that creates or updates
+Termux properties, preserves other settings, reloads them and reports success.
+It provides Open Termux, Android Run Command permission guidance and settings,
+manual verification and automatic verification on return. A fixed read-only
+command must succeed before installation can continue. A reported
+`allow-external-apps` denial is distinguished from missing Android permission
+and other connection failures.
+
+The [Termux RUN_COMMAND guide](https://github.com/termux/termux-app/wiki/RUN_COMMAND-Intent)
+requires both user-granted Android permission and external-app access.
+The [Termux properties template](https://github.com/termux/termux-tools/blob/master/termux.properties)
+documents `termux-reload-settings`. Neither security control can be granted
+silently by the Companion. No remote script is used.
 
 ### Physical storage observations
 
@@ -124,6 +148,8 @@ The Mac reported approximately 9.8 GiB free before the approved temporary
 959 MiB respectively; retained local candidate artifacts and build outputs
 remain on disk. A later check reported approximately 14 GiB free, affected
 by unrelated filesystem activity. The physical cleanup and partial installation measurements are recorded above.
+After the permission test, the Moto reported approximately 69.71 GiB free
+internal and 51.18 GiB on removable storage.
 The existing emulator was reused read-only for screenshots and stopped.
 
 The installer requires Android ARM64 Termux, Node 24 / ABI 137 and at least

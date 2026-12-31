@@ -34,6 +34,10 @@ The Companion verifies the signed distribution manifest against its pinned
 server publisher key before transferring the installer. See the
 [Companion installation guide](../android-companion/docs/INSTALLATION.md).
 
+For Termux access, use the Companion’s **Copy setup command**, open Termux,
+paste and press Enter, then return to OFFGRID. Grant Android’s Run commands
+in Termux environment permission and verify the connection in Guided setup.
+
 The retained v1.0.0 fresh-install archive predates the current maintenance
 changes. It is separate from the signed managed-upgrade
 envelopes. See the [distribution readiness review](PUBLIC_DOCUMENTATION_DISTRIBUTION_READINESS.md)
