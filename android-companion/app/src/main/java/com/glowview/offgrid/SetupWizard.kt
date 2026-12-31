@@ -123,6 +123,7 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
             OutlinedButton(onClick = openTermux, enabled = installed) { Text("Open Termux") }
             OutlinedButton(onClick = onClose) { Text("Return to launcher") }
         } else {
+            if (state.message.isNotEmpty()) Text(state.message, color = MaterialTheme.colorScheme.onSurface)
             Text("Step ${step + 1} of 4", style = MaterialTheme.typography.labelLarge)
             LinearProgressIndicator(progress = { (step + 1) / 4f }, modifier = Modifier.fillMaxWidth(),
                 trackColor = MaterialTheme.colorScheme.surfaceVariant)

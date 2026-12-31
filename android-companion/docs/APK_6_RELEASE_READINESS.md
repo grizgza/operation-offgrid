@@ -458,3 +458,15 @@ Companion 1.0.8 (10009) was signed with the existing certificate
 APK SHA-256 `fa51f6b0bd8dd4c9f0b4d87155cf285c3d159d38d3be0dcdca88557e425417ad`,
 23,996,465 bytes. Forty Android unit tests passed. The authorized physical
 clean-install retest is underway; public distribution remains NO-GO.
+
+The first physical attempt with 1.0.8 failed before installation. The
+Termux adapter still enforced the 1.0.2 size, digest and revision, despite
+the updated app policy. Its transfer limit rejected the 1.0.3 archive.
+Version 1.0.9 (10010) corrects all adapter bindings and displays preflight
+errors. A focused binding regression test compares the adapter with the
+app policy. The signed 1.0.9 APK is 23,996,465 bytes, SHA-256
+`09062c207c64b9266e8819eba6d72ff5248838a0ab4aba482bc5866045e0b169`;
+its certificate matches the permanent Companion identity above.
+Build, lint and focused tests passed. The owner confirmed the Command
+Center opened on the corrected candidate. Remaining physical checks
+are pending.

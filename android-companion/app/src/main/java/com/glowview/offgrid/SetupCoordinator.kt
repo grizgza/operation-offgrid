@@ -70,11 +70,22 @@ object SetupCoordinator {
         }
     }
     fun install(c: Context, arm64: Boolean) {
-        if (job?.isActive == true || pending(c) || ServerController.state.value.health == true) return
+        if (job?.isActive == true) {
+            state.value = state.value.copy(message = "A setup check is already running. Wait for it to finish.")
+            return
+        }
+        if (pending(c) || ServerController.state.value.health == true) {
+            state.value = state.value.copy(message = "An installation is active or needs attention. Setup will not replace it.")
+            return
+        }
         val app = c.applicationContext
-        val probe = state.value.probe ?: return
-        val file = SetupTransfer.verifiedFile(app) ?: return
-        if (!SetupProbe.canInstall(probe, true, arm64) || state.value.components?.ready != true) return
+        val probe = state.value.probe
+        val file = SetupTransfer.verifiedFile(app)
+        if (probe == null || file == null || !SetupProbe.canInstall(probe, true, arm64) ||
+            state.value.components?.ready != true) {
+            state.value = state.value.copy(message = "Setup prerequisites changed. Check required components and select the verified installer again.")
+            return
+        }
         job = scope.launch {
             state.value = SetupState(checking = true, stage = "Checking prerequisites")
             val fresh = TermuxIntegration.execute(app, Command.SETUP_PROBE)
@@ -83,7 +94,7 @@ object SetupCoordinator {
             val components = componentReply.takeIf { it.success }?.let { ComponentReport.parse(it.stdout) }
             if (components?.ready != true || checked == null || !SetupProbe.canInstall(checked, true, arm64) ||
                 withContext(Dispatchers.IO) { localHealth() }) {
-                state.value = SetupState(probe = checked, message = "An existing installation or unmet prerequisite prevents setup.")
+                state.value = SetupState(probe = checked, components = components, message = "An existing installation or unmet prerequisite prevents setup.")
                 return@launch
             }
             if (!prefs(app).edit().putBoolean("installPending", true).commit()) {
@@ -107,7 +118,7 @@ object SetupCoordinator {
                     // The adapter only returns 44 after removing its own pre-install
                     // staging, before invoking the managed installer.
                     prefs(app).edit().putBoolean("installPending", false).commit()
-                    state.value = SetupState(message = "Preparation failed before installation started. Check the connection and installer, then retry.")
+                    state.value = SetupState(probe = checked, components = components, message = "Preparation failed before installation started. Check the connection and installer, then retry.")
                 } else {
                     // A timeout or failed command can leave an incomplete installation.
                     state.value = SetupState(attention = true, message =
