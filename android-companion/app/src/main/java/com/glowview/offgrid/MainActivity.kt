@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumeGeneration++
+        if (TermuxIntegration.installed(this)) TermuxDownload.clearInstalled(this)
         if (resumedOnce) ServerController.refresh(this)
         resumedOnce = true
     }

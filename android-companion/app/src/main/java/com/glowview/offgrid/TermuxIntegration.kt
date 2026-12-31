@@ -68,6 +68,10 @@ object TermuxIntegration {
     // All accesses occur on the main thread, including the receiver.
     private data class Pending(val token: String, val result: CompletableDeferred<CommandReply>)
     private var pending: Pending? = null
+    fun present(context: Context): Boolean = try {
+        context.packageManager.getPackageInfo(TERMUX, 0)
+        true
+    } catch (_: PackageManager.NameNotFoundException) { false }
 
     fun installed(context: Context): Boolean = try {
         val pm = context.packageManager

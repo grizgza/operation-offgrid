@@ -10,8 +10,8 @@ android {
         applicationId = "com.glowview.offgrid"
         minSdk = 29
         targetSdk = 36
-        versionCode = 10005
-        versionName = "1.0.4"
+        versionCode = 10006
+        versionName = "1.0.5"
     }
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {

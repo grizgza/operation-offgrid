@@ -330,3 +330,51 @@ The reason for the package's disappearance is not established. No Termux
 uninstall or reset was performed by this verification. A genuine wizard-driven
 dependency installation still requires Termux to be installed through the
 normal guided flow. Public distribution remains NO-GO.
+
+### Guided Termux download — Companion 1.0.5
+
+The wizard now offers a direct, resumable official F-Droid APK download.
+An existing supported Termux installation skips this flow. Other existing
+Termux packages are protected from replacement. Android's native package
+installer and unknown-app permission remain user-controlled. A sideloading
+warning is explained separately from an authenticity failure.
+
+The reviewed fallback is Termux 0.118.3, version code 1002, ARM64 compatible,
+minimum Android API 24. Its size is 113,880,067 bytes and SHA-256 is
+`e6265a57eb5ca363808488e3b01955958bed93bc0c8a0d281849b363b11027ec`.
+The APK signature verified with F-Droid's Termux certificate
+`228fb2cfe90831c1499ec3ccaf61e96e8e1ce70766b9474672ce427334d41c42`.
+
+During review, the F-Droid `entry.jar` entry was verified with Java
+`JarFile` against the published repository certificate
+`43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab`.
+The index-v2 SHA-256 and size matched the signed entry, and the Termux
+version and APK hash matched the downloaded APK. The APK was also checked
+with `apksigner` and `aapt`. The runtime does not download the large index.
+The informational API only reports whether the reviewed version is suggested;
+the fixed SHA-256 and APK signer remain mandatory even if metadata is absent.
+Beta and future versions cannot replace the pin automatically.
+
+Sources: [F-Droid APIs](https://f-droid.org/en/docs/All_our_APIs/),
+[Termux](https://f-droid.org/packages/com.termux/), and
+[F-Droid signing keys](https://f-droid.org/en/docs/Release_Channels_and_Signing_Keys/).
+
+The offline build and release lint passed with 39 Android unit tests and
+zero lint errors. Focused tests cover version selection, URL restrictions,
+identity and signer rejection, storage limits, resumed transfer, truncation,
+oversize and cancellation. The previous dependency parser remains unchanged.
+The official APK was downloaded and verified on the Mac. Light and dark
+screenshots show the real guide composable in an isolated debug preview:
+
+[Light guide](screenshots/termux-guide-light.png) ·
+[Dark guide](screenshots/termux-guide-dark.png)
+
+Full native installer approval, unknown-app settings, cancellation and
+return-to-Companion behavior still require physical acceptance. No Moto
+reset or installation was performed for this refinement. Public distribution
+remains **NO-GO**.
+
+Companion 1.0.5 (10006) was signed with the existing certificate
+`a3838bbf7ca32586214a55ef91d6af29a894c8c6d7b4df31997a2703f9dd7e90`.
+Signed APK SHA-256
+`9311e0e5cbb4946df035b30c603b0e109f4e4034852fd29682d68a49a2f80cf9`.

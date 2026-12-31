@@ -14,8 +14,9 @@ release when one becomes available.
 - Allow at least 2 GiB of free internal storage after downloading the installer,
   plus space for Termux prerequisites. Optional services and libraries need
   additional space.
-- Install the F-Droid Termux distribution from its official page:
-  https://f-droid.org/packages/com.termux/ . Open Termux once to initialize it.
+- If Termux is missing, use **Download & Install Termux** in the wizard.
+  The reviewed F-Droid release is 0.118.3. The official website remains
+  available as a fallback. Open Termux once to initialize it.
   The Companion currently trusts the F-Droid signing certificate only. Do not
   uninstall or replace an existing Termux installation to satisfy this check.
 - Internet access is needed to download missing prerequisites and the installer.
@@ -30,9 +31,17 @@ release when one becomes available.
 2. Follow the device and storage checks. Android ARM64 and at least 2 GiB
    free internal storage are required, plus space for any missing Termux
    components. Optional libraries need additional space.
-3. If asked, download Termux from the official F-Droid page. Install it,
-   open it once and wait for its initial setup to finish. Use Android's recent
-   apps screen to return to OFFGRID. The guide checks the connection on return.
+3. If asked, choose **Download & Install Termux**. The Companion checks the
+   APK's pinned size, SHA-256, package and signing certificate. Choose
+   **Install verified Termux** when ready. If Android asks, allow OFFGRID to
+   install unknown apps and return to the Companion. Android asks for final
+   installation approval. Open Termux, wait for initialization and return
+   using recent apps. The guide checks the connection on return.
+   Android may show “Unsafe app blocked.” Expand the warning and select
+   **Install anyway** only for the verified official APK if Android offers
+   that option. Wording varies. Never continue after verification fails.
+   If no override is offered, use the official F-Droid client or contact
+   the device administrator. Do not disable Play Protect globally.
 4. Choose **Copy setup command**, then **Open Termux**. Paste the command and
    press Enter. Wait for the success message, then return to OFFGRID using
    recent apps. Grant **Run commands in Termux environment** when prompted.
@@ -106,7 +115,7 @@ See the repository LICENSE and upstream attribution for licensing details.
 
 ## Release candidate verification
 
-The v1.0.2 server installer and Companion v1.0.2 are unpublished candidates.
+The v1.0.2 server installer and Companion 1.0.5 are unpublished candidates.
 Use the local file picker for authorized candidate testing. The download action
 only recognizes the pinned official stable asset after publication. Do not use
 a debug APK to validate release signing.
@@ -134,10 +143,17 @@ before completing. The Node runtime must report Android ARM64, Node 24 and
 module ABI 137.
 
 The fixed Termux adapter uses APT's download-only and no-download installation
-steps, checks the proposed plan for removals and changes to installed packages,
+steps, checks the proposed plan for removals, downgrades and unrelated changes,
 and preserves existing package configuration with `--force-confold`. It does
 not run a full package upgrade. An interrupted package operation or an
 unverifiable existing package requires review. No arbitrary commands are
 accepted. See the [Termux RUN_COMMAND documentation](https://github.com/termux/termux-app/wiki/RUN_COMMAND-Intent)
 for the permission boundary and [Termux libc++ package](https://github.com/termux/termux-packages/tree/master/packages/libc%2B%2B)
 for the runtime definition.
+
+The Termux download is pinned to the reviewed F-Droid 0.118.3 build. The
+informational F-Droid API can identify the suggested release, but cannot
+authorize new versions or download locations. The APK must match the pinned
+SHA-256 and F-Droid signing certificate even when metadata is unavailable.
+Paused downloads can resume. Cancelled Android installations can be retried
+without downloading the verified APK again.

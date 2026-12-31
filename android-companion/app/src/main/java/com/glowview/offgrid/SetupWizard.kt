@@ -124,10 +124,11 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
                 2 -> {
                     Text("Set up Termux", style = MaterialTheme.typography.titleLarge)
                     Text(if (installed) "Supported Termux detected · ${TermuxIntegration.version(context) ?: "version unknown"}"
-                        else if (TermuxIntegration.version(context) != null) "An unsupported Termux distribution was detected. Do not replace it without reviewing your existing installation."
-                        else "Download and install Termux from F-Droid. Open Termux once and wait until its first setup finishes. Then return to OFFGRID using Android’s recent apps screen. OFFGRID will check the connection.")
+                        else if (TermuxIntegration.present(context)) "An unsupported Termux distribution was detected. Do not replace it without reviewing your existing installation."
+                        else "Install the reviewed Termux release to continue.")
                     if (!installed) {
-                        OutlinedButton(onClick = ::officialTermux) { Text("Download Termux from F-Droid") }
+                        if (TermuxIntegration.present(context)) OutlinedButton(onClick = ::officialTermux) { Text("Official F-Droid website") }
+                        else TermuxInstallGuide(resumeGeneration, arm64, ::officialTermux)
                     } else {
                         if (!supportedVersion) Text("Fresh setup requires stable F-Droid Termux 0.118.3 or newer. Review the existing installation before updating it.")
                         TermuxPermissionGuide(
