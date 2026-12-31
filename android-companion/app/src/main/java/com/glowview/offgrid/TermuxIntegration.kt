@@ -28,7 +28,7 @@ private fun signer(context: Context, packageName: String): String? {
 
 enum class Command(val argument: String?, val timeoutMs: Long) {
     CONNECT(null, 20_000),
-    PROBE(null, 20_000), SETUP_PROBE(null, 20_000), INSTALL(null, 1_800_000), START("start", 180_000), STOP("stop", 180_000), RESTART("restart", 180_000)
+    PROBE(null, 20_000), SETUP_PROBE(null, 20_000), COMPONENT_PROBE("probe", 30_000), COMPONENT_INSTALL("install", 900_000), INSTALL(null, 1_800_000), START("start", 180_000), STOP("stop", 180_000), RESTART("restart", 180_000)
 }
 data class CommandReply(val exit: Int? = null, val stdout: String = "", val failure: String? = null, val externalDisabled: Boolean = false) {
     val success get() = failure == null && exit == 0
@@ -73,7 +73,7 @@ object TermuxIntegration {
     fun permitted(context: Context) = context.checkSelfPermission(RUN_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
     suspend fun execute(activity: Context, command: Command, port: Int? = null, token: String? = null): CommandReply = withContext(Dispatchers.Main.immediate) {
-        if (command == Command.INSTALL && (port == null || port !in 1024..65535 || token == null || !SetupPolicy.validToken(token)))
+        if (command in setOf(Command.INSTALL, Command.COMPONENT_INSTALL) && (port == null || port !in 1024..65535 || token == null || !SetupPolicy.validToken(token)))
             return@withContext CommandReply(failure = "Invalid installation transport")
         if (pending != null) return@withContext CommandReply(failure = "Another command is in progress")
         if (!installed(activity)) return@withContext CommandReply(failure = "Supported Termux not found")
@@ -83,6 +83,7 @@ object TermuxIntegration {
                 Command.CONNECT -> "connection.sh"
                 Command.PROBE -> "probe.sh"
                 Command.SETUP_PROBE -> "setup-probe.sh"
+                Command.COMPONENT_PROBE, Command.COMPONENT_INSTALL -> "components.sh"
                 Command.INSTALL -> "setup-install.sh"
                 else -> "control.sh"
             }).bufferedReader().use { it.readText() }
@@ -102,6 +103,7 @@ object TermuxIntegration {
             .putExtra("com.termux.RUN_COMMAND_ARGUMENTS",
                 when (command) {
                     Command.INSTALL -> arrayOf("-c", script, "offgrid-setup", port.toString(), token!!)
+                    Command.COMPONENT_INSTALL -> arrayOf("-c", script, "offgrid-components", "install", port.toString(), token!!)
                     else -> if (command.argument == null) arrayOf("-c", script) else arrayOf("-c", script, "offgrid-companion", command.argument)
                 })
             .putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)

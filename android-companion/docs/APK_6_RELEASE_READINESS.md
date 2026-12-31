@@ -156,3 +156,80 @@ The installer requires Android ARM64 Termux, Node 24 / ABI 137 and at least
 2 GiB free plus prerequisite space. Installation is not yet physically
 accepted. Keep the prior APK.6A evidence and limitations in the history and
 [APK.5 acceptance](APK_5_ACCEPTANCE.md).
+
+### APK.6B installation usability refinement
+
+The physical walkthrough exposed unexplained app transitions, a separate C++
+command and routine package-manager questions. Guided setup now explains
+returning from Termux, Android settings and the file picker, rechecks on
+return, and retains the current step. The accepted permission setup command
+and Android permission gate remain in place.
+
+The fixed Termux adapter checks Node 24 / ABI 137, Redis, Python, required
+shell utilities and libc++. It skips compatible components, installs missing
+packages after one confirmation, and rejects plans that change installed
+packages or remove packages. APT downloads and installation have separate
+status messages. Existing configuration is retained with dpkg's confold policy.
+Package locks, network failures, insufficient space and interrupted operations
+are reported without automatic repair or retries.
+
+The signed SQLite Android module's ELF dependency list includes
+`libc++_shared.so`. Termux's essential `libc++` package supplies that
+library. No C++ compiler is needed. The adapter checks both package status and
+the library; the signed server installer also loads SQLite and checks esbuild.
+An incompatible or damaged existing runtime requires review. The current
+repository may not offer Node 24; setup stops rather than replacing another
+Node version. The exact installed libc++ package state on the Moto requires
+the read-only **Diagnostics → Check runtime components** check.
+
+The Companion verifies the original signed server inventory and invokes its
+managed installer with the supported noninteractive confirmation option.
+It does not pipe answers into a terminal. Before the managed installer starts,
+a failed transfer or verification removes only the private staging directory
+created by that attempt. Once installation starts, uncertain outcomes retain
+evidence and block automatic retry.
+
+Focused verification includes 32 passing Android unit tests, four Python
+fixture test methods covering missing and present libraries, incompatible Node,
+package locks, network failures, insufficient space, upgrades, removals,
+unfinished package state and existing installations. Release lint reports
+zero errors and 24 warnings. Offline release assembly passed. The light and
+dark screenshots below show the wizard in the reused isolated emulator.
+These screenshots do not establish a clean physical installation.
+
+[Light wizard](screenshots/apk6b-wizard-light.png) ·
+[Dark wizard](screenshots/apk6b-wizard-dark.png)
+
+Physical status remains conditional until the corrected signed build is used
+through the genuine installation path. No Termux uninstall, reset, dependency
+injection or production server lifecycle action was performed for this
+refinement. The existing server installer and signing identity are unchanged.
+
+### Final candidate and device evidence
+
+- Companion 1.0.2, version code 10002, APK v3 signature verified.
+- Size 23,926,777 bytes, SHA-256
+  `24f24141cae6dfb2f8b427e62c66b363407825a0736cb5b16053c14b90bc12e1`.
+- Certificate SHA-256
+  `a3838bbf7ca32586214a55ef91d6af29a894c8c6d7b4df31997a2703f9dd7e90`.
+- Final local artifact: `dist/apk6b/usability-final/operation-offgrid-companion-v1.0.2.apk`.
+  This supersedes the earlier internal usability-fix build with the same
+  version number. The final build includes the fresh-install conflict guard
+  and pre-install retry handling. The original v1.0.1 remains preserved.
+- The server installer remains v1.0.2, SHA-256
+  `e7659021787754090ffc8e3c060d4e53361012697d5076ea1abff13050e0671e`.
+- The signed Companion was installed in place on the Moto. Termux 0.118.3
+  and Android Run Command permission were present. A read-only local health
+  request returned HTTP 200. This does not establish the exact running server
+  revision or prove the final adapter installed missing packages on the Moto.
+- Available internal storage was approximately 68.64 GiB before and 68.63 GiB
+  after the in-place Companion updates. Removable storage remained about
+  51.18 GiB. These are filesystem readings and include unrelated activity.
+  Mac availability was approximately 12 GiB before and after the build.
+- No physical reset or dependency injection was performed. A genuine fresh
+  Termux installation using this exact final APK is still required to verify
+  the missing-package download and noninteractive installation path end to end.
+  The current installation must be protected; a reset requires separate approval.
+- Acceptance is **CONDITIONAL PASS** for implementation and focused fixtures.
+  **GO** for continued physical acceptance, **NO-GO** for public distribution
+  until the exact final candidate completes genuine fresh-install acceptance.

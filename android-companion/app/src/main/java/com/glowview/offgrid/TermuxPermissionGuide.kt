@@ -56,16 +56,19 @@ fun TermuxPermissionGuide(
         updateConnection(connected)
     }
 
-    Text("1. Allow OFFGRID to connect", style = MaterialTheme.typography.titleMedium)
-    Text("Termux runs the OFFGRID server. This one-time command lets trusted apps with Android permission send commands to Termux.")
-    Button(onClick = {
-        clipboard.setText(AnnotatedString(command))
-        copied = true
-    }, modifier = Modifier.fillMaxWidth()) { Text(if (copied) "Copy setup command again" else "Copy setup command") }
-    OutlinedButton(onClick = openTermux, modifier = Modifier.fillMaxWidth()) { Text("Open Termux") }
-    Text("In Termux, paste the copied command and press Enter. Wait for the success message, then return to OFFGRID.")
+    if (!connected) {
+        Text("1. Allow OFFGRID to connect", style = MaterialTheme.typography.titleMedium)
+        Text("Termux runs the OFFGRID server. This one-time command lets trusted apps with Android permission send commands to Termux.")
+        Button(onClick = {
+            clipboard.setText(AnnotatedString(command))
+            copied = true
+        }, modifier = Modifier.fillMaxWidth()) { Text(if (copied) "Copy setup command again" else "Copy setup command") }
+        OutlinedButton(onClick = openTermux, modifier = Modifier.fillMaxWidth()) { Text("Open Termux") }
+        Text("Open Termux, paste the copied command and press Enter. Wait for the success message. Use Android’s recent apps screen to return to OFFGRID. We will check the connection automatically.")
+    }
     Text("2. Grant Android permission", style = MaterialTheme.typography.titleMedium)
     Text("Enable “Run commands in Termux environment” for OFFGRID. Find it in App info → Permissions → Additional permissions if Android does not show a prompt.")
+    Text("If you open Android settings, enable the permission, then use recent apps to return to OFFGRID. We will verify it automatically.")
     if (!permitted) {
         OutlinedButton(onClick = requestPermission) { Text("Request Run Command permission") }
         OutlinedButton(onClick = appSettings) { Text("Open OFFGRID app settings") }

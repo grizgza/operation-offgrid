@@ -27,32 +27,46 @@ release when one becomes available.
 1. Open the Companion and choose **Guided setup**. An existing OFFGRID
    installation should use the launcher. Do not force a fresh installation over
    an existing runtime.
-2. Follow the device and storage checks. In Termux, review the prerequisites
-   shown in the guide. Fresh setup requires Node 24 with ABI 137, Redis,
-   Python, curl, tar and standard shell tools. Package repositories change.
-   Check the offered Node version before installing or changing packages on
-   an existing Termux installation.
-3. In Guided setup, install and open the official F-Droid Termux app if
-   prompted. Choose **Copy setup command**, then **Open Termux**. Paste the
-   command and press Enter. Wait for the success message and return to
-   OFFGRID. The command enables external access while preserving other
-   Termux settings and reloads the settings locally.
-4. Grant **Run commands in Termux environment** to the Companion when
-   prompted. If needed, open OFFGRID app settings → Permissions →
-   Additional permissions. Tap **Verify connection**. OFFGRID also checks
-   when you return. If verification fails, follow the displayed guidance
-   and retry. This permission lets trusted apps run commands as Termux.
-   Revoke it and disable external access when no longer needed.
-5. Choose **Select local installer** for an approved local v1.0.2 copy.
-   Once published, the official download may also be available. The Companion checks
-   the pinned size, SHA-256 and signed manifest before transferring it. The installer also
-   verifies its signed distribution manifest. A checksum downloaded beside
-   an untrusted file alone does not establish authenticity.
-6. Review the destination and consent to install and start. Keep the Companion
-   open until completion. If interrupted, inspect Termux and the launcher
-   before retrying. Setup does not automatically repeat an uncertain operation.
-7. Open the Command Center. Existing Easy Setup can provision optional services
-   and content. Configure storage and authentication in OFFGRID as needed.
+2. Follow the device and storage checks. Android ARM64 and at least 2 GiB
+   free internal storage are required, plus space for any missing Termux
+   components. Optional libraries need additional space.
+3. If asked, download Termux from the official F-Droid page. Install it,
+   open it once and wait for its initial setup to finish. Use Android's recent
+   apps screen to return to OFFGRID. The guide checks the connection on return.
+4. Choose **Copy setup command**, then **Open Termux**. Paste the command and
+   press Enter. Wait for the success message, then return to OFFGRID using
+   recent apps. Grant **Run commands in Termux environment** when prompted.
+   If needed, open OFFGRID app settings → Permissions → Additional permissions.
+   The guide verifies the connection automatically; use **Verify connection**
+   to retry. This permission lets trusted apps execute commands as Termux.
+5. OFFGRID checks the installed components. If anything required is missing,
+   review the summary and choose **Install Required Components** once. Internet
+   access may be needed. Keep the Companion open while it downloads, installs
+   and checks the components. Compatible components are skipped. No routine
+   terminal answers are needed.
+6. Choose **Select local installer** for an approved signed v1.0.2 copy, or
+   download the official installer when available. Android's file picker
+   returns to OFFGRID automatically. A missing reviewed GitHub release or
+   network failure does not prevent selecting a verified local copy.
+   The guide checks the pinned size, SHA-256 and signed manifest.
+7. Review and choose **Install and start**. Keep the Companion open until
+   health verification finishes. Open the Command Center, then use Easy Setup
+   for optional services and content.
+
+## If setup stops
+
+Use **Check Required Components** to refresh the actual device state. If the
+repository is unavailable, check the connection and retry. If another package
+operation is active, wait for it to finish. The guide refuses to replace an
+incompatible Node installation, upgrade installed packages or overwrite an
+existing OFFGRID installation. Review such a conflict before making changes in
+Termux. Do not blindly answer package-manager prompts.
+
+If preparation failed before the managed installer started, the guide can be
+retried after checking the connection and file. If installation may have
+started, check the launcher and Termux before taking further action. Setup
+will not automatically overwrite or retry a partial installation. Use the
+supported recovery instructions for the identified installation.
 
 ## Daily use and maintenance
 
@@ -92,7 +106,7 @@ See the repository LICENSE and upstream attribution for licensing details.
 
 ## Release candidate verification
 
-The v1.0.2 server installer and Companion v1.0.1 are unpublished candidates.
+The v1.0.2 server installer and Companion v1.0.2 are unpublished candidates.
 Use the local file picker for authorized candidate testing. The download action
 only recognizes the pinned official stable asset after publication. Do not use
 a debug APK to validate release signing.
@@ -108,3 +122,22 @@ and signed file inventory. Never share a signing keystore or passphrase.
 The existing v1.0.0 server distribution remains available separately. Do not
 use the fresh installer to overwrite an existing installation. Use the
 supported managed upgrade and recovery procedure for existing servers.
+
+## Technical details for support
+
+The required C++ component is Termux's `libc++` package, which provides
+`libc++_shared.so`. The signed Android SQLite native module references this
+runtime. It is a shared library, not a compiler. The adapter skips it when the
+package and library are present. Termux normally provides it as an essential
+package. The installer also loads SQLite and runs the Android esbuild binary
+before completing. The Node runtime must report Android ARM64, Node 24 and
+module ABI 137.
+
+The fixed Termux adapter uses APT's download-only and no-download installation
+steps, checks the proposed plan for removals and changes to installed packages,
+and preserves existing package configuration with `--force-confold`. It does
+not run a full package upgrade. An interrupted package operation or an
+unverifiable existing package requires review. No arbitrary commands are
+accepted. See the [Termux RUN_COMMAND documentation](https://github.com/termux/termux-app/wiki/RUN_COMMAND-Intent)
+for the permission boundary and [Termux libc++ package](https://github.com/termux/termux-packages/tree/master/packages/libc%2B%2B)
+for the runtime definition.

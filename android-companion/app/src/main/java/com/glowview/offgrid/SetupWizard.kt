@@ -47,10 +47,13 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
         if (uri != null) SetupTransfer.acquire(context, uri)
     }
     LaunchedEffect(Unit) { SetupTransfer.recheck(context) }
+    LaunchedEffect(step, resumeGeneration) {
+        if (step == 3 && permitted && supportedVersion) SetupCoordinator.check(context)
+    }
     var connectionVerified by remember { mutableStateOf(false) }
     BackHandler {
         if (transfer.busy) SetupTransfer.cancel()
-        if (!state.installing && !state.checking) { if (step > 0 && !blocked) go(step - 1) else onClose() }
+        if (!state.installing && !state.checking && !state.componentInstalling) { if (step > 0 && !blocked) go(step - 1) else onClose() }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -72,6 +75,17 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
                 else -> "Waiting for Termux"
             })
             Text("Keep the Companion open. Do not repeat setup while Termux is working.")
+        } else if (state.componentInstalling) {
+            Text("Installing required components", style = MaterialTheme.typography.titleLarge)
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text(when (state.stage) {
+                "components-downloading" -> "Downloading required components"
+                "components-installing" -> "Installing required components"
+                "components-verifying" -> "Verifying required components"
+                else -> "Waiting for Termux to prepare required components"
+            })
+            Text("Keep the Companion open. No terminal replies are needed.")
+            Text("Existing settings are preserved. Please wait for the verification step.")
         } else if (state.complete) {
             Text("OFFGRID v1.0.2 is ready", style = MaterialTheme.typography.titleLarge)
             Text("Open the Command Center, then use Easy Setup to select optional services and content.")
@@ -109,9 +123,9 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
                     Text("Set up Termux", style = MaterialTheme.typography.titleLarge)
                     Text(if (installed) "Supported Termux detected · ${TermuxIntegration.version(context) ?: "version unknown"}"
                         else if (TermuxIntegration.version(context) != null) "An unsupported Termux distribution was detected. Do not replace it without reviewing your existing installation."
-                        else "Install the F-Droid Termux build, then open it once to finish initialization.")
+                        else "Download and install Termux from F-Droid. Open Termux once and wait until its first setup finishes. Then return to OFFGRID using Android’s recent apps screen. OFFGRID will check the connection.")
                     if (!installed) {
-                        OutlinedButton(onClick = ::officialTermux) { Text("Open official F-Droid page") }
+                        OutlinedButton(onClick = ::officialTermux) { Text("Download Termux from F-Droid") }
                     } else {
                         if (!supportedVersion) Text("Fresh setup requires stable F-Droid Termux 0.118.3 or newer. Review the existing installation before updating it.")
                         TermuxPermissionGuide(
@@ -123,30 +137,49 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
                                 if (connected) SetupCoordinator.check(context)
                             }
                         )
-                        Text("Required tools: Termux Node 24 / ABI 137, Redis, Python and standard shell utilities. If missing, review the compatible packages in Termux before installing them.")
-                        Text("Check your Node version with node --version. It must be 24.x. Install missing prerequisites only after checking your repository provides Node 24.")
-                        OutlinedButton(onClick = { clipboard.setText(AnnotatedString("pkg install nodejs-lts redis python tar curl util-linux findutils gawk coreutils")) }) { Text("Copy prerequisite command") }
-                        Text("If Node reports a missing C++ symbol, review the Termux libc++ package. Copy its repair command only for that error.")
-                        TextButton(onClick = { clipboard.setText(AnnotatedString("pkg install libc++")) }) { Text("Copy C++ prerequisite command") }
-                        Text("If Node is already installed or the repository offers another major version, stop and review compatibility before using the package command.")
-                        if (state.probe?.compatible == false || state.probe?.ready == false) {
-                            Text("Install missing prerequisites in Termux using its official repositories. Do not replace an existing incompatible Node version without reviewing its impact.")
-                        }
                         if (permitted && connectionVerified) {
-                            OutlinedButton(onClick = { SetupCoordinator.check(context) }, enabled = !state.checking) { Text("Check Termux setup") }
+                            if (state.checking) {
+                                LinearProgressIndicator(Modifier.fillMaxWidth())
+                                Text("Checking required components…")
+                            }
                             state.probe?.let {
-                                Text(when {
-                                    it.conflict -> "An existing installation or setup directory was found. Fresh setup is blocked."
-                                    !it.compatible || !it.ready -> "Required runtime tools are missing or incompatible."
-                                    !it.architecture -> "Termux must use ARM64."
-                                    !SetupPolicy.sufficient(it.space) -> "Termux has insufficient free space."
-                                    else -> "Termux prerequisites verified."
-                                })
+                                when {
+                                    it.conflict -> Text("An existing installation or setup directory was found. Fresh setup is blocked to protect it.")
+                                    !it.architecture -> Text("Termux must use ARM64.")
+                                    !SetupPolicy.sufficient(it.space) -> Text("Termux needs at least 2 GiB of free internal space.")
+                                }
+                            }
+                            state.components?.let { components ->
+                                Text("Required components", style = MaterialTheme.typography.titleMedium)
+                                when {
+                                    components.busy -> Text("A previous component operation is still active. Wait, then check again.")
+                                    components.ready -> Text("All required components are installed and compatible.", color = MaterialTheme.colorScheme.primary)
+                                    components.canInstall -> {
+                                        Text("OFFGRID needs a few additional components. Missing components will be downloaded and installed automatically. Existing compatible components will be skipped. Internet access may be needed.")
+                                        Button(onClick = { SetupCoordinator.installComponents(context) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            enabled = supportedVersion && state.probe?.let { !it.conflict && it.architecture && SetupPolicy.sufficient(it.space) } == true) {
+                                            Text("Install Required Components")
+                                        }
+                                    }
+                                    else -> Text("An existing component is incompatible or could not be verified. OFFGRID will not replace it automatically.", color = MaterialTheme.colorScheme.error)
+                                }
+                                var details by rememberSaveable { mutableStateOf(false) }
+                                TextButton(onClick = { details = !details }) { Text(if (details) "Hide component details" else "Show component details") }
+                                if (details) {
+                                    Text("Node 24 / ABI 137, Redis, Python, shell tools and the libc++ runtime. The C++ runtime is a shared library, not a compiler. It is skipped when already installed and available.")
+                                    components.states.forEach { (name, status) -> Text("$name · ${status.name.lowercase()}") }
+                                }
                             }
                             if (state.message.isNotEmpty()) Text(state.message)
+                            OutlinedButton(onClick = { SetupCoordinator.check(context) }, enabled = !state.checking) {
+                                Text("Check Required Components")
+                            }
                         }
                     }
-                    Button(onClick = { go(3) }, enabled = permitted && connectionVerified && supportedVersion && state.probe?.let { !it.conflict && it.compatible && it.ready && it.architecture && SetupPolicy.sufficient(it.space) } == true) { Text("Choose installer") }
+                    Button(onClick = { go(3) }, enabled = permitted && connectionVerified && supportedVersion &&
+                        state.components?.ready == true && state.probe?.let { !it.conflict && it.compatible && it.ready &&
+                            it.architecture && SetupPolicy.sufficient(it.space) } == true) { Text("Choose installer") }
                 }
                 3 -> {
                     Text("Choose OFFGRID installer", style = MaterialTheme.typography.titleLarge)
@@ -157,6 +190,7 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
                     }
                     Text(discovery)
                     Button(onClick = { SetupTransfer.acquire(context) }, enabled = !transfer.busy && !transfer.verified && discovery.startsWith("Compatible")) { Text("Download official installer") }
+                    Text("To use a downloaded copy, select the installer in Android’s file picker. Return to OFFGRID by choosing the file or pressing Back. OFFGRID will verify it automatically.")
                     OutlinedButton(onClick = { picker.launch(arrayOf("application/gzip", "application/x-gzip", "application/octet-stream")) }, enabled = !transfer.busy && !transfer.verified) { Text("Select local installer") }
                     if (transfer.busy) {
                         LinearProgressIndicator(progress = { (transfer.bytes.toFloat() / SetupPolicy.bytes).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())

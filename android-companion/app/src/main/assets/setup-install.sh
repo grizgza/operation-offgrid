@@ -32,21 +32,55 @@ for port in (8080,6379):
         except OSError: raise SystemExit(3)
 PY
 work=$(mktemp -d "$HOME/.offgrid-companion-setup-XXXXXXXX")
+install_started=0
+finish() {
+  rc=$?
+  if (( rc != 0 && install_started == 0 )); then
+    # Only the private directory created by this invocation is eligible.
+    [[ $work == "$HOME"/.offgrid-companion-setup-* && -d $work && ! -L $work ]] || exit "$rc"
+    rm -rf -- "$work" || exit "$rc"
+    exit 44
+  fi
+}
+trap finish EXIT
 report transferring
 curl -fsS --max-time 300 --max-filesize 152586965 "http://127.0.0.1:$port/$token/package" -o "$work/bundle.tar.gz" || exit 4
 echo 'e7659021787754090ffc8e3c060d4e53361012697d5076ea1abff13050e0671e  '"$work/bundle.tar.gz" | sha256sum -c - >/dev/null || exit 4
 report verifying
-# The full archive is pinned above. The signed installer independently verifies its manifest.
+# The full archive is pinned above. Verify its signed inventory before invoking the managed installer.
 mkdir -m 700 "$work/unpacked"
 tar -xzf "$work/bundle.tar.gz" -C "$work/unpacked"
 bundle="$work/unpacked/offgrid-v1.0.2-android-arm64"
 [[ -f $bundle/install.sh && ! -L $bundle/install.sh ]] || exit 4
 report installing
-# Private storage only. Consent was collected in the wizard; prerequisites were checked above.
-# Keep installer output private, since it may contain local paths or configuration details.
+# Same publisher, signature and file checks as the bundled install.sh.
+node - "$bundle" <<'JS' || exit 4
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const root=process.argv[2],read=n=>fs.readFileSync(path.join(root,n));
+const key=crypto.createPublicKey(read('public-key.pem'));
+const fp=crypto.createHash('sha256').update(key.export({type:'spki',format:'der'})).digest('hex');
+if(key.asymmetricKeyType!=='ed25519'||fp!=='43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af')process.exit(1);
+const bytes=read('distribution.json');
+if(!crypto.verify(null,bytes,key,read('distribution.sig')))process.exit(1);
+const m=JSON.parse(bytes);
+if(m.format!==1||m.version!=='1.0.2'||m.revision!=='fe7e08ef1e2c8c5b08d4a044cee90c800938050e')process.exit(1);
+for(const [name,expected] of Object.entries(m.files)){
+ if(!/^[a-zA-Z0-9._-]+$/.test(name)||name==='.'||name==='..')process.exit(1);
+ const file=path.join(root,name);
+ if(!fs.lstatSync(file).isFile())process.exit(1);
+ const h=crypto.createHash('sha256'),fd=fs.openSync(file,'r'),buf=Buffer.alloc(1024*1024);
+ try{let n;while((n=fs.readSync(fd,buf,0,buf.length,null))>0)h.update(buf.subarray(0,n));}finally{fs.closeSync(fd)}
+ if(h.digest('hex')!==expected)process.exit(1);
+}
+JS
+report installing
+# Use the signed installer's supported --yes option after the user's explicit
+# consent. Never send answers to an unexpected prompt. EOF fails closed.
 touch "$work/install.log"
 chmod 600 "$work/install.log"
-if ! printf 'i\ny\n' | bash "$bundle/install.sh" "$HOME/offgrid-prebuilt" 2>&1 | while IFS= read -r line; do
+install_started=1
+if ! bash "$bundle/install_prebuilt_termux.sh" "$bundle/offgrid-android-arm64.tar.gz" \
+  "$HOME/offgrid-prebuilt" --app-port 8080 --redis-port 6379 --storage-mode isolated --yes </dev/null 2>&1 | while IFS= read -r line; do
   printf '%s\n' "$line" >>"$work/install.log"
   case "$line" in
     '[1/5]'*) report preparing ;;
@@ -58,6 +92,12 @@ done; then
   report failed
   exit 5
 fi
+# Bind the launcher using the same no-clobber policy as the signed wrapper.
+[[ ! -e "$PREFIX/bin/offgrid" && ! -L "$PREFIX/bin/offgrid" && ! -e "$HOME/.offgrid-command-root" && ! -L "$HOME/.offgrid-command-root" ]] || exit 5
+(set -o noclobber; cat "$bundle/offgrid-command.sh" > "$PREFIX/bin/offgrid") || exit 5
+chmod 700 "$PREFIX/bin/offgrid"
+(set -o noclobber; realpath "$HOME/offgrid-prebuilt" > "$HOME/.offgrid-command-root") || exit 5
+chmod 600 "$HOME/.offgrid-command-root"
 report verifying
 root="$HOME/offgrid-prebuilt"
 [[ $(realpath "$root/current") == "$root/releases/fe7e08ef1e2c8c5b08d4a044cee90c800938050e" ]] || exit 5
@@ -66,4 +106,5 @@ report complete
 # Only the task-created staging directory is removed after successful verification.
 # Retain the private log if installation fails.
 rm -rf -- "$work"
+trap - EXIT
 echo 'setup=complete'

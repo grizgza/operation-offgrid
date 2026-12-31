@@ -8,7 +8,7 @@ import java.io.Closeable
 
 data class SetupState(val checking: Boolean = false, val installing: Boolean = false,
     val complete: Boolean = false, val attention: Boolean = false,
-    val probe: SetupProbe? = null, val stage: String = "", val message: String = "")
+    val probe: SetupProbe? = null, val components: ComponentReport? = null, val componentInstalling: Boolean = false, val stage: String = "", val message: String = "")
 
 /** Never retries installation. A process death leaves a durable attention marker. */
 object SetupCoordinator {
@@ -30,8 +30,35 @@ object SetupCoordinator {
             }
             val reply = TermuxIntegration.execute(app, Command.SETUP_PROBE)
             val probe = if (reply.success) SetupProbe.parse(reply.stdout) else null
-            state.value = SetupState(probe = probe, attention = pending(app),
-                message = reply.failure ?: if (probe == null) "Could not verify Termux." else "")
+            val componentsReply = if (probe != null) TermuxIntegration.execute(app, Command.COMPONENT_PROBE) else null
+            val components = componentsReply?.takeIf { it.success }?.let { ComponentReport.parse(it.stdout) }
+            state.value = SetupState(probe = probe, components = components, attention = pending(app),
+                message = reply.failure ?: componentsReply?.failure ?: if (probe == null) "Could not verify Termux." else "")
+        }
+    }
+    fun installComponents(c: Context) {
+        if (job?.isActive == true || pending(c) || state.value.components?.canInstall != true ||
+            state.value.probe?.conflict != false) return
+        val app = c.applicationContext
+        job = scope.launch {
+            val old = state.value
+            state.value = old.copy(componentInstalling = true, stage = "Installing required components", message = "")
+            ServerController.state.first { !it.working }
+            val transport = SetupTransport(null) { stage ->
+                if (stage.startsWith("components-")) state.value = state.value.copy(stage = stage)
+            }
+            val reply = try {
+                TermuxIntegration.execute(app, Command.COMPONENT_INSTALL, transport.port, transport.token)
+            } finally { transport.close() }
+            state.value = old.copy(checking = true, stage = "Verifying dependencies")
+            val verification = TermuxIntegration.execute(app, Command.COMPONENT_PROBE)
+            val components = verification.takeIf { it.success }?.let { ComponentReport.parse(it.stdout) }
+            val fresh = TermuxIntegration.execute(app, Command.SETUP_PROBE)
+            val probe = fresh.takeIf { it.success }?.let { SetupProbe.parse(it.stdout) }
+            state.value = SetupState(probe = probe, components = components, attention = pending(app),
+                message = if (reply.success && components?.ready == true) "Required components are ready."
+                else if (reply.failure?.contains("timed out") == true) reply.failure
+                else ComponentReport.failure(reply.exit))
         }
     }
     fun install(c: Context, arm64: Boolean) {
@@ -39,12 +66,14 @@ object SetupCoordinator {
         val app = c.applicationContext
         val probe = state.value.probe ?: return
         val file = SetupTransfer.verifiedFile(app) ?: return
-        if (!SetupProbe.canInstall(probe, true, arm64)) return
+        if (!SetupProbe.canInstall(probe, true, arm64) || state.value.components?.ready != true) return
         job = scope.launch {
             state.value = SetupState(checking = true, stage = "Checking prerequisites")
             val fresh = TermuxIntegration.execute(app, Command.SETUP_PROBE)
             val checked = if (fresh.success) SetupProbe.parse(fresh.stdout) else null
-            if (checked == null || !SetupProbe.canInstall(checked, true, arm64) ||
+            val componentReply = TermuxIntegration.execute(app, Command.COMPONENT_PROBE)
+            val components = componentReply.takeIf { it.success }?.let { ComponentReport.parse(it.stdout) }
+            if (components?.ready != true || checked == null || !SetupProbe.canInstall(checked, true, arm64) ||
                 withContext(Dispatchers.IO) { localHealth() }) {
                 state.value = SetupState(probe = checked, message = "An existing installation or unmet prerequisite prevents setup.")
                 return@launch
@@ -66,6 +95,11 @@ object SetupCoordinator {
                     prefs(app).edit().putBoolean("installPending", false).commit()
                     state.value = SetupState(complete = true, stage = "complete")
                     ServerController.refresh(app)
+                } else if (reply.exit == 44) {
+                    // The adapter only returns 44 after removing its own pre-install
+                    // staging, before invoking the managed installer.
+                    prefs(app).edit().putBoolean("installPending", false).commit()
+                    state.value = SetupState(message = "Preparation failed before installation started. Check the connection and installer, then retry.")
                 } else {
                     // A timeout or failed command can leave an incomplete installation.
                     state.value = SetupState(attention = true, message =

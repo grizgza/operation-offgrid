@@ -295,6 +295,8 @@ private fun label(phase: ServerPhase) = when (phase) {
     }
 }
 @Composable private fun DiagnosticsScreen(server: ServerState, back: () -> Unit, refresh: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val setup by SetupCoordinator.state.collectAsState()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = back) { Text("← Back") }
@@ -310,5 +312,13 @@ private fun label(phase: ServerPhase) = when (phase) {
         Text("LAN access cannot be verified from localhost.")
         Text(server.message)
         OutlinedButton(onClick = refresh, enabled = !server.working) { Text("Refresh status") }
+        OutlinedButton(onClick = { SetupCoordinator.check(context) },
+            enabled = !setup.checking && !setup.installing && !setup.componentInstalling && !server.working &&
+                TermuxIntegration.installed(context) && TermuxIntegration.permitted(context)) { Text("Check runtime components") }
+        Text("This read-only check does not change the existing installation.")
+        setup.components?.let { report ->
+            report.states.forEach { (name, status) -> Text("$name · ${status.name.lowercase()}") }
+        }
+        if (setup.message.isNotEmpty()) Text(setup.message)
     }
 }

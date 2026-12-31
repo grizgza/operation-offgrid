@@ -8,12 +8,12 @@ import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** One installation only. No filesystem paths or commands are accepted over HTTP. */
-class SetupTransport(private val file: File, private val onStage: (String) -> Unit) : Closeable {
+class SetupTransport(private val file: File?, private val onStage: (String) -> Unit) : Closeable {
     private val socket = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
     private val closed = AtomicBoolean(false)
     val port = socket.localPort
     val token = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-    private val stages = setOf("checking", "transferring", "verifying", "installing", "preparing", "extracting", "configuring", "starting", "failed", "complete")
+    private val stages = setOf("checking", "transferring", "verifying", "installing", "preparing", "extracting", "configuring", "starting", "failed", "complete", "components-downloading", "components-installing", "components-verifying")
     init {
         Thread {
             while (!closed.get()) {
@@ -55,11 +55,11 @@ class SetupTransport(private val file: File, private val onStage: (String) -> Un
                         val output = client.getOutputStream()
                         val permitted = !origin && !invalidHeaders && SetupPolicy.validTransportHost(host, port)
                         if (permitted && request.size == 3 && request[0] == "GET" &&
-                            request[1] == "/$token/package" && file.length() == SetupPolicy.bytes) {
+                            request[1] == "/$token/package" && file != null && file.length() == SetupPolicy.bytes) {
                             output.write("HTTP/1.1 200 OK\r\nContent-Length: ${file.length()}\r\nConnection: close\r\n\r\n".toByteArray())
                             file.inputStream().use { it.copyTo(output, 65536) }
                         } else if (permitted && request.size == 3 && request[0] == "POST" &&
-                            request[1] == "/$token/stage" && length in 1..16) {
+                            request[1] == "/$token/stage" && length in 1..32) {
                             val chars = CharArray(length)
                             var n = 0
                             while (n < length) { val count = input.read(chars, n, length - n); if (count < 0) break; n += count }

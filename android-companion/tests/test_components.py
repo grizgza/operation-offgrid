@@ -1,0 +1,119 @@
+"""Offline fixtures for the fixed Termux adapter. Never invokes host APT/dpkg."""
+import os
+import pathlib
+import subprocess
+import tempfile
+import unittest
+import json
+import sys
+
+SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/assets/components.sh"
+PACKAGES = ["nodejs-lts", "redis", "python", "curl", "tar", "util-linux", "findutils", "gawk", "coreutils", "libc++"]
+MOCK = r"""
+import os, sys, json, pathlib
+name = pathlib.Path(sys.argv[0]).name
+args = sys.argv[1:]
+root = pathlib.Path(os.environ["FIXTURE"])
+state = root / "packages.json"
+installed = json.loads(state.read_text())
+case = os.environ["CASE"]
+if name == "uname": print("aarch64")
+elif name == "df": print("Filesystem 1024-blocks Used Available Capacity Mounted\nfixture 9000000 1 " + ("100" if case == "space" else "8000000") + " 1% /")
+elif name == "node": sys.exit(1 if case == "incompatible" else 0)
+elif name == "dpkg-query":
+    if args[-1] in installed: print("install ok installed", end="")
+    else: sys.exit(1)
+elif name == "dpkg":
+    if "--audit" in args and case == "audit": print("unfinished package")
+elif name == "apt-cache": print("  Candidate: " + ("26.0.0" if case == "node26" else "24.1.0"))
+elif name == "apt-get":
+    with (root / "apt-calls").open("a") as f: f.write(" ".join(args) + "\n")
+    if case == "lock": print("Could not get lock"); sys.exit(1)
+    if case == "network": print("Failed to fetch"); sys.exit(1)
+    if "-s" in args:
+        if case == "upgrade": print("Inst python [1.0] (2.0)")
+        elif case == "remove": print("Remv python [1.0]")
+        else: print("Inst " + ("nodejs-lts" if case == "node26" else "libc++") + " (1.0)")
+    elif "--no-download" in args:
+        installed += [p for p in ["libc++", "nodejs-lts"] if p not in installed]
+        state.write_text(json.dumps(installed))
+        (root / "prefix/lib/libc++_shared.so").touch()
+elif name == "timeout":
+    os.execvp(args[1], args[1:])
+"""
+
+class ComponentsTest(unittest.TestCase):
+    def fixture(self, case, mode="install"):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            prefix = root / "prefix"
+            (prefix / "lib").mkdir(parents=True)
+            (prefix / "tmp").mkdir()
+            home = root / "home"
+            home.mkdir()
+            if case == "conflict": (home / "offgrid-existing").mkdir()
+            bin = root / "bin"
+            bin.mkdir()
+            mock = root / "mock"
+            mock.write_text("#!" + sys.executable + "\n" + MOCK)
+            mock.chmod(0o755)
+            for name in ["uname", "df", "node", "dpkg", "dpkg-query", "apt-cache", "apt-get", "timeout", "curl"]:
+                if name == "node" and case == "node26": continue
+                (bin / name).symlink_to(mock)
+            # Host utilities only, with no host package manager on PATH.
+            for name in ["grep", "awk", "mktemp", "mkdir", "rmdir", "rm", "bash", "redis-server", "redis-cli",
+                         "python", "tar", "flock", "find", "sha256sum", "realpath", "du", "cp", "chmod", "mv", "ln"]:
+                if name in ("redis-server", "redis-cli", "python", "flock"):
+                    (bin / name).symlink_to(mock)
+                else:
+                    import shutil
+                    (bin / name).symlink_to(shutil.which(name))
+            installed = [p for p in PACKAGES if p != "libc++"]
+            if case == "node26": installed.remove("nodejs-lts")
+            if case == "ready":
+                installed.append("libc++")
+                (prefix / "lib/libc++_shared.so").touch()
+            (root / "packages.json").write_text(json.dumps(installed))
+            # Replace only the fixed production identity guard in a disposable copy.
+            script = SCRIPT.read_text().replace(
+                "${PREFIX:-} == /data/data/com.termux/files/usr && ${HOME:-} == /data/data/com.termux/files/home",
+                '${PREFIX:-} == "' + str(prefix) + '" && ${HOME:-} == "' + str(home) + '"')
+            adapter = root / "adapter.sh"
+            adapter.write_text(script)
+            env = dict(os.environ, PATH=str(bin), PREFIX=str(prefix), HOME=str(home), FIXTURE=tmp, CASE=case,
+                       TMPDIR=str(prefix / "tmp"))
+            args = ["/bin/bash", str(adapter), mode]
+            if mode == "install": args += ["12345", "a" * 64]
+            result = subprocess.run(args, env=env, text=True, capture_output=True, timeout=15)
+            calls = (root / "apt-calls").read_text() if (root / "apt-calls").exists() else ""
+            return result, calls
+
+    def test_missing_runtime_only(self):
+        result, calls = self.fixture("missing")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("libc++=missing", result.stdout)
+        self.assertIn("--download-only", calls)
+        self.assertIn("--no-download", calls)
+        self.assertNotIn("nodejs-lts", calls)
+
+    def test_existing_skips_package_manager(self):
+        result, calls = self.fixture("ready")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls, "")
+
+    def test_fail_closed(self):
+        for case, code in [("incompatible", 22), ("node26", 22), ("lock", 21), ("network", 23),
+                           ("upgrade", 26), ("remove", 26), ("space", 25), ("audit", 26), ("conflict", 27)]:
+            with self.subTest(case=case):
+                result, calls = self.fixture(case)
+                self.assertEqual(result.returncode, code, (result.stdout, result.stderr, calls))
+                self.assertNotIn("--no-download", calls)
+
+    def test_probe_never_installs(self):
+        result, calls = self.fixture("missing", "probe")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("busy=no", result.stdout)
+        self.assertEqual(calls, "")
+
+if __name__ == "__main__":
+    unittest.main()
