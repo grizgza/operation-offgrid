@@ -67,11 +67,14 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--version", default="1.0.2")
     parser.add_argument("--sign", action="store_true", required=True)
+    parser.add_argument("--unified", action="store_true", help="Use unified installer and launcher")
     args = parser.parse_args()
     import re
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.version):
         parser.error("version must be a numeric semantic version")
     version = args.version
+    if args.unified and tuple(map(int, version.split("."))) < (1, 0, 5):
+        parser.error("unified packages require version 1.0.5 or later")
     name_root = "offgrid-v" + version + "-android-arm64"
     revision = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", args.revision + "^{commit}"], text=True).strip()
     if revision != args.revision or digest(args.archive) != args.sha256:
@@ -89,8 +92,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="offgrid-fresh-manifest-") as tmp:
         work = Path(tmp)
         for name in ("install_offgrid_termux.sh", "install_prebuilt_termux.sh", "offgrid-command.sh", "install.sh"):
-            data = git_file(revision, "install/public/" + name)
-            if name in ("offgrid-command.sh", "install.sh"):
+            source_name = ("install/public/install-unified.sh" if name == "install.sh" else
+                           "install/offgrid-unified-launcher.sh" if name == "offgrid-command.sh" else
+                           "install/public/" + name) if args.unified else "install/public/" + name
+            data = git_file(revision, source_name)
+            if name == "install.sh" or (name == "offgrid-command.sh" and not args.unified):
                 if OLD_REV.encode() not in data:
                     raise SystemExit("Unexpected installer revision template")
                 data = data.replace(OLD_REV.encode(), revision.encode()).replace(b"1.0.0", version.encode())

@@ -35,6 +35,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--revision", required=True, help="full committed Git revision")
     parser.add_argument("--build", action="store_true")
+    parser.add_argument("--unified", action="store_true", help="Include unified enrollment and stable launcher")
     parser.add_argument("--base-archive", type=Path, default=BASE,
                         help="Verified Android dependency archive (checksum is always enforced)")
     parser.add_argument("--node-modules", type=Path, default=ROOT / "admin/node_modules",
@@ -73,7 +74,8 @@ def main():
         work = Path(tmp)
         src = work / "source"
         src.mkdir()
-        export = subprocess.Popen(["git", "-C", str(ROOT), "archive", revision, "admin", "LICENSE", *("install/" + f for f in INSTALL)], stdout=subprocess.PIPE)
+        install_files = (*INSTALL, "offgrid_unified.py", "offgrid-unified-launcher.sh") if args.unified else INSTALL
+        export = subprocess.Popen(["git", "-C", str(ROOT), "archive", revision, "admin", "LICENSE", *("install/" + f for f in install_files)], stdout=subprocess.PIPE)
         try:
             run(["tar", "-xf", "-", "-C", str(src)], stdin=export.stdout, env=env)
         finally:
@@ -107,7 +109,7 @@ def main():
             path.unlink()
         if (package / "build/tests").exists():
             shutil.rmtree(package / "build/tests")
-        for filename in INSTALL:
+        for filename in install_files:
             shutil.copy2(src / "install" / filename, package / "install" / filename)
         for filename in SUPERVISOR:
             shutil.copy2(src / "install" / filename, package / "supervisor" / filename)
