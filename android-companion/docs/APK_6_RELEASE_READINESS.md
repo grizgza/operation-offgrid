@@ -178,6 +178,16 @@ after. Pending configuration offers a separate, confirmed `dpkg --configure -a`
 step with confold. Broken dependencies and failed configuration stop setup.
 The adapter verifies package state, required commands, Node ABI and libc++
 before reporting success. Physical acceptance of this revision remains pending.
+
+Companion 1.0.3 (version code 10004) is signed with the existing Companion
+certificate `a3838bbf7ca32586214a55ef91d6af29a894c8c6d7b4df31997a2703f9dd7e90`.
+The signed APK SHA-256 is
+`240872c4bdd4952b79c53986b8253444d6620316a99a503fc8b62ca09df91c84`.
+The offline release build, release lint and 34 Android unit tests passed.
+Six Python fixture tests passed, including dependency upgrades, rejection of
+removals, downgrades, unrelated or changed plans, and guided configuration
+repair. The APK was installed in place on the Moto. The user-operated
+component installation check remains pending. No Moto reset was performed.
 Package locks, network failures, insufficient space and interrupted operations
 are reported without automatic repair or retries.
 
