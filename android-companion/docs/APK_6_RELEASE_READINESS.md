@@ -533,3 +533,7 @@ No release assets have been published.
 ## APK.6B.CLOSEOUT.5D
 
 **CONDITIONAL PASS for isolated qualification. Public distribution NO-GO.** Companion 1.0.14 corrects the command gate and adds journal-based maintenance reconciliation. Server 1.0.5 artifacts remain unchanged. Physical deployment requires owner approval. See [Closeout 5D](APK_6B_CLOSEOUT_5D_ACCEPTANCE.md).
+
+## APK.6B.CLOSEOUT.5E
+
+**CONDITIONAL PASS for physical deployment. Public distribution NO-GO.** Companion 1.0.14 and server 1.0.5 were installed and verified. Backup destination discovery remains blocked for the private-HOME installation. See [Closeout 5E](APK_6B_CLOSEOUT_5E_ACCEPTANCE.md). Owner review is required before changing runtime configuration or correcting discovery.
