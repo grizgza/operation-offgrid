@@ -1,5 +1,9 @@
 # Changelog
 
+## Android Companion 1.0.15 and OFFGRID 1.0.7
+
+The proposed release includes guided setup, server controls, managed updates, storage discovery and encrypted backup planning. The release provides signed Android setup and managed updates. See the [draft release notes](docs/releases/OFFGRID_V1_0_7_RELEASE_NOTES.md).
+
 ## v1.0.1 maintenance updates
 
 The reference device received Retro Games library performance improvements,

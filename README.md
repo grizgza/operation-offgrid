@@ -15,6 +15,10 @@ Open OFFGRID in your browser to explore your locally installed tools.
 [Download Latest Release](https://github.com/grizgza/operation-offgrid/releases) ·
 [Installation Guide](GETTING_STARTED.md) · [User Guide](USER_GUIDE.md)
 
+## Android setup
+
+Start with the [Getting Started guide](GETTING_STARTED.md) for Companion, Termux, storage and installation requirements. See the [User Guide](USER_GUIDE.md) for daily use and backups. Release availability and supported upgrade paths are documented on the release page.
+
 ## A look inside
 
 ![Operation OFFGRID Command Center in dark theme](docs/assets/screenshots/command-center-dark.webp)
@@ -86,12 +90,10 @@ external libraries separately.
 
 ## Release status
 
-The official [v1.0.0 tag](https://github.com/grizgza/operation-offgrid/tree/v1.0.0)
-marks the accepted production release. Subsequent v1.0.1 maintenance updates
-have been deployed to the reference device. Some physical operational and
-independent recovery checks remain conditional. The
-[changelog](CHANGELOG.md) and [release closeout](docs/OFFGRID_RELEASE_CLOSEOUT.md)
-record the distinction. The v1.0.0 fresh installer is available from Releases.
+The [OFFGRID Server 1.0.7 release](https://github.com/grizgza/operation-offgrid/releases/tag/v1.0.7)
+and [Companion 1.0.15 release](https://github.com/grizgza/operation-offgrid/releases/tag/companion-v1.0.15)
+provide the approved Android downloads. See the [changelog](CHANGELOG.md)
+and [release notes](docs/releases/OFFGRID_V1_0_7_RELEASE_NOTES.md).
 
 ## Technical information
 

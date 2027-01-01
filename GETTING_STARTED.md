@@ -1,114 +1,37 @@
 # Getting started with Operation OFFGRID
 
-This guide is for a **new** Android installation. If OFFGRID is already
-installed, keep your data and use the [upgrade guidance](docs/OFFGRID_FINAL_RELEASE_GUIDE.md).
-A fresh installer cannot upgrade an existing installation.
+This guide describes the Android workflow. Use the approved 1.0.7 server and 1.0.15 Companion releases linked below. Download from the [server release](https://github.com/grizgza/operation-offgrid/releases/tag/v1.0.7) and [Companion release](https://github.com/grizgza/operation-offgrid/releases/tag/companion-v1.0.15).
 
 ## Before you begin
 
-You need a 64-bit ARM Android phone or tablet, Termux, and a modern browser.
-The reference device was a Moto G Power (2026). Allow at least 2 GiB free on
-internal storage for the core installer, plus space for Termux and any
-optional services and content. More space may be required by the live check.
-Do not install on a device that reports an incompatible architecture or Node
-version.
+Use an ARM64 Android phone or tablet, a modern browser and official Termux. The reference device was a Moto G Power (2026). Setup checks the device, Node 24 / ABI 137 and available storage. Allow at least 3 GiB for setup plus space for optional content. Initial downloads and package installation need internet access.
 
-The [v1.0.0 release](https://github.com/grizgza/operation-offgrid/releases/tag/v1.0.0)
-provides the fresh-install bundle. Do not use GitHub's automatic “Source code”
-downloads or a managed-upgrade archive for a fresh installation.
+## 1. Install the Companion and Termux
 
-## 1. Install Termux
+1. Once an approved release is available, download its signed Companion APK from the release page. Compare its SHA-256 with the published value. Follow Android's prompt to allow installation from your chosen source and turn that permission off afterward.
+2. Open the Companion setup wizard. Install Termux using its trusted F-Droid link or the [official Termux instructions](https://github.com/termux/termux-app#installation). Keep Termux and its add-ons from the same source.
+3. Open Termux once and return to the Companion. Follow the wizard's supported permission prompts. Review any package installation and storage requests before accepting.
 
-1. Open the [official Termux installation instructions](https://github.com/termux/termux-app#installation).
-2. Choose a supported official distribution, such as F-Droid or the official
-   GitHub release linked there. Follow Android's prompts. Use the same source
-   for Termux and any Termux add-ons.
-3. Open Termux. A text screen with a command prompt is normal. Type commands
-   there and tap Enter on the keyboard. Do not type the prompt symbol.
+## 2. Install OFFGRID
 
-## 2. Allow access to your downloads
+On a new installation, follow the wizard's device and storage checks. Download the pinned signed installer when offered, or choose the matching approved installer file from local storage. Keep the published checksum for independent verification. Setup verifies the signed bundle before installation. A fresh installer cannot upgrade an existing installation.
 
-In Termux, enter
+For an offline device, obtain the approved bundle and any required Termux packages in advance. Local installer selection still requires the exact version and signature accepted by the Companion. Stop if the wizard reports a mismatch or missing prerequisites.
 
-```sh
-termux-setup-storage
-```
+## 3. Open the Command Center
 
-Accept Android's storage permission prompt. This lets Termux read the
-Downloads folder. OFFGRID's recommended private installation does not
-automatically share your other folders.
+Start OFFGRID from the Companion and open the Command Center. The local address normally begins with `http://127.0.0.1:`. Use the address shown for your installation.
 
-## 3. Download the release
+For another device, review **Settings → Access** and enable LAN access only on a trusted network. Use authentication and the displayed LAN address or QR code. Plain HTTP does not encrypt traffic.
 
-On the [v1.0.0 release page](https://github.com/grizgza/operation-offgrid/releases/tag/v1.0.0),
-download `offgrid-v1.0.0-android-arm64.tar.gz` into Android's Downloads folder.
-The release notes show its SHA-256 checksum. The bundle contains its signed
-manifest and installer. Do not download the automatic source archives.
+## 4. Configure storage and content
 
-The installer requires Android ARM64 Termux with Node 24 / module ABI 137.
-On a new Termux installation, install the compatible Node package before
-running setup. For example, `pkg install nodejs-lts` installs the version
-currently offered by your Termux repository. Check it with
-`node -p 'process.version + " ABI " + process.versions.modules'`.
-Install `diffutils` with `pkg install diffutils` for the management command.
-If it does not report Node 24 and ABI 137, stop and consult
-[Troubleshooting](TROUBLESHOOTING.md). Setup will not replace an existing Node.
+In **Settings → Storage**, authorize accessible folders and assign content categories. Android may require separate Termux file access. Companion folder authorization alone does not grant Termux filesystem access. Reconnect a missing card before using its files. Use Easy Setup or individual service settings to review and download optional content.
 
-## 4. Run setup
+## 5. Update and protect your installation
 
-After granting storage access, paste this into Termux:
+Use the Companion's official release check for eligible managed updates. Check the source version and review the update before activating it. Preserve backups and avoid fresh installation over an existing runtime. See [User Guide](USER_GUIDE.md) for encrypted backups and recovery inspection. Unsupported legacy versions require separate compatibility review.
 
-```sh
-cd ~/storage/downloads && echo 'b1781639924f0b13034edcdd1fd96a7307b3ef3062c56606c95e335a26da3670  offgrid-v1.0.0-android-arm64.tar.gz' | sha256sum -c - && tar -xzf offgrid-v1.0.0-android-arm64.tar.gz && bash offgrid-v1.0.0-android-arm64/install.sh
-```
+For help, see [Troubleshooting](TROUBLESHOOTING.md) and [FAQ](FAQ.md).
 
-The checksum must match before extraction. Setup also verifies the signed
-manifest and the files inside the bundle. Review any missing Termux
-prerequisites before accepting their installation. These may need internet
-access. Setup will not overwrite an existing runtime. Accept the private
-storage option unless you understand shared storage discovery, review the
-destination and ports, then confirm installation.
-
-## 5. Open OFFGRID
-
-Look for **Installation complete** and **Local address**. Open the printed
-address in Chrome on the same device. It is usually
-[http://127.0.0.1:8080/](http://127.0.0.1:8080/). If that port was busy, use the
-address printed by setup instead.
-
-Open **Easy Setup** in OFFGRID. Choose the services and content you want,
-review sizes and destinations, and confirm downloads individually. Some
-services need their own installation in Settings. See the [User Guide](USER_GUIDE.md).
-
-## 6. Start again after a restart
-
-If setup installed the `offgrid` command, use
-
-```sh
-offgrid start
-offgrid status
-offgrid stop
-```
-
-Use `offgrid restart` to restart the same installation. If setup preserved an
-existing `offgrid` command, manage the new installation directly instead.
-For the default destination, use
-
-```sh
-bash ~/offgrid-prebuilt/supervisor/nomad_termux.sh start
-bash ~/offgrid-prebuilt/supervisor/nomad_termux.sh status
-bash ~/offgrid-prebuilt/supervisor/nomad_termux.sh stop
-```
-
-Replace the path if you chose another destination. Android may stop background
-apps. Open Termux again if OFFGRID is unavailable. See
-[Troubleshooting](TROUBLESHOOTING.md) for more help.
-
-## 7. Optional local network access
-
-On a trusted Wi-Fi network, open **Settings → Access** and review the
-authentication settings before enabling LAN access. Use the address shown
-for the phone's current Wi-Fi connection from another device on that network.
-Passwords and other traffic on plain HTTP are not encrypted in transit. Keep
-OFFGRID private if you cannot trust the network. Turn LAN access off when
-you no longer need it.
+Companion 1.0.15 accepts the exact signed 1.0.7 fresh installer. The 1.0.7 managed update accepts enrolled 1.0.6 revision `5085b6178b0b`. Earlier versions require separately qualified intermediate updates.

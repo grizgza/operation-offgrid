@@ -14,9 +14,7 @@ See [Getting Started](GETTING_STARTED.md) for storage and setup requirements.
 
 ## How do I open it again?
 
-Open Termux, run the start command for your installation in
-[Getting Started](GETTING_STARTED.md), and open the printed local address in
-Chrome.
+Open the Companion, check server status and start OFFGRID if stopped. Open the Command Center from the Companion. Android may stop background apps after a reboot.
 
 ## Can I use a microSD card?
 
@@ -33,7 +31,7 @@ sent to it leave the device. Review the selected provider before chatting.
 
 Enable LAN access in **Settings → Access** on a trusted network and review
 authentication first. Plain HTTP does not encrypt network traffic. See
-[Getting Started](GETTING_STARTED.md#7-optional-local-network-access).
+[Getting Started](GETTING_STARTED.md#3-open-the-command-center).
 
 ## Does a backup include my books and media?
 
