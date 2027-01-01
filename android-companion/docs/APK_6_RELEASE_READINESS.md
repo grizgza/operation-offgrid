@@ -580,3 +580,10 @@ No release assets have been published.
 ## APK.6B.CLOSEOUT.5E
 
 **CONDITIONAL PASS for physical deployment. Public distribution NO-GO.** Companion 1.0.14 and server 1.0.5 were installed and verified. Backup destination discovery remains blocked for the private-HOME installation. See [Closeout 5E](APK_6B_CLOSEOUT_5E_ACCEPTANCE.md). Owner review is required before changing runtime configuration or correcting discovery.
+
+## APK.6C.3
+
+**FAIL for complete physical acceptance. Public distribution NO-GO.** Companion
+1.0.15 and server 1.0.7 activated successfully, but Stop reported an unverified
+requested state. The device was left stopped after a status refresh. Further
+physical testing is paused for owner review. See [APK.6C.3](../../docs/APK_6C_3_ACCEPTANCE.md).
