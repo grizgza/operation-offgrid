@@ -1,5 +1,16 @@
 # APK.6 release readiness
 
+## APK.6B.CLOSEOUT.6B — Final candidate freeze
+
+**PASS. GO for APK.6C readiness review. Public distribution requires separate owner approval.** [Final acceptance](APK_6B_CLOSEOUT_6B_ACCEPTANCE.md).
+
+- [x] Freeze Companion 1.0.14 and server 1.0.6.
+- [x] Verify managed update, health, SQLite and preserved configuration.
+- [x] Verify physical encrypted backup creation, authentication and recovery planning.
+- [x] Verify destination and history after restart.
+- [ ] Obtain owner approval for public distribution.
+
+
 ## APK.6B.CLOSEOUT.6A
 
 **CONDITIONAL PASS. Public distribution NO-GO.** [Physical acceptance](APK_6B_CLOSEOUT_6A_ACCEPTANCE.md).
