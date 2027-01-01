@@ -1,6 +1,6 @@
 # Getting started with Operation OFFGRID
 
-This guide describes the Android workflow. The proposed 1.0.7 release remains unpublished pending owner approval and physical acceptance. See the [release page](https://github.com/grizgza/operation-offgrid/releases) for available approved downloads.
+This guide describes the Android workflow. The proposed 1.0.7 release remains unpublished pending owner approval and final evidence review. See the [release page](https://github.com/grizgza/operation-offgrid/releases) for available approved downloads.
 
 ## Before you begin
 
@@ -33,3 +33,5 @@ In **Settings → Storage**, authorize accessible folders and assign content cat
 Use the Companion's official release check for eligible managed updates. Check the source version and review the update before activating it. Preserve backups and avoid fresh installation over an existing runtime. See [User Guide](USER_GUIDE.md) for encrypted backups and recovery inspection. Unsupported legacy versions require separate compatibility review.
 
 For help, see [Troubleshooting](TROUBLESHOOTING.md) and [FAQ](FAQ.md).
+
+Companion 1.0.15 accepts the exact signed 1.0.7 fresh installer. The 1.0.7 managed update accepts enrolled 1.0.6 revision `5085b6178b0b`. Earlier versions require separately qualified intermediate updates.

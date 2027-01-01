@@ -114,3 +114,11 @@ These proposals are a backlog for later development. They leave the current mile
 - **Implementation and effort** — Low. Reuse the existing React service cards and SQLite metadata to store labels, local icons, and approved service URLs. Defer optional status checks to the monitoring feature. [React](https://github.com/facebook/react)
 - **Android, resources, and offline use** — Test browser navigation, local DNS, and IP-based links on Android Chrome. Metadata and icon storage are negligible for a small catalog. The dashboard works offline. Destination availability depends on the configured LAN host.
 - **Security and licensing** — Restrict schemes to HTTP and HTTPS, escape labels, use safe icon formats, and require administrator permissions for changes. Open destinations directly without embedding them or forwarding credentials. Retain React's MIT notice and use authorized service names, artwork, and logos.
+
+## Post-release maintenance — intermittent Stop verification
+
+Investigate the Companion's occasional unverified Stop message. Capture sanitized
+before/after revision, control verification, lock state, health, command exit
+and receipt classification on recurrence. Preserve identity checks. The owner
+accepts this as a known limitation pending evidence. Refresh status is the
+supported workaround.

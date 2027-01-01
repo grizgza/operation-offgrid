@@ -37,3 +37,11 @@ authentication or expose private service ports to work around a network issue.
 Record the visible error and whether local access works. Remove passwords,
 session cookies, private keys, backup contents and personal file paths before
 sharing logs. See [Security](SECURITY.md) for reporting security issues.
+
+## Stop reports an unverified state
+
+Select **Refresh status** in the Companion and check the displayed state before
+issuing another command. If it shows Stopped, use Start when needed. If the
+state remains uncertain, preserve sanitized diagnostics and seek support.
+An intermittent verification message has been observed even after shutdown.
+Its cause remains unconfirmed.

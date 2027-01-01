@@ -90,12 +90,11 @@ external libraries separately.
 
 ## Release status
 
-The official [v1.0.0 tag](https://github.com/grizgza/operation-offgrid/tree/v1.0.0)
-marks the accepted production release. Subsequent v1.0.1 maintenance updates
-have been deployed to the reference device. Some physical operational and
-independent recovery checks remain conditional. The
-[changelog](CHANGELOG.md) and [release closeout](docs/OFFGRID_RELEASE_CLOSEOUT.md)
-record the distinction. The v1.0.0 fresh installer is available from Releases.
+The [v1.0.0 tag](https://github.com/grizgza/operation-offgrid/tree/v1.0.0)
+marks the previously published production release. Companion 1.0.15 and
+OFFGRID 1.0.7 are signed candidates awaiting owner publication approval.
+See the [changelog](CHANGELOG.md) and [release notes draft](docs/releases/OFFGRID_V1_0_7_RELEASE_NOTES.md).
+Available approved downloads are listed on the Releases page.
 
 ## Technical information
 

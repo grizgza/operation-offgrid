@@ -595,3 +595,10 @@ Five Start/Stop cycles and three Restarts passed. The original failure remains
 intermittent with its exact reconciliation predicate unrecorded. The server
 is running and healthy. See [the focused report](../../docs/APK_6C_3_R1_ACCEPTANCE.md)
 for backup evidence and outstanding fresh-installer and SSH2 checks.
+
+## APK.6C.3.R2
+
+**NO-GO pending separate-device picker evidence or owner acceptance of the
+substitute, and explicit publication approval.** Native ARM64 SSH2 checks passed.
+The owner accepts the unresolved intermittent Stop verification limitation.
+See the [final closeout](../../docs/APK_6C_3_R2_CLOSEOUT.md) for the release plan.
