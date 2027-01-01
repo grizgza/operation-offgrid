@@ -141,7 +141,7 @@ test('storage registry discovers removable volumes, persists category assignment
     assert.deepEqual(initial.volumes.find((volume) => volume.id === 'android-internal-volume')?.locationIds, ['internal-shared', 'android-shared'])
 
     const assignments = Object.fromEntries(STORAGE_CATEGORIES.map((category) => [category, category === 'roms' ? ['internal-shared', removable!.id] : ['internal-shared']]))
-    const updated = await service.setAssignments(assignments)
+    const updated = await service.setAssignments(assignments, true)
     assert.deepEqual(updated.assignments.roms, ['internal-shared', removable!.id])
     assert.equal(updated.directories.filter((directory) => directory.category === 'roms').length, 2)
     const externalRomPath = join(card, 'NOMAD-Shared', 'ROMs')
@@ -169,7 +169,7 @@ test('disconnected removable storage is reported without redirecting category pa
   const service = new StorageLocationsService(internal, join(root, 'config.json'), home)
   try {
     const ids = Object.fromEntries(STORAGE_CATEGORIES.map((category) => [category, category === 'roms' ? ['removable-A1B2-C3D4'] : ['internal-shared']]))
-    await service.setAssignments(ids)
+    await service.setAssignments(ids, true)
     await rm(card, { recursive: true, force: true })
     await mkdir(replacementFiles, { recursive: true })
     await symlink(replacementFiles, card)

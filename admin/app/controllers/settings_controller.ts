@@ -81,12 +81,25 @@ export default class SettingsController {
 
   async updateStorage({ request, response }: HttpContext) {
     try {
-      const state = publicStorageState(await storageLocations.setAssignments(request.input('assignments')))
+      const state = publicStorageState(await storageLocations.setAssignments(request.input('assignments'), request.input('confirmedCreation') === true))
       const status = await nativeCopyparty.status()
       if (status.enabled && status.installed) await nativeCopyparty.restart()
       return { ...state, fileSharingRestarted: status.enabled && status.installed }
     } catch (cause) {
       return response.badRequest({ error: cause instanceof Error ? cause.message : 'Storage configuration could not be saved.' })
+    }
+  }
+
+  async initializeStorageFolders({ request, response }: HttpContext) {
+    try {
+      const body = request.body()
+      const state = await storageLocations.initializeFolders({
+        locationId: body.locationId, categories: body.categories,
+        confirmed: body.confirmed, useForCategories: body.useForCategories,
+      })
+      return publicStorageState(state)
+    } catch (cause) {
+      return response.badRequest({ error: cause instanceof Error ? cause.message : 'Folder initialization failed. Some folders may already have been created.' })
     }
   }
 

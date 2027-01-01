@@ -1,5 +1,5 @@
 import { constants } from 'node:fs'
-import { access, lstat, mkdir, readFile, readdir, realpath, stat, statfs, writeFile, rename } from 'node:fs/promises'
+import { access, lstat, mkdir, open, readFile, readdir, realpath, stat, statfs, writeFile, rename, unlink } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { createHash, randomUUID } from 'node:crypto'
@@ -39,8 +39,10 @@ export type StorageLocation = StoredLocation & {
   availableBytes: number | null
   filesystem: string | null
   problem?: 'missing' | 'permission-denied' | 'unavailable' | 'invalid-assignment'
+  status?: StorageAccessStatus
 }
-export type CategoryDirectory = { category: StorageCategory; locationId: string; volumeId?: string; physicalVolumeId?: string; label: string; path: string; state: 'available' | 'unavailable' | 'disconnected'; readOnly: boolean; availableBytes: number | null; problem?: 'missing' | 'permission-denied' | 'unavailable' | 'invalid-assignment'; source?: 'category-assignment' | 'explicit-directory'; relativePath?: string; assigned?: boolean; externalVolumeChild?: boolean }
+export type StorageAccessStatus = 'writable' | 'read-only' | 'missing' | 'unavailable' | 'disconnected' | 'permission-required'
+export type CategoryDirectory = { category: StorageCategory; locationId: string; volumeId?: string; physicalVolumeId?: string; label: string; path: string; state: 'available' | 'unavailable' | 'disconnected'; readOnly: boolean; status?: StorageAccessStatus; availableBytes: number | null; problem?: 'missing' | 'permission-denied' | 'unavailable' | 'invalid-assignment'; source?: 'category-assignment' | 'explicit-directory'; relativePath?: string; assigned?: boolean; externalVolumeChild?: boolean }
 export type PhysicalStorageVolume = { id: string; label: string; kind: LocationKind; locationIds: string[]; state: StorageLocation['state']; readOnly: boolean; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
 export type AuthorizedStorageRoot = CategoryDirectory & { id: string; fileManagerId: string; locationId: string }
 export type StorageSnapshot = { volumes: PhysicalStorageVolume[]; locations: StorageLocation[]; directories: CategoryDirectory[]; romDirectories: CategoryDirectory[]; authorizedRoots: AuthorizedStorageRoot[]; assignments: Record<StorageCategory, string[]> }
@@ -118,6 +120,44 @@ function storageProblem(error: unknown): NonNullable<StorageLocation['problem']>
   return 'unavailable'
 }
 
+async function directoryAccess(path: string): Promise<StorageAccessStatus> {
+  try {
+    await access(path, constants.R_OK | constants.X_OK)
+  } catch (error) {
+    return storageProblem(error) === 'permission-denied' ? 'permission-required' :
+      storageProblem(error) === 'missing' ? 'missing' : 'unavailable'
+  }
+  try {
+    await access(path, constants.W_OK)
+    return 'writable'
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'EROFS') return 'read-only'
+    if (code === 'EACCES' || code === 'EPERM') {
+      const metadata = await stat(path).catch(() => null)
+      const mode = metadata?.mode
+      return mode !== undefined && (mode & 0o222) === 0 ? 'read-only' : 'permission-required'
+    }
+    return 'unavailable'
+  }
+}
+
+async function ensureManagedDirectory(root: string, parent: string, name: string) {
+  const candidate = join(parent, name)
+  if (!inside(root, candidate)) throw new Error('Storage folder is outside its approved location.')
+  try {
+    await mkdir(candidate, { mode: 0o700 })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+  }
+  const entry = await lstat(candidate)
+  const canonical = await realpath(candidate)
+  if (!entry.isDirectory() || entry.isSymbolicLink() || canonical !== candidate || !inside(root, canonical)) {
+    throw new Error('A storage folder is a link or resolves outside its approved location.')
+  }
+  return canonical
+}
+
 export class StorageLocationsService {
   constructor(
     private readonly internalRoot = paths.sharedFiles,
@@ -151,11 +191,11 @@ export class StorageLocationsService {
   }
 
   private async roots(): Promise<StoredLocation[]> {
-    const found: StoredLocation[] = [{ id: 'internal-shared', label: 'OFFGRID Internal Shared Storage', path: this.internalRoot, kind: 'internal' }]
+    const found: StoredLocation[] = [{ id: 'internal-shared', label: 'OFFGRID private storage', path: this.internalRoot, kind: 'internal' }]
     const shared = this.storageRoot ? join(this.storageRoot, 'shared') : null
     const sharedTarget = shared ? await realpath(shared).catch(() => null) : null
     const internalTarget = await realpath(this.internalRoot).catch(() => resolve(this.internalRoot))
-    if (shared && sharedTarget && sharedTarget !== internalTarget) found.push({ id: 'android-shared', label: 'Android Shared Storage', path: shared, kind: 'shared' })
+    if (shared && sharedTarget && sharedTarget !== internalTarget) found.push({ id: 'android-shared', label: 'Android internal shared storage', path: shared, kind: 'shared' })
     // Termux's storage setup grants removable media through app-specific aliases
     // such as ~/storage/external-1. Android deliberately denies Termux listing
     // /storage itself, so scanning that global mount namespace silently misses SD cards.
@@ -192,9 +232,7 @@ export class StorageLocationsService {
       }
       const info = await stat(root)
       if (!info.isDirectory()) throw new Error('not a directory')
-      const [space, canRead, canWrite] = await Promise.all([
-        statfs(root), access(root, constants.R_OK).then(() => true, () => false), access(root, constants.W_OK).then(() => true, () => false),
-      ])
+      const [space, status] = await Promise.all([statfs(root), directoryAccess(root)])
       const totalBytes = Number(space.blocks) * Number(space.bsize)
       const availableBytes = Number(space.bavail) * Number(space.bsize)
       let filesystem: string | null = null
@@ -205,7 +243,7 @@ export class StorageLocationsService {
         const match = matches.find((fields) => fields[0].startsWith('/dev/block/vold/public:')) ?? matches.sort((a, b) => b[1].length - a[1].length)[0]
         filesystem = match?.[2] ?? 'Android mounted volume'
       }
-      return { ...location, state: canRead ? 'available' : 'unavailable', readOnly: !canWrite, totalBytes, availableBytes, usedBytes: Math.max(0, totalBytes - Number(space.bfree) * Number(space.bsize)), filesystem }
+      return { ...location, state: status === 'writable' || status === 'read-only' ? 'available' : 'unavailable', status, readOnly: status === 'read-only', problem: status === 'permission-required' ? 'permission-denied' : undefined, totalBytes, availableBytes, usedBytes: Math.max(0, totalBytes - Number(space.bfree) * Number(space.bsize)), filesystem }
     } catch (error) {
       const problem = storageProblem(error)
       const disconnected =
@@ -213,8 +251,9 @@ export class StorageLocationsService {
       return {
         ...location,
         state: disconnected ? 'disconnected' : 'unavailable',
+        status: disconnected ? 'disconnected' : problem === 'permission-denied' ? 'permission-required' : problem === 'missing' ? 'missing' : 'unavailable',
         problem: disconnected ? 'unavailable' : problem,
-        readOnly: true,
+        readOnly: false,
         totalBytes: null,
         usedBytes: null,
         availableBytes: null,
@@ -263,7 +302,7 @@ export class StorageLocationsService {
     const unavailable = (state: CategoryDirectory['state'], problem?: CategoryDirectory['problem']): CategoryDirectory => ({
       category: reference.category, locationId: reference.id, volumeId: reference.locationId, physicalVolumeId: location?.physicalVolumeId, label: reference.label, externalVolumeChild: reference.scope === 'removable-child',
       path: location ? join(location.path, reference.relativePath) : reference.relativePath,
-      state, readOnly: true, availableBytes: fallback, problem, source: reference.scope === 'category' ? 'category-assignment' : 'explicit-directory', relativePath: reference.relativePath,
+      state, readOnly: false, status: state === 'disconnected' ? 'disconnected' : problem === 'missing' ? 'missing' : problem === 'permission-denied' ? 'permission-required' : 'unavailable', availableBytes: fallback, problem, source: reference.scope === 'category' ? 'category-assignment' : 'explicit-directory', relativePath: reference.relativePath,
     })
     if (!location) return unavailable('disconnected', 'unavailable')
     if (location.state !== 'available') return unavailable(location.state, location.problem)
@@ -282,10 +321,10 @@ export class StorageLocationsService {
       const canonical = await realpath(candidate)
       if (!link.isDirectory() || link.isSymbolicLink() || !inside(base, canonical)) return unavailable('unavailable', 'invalid-assignment')
       if (reference.scope === 'removable-child' && canonical !== candidate) return unavailable('unavailable', 'invalid-assignment')
-      const [canRead, canWrite] = await Promise.all([access(canonical, constants.R_OK).then(() => true, () => false), access(canonical, constants.W_OK).then(() => true, () => false)])
-      return { category: reference.category, locationId: reference.id, volumeId: location.id, physicalVolumeId: location.physicalVolumeId, label: reference.label, path: canonical, state: canRead ? 'available' : 'unavailable', readOnly: !canWrite || location.readOnly, availableBytes: fallback, problem: canRead ? undefined : 'permission-denied', source: reference.scope === 'category' ? 'category-assignment' : 'explicit-directory', relativePath: reference.relativePath, externalVolumeChild: reference.scope === 'removable-child' }
+      const status = await directoryAccess(canonical)
+      return { category: reference.category, locationId: reference.id, volumeId: location.id, physicalVolumeId: location.physicalVolumeId, label: reference.label, path: canonical, state: status === 'writable' || status === 'read-only' ? 'available' : 'unavailable', status, readOnly: status === 'read-only' || location.readOnly, availableBytes: fallback, problem: status === 'permission-required' ? 'permission-denied' : undefined, source: reference.scope === 'category' ? 'category-assignment' : 'explicit-directory', relativePath: reference.relativePath, externalVolumeChild: reference.scope === 'removable-child' }
     } catch (error) {
-      return unavailable(storageProblem(error) === 'missing' ? 'unavailable' : location.kind === 'removable' ? 'disconnected' : 'unavailable', storageProblem(error))
+      return unavailable('unavailable', storageProblem(error))
     }
   }
 
@@ -397,7 +436,7 @@ export class StorageLocationsService {
     return { volumes: this.physicalVolumes(locations), locations, directories, romDirectories, authorizedRoots, assignments: Object.fromEntries(STORAGE_CATEGORIES.map((category) => [category, config.assignments[category] ?? ['internal-shared']])) as Record<StorageCategory, string[]> }
   }
 
-  async setAssignments(input: unknown) {
+  async setAssignments(input: unknown, confirmedCreation = false) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Choose one or more storage locations for each content category.')
     const values = input as Record<string, unknown>
     const discovered = await this.roots()
@@ -436,17 +475,76 @@ export class StorageLocationsService {
       if (info.state !== 'available') continue // preserve disconnected assignments; never redirect them
       const root = await realpath(location.path)
       const directory = location.kind === 'internal' ? join(root, categoryFolders[category]) : join(root, 'NOMAD-Shared', categoryFolders[category])
-      if (info.readOnly) {
-        const existing = await realpath(directory).catch(() => null)
-        if (!existing) throw new Error(`${info.label} is read-only and the ${categoryFolders[category]} folder does not exist yet.`)
-      } else await mkdir(directory, { recursive: true, mode: 0o700 })
+      const existing = await lstat(directory).catch(() => null)
+      if (!existing && !confirmedCreation) continue // Keep missing assignments visible without creating folders.
+      if (!existing && info.status !== 'writable') throw new Error(`${info.label} is not writable.`)
+      if (!existing) {
+        const parent = location.kind === 'internal' ? root : await ensureManagedDirectory(root, root, 'NOMAD-Shared')
+        await ensureManagedDirectory(root, parent, categoryFolders[category])
+      }
+      if (existing?.isSymbolicLink() || existing && !existing.isDirectory()) throw new Error('Storage folder is not a regular directory.')
       const canonical = await realpath(directory)
-      if (!inside(root, canonical)) throw new Error('Storage directory resolves outside its approved location.')
+      if (canonical !== directory || !inside(root, canonical)) throw new Error('Storage directory is a link or resolves outside its approved location.')
       const seen = canonicalAssignments.get(category) ?? new Set<string>()
       if (seen.has(canonical)) throw new Error(`The same ${categoryFolders[category]} directory is selected more than once.`)
       seen.add(canonical); canonicalAssignments.set(category, seen)
     }
     await this.save({ ...current, assignments, knownLocations })
+    return this.snapshot()
+  }
+
+  /** Initialize only the named managed folders after an explicit user confirmation. */
+  async initializeFolders(input: { locationId: string; categories: unknown; confirmed: boolean; useForCategories: boolean }) {
+    if (!input || input.confirmed !== true || typeof input.useForCategories !== 'boolean' ||
+      !Array.isArray(input.categories) || !input.categories.length ||
+      input.categories.some((category) => !STORAGE_CATEGORIES.includes(category))) {
+      throw new Error('Confirm the selected storage location and content folders first.')
+    }
+    const categories = [...new Set(input.categories as StorageCategory[])]
+    const discovered = await this.roots()
+    const location = discovered.find((item) => item.id === input.locationId)
+    if (!location) throw new Error('This storage location is unavailable. Check storage access and reconnect it.')
+    const info = await this.inspect(location)
+    if (info.status !== 'writable') throw new Error('This storage location is not writable. Check its connection and Termux storage permission.')
+    const root = await realpath(location.path)
+    const config = await this.config()
+    const known = new Map([...config.knownLocations.filter((item) => this.validStoredLocation(item)), ...discovered].map((item) => [item.id, item]))
+    const current = await this.migrate(config, await Promise.all([...known.values()].map((item) => this.inspect(item))))
+
+    // Walk one component at a time. Never follow a symlink in a managed path.
+    const parent = location.kind === 'internal' ? root : await ensureManagedDirectory(root, root, 'NOMAD-Shared')
+    for (const category of categories) {
+      const folder = await ensureManagedDirectory(root, parent, categoryFolders[category])
+      // Exclusive creation avoids overwriting any existing file. Remove only our probe.
+      const probe = join(folder, `.nomad-write-check-${randomUUID()}`)
+      const handle = await open(probe, 'wx', 0o600)
+      try {
+        await handle.writeFile('OFFGRID storage check')
+        if (await readFile(probe, 'utf8') !== 'OFFGRID storage check') throw new Error('Storage read/write verification failed.')
+      } finally {
+        const created = await handle.stat()
+        await handle.close()
+        const present = await lstat(probe).catch(() => null)
+        if (present && present.dev === created.dev && present.ino === created.ino) await unlink(probe)
+      }
+    }
+    if (input.useForCategories) {
+      const assignments = { ...current.assignments }
+      for (const category of categories) {
+        let existing = assignments[category] ?? ['internal-shared']
+        // A missing implicit private default has no folder or saved assignment
+        // to preserve. Keep every explicit assignment and every existing folder.
+        if (location.id !== 'internal-shared' && assignments[category] === undefined) {
+          const privateFolder = await lstat(join(this.internalRoot, categoryFolders[category])).catch((error: NodeJS.ErrnoException) => {
+            if (error.code !== 'ENOENT') throw error
+            return null
+          })
+          if (!privateFolder) existing = []
+        }
+        assignments[category] = [...new Set([...existing, location.id])]
+      }
+      await this.save({ ...current, assignments, knownLocations: [...known.values()] })
+    }
     return this.snapshot()
   }
 

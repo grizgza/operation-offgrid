@@ -6,10 +6,10 @@ import SettingsLayout from '~/layouts/SettingsLayout'
 import StyledButton from '~/components/StyledButton'
 import StorageDirectoryPicker, { type PickedDirectory, type PickerLocation, type PickerVolume } from '~/components/StorageDirectoryPicker'
 
-type Location = PickerLocation & { label: string; kind: string; state: string; readOnly: boolean; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
+type Location = PickerLocation & { label: string; kind: string; state: string; readOnly: boolean; status?: string; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
 type Volume = PickerVolume & { kind: string; readOnly: boolean; totalBytes: number | null; usedBytes: number | null; availableBytes: number | null; filesystem: string | null }
 type Category = 'roms' | 'music' | 'videos' | 'books' | 'photos' | 'documents' | 'downloads' | 'software' | 'translation_models' | 'notes'
-type Directory = { category: Category; locationId: string; volumeId?: string; physicalVolumeId?: string; label: string; state: string; readOnly: boolean; availableBytes: number | null; problem?: string; source?: string; relativePath?: string; assigned?: boolean; externalVolumeChild?: boolean }
+type Directory = { category: Category; locationId: string; volumeId?: string; physicalVolumeId?: string; label: string; state: string; readOnly: boolean; status?: string; availableBytes: number | null; problem?: string; source?: string; relativePath?: string; assigned?: boolean; externalVolumeChild?: boolean }
 type AuthorizedRoot = Directory & { id: string; fileManagerId: string }
 type State = { volumes: Volume[]; locations: Location[]; directories: Directory[]; romDirectories: Directory[]; authorizedRoots: AuthorizedRoot[]; assignments: Record<Category, string[]> }
 const categories: Array<{ id: Category; name: string; Icon: typeof IconFolder }> = [
@@ -36,6 +36,10 @@ function displayPath(directory: Directory, volumes: Volume[], locations: Locatio
 function errorText(cause: unknown, fallback: string) {
   return axios.isAxiosError(cause) ? cause.response?.data?.error ?? fallback : fallback
 }
+function accessLabel(item: { status?: string; state: string; readOnly: boolean }) {
+  const labels: Record<string, string> = { writable: 'Available and writable', 'read-only': 'Available, read only', missing: 'Missing / not initialized', unavailable: 'Unavailable', disconnected: 'Disconnected', 'permission-required': 'Permission required' }
+  return item.status ? labels[item.status] ?? item.status : item.state === 'available' ? (item.readOnly ? 'Available, read only' : 'Available and writable') : item.state
+}
 
 export default function StorageSettings(props: State & { lanEnabled: boolean | null; authEnabled: boolean }) {
   const [state, setState] = useState<State>({ volumes: props.volumes, locations: props.locations, directories: props.directories, romDirectories: props.romDirectories, authorizedRoots: props.authorizedRoots, assignments: props.assignments })
@@ -46,8 +50,26 @@ export default function StorageSettings(props: State & { lanEnabled: boolean | n
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [savingCategory, setSavingCategory] = useState<Category | null>(null)
+  const [initLocation, setInitLocation] = useState(() => props.locations.find((item) => item.id === 'android-shared' && item.status === 'writable')?.id ?? '')
+  const [initCategory, setInitCategory] = useState<Category | 'all'>('all')
+  const [initConfirmed, setInitConfirmed] = useState(false)
+  const [useInitialized, setUseInitialized] = useState(true)
   const grouped = useMemo(() => state.volumes.map((volume) => ({ ...volume, locations: state.locations.filter((location) => volume.locationIds.includes(location.id)) })), [state.volumes, state.locations])
   const update = (next: State) => setState(next)
+
+  async function initializeFolders() {
+    if (!initConfirmed || !initLocation) return
+    setWorking(true); setError(''); setMessage('')
+    try {
+      const response = await axios.post('/api/storage/initialize-folders', {
+        locationId: initLocation, categories: initCategory === 'all' ? categories.map((item) => item.id) : [initCategory],
+        confirmed: true, useForCategories: useInitialized,
+      })
+      update(response.data); setInitConfirmed(false)
+      setMessage('Folders verified. Existing files were left in place.' + (useInitialized ? ' Selected folders were added to the content assignments.' : ''))
+    } catch (cause) { setError(errorText(cause, 'Folder initialization failed. Some folders may already exist; check storage and try again.')) }
+    finally { setWorking(false) }
+  }
 
   async function removeAssignment(category: Category, id: string) {
     const current = state.assignments[category] ?? []
@@ -117,14 +139,38 @@ export default function StorageSettings(props: State & { lanEnabled: boolean | n
           {grouped.map((volume) => {
             const percent = volume.totalBytes && volume.usedBytes !== null ? Math.min(100, Math.max(0, volume.usedBytes / volume.totalBytes * 100)) : null
             return <article key={volume.id} className="min-w-0 rounded-control border border-border-subtle bg-surface-secondary p-4">
-              <div className="flex items-start gap-3"><IconDeviceSdCard size={24} className="shrink-0 text-brand-primary"/><div className="min-w-0 flex-1"><h3 className="font-semibold">{physicalLabel(volume)}</h3><p className="text-xs text-text-muted">{volume.state}{volume.readOnly ? ' · read-only' : ' · read/write'}{volume.filesystem ? ` · ${volume.filesystem}` : ''}</p></div></div>
+              <div className="flex items-start gap-3"><IconDeviceSdCard size={24} className="shrink-0 text-brand-primary"/><div className="min-w-0 flex-1"><h3 className="font-semibold">{physicalLabel(volume)}</h3><p className="text-xs text-text-muted">{volume.state}{volume.state === 'available' ? (volume.readOnly ? ' · read-only' : ' · read/write') : ''}{volume.filesystem ? ` · ${volume.filesystem}` : ''}</p></div></div>
               <p className="mt-3 text-sm">Available <strong>{formatBytes(volume.availableBytes)}</strong> · {formatBytes(volume.usedBytes)} used of {formatBytes(volume.totalBytes)}</p>
               {percent !== null && <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-primary" role="img" aria-label={`${Math.round(percent)} percent of ${physicalLabel(volume)} capacity used`}><div className="h-full rounded-full bg-brand-primary" style={{ width: `${percent}%` }}/></div>}
-              <div className="mt-3 space-y-1 border-t border-border-subtle pt-2">{volume.locations.map((location) => <p key={location.id} className="break-words text-xs text-text-muted">Accessible area: {location.kind === 'internal' ? 'OFFGRID Shared' : location.kind === 'shared' ? 'Android Shared Storage' : 'OFFGRID Shared on microSD'} · {location.state}{location.readOnly ? ' · read-only' : ''}</p>)}</div>
+              <div className="mt-3 space-y-1 border-t border-border-subtle pt-2">{volume.locations.map((location) => <p key={location.id} className="break-words text-xs text-text-muted">Accessible area: {location.kind === 'internal' ? 'OFFGRID private storage' : location.kind === 'shared' ? 'Android internal shared storage' : 'External microSD storage'} · {accessLabel(location)}</p>)}</div>
             </article>
           })}
           {!grouped.length && <p className="text-sm text-text-muted">No storage volumes are currently detected.</p>}
         </div>
+      </section>
+
+      <section className="space-y-3 rounded-card border border-border-subtle bg-surface-primary p-4 shadow-sm">
+        <h2 className="text-lg font-semibold">Initialize content folders</h2>
+        <p className="text-sm text-text-muted">For a fresh installation, Android internal shared storage is recommended for user content. OFFGRID private storage and external microSD storage are also separate choices. No content is moved or overwritten.</p>
+        {!state.locations.some((item) => item.id === 'android-shared' && item.status === 'writable') && <p className="rounded-control bg-surface-secondary p-3 text-sm">To use Android shared storage, open Termux and run <code>termux-setup-storage</code>, allow its Files and media prompt, then refresh this page. Termux permission is separate from Companion permission. Reconnect a missing microSD card before selecting it.</p>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1 text-sm">Storage location
+            <select className="block w-full rounded-control border border-border-default bg-surface-secondary p-2" value={initLocation} onChange={(event) => { setInitLocation(event.target.value); setInitConfirmed(false) }}>
+              <option value="">Choose a location</option>
+              {state.locations.map((item) => <option key={item.id} value={item.id} disabled={item.status !== 'writable'}>{item.label}{item.id === 'android-shared' ? ' (recommended)' : ''} · {accessLabel(item)}</option>)}
+            </select>
+          </label>
+          <label className="space-y-1 text-sm">Content folders
+            <select className="block w-full rounded-control border border-border-default bg-surface-secondary p-2" value={initCategory} onChange={(event) => { setInitCategory(event.target.value as Category | 'all'); setInitConfirmed(false) }}>
+              <option value="all">All missing folders</option>
+              {categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+        </div>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={useInitialized} onChange={(event) => { setUseInitialized(event.target.checked); setInitConfirmed(false) }}/><span>Add these folders to the selected services’ existing assignments.</span></label>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={initConfirmed} onChange={(event) => setInitConfirmed(event.target.checked)}/><span>I authorize creating the selected folders and checking their write access at this location.</span></label>
+        <StyledButton variant="primary" disabled={!initLocation || !initConfirmed || working} onClick={() => void initializeFolders()}>{initCategory === 'all' ? 'Initialize All Missing Folders' : 'Initialize Folder'}</StyledButton>
+        <p className="text-xs text-text-muted">File Manager access is authorized separately below. Existing folders are reused.</p>
       </section>
 
       <section className="space-y-4 rounded-card border border-border-subtle bg-surface-primary p-4 shadow-sm">
@@ -142,7 +188,7 @@ export default function StorageSettings(props: State & { lanEnabled: boolean | n
                   const removable = assignedIds.length > 1
                   return <article key={`${directory.category}:${directory.locationId}`} className="flex min-w-0 items-start gap-2 rounded-control bg-surface-secondary p-3">
                     <IconFolder size={18} className="mt-0.5 shrink-0 text-brand-primary"/>
-                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{displayPath(directory, state.volumes, state.locations)}</p><p className="mt-1 text-xs text-text-muted">{directory.state}{directory.readOnly ? ' · read-only' : ' · read/write'}{directory.problem ? ` · ${directory.problem.replaceAll('-', ' ')}` : ''}{volume?.filesystem ? ` · ${volume.filesystem}` : ''}</p></div>
+                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{displayPath(directory, state.volumes, state.locations)}</p><p className="mt-1 text-xs text-text-muted">{accessLabel(directory)}{volume?.filesystem ? ` · ${volume.filesystem}` : ''}</p></div>
                     {removable && <button type="button" disabled={working || savingCategory === id} onClick={() => void removeAssignment(id, directory.locationId)} className="shrink-0 rounded-control px-2 py-1 text-xs font-semibold text-state-error hover:bg-surface-primary">Remove</button>}
                   </article>
                 })}
