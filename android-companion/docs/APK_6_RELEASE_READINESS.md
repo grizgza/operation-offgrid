@@ -587,3 +587,11 @@ No release assets have been published.
 1.0.15 and server 1.0.7 activated successfully, but Stop reported an unverified
 requested state. The device was left stopped after a status refresh. Further
 physical testing is paused for owner review. See [APK.6C.3](../../docs/APK_6C_3_ACCEPTANCE.md).
+
+## APK.6C.3.R1
+
+**CONDITIONAL PASS for focused lifecycle and backup testing. Public distribution NO-GO.**
+Five Start/Stop cycles and three Restarts passed. The original failure remains
+intermittent with its exact reconciliation predicate unrecorded. The server
+is running and healthy. See [the focused report](../../docs/APK_6C_3_R1_ACCEPTANCE.md)
+for backup evidence and outstanding fresh-installer and SSH2 checks.
