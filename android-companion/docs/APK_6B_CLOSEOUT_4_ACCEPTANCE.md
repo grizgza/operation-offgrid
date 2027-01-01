@@ -31,6 +31,15 @@ Source revision `de6a0135f25ed085fce0d6312edca3a5e27c11b7`.
 
 Production Ed25519 SPKI fingerprint `43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af`. The prior 1.0.4 envelope remains unqualified and ineligible. Previous signed artifacts are preserved.
 
+## Signed Companion
+
+Companion 1.0.12, version code 10013, 24,103,155 bytes.
+
+- SHA-256 `0aacd557e40cc325d4ab48840f22fbbf180a820143cac76fbc9e851d962a10e7`
+- Permanent certificate SHA-256 `a3838bbf7ca32586214a55ef91d6af29a894c8c6d7b4df31997a2703f9dd7e90`
+- APK v3 signature and alignment passed. Package identity is `com.glowview.offgrid`.
+- Bundled Python tools and shell adapters match the reviewed source. Previous signed artifacts remain preserved.
+
 ## Gated Moto deployment
 
 1. Obtain explicit owner approval for the in-place Companion update, enrollment and managed activation. Verify the candidate checksum and certificate again before transfer. Do not wipe or reinstall OFFGRID or Termux.
@@ -53,7 +62,7 @@ Mac available space was 13,768,700 KiB near the start and 13,241,484 KiB at the 
 - [x] Isolated full-payload qualification and focused regressions passed.
 - [x] Server 1.0.5 fresh and source-specific managed signatures and inventories verified.
 - [x] Companion release build, tests and lint passed.
-- [ ] Permanent Companion signature and checksum recorded.
+- [x] Permanent Companion signature, version and checksum verified.
 - [ ] Explicit owner approval for physical deployment.
 - [ ] Physical migration, update and backup acceptance.
 - [ ] Explicit public distribution approval.
