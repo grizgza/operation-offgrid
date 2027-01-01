@@ -122,3 +122,9 @@ before/after revision, control verification, lock state, health, command exit
 and receipt classification on recurrence. Preserve identity checks. The owner
 accepts this as a known limitation pending evidence. Refresh status is the
 supported workaround.
+
+## APK.6C post-release verification backlog
+
+- Capture sanitized identity and receipt fields if the intermittent Stop message recurs. Refresh status remains the supported workaround.
+- Exercise the native fresh-installer picker on a separate compatible Android device when available. Preserve the existing-installation safeguard.
+- Keep hotspot testing, deliberate partial-start reproduction and full production restore qualification deferred until separately authorized.

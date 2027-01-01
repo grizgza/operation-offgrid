@@ -602,3 +602,9 @@ for backup evidence and outstanding fresh-installer and SSH2 checks.
 substitute, and explicit publication approval.** Native ARM64 SSH2 checks passed.
 The owner accepts the unresolved intermittent Stop verification limitation.
 See the [final closeout](../../docs/APK_6C_3_R2_CLOSEOUT.md) for the release plan.
+
+## APK.6C.4 — Published
+
+**PASS.** The owner accepted the substitute fresh-picker evidence and Stop
+limitation. Both stable releases were published and public downloads verified.
+See [publication closeout](../../docs/APK_6C_4_PUBLICATION_CLOSEOUT.md).
