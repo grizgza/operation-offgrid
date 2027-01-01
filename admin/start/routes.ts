@@ -122,7 +122,10 @@ router.get('/api/translation/operations/:id', [NativeTranslationController, 'ope
 router.post('/api/translation/operations/:id/cancel', [NativeTranslationController, 'cancel'])
 router.get('/api/translation/engine/:version/*', [NativeTranslationController, 'asset'])
 router.post('/api/storage', [SettingsController, 'updateStorage'])
-router.post('/api/storage/initialize-folders', [SettingsController, 'initializeStorageFolders'])
+router.post('/api/storage/initialize-folders', [
+  () => import('#controllers/settings_controller'),
+  'initializeStorageFolders',
+])
 router.get('/api/custom-service-cards', [CustomServiceCardsController, 'index'])
 router.post('/api/custom-service-cards', [CustomServiceCardsController, 'create'])
 router.put('/api/custom-service-cards/:id', [CustomServiceCardsController, 'update'])
