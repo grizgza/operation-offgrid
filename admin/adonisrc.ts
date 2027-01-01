@@ -107,6 +107,7 @@ export default defineConfig({
   |
   */
   metaFiles: [
+    { pattern: 'version.json', reloadServer: false },
     {
       pattern: 'resources/views/**/*.edge',
       reloadServer: false,
