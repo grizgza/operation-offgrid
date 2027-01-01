@@ -22,9 +22,9 @@ The server revision is `5085b6178b0b3122e3567f1c6da51c0745bbc122`. The permanent
 
 ## Storage and cleanup
 
-Moto internal/shared availability was 68,581,100 KiB initially and 68,580,088 KiB at closeout. The microSD was 53,664,640 KiB initially and 53,664,256 KiB finally. The new backup accounts for 295,627 bytes of logical data. Other filesystem changes may include allocation and concurrent activity.
+Moto internal/shared availability was 68,581,100 KiB initially and 68,728,328 KiB at closeout after transfer removal. The microSD was 53,664,640 KiB initially and 53,664,256 KiB finally. The new backup accounts for 295,627 bytes of logical data. Other filesystem changes may include allocation and concurrent activity.
 
-Mac free space was 24,747,188 KiB initially and 3,233,040 KiB at the final sample. This large change was not attributable to the small documentation and diagnostic work. The cause remains unverified. Defer large builds until space is reviewed. Temporary USB mappings and the diagnostic listener were removed. The task-created transfer in Downloads remains pending explicit cleanup approval. Its checksum matches the retained signed managed package. Private evidence and checkpoints remain protected.
+Mac free space was 24,747,188 KiB initially and 3,238,236 KiB at the final sample. This large change was not attributable to the small documentation and diagnostic work. The cause remains unverified. Defer large builds until space is reviewed. Temporary USB mappings and the diagnostic listener were removed. The owner explicitly approved removal of the task-created Downloads transfer after automated review required exact-path approval. Its checksum was revalidated against the retained signed package immediately before removal. The transfer was confirmed absent. Private evidence and checkpoints remain protected.
 
 ## APK.6C readiness
 
