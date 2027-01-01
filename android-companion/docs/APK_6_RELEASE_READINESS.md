@@ -1,5 +1,18 @@
 # APK.6 release readiness
 
+## APK.6B.CLOSEOUT.6
+
+**CONDITIONAL PASS for isolated qualification. Public distribution NO-GO.** See [closeout report](APK_6B_CLOSEOUT_6_ACCEPTANCE.md) for signed identities and the proposed deployment.
+
+- [x] Correct shared storage discovery without changing private HOME.
+- [x] Focused storage, encrypted backup and recovery planning tests.
+- [x] Signed server 1.0.6 fresh and managed candidates verified.
+- [x] Isolated managed 1.0.5 to 1.0.6 qualification.
+- [ ] Owner approval and physical managed update.
+- [ ] Physical backup destination and encrypted recovery inspection acceptance.
+- [ ] Public distribution approval.
+
+
 **APK.6B — CONDITIONAL PASS. The corrected permission flow passed on the
 physical Moto. Full clean-install acceptance remains open. Public distribution — NO-GO.**
 Feature freeze remains in effect. The public v1.0.0 release is unchanged.

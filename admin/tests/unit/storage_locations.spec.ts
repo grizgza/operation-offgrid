@@ -1,7 +1,8 @@
 import { test } from '@japa/runner'
-import { mkdtemp, mkdir, readFile, realpath, rm, symlink } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import Database from 'better-sqlite3'
 import { StorageLocationsService, STORAGE_CATEGORIES, physicalVolumeForPath, storageAliasHome } from '#services/storage_locations'
 
 test('Termux aliases use the verified Termux home instead of the private runtime HOME', async ({ assert }) => {
@@ -32,6 +33,32 @@ test('backup discovery uses Termux aliases and rejects disconnected or protected
     const removable = await service.resolveBackupDirectory({ locationId: 'removable-A1B2-C3D4', relativePath: 'Backup', area: 'volume' })
     assert.equal(removable.path, await realpath(join(root, 'A1B2-C3D4', 'Backup')))
     assert.equal(selected.path, await realpath(join(shared, 'Backup')))
+    const enginePath = '../../scripts/backup-engine.mjs'
+    const engine = await import(enginePath)
+    const databasePath = join(runtime, 'fixture.sqlite')
+    const db = new Database(databasePath)
+    db.exec("CREATE TABLE adonis_schema (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO adonis_schema(name) VALUES ('001'); CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT); INSERT INTO notes(body) VALUES ('synthetic')")
+    db.close()
+    const keyPath = join(runtime, 'app-key')
+    const envPath = join(runtime, 'runtime.env')
+    const registryPath = join(runtime, 'storage.json')
+    const syntheticKey = 'synthetic-test-key-12345678901234567890'
+    await Promise.all([writeFile(keyPath, syntheticKey, { mode: 0o600 }),
+      writeFile(envPath, 'APP_KEY=' + syntheticKey, { mode: 0o600 }), writeFile(registryPath, '{}', { mode: 0o600 })])
+    const backup = await engine.createBackup({
+      runtimeRoot: runtime, databasePath, destination: selected.path, authorizedRoot: selected.path,
+      applicationRoot: runtime, termuxHome, tempRoot: root, passphrase: 'synthetic-test-passphrase',
+      sourceRevision: 'abcdef1234567', authConfigAbsent: true,
+      stateFiles: [{ category: 'app-key', path: keyPath }, { category: 'runtime-env', path: envPath },
+        { category: 'storage-registry', path: registryPath }],
+    })
+    const filePath = join(selected.path, backup.fileName)
+    const verified = await engine.verifyBackup({ filePath, passphrase: 'synthetic-test-passphrase', tempRoot: root })
+    assert.equal(verified.databaseIntegrity, 'ok')
+    assert.equal(verified.tableCounts.notes, 1)
+    const targetRuntime = await engine.targetCompatibilityProfile({ databasePath, revision: 'abcdef1234567' })
+    const plan = await engine.planBackupCompatibility({ filePath, passphrase: 'synthetic-test-passphrase', tempRoot: root, targetRuntime })
+    assert.equal(plan.result, 'compatibility-verified')
     await symlink(runtime, join(shared, 'escape'))
     await assert.rejects(() => service.resolveBackupDirectory({ locationId: 'android-shared', relativePath: 'escape', area: 'volume' }))
     await assert.rejects(() => service.resolveBackupDirectory({ locationId: 'android-shared', relativePath: 'Android', area: 'volume' }))
