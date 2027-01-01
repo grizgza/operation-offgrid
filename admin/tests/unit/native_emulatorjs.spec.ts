@@ -232,7 +232,6 @@ test('player fullscreen falls back to a safe-area-aware fixed viewport without r
   assert.match(css, /body\.player-fullscreen #game \.ejs_virtualGamepad_bottom \.ejs_virtualGamepad_button\s*\{[^}]*padding:\s*0\s*!important[^}]*line-height:\s*1\s*!important[^}]*text-align:\s*center/s)
   assert.match(css, /\[data-theme="dark"\] body\.player-fullscreen #game \.ejs_menu_bar[^}]*background:\s*var\(--surface\)/s)
   assert.match(css, /:root\s*\{[^}]*--page:\s*#f0ede4/s)
-  assert.match(css, /\[data-theme="dark"\]\s*\{[^}]*--page:\s*#1c2019/s)
   assert.match(layout, /name="apple-mobile-web-app-capable" content="yes"/)
   assert.match(layout, /rel="manifest" href="\/site\.webmanifest"/)
   assert.match(controller, /name="apple-mobile-web-app-capable" content="yes"/)

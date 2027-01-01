@@ -16,20 +16,7 @@
 
   <title inertia>Operation OFFGRID — Digital Basecamp</title>
 
-  <script>
-    (function() {
-      try {
-        var theme = 'dark';
-        try {
-          var savedTheme = (localStorage.getItem('nomad:theme') || '').trim().toLowerCase();
-          if (savedTheme === 'light' || savedTheme === 'day ops' || savedTheme === 'day-ops') theme = 'light';
-        } catch(e) {}
-        document.documentElement.setAttribute('data-theme', theme);
-        var themeColor = document.querySelector('meta[name="theme-color"]');
-        if (themeColor) themeColor.setAttribute('content', theme === 'dark' ? '#1c2019' : '#f0ede4');
-      } catch(e) {}
-    })();
-  </script>
+  <script src="/branding/offgrid-appearance.js"></script>
 
   @stack('dumper')
   @viteReactRefresh()

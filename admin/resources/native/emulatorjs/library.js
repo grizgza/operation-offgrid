@@ -1,13 +1,11 @@
 (() => {
   function syncTheme() {
-    let theme = 'light'
-    try { theme = localStorage.getItem('nomad:theme') === 'dark' ? 'dark' : 'light' } catch {}
-    document.documentElement.dataset.theme = theme
+    const theme = document.documentElement.dataset.theme
     const logo = document.querySelector('#retro-brand-logo')
     if (logo) logo.src = theme === 'dark' ? '/branding/operation-offgrid-dark-transparent.png' : '/branding/operation-offgrid-light-transparent.png'
   }
   syncTheme()
-  window.addEventListener('storage', (event) => { if (event.key === 'nomad:theme') syncTheme() })
+  window.addEventListener('offgrid:appearance', syncTheme)
   const $ = (selector) => document.querySelector(selector)
   const status = $('#library-status')
   const games = $('#games')
@@ -168,6 +166,8 @@
         if (playerStyles.sheet) resolve()
         else { playerStyles.addEventListener('load', resolve, { once: true }); playerStyles.addEventListener('error', resolve, { once: true }) }
       })
+      window.__offgridUnmountRetroFooter?.()
+      window.removeEventListener('offgrid:appearance', syncTheme)
       document.body.className = ''
       document.body.innerHTML = playerDocument.body.innerHTML
       document.body.querySelectorAll('script').forEach((script) => script.remove())

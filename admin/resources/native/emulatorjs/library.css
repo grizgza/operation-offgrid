@@ -1,41 +1,21 @@
+/* Resolve library surfaces through the same semantic tokens as Command Center. */
 :root {
-  color-scheme: light;
-  --page: var(--page-background, #f0ede4);
-  --surface: var(--surface-card, #faf8f1);
-  --surface-secondary: var(--surface-elevated, #e5e1d4);
-  --text: var(--text-primary, #292d23);
-  --muted: var(--text-secondary, #626855);
-  --subtle: var(--text-muted, #626855);
-  --border: var(--border-default, #d2cebf);
-  --retro-border-subtle: var(--border-subtle, #e1ddd1);
-  --accent: var(--brand-primary, #58633d);
-  --accent-hover: var(--brand-primary-hover, #4a5432);
-  --accent-soft: var(--interactive-selected, #d9dccb);
-  --warning-bg: var(--state-warning-light, #f4e7c5);
-  --warning-text: var(--state-warning, #76520b);
-  --danger: var(--state-error, #a63d32);
-  --success: var(--state-success, #416d35);
-  --focus: var(--focus-ring, #58633d);
-}
-
-[data-theme="dark"] {
-  color-scheme: dark;
-  --page: var(--page-background, #1c2019);
-  --surface: var(--surface-card, #292d23);
-  --surface-secondary: var(--surface-elevated, #343b2c);
-  --text: var(--text-primary, #e8e2d3);
-  --muted: var(--text-secondary, #b5b8a5);
-  --subtle: var(--text-muted, #b5b8a5);
-  --border: var(--border-default, #444c39);
-  --retro-border-subtle: var(--border-subtle, #383f30);
-  --accent: var(--brand-primary, #a4aa72);
-  --accent-hover: var(--brand-primary-hover, #b5bb83);
-  --accent-soft: var(--interactive-selected, #424a35);
-  --warning-bg: var(--state-warning-light, #4c4029);
-  --warning-text: var(--state-warning, #d8b264);
-  --danger: var(--state-error, #d77c70);
-  --success: var(--state-success, #91b47a);
-  --focus: var(--focus-ring, #a4aa72);
+  --page: var(--page-background);
+  --surface: var(--surface-card);
+  --surface-secondary: var(--surface-elevated);
+  --text: var(--text-primary);
+  --muted: var(--text-secondary);
+  --subtle: var(--text-muted);
+  --border: var(--border-default);
+  --retro-border-subtle: var(--border-subtle);
+  --accent: var(--brand-primary);
+  --accent-hover: var(--brand-primary-hover);
+  --accent-soft: var(--interactive-selected);
+  --warning-bg: var(--state-warning-light);
+  --warning-text: var(--state-warning);
+  --danger: var(--state-error);
+  --success: var(--state-success);
+  --focus: var(--focus-ring);
 }
 
 * { box-sizing: border-box; }
@@ -58,14 +38,14 @@ body {
 ::selection { color: var(--text); background: var(--accent-soft); }
 a { color: var(--accent); }
 a:hover { color: var(--accent-hover); }
-button, input, select { max-width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: .625rem; background: var(--surface); color: var(--text); font: inherit; }
-button, select { min-height: 2.5rem; padding: .55rem .8rem; }
-button { cursor: pointer; transition: background-color .15s ease, border-color .15s ease, transform .15s ease; }
-button:hover:not(:disabled) { background: var(--surface-secondary); }
-button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-button:disabled { opacity: .55; cursor: wait; }
-input { padding: .65rem .85rem; }
-input::placeholder { color: var(--subtle); }
+.library button, .library input, .library select { max-width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: .625rem; background: var(--surface); color: var(--text); font: inherit; }
+.library button, .library select { min-height: 2.5rem; padding: .55rem .8rem; }
+.library button { cursor: pointer; transition: background-color .15s ease, border-color .15s ease, transform .15s ease; }
+.library button:hover:not(:disabled) { background: var(--surface-secondary); }
+.library button:focus-visible, .library input:focus-visible, .library select:focus-visible, .library a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.library button:disabled { opacity: .55; cursor: wait; }
+.library input { padding: .65rem .85rem; }
+.library input::placeholder { color: var(--subtle); }
 .library-header { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.1rem; border: 1px solid var(--retro-border-subtle); border-radius: .875rem; background: var(--surface); box-shadow: 0 1px 3px rgb(20 25 16 / 7%); }
 .library-title { display: flex; min-width: 0; align-items: flex-start; gap: .8rem; }
 .library-heading-icon { display: inline-flex; width: 2.65rem; height: 2.65rem; flex: 0 0 auto; align-items: center; justify-content: center; margin-top: .1rem; border-radius: .625rem; background: var(--accent-soft); color: var(--accent); }
@@ -94,7 +74,7 @@ input::placeholder { color: var(--subtle); }
 .categories { display: flex; min-width: 0; gap: .5rem; overflow-x: auto; padding: 1rem 0 .6rem; scrollbar-width: thin; }
 .category { flex: 0 0 auto; white-space: nowrap; border-radius: 999px; padding: .45rem .8rem; font-size: .875rem; }
 #library-status, #library-diagnostics { margin: .5rem 0; color: var(--muted); }
-#library-diagnostics { padding: .75rem 1rem; border: 1px solid #d8ae48; border-radius: .65rem; background: var(--warning-bg); color: var(--warning-text); overflow-wrap: anywhere; }
+#library-diagnostics { padding: .75rem 1rem; border: 1px solid var(--state-warning); border-radius: .65rem; background: var(--warning-bg); color: var(--warning-text); overflow-wrap: anywhere; }
 #library-diagnostics[hidden] { display: none; }
 .games { display: grid; min-width: 0; grid-template-columns: repeat(auto-fill, minmax(min(100%, 158px), 1fr)); gap: clamp(.65rem, 1.3vw, 1rem); }
 .game-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--retro-border-subtle); border-radius: .75rem; background: var(--surface); box-shadow: 0 1px 2px rgb(20 25 16 / 8%); transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease; }
@@ -137,7 +117,7 @@ input::placeholder { color: var(--subtle); }
 .manual-artwork select { width: 100%; }
 .manual-artwork p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
 .manual-artwork [hidden] { display: none; }
-.library footer { display: flex; gap: .75rem 1rem; flex-wrap: wrap; padding: 1.5rem 0 .5rem; color: var(--muted); font-size: .8rem; }
+.library .library-notes { display: flex; gap: .75rem 1rem; flex-wrap: wrap; padding: 1.5rem 0 .5rem; color: var(--muted); font-size: .8rem; }
 .retro-launch-preparing { position: fixed; inset: 0; z-index: 10020; display: grid; place-content: center; justify-items: center; gap: 1rem; background: radial-gradient(ellipse at 50% 25%, #353625 0%, #202119 45%, #171812 100%); color: #f7eedc; text-align: center; }
 .retro-launch-preparing-spinner { width: 3.25rem; height: 3.25rem; border: 3px solid rgb(165 171 125 / 28%); border-top-color: #c5ca92; border-radius: 50%; animation: retro-launch-spin .9s linear infinite; }
 @keyframes retro-launch-spin { to { transform: rotate(360deg); } }
@@ -152,11 +132,10 @@ input::placeholder { color: var(--subtle); }
 .details-toggle[aria-expanded="false"]::after { content: " ▾"; }
 .game-details .manual-artwork { margin-top: .75rem; }
 #library-status[data-error="true"], #artwork-status[data-error="true"] { color: var(--danger); }
-.library footer a { color: var(--accent); font-weight: 600; }
 .game-card:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 28%, transparent); }
 progress { accent-color: var(--accent); }
 #library-status[data-error="true"], #artwork-status[data-error="true"] { color: var(--danger); }
-.library footer a { color: var(--accent); font-weight: 600; }
+.library .library-notes a { color: var(--accent); font-weight: 600; }
 
 @media (max-width: 850px) {
   .library-toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
@@ -169,7 +148,8 @@ progress { accent-color: var(--accent); }
   .library-command-full { display: none; }
   .library-command-short { display: inline; }
   .library { padding: .85rem; }
-  .library-header { align-items: flex-start; padding: .85rem; }
+  .library-header { align-items: flex-start; flex-wrap: wrap; padding: .85rem; }
+  .library-title { flex: 1 1 16rem; }
   .library-header button { align-self: center; flex: 0 0 auto; }
   .library-toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; }
   .library-toolbar input { grid-column: 1 / -1; }

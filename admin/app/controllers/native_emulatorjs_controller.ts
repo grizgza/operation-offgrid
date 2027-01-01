@@ -5,6 +5,8 @@ import { createReadStream } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { applicationRoot, isDocker } from '#config/runtime'
+import { SystemService } from '#services/system_service'
+import { readAccessSettings } from '#services/local_credentials'
 import { EmulatorJSError, emulatorJSCores, nativeEmulatorJS } from '#services/native_emulatorjs'
 
 const policy = [
@@ -50,23 +52,30 @@ const playerPage = `<!doctype html>
 
 async function getSharedStylesheet() {
   try {
-    const manifest = JSON.parse(await readFile(join(applicationRoot, 'public/assets/.vite/manifest.json'), 'utf8')) as Record<string, { css?: string[] }>
-    const file = manifest['inertia/app/app.tsx']?.css?.[0]
-    if (!file || !/^[\w./-]+\.css$/.test(file) || file.includes('..')) return ''
-    return `<link id="offgrid-shared-styles" rel="stylesheet" href="/assets/${file}">`
+    const manifest = JSON.parse(await readFile(join(applicationRoot, 'public/assets/.vite/manifest.json'), 'utf8')) as Record<string, { file?: string; css?: string[] }>
+    const entry = manifest['inertia/retro-footer.tsx']
+    const css = entry?.css?.[0] || manifest['inertia/app/app.tsx']?.css?.[0]
+    const script = entry?.file
+    const safe = (file: string | undefined, extension: string) => !!file && /^[\w./-]+$/.test(file) && !file.includes('..') && file.endsWith(extension)
+    return {
+      styles: safe(css, '.css') ? `<link id="offgrid-shared-styles" rel="stylesheet" href="/assets/${css}">` : '',
+      script: safe(script, '.js') ? `<script type="module" src="/assets/${script}"></script>` : '',
+    }
   } catch {
-    return ''
+    return { styles: '', script: '' }
   }
 }
 
-const libraryPage = (sharedStyles: string) => `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1c2019"><title>Retro Gaming Library — Operation OFFGRID</title>${sharedStyles}<link rel="stylesheet" href="/emulatorjs/library.css"></head>
+const escapeAttribute = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+const libraryPage = (sharedStyles: string, footerScript: string, version: string, authEnabled: boolean) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1c2019"><title>Retro Gaming Library — Operation OFFGRID</title><script src="/branding/offgrid-appearance.js"></script>${sharedStyles}<link rel="stylesheet" href="/emulatorjs/library.css"></head>
 <body><header class="library-shell-header"><a class="library-brand" href="/home" aria-label="Operation OFFGRID Command Center"><img id="retro-brand-logo" src="/branding/operation-offgrid-light-transparent.png" alt="Operation OFFGRID — Digital Basecamp"></a><a class="library-command-link" href="/home"><span aria-hidden="true">←</span><span class="library-command-full">Back to Command Center</span><span class="library-command-short">Command Center</span></a></header>
 <main class="library"><header class="library-header"><div class="library-title"><div class="library-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9.5h11a4.5 4.5 0 0 1 4.35 5.67l-.5 2a2.5 2.5 0 0 1-4.2 1.15L15 16h-6l-2.15 2.32a2.5 2.5 0 0 1-4.2-1.15l-.5-2A4.5 4.5 0 0 1 6.5 9.5Z"/><path d="M7 12v4m-2-2h4m7-.5h.01m2 2h.01"/></svg></div><div class="library-heading-copy"><p class="library-eyebrow">Game library</p><h1>Retro Gaming</h1><p class="library-description">Browse and play your offline game collection across configured storage locations.</p></div></div><button id="rescan" class="library-primary-action" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.4-3"/></svg><span>Rescan Library</span></button></header>
 <section class="library-toolbar" aria-label="Search and filter games"><input id="search" type="search" placeholder="Search games" aria-label="Search games"><select id="location" aria-label="Storage location"><option value="">All storage</option></select><select id="sort" aria-label="Sort games"><option value="title">Alphabetical</option><option value="recent">Recently played</option></select><div class="view-toggle"><button id="grid-view" type="button" aria-pressed="true">Grid</button><button id="list-view" type="button" aria-pressed="false">List</button></div></section>
 <section class="artwork-tools" aria-label="Artwork downloads"><button id="download-artwork" type="button">Download Missing Artwork</button><select id="artwork-console" aria-label="Artwork download console"><option value="">All consoles</option><option value="nes">NES</option><option value="snes">Super Nintendo</option><option value="segaMD">Sega Genesis</option><option value="gb">Game Boy</option><option value="gbc">Game Boy Color</option><option value="gba">Game Boy Advance</option></select><label><input id="artwork-replace" type="checkbox"> Replace existing artwork</label><button id="cancel-artwork" type="button" hidden>Cancel</button><button id="retry-artwork" type="button" hidden>Retry failed</button><progress id="artwork-progress" max="1" value="0" hidden></progress><p id="artwork-status" role="status" aria-live="polite"></p></section>
 <nav id="categories" class="categories" aria-label="Library categories"></nav><p id="library-status" role="status">Loading library…</p><p id="library-diagnostics" role="note" hidden></p><section id="games" class="games" aria-live="polite"></section><button id="load-more" class="load-more" type="button" hidden>Load more</button>
-<footer><a href="/file-manager/ROMs/" target="_blank" rel="noopener noreferrer">Manage ROMs in File Sharing</a><span>Games and downloaded artwork stay on their original storage volume. No ROMs are copied.</span><span>Libretro thumbnail art is copyrighted by respective publishers/developers; each downloaded image links to its upstream source.</span></footer></main><script src="/emulatorjs/library.js" defer></script></body></html>`
+<div class="library-notes"><a href="/file-manager/ROMs/" target="_blank" rel="noopener noreferrer">Manage ROMs in File Sharing</a><span>Games and downloaded artwork stay on their original storage volume. No ROMs are copied.</span><span>Libretro thumbnail art is copyrighted by respective publishers/developers; each downloaded image links to its upstream source.</span></div></main><div id="offgrid-retro-footer" data-version="${escapeAttribute(version)}" data-auth="${authEnabled}"></div>${footerScript}<script src="/emulatorjs/library.js" defer></script></body></html>`
 
 export default class NativeEmulatorJSController {
   async page({ response }: HttpContext) {
@@ -78,7 +87,9 @@ export default class NativeEmulatorJSController {
     response.header('Cross-Origin-Resource-Policy', 'same-origin')
     response.header('Referrer-Policy', 'no-referrer')
     response.header('X-Content-Type-Options', 'nosniff')
-    return response.send(libraryPage(await getSharedStylesheet()))
+    const assets = await getSharedStylesheet()
+    const { authEnabled } = await readAccessSettings()
+    return response.send(libraryPage(assets.styles, assets.script, SystemService.getAppVersion(), authEnabled))
   }
 
   async playerPage({ response }: HttpContext) {

@@ -7,6 +7,10 @@ import DebugInfoModal from './DebugInfoModal'
 
 export default function Footer() {
   const { appVersion, authenticationEnabled } = usePage().props as unknown as UsePageProps & { authenticationEnabled?: boolean }
+  return <FooterContents appVersion={appVersion} authenticationEnabled={authenticationEnabled} />
+}
+
+export function FooterContents({ appVersion, authenticationEnabled }: { appVersion: string; authenticationEnabled?: boolean }) {
   const [debugModalOpen, setDebugModalOpen] = useState(false)
 
   return (

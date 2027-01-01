@@ -2,53 +2,40 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '~/lib/api'
 
 export type Theme = 'light' | 'dark'
-
-const STORAGE_KEY = 'nomad:theme'
+export type ThemePreference = Theme | 'system'
+type Appearance = { theme: Theme; preference: ThemePreference }
+declare global {
+  interface Window {
+    OffgridAppearance?: { get: () => Appearance; set: (value: ThemePreference) => void }
+  }
+}
 
 export function normalizeThemePreference(value: string | null | undefined): Theme {
   const preference = value?.trim().toLowerCase()
   if (preference === 'light' || preference === 'day ops' || preference === 'day-ops') return 'light'
-  if (preference === 'dark' || preference === 'night ops' || preference === 'night-ops' || preference === 'night_ops') return 'dark'
-  return 'dark'
-}
-
-function getInitialTheme(): Theme {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored !== null) return normalizeThemePreference(stored)
-  } catch {}
   return 'dark'
 }
 
 export function useTheme() {
-  const [theme, setThemeState] = useState<Theme>(getInitialTheme)
+  const [appearance, setAppearance] = useState<Appearance>(() =>
+    window.OffgridAppearance?.get() ?? { theme: 'dark', preference: 'dark' })
 
-  const setTheme = useCallback((newTheme: Theme) => {
-    setThemeState(newTheme)
-    document.documentElement.setAttribute('data-theme', newTheme)
-    try {
-      localStorage.setItem(STORAGE_KEY, newTheme)
-    } catch {}
-    // Fire-and-forget KV store sync for cross-device persistence
-    api.updateSetting('ui.theme', newTheme).catch(() => {})
-  }, [])
-
-  const toggleTheme = useCallback(() => {
-    setThemeState((prev) => {
-      const next = prev === 'light' ? 'dark' : 'light'
-      document.documentElement.setAttribute('data-theme', next)
-      try {
-        localStorage.setItem(STORAGE_KEY, next)
-      } catch {}
-      api.updateSetting('ui.theme', next).catch(() => {})
-      return next
-    })
-  }, [])
-
-  // Keep initial render in sync with the pre-hydration theme script.
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme)
+    const sync = () => { if (window.OffgridAppearance) setAppearance(window.OffgridAppearance.get()) }
+    window.addEventListener('offgrid:appearance', sync)
+    sync()
+    return () => window.removeEventListener('offgrid:appearance', sync)
   }, [])
 
-  return { theme, setTheme, toggleTheme }
+  const setPreference = useCallback((preference: ThemePreference) => {
+    window.OffgridAppearance?.set(preference)
+    const current = window.OffgridAppearance?.get()
+    if (current) {
+      setAppearance(current)
+      api.updateSetting('ui.theme', current.theme).catch(() => {})
+    }
+  }, [])
+  const setTheme = useCallback((theme: Theme) => setPreference(theme), [setPreference])
+  const toggleTheme = useCallback(() => setPreference(appearance.theme === 'dark' ? 'light' : 'dark'), [appearance.theme, setPreference])
+  return { ...appearance, setPreference, setTheme, toggleTheme }
 }
