@@ -1,5 +1,16 @@
 # APK.6 release readiness
 
+## APK.6B.CLOSEOUT.6A
+
+**CONDITIONAL PASS. Public distribution NO-GO.** [Physical acceptance](APK_6B_CLOSEOUT_6A_ACCEPTANCE.md).
+
+- [x] Managed 1.0.5 to 1.0.6 update and integrity verification.
+- [x] Physical backup destination discovery and authorization.
+- [ ] Encrypted backup creation and recovery inspection.
+- [ ] Destination persistence after restart.
+- [ ] Public distribution approval.
+
+
 ## APK.6B.CLOSEOUT.6
 
 **CONDITIONAL PASS for isolated qualification. Public distribution NO-GO.** See [closeout report](APK_6B_CLOSEOUT_6_ACCEPTANCE.md) for signed identities and the proposed deployment.
