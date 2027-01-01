@@ -12,7 +12,7 @@ Keep useful knowledge, maps, tools and entertainment close at hand for
 emergency preparedness, camping, remote travel, education and everyday use.
 Open OFFGRID in your browser to explore your locally installed tools.
 
-[Download Latest Release](https://github.com/grizgza/operation-offgrid/releases) ·
+[Download Latest Release](https://github.com/grizgza/operation-offgrid/releases/latest) ·
 [Installation Guide](GETTING_STARTED.md) · [User Guide](USER_GUIDE.md)
 
 ## Android setup
@@ -34,10 +34,10 @@ Explore more views · [Command Center — light](docs/assets/screenshots/command
 
 **New to OFFGRID?** Start with the [step-by-step getting started guide](GETTING_STARTED.md).
 It explains what to install, how to open OFFGRID and how to start it again.
-The [public release page](https://github.com/grizgza/operation-offgrid/releases)
-is the place to get the official installation download. For a new Android
-installation, choose `offgrid-v1.0.0-android-arm64.tar.gz` from the
-[v1.0.0 release](https://github.com/grizgza/operation-offgrid/releases/tag/v1.0.0).
+For a new Android installation, open the [latest OFFGRID release](https://github.com/grizgza/operation-offgrid/releases/latest)
+and download the **Android Companion APK**. Follow its guided setup to
+install Termux and the signed OFFGRID server. The release also contains the
+fresh server installer for offline setup and the compatible managed update.
 
 ## What can you do?
 

@@ -1,6 +1,6 @@
 # Getting started with Operation OFFGRID
 
-This guide describes the Android workflow. Use the approved 1.0.7 server and 1.0.15 Companion releases linked below. Download from the [server release](https://github.com/grizgza/operation-offgrid/releases/tag/v1.0.7) and [Companion release](https://github.com/grizgza/operation-offgrid/releases/tag/companion-v1.0.15).
+This guide describes the Android workflow. The [latest OFFGRID release](https://github.com/grizgza/operation-offgrid/releases/latest) contains the Companion APK and server downloads. The [separate Companion release](https://github.com/grizgza/operation-offgrid/releases/tag/companion-v1.0.15) remains available for Companion updates.
 
 ## Before you begin
 
@@ -8,7 +8,7 @@ Use an ARM64 Android phone or tablet, a modern browser and official Termux. The 
 
 ## 1. Install the Companion and Termux
 
-1. Once an approved release is available, download its signed Companion APK from the release page. Compare its SHA-256 with the published value. Follow Android's prompt to allow installation from your chosen source and turn that permission off afterward.
+1. Download `offgrid-companion-v1.0.15.apk` from the [latest OFFGRID release](https://github.com/grizgza/operation-offgrid/releases/latest). Compare its SHA-256 with the value in the release notes. Follow Android's prompt to allow installation from your chosen source and turn that permission off afterward.
 2. Open the Companion setup wizard. Install Termux using its trusted F-Droid link or the [official Termux instructions](https://github.com/termux/termux-app#installation). Keep Termux and its add-ons from the same source.
 3. Open Termux once and return to the Companion. Follow the wizard's supported permission prompts. Review any package installation and storage requests before accepting.
 
