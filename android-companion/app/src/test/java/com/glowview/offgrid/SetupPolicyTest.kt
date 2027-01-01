@@ -4,6 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SetupPolicyTest {
+    @Test fun pinnedPublicInstaller() {
+        assertTrue(SetupPolicy.releaseAllowed("v1.0.7", false, false, "offgrid-v1.0.7-android-arm64.tar.gz", 152519014L))
+        assertFalse(SetupPolicy.releaseAllowed("v1.0.6", false, false, "offgrid-v1.0.6-android-arm64.tar.gz", 152619188L))
+        assertFalse(SetupPolicy.validDigest("012fd734fed2ef23f7880a827aa2848e1efbd52ae7add71d50d1e23e4ad63bc9"))
+    }
+
     @Test fun onlyReviewedStableAssetIsAllowed() {
         assertTrue(SetupPolicy.releaseAllowed(SetupPolicy.tag, false, false, SetupPolicy.asset, SetupPolicy.bytes))
         assertFalse(SetupPolicy.releaseAllowed(SetupPolicy.tag, false, true, SetupPolicy.asset, SetupPolicy.bytes))

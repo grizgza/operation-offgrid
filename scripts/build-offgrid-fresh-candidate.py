@@ -85,6 +85,11 @@ def main():
     if validate(str(args.archive))["gitRevision"] != revision:
         raise SystemExit("Android archive revision mismatch")
     require_resources(args.archive)
+    inspect = runpy.run_path(str(ROOT / "scripts/check-offgrid-release-content.py"))["inspect_payload"]
+    with args.archive.open("rb") as stream:
+        _, findings = inspect(stream)
+    if findings:
+        raise SystemExit("Production payload failed release-content inspection")
     signing = runpy.run_path(str(ROOT / "scripts/build-offgrid-managed-envelope.py"))
     key = signing["vault_key"]()  # verifies mounted encrypted vault and pinned key
     vault = signing["vault_location"]()

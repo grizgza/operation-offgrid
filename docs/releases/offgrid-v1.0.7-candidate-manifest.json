@@ -1,0 +1,23 @@
+{
+  "companionVersion": "1.0.15",
+  "companionVersionCode": 10016,
+  "companionCertificateSha256": "a3838bbf7ca32586214a55ef91d6af29a894c8c6d7b4df31997a2703f9dd7e90",
+  "serverVersion": "1.0.7",
+  "serverRevision": "c7f8091fd4dcc556404da9f7bee85feb295b8fb8",
+  "serverSignerSpkiSha256": "43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af",
+  "managedSourceRevision": "5085b6178b0b3122e3567f1c6da51c0745bbc122",
+  "assets": {
+    "offgrid-companion-v1.0.15.apk": {
+      "bytes": 24156477,
+      "sha256": "fb398edc4d46bb72c7973690fdfcce10326e5dc767c301fca1ee21e494d18d10"
+    },
+    "offgrid-v1.0.7-android-arm64.tar.gz": {
+      "bytes": 152519014,
+      "sha256": "1723620df5b9619fd5d6c44d9a3e608ece1f65969f43c7d59f981abbf3a83fb5"
+    },
+    "offgrid-managed-5085b6178b0b-to-c7f8091fd4dc-v1.0.7.tar.gz": {
+      "bytes": 151616836,
+      "sha256": "30d3bd154f25a5a80fc2b6759372b3e05eb78d9222ee94257fd9a60ff3596dce"
+    }
+  }
+}

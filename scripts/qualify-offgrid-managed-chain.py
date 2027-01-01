@@ -15,6 +15,8 @@ parser.add_argument("--source-update",type=Path,required=True)
 parser.add_argument("--source-sha256",required=True)
 parser.add_argument("--source-key",type=Path,required=True)
 parser.add_argument("--version",required=True)
+parser.add_argument("--prior-update",type=Path)
+parser.add_argument("--prior-sha256")
 args=parser.parse_args()
 legacy=args.legacy.resolve()
 new=args.archive.resolve()
@@ -80,6 +82,26 @@ with tempfile.TemporaryDirectory(prefix="offgrid-unified-qualify-",dir="/private
   source_revision=source_mf["revision"]
  finally:
   shutil.rmtree(source_tmp,ignore_errors=True)
+ if args.prior_update:
+  assert args.prior_sha256 and u.digest(args.prior_update)==args.prior_sha256
+  prior_mf,prior_tmp,prior_payload=d.package.read_outer_package(args.prior_update,args.source_key)
+  try:
+   assert prior_mf["version"]=="1.0.6"
+   assert prior_mf["supportedFrom"]==[dict(installType="prebuilt",revision=source_revision)]
+   prior_manifest=t/"prior-manifest.json"
+   prior_manifest.write_text(json.dumps(prior_mf))
+   prior_sig=t/"prior-manifest.sig"
+   sign(prior_manifest,t/"private",prior_sig)
+   prior_archive=t/"prior-update.tar.gz"
+   pack(prior_archive,[(prior_manifest,"manifest.json"),(prior_sig,"manifest.sig"),(prior_payload,"payload.tar.gz")])
+   prior_state=d.prepare(ctx,prior_archive,u.digest(prior_archive),probe_native=False)
+   with patch.object(d.checkpoint,"health_check"):
+    d.activate(ctx,prior_state["id"],"ACTIVATE "+prior_state["id"],run_supervisor=lambda *a:None,verify_process=lambda *a:None)
+   ctx=d.context(root,launcher,binding,fp,d.CORE_SHA)
+   assert ctx["descriptor"]["revision"]==prior_mf["revision"] and u.digest(db)==before
+   source_revision=prior_mf["revision"]
+  finally:
+   shutil.rmtree(prior_tmp,ignore_errors=True)
  payload=t/"payload.tar.gz";files=[];links=[]
  prefix="offgrid-android-arm64-"+revision[:7]+"/"
  with tarfile.open(new,"r|gz") as src,payload.open("xb") as raw,gzip.GzipFile(fileobj=raw,mode="wb",mtime=0,compresslevel=1) as gz,tarfile.open(fileobj=gz,mode="w|") as out:

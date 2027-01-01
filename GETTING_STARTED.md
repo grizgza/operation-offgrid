@@ -1,6 +1,6 @@
 # Getting started with Operation OFFGRID
 
-This guide describes the Android workflow. The proposed 1.0.6 release remains unpublished pending qualification corrections. See the [release page](https://github.com/grizgza/operation-offgrid/releases) for available approved downloads.
+This guide describes the Android workflow. The proposed 1.0.7 release remains unpublished pending owner approval and physical acceptance. See the [release page](https://github.com/grizgza/operation-offgrid/releases) for available approved downloads.
 
 ## Before you begin
 

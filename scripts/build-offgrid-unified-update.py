@@ -63,6 +63,11 @@ def main():
     validate = runpy.run_path(str(ROOT / "scripts/test-android-production-archive.py"))["validate_archive"]
     if validate(str(a.archive))["gitRevision"] != a.revision:
         p.error("archive revision differs")
+    inspect = runpy.run_path(str(ROOT / "scripts/check-offgrid-release-content.py"))["inspect_payload"]
+    with a.archive.open("rb") as stream:
+        _, findings = inspect(stream)
+    if findings:
+        p.error("production payload failed release-content inspection")
     signing = runpy.run_path(str(SIGNING))
     key = signing["vault_key"]()
     public = signing["vault_location"]() / ("production-signing/" + signing["KEY_ID"] + ".pem")

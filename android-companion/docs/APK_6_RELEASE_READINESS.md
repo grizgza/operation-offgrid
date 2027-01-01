@@ -1,5 +1,9 @@
 # APK.6 release readiness
 
+## APK.6C.2 correction qualification
+
+**CONDITIONAL PASS.** Signed replacement candidates passed isolated qualification. Physical deployment and publication remain gated. See [the acceptance report](../../docs/APK_6C_2_ACCEPTANCE.md).
+
 ## APK.6C.1 publication review
 
 **NO-GO.** Frozen setup pins 1.0.5 and both signed 1.0.6 server archives include upstream private-key test fixtures. See the [publication readiness report](../../docs/APK_6C_1_PUBLICATION_READINESS.md). No release was published.
