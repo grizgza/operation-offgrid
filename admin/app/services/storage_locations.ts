@@ -52,6 +52,24 @@ function inside(parent: string, child: string) {
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
 }
 
+// OFFGRID runs with a private HOME. Termux creates storage aliases in the
+// Termux home, independently of that runtime setting.
+export function storageAliasHome(settings: {
+  platform: string
+  prefix?: string
+  termuxVersion?: string
+  home: string
+} = {
+  platform: process.platform, prefix: process.env.PREFIX,
+  termuxVersion: process.env.TERMUX_VERSION, home: homedir(),
+}): string | null {
+  const termuxPrefix = '/data/data/com.termux/files/usr'
+  if (settings.platform === 'android' || settings.termuxVersion || settings.prefix === termuxPrefix) {
+    return settings.prefix === termuxPrefix ? join(dirname(termuxPrefix), 'home') : null
+  }
+  return settings.home
+}
+
 // Logical aliases can share a physical volume. Identify removable boundaries
 // from verified Termux aliases, then associate canonical paths with those
 // boundaries. Never infer a volume from a directory's display name.
@@ -104,8 +122,8 @@ export class StorageLocationsService {
   constructor(
     private readonly internalRoot = paths.sharedFiles,
     private readonly configFile = join(paths.config, 'storage-locations.json'),
-    private readonly home = homedir(),
-    private readonly storageRoot = join(home, 'storage')
+    home: string | null = storageAliasHome(),
+    private readonly storageRoot: string | null = home ? join(home, 'storage') : null
   ) {}
 
   private async config(): Promise<StorageConfig> {
@@ -134,13 +152,14 @@ export class StorageLocationsService {
 
   private async roots(): Promise<StoredLocation[]> {
     const found: StoredLocation[] = [{ id: 'internal-shared', label: 'OFFGRID Internal Shared Storage', path: this.internalRoot, kind: 'internal' }]
-    const shared = join(this.home, 'storage', 'shared')
-    const sharedTarget = await realpath(shared).catch(() => null)
+    const shared = this.storageRoot ? join(this.storageRoot, 'shared') : null
+    const sharedTarget = shared ? await realpath(shared).catch(() => null) : null
     const internalTarget = await realpath(this.internalRoot).catch(() => resolve(this.internalRoot))
-    if (sharedTarget && sharedTarget !== internalTarget) found.push({ id: 'android-shared', label: 'Android Shared Storage', path: shared, kind: 'shared' })
+    if (shared && sharedTarget && sharedTarget !== internalTarget) found.push({ id: 'android-shared', label: 'Android Shared Storage', path: shared, kind: 'shared' })
     // Termux's storage setup grants removable media through app-specific aliases
     // such as ~/storage/external-1. Android deliberately denies Termux listing
     // /storage itself, so scanning that global mount namespace silently misses SD cards.
+    if (!this.storageRoot) return found
     const entries = await readdir(this.storageRoot, { withFileTypes: true }).catch(() => [])
     for (const entry of entries) {
       if (!/^external-\d+$/.test(entry.name)) continue
@@ -157,10 +176,10 @@ export class StorageLocationsService {
 
   private validStoredLocation(location: StoredLocation) {
     if (location.id === 'internal-shared') return location.kind === 'internal' && resolve(location.path) === resolve(this.internalRoot)
-    if (location.id === 'android-shared') return location.kind === 'shared' && resolve(location.path) === resolve(join(this.home, 'storage', 'shared'))
+    if (location.id === 'android-shared') return Boolean(this.storageRoot && location.kind === 'shared' && resolve(location.path) === resolve(join(this.storageRoot, 'shared')))
     const match = /^removable-([A-F0-9]{4}-[A-F0-9]{4})$/i.exec(location.id)
     const alias = basename(location.path)
-    return Boolean(match && location.kind === 'removable' && /^external-\d+$/.test(alias) && resolve(location.path) === resolve(join(this.storageRoot, alias)))
+    return Boolean(this.storageRoot && match && location.kind === 'removable' && /^external-\d+$/.test(alias) && resolve(location.path) === resolve(join(this.storageRoot, alias)))
   }
 
   private async inspect(location: StoredLocation): Promise<StorageLocation> {

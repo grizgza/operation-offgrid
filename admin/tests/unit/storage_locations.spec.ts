@@ -2,7 +2,46 @@ import { test } from '@japa/runner'
 import { mkdtemp, mkdir, readFile, realpath, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { StorageLocationsService, STORAGE_CATEGORIES, physicalVolumeForPath } from '#services/storage_locations'
+import { StorageLocationsService, STORAGE_CATEGORIES, physicalVolumeForPath, storageAliasHome } from '#services/storage_locations'
+
+test('Termux aliases use the verified Termux home instead of the private runtime HOME', async ({ assert }) => {
+  const prefix = '/data/data/com.termux/files/usr'
+  assert.equal(storageAliasHome({ platform: 'linux', prefix, termuxVersion: 'fixture', home: '/private/runtime' }), '/data/data/com.termux/files/home')
+  assert.equal(storageAliasHome({ platform: 'android', prefix, home: '/private/runtime' }), '/data/data/com.termux/files/home')
+  assert.isNull(storageAliasHome({ platform: 'android', prefix: '/untrusted/usr', home: '/private/runtime' }))
+  assert.equal(storageAliasHome({ platform: 'darwin', home: '/fixture/home' }), '/fixture/home')
+})
+
+test('backup discovery uses Termux aliases and rejects disconnected or protected folders', async ({ assert }) => {
+  const root = await mkdtemp(join(tmpdir(), 'offgrid-backup-discovery-'))
+  const runtime = join(root, 'private-home')
+  const termuxHome = join(root, 'termux-home')
+  const shared = join(root, 'shared')
+  const card = join(root, 'A1B2-C3D4', 'Android', 'data', 'com.termux', 'files')
+  try {
+    await Promise.all([mkdir(runtime), mkdir(join(termuxHome, 'storage'), { recursive: true }),
+      mkdir(join(shared, 'Backup'), { recursive: true }), mkdir(card, { recursive: true }),
+      mkdir(join(root, 'A1B2-C3D4', 'Backup'), { recursive: true })])
+    await symlink(shared, join(termuxHome, 'storage', 'shared'))
+    await symlink(card, join(termuxHome, 'storage', 'external-1'))
+    const service = new StorageLocationsService(join(runtime, 'shared'), join(root, 'config.json'), termuxHome)
+    const snapshot = await service.snapshot({ readOnly: true })
+    assert.isTrue(snapshot.locations.some(location => location.id === 'android-shared' && !location.readOnly))
+    assert.isTrue(snapshot.locations.some(location => location.id === 'removable-A1B2-C3D4' && !location.readOnly))
+    const selected = await service.resolveBackupDirectory({ locationId: 'android-shared', relativePath: 'Backup', area: 'volume' })
+    const removable = await service.resolveBackupDirectory({ locationId: 'removable-A1B2-C3D4', relativePath: 'Backup', area: 'volume' })
+    assert.equal(removable.path, await realpath(join(root, 'A1B2-C3D4', 'Backup')))
+    assert.equal(selected.path, await realpath(join(shared, 'Backup')))
+    await symlink(runtime, join(shared, 'escape'))
+    await assert.rejects(() => service.resolveBackupDirectory({ locationId: 'android-shared', relativePath: 'escape', area: 'volume' }))
+    await assert.rejects(() => service.resolveBackupDirectory({ locationId: 'android-shared', relativePath: 'Android', area: 'volume' }))
+    await assert.rejects(() => service.resolveBackupDirectory({ locationId: 'unknown', relativePath: 'Backup', area: 'volume' }))
+    await rm(join(termuxHome, 'storage', 'external-1'))
+    await assert.rejects(() => service.resolveBackupDirectory({ locationId: 'removable-A1B2-C3D4', relativePath: 'Backup', area: 'volume' }))
+    const privateOnly = new StorageLocationsService(join(runtime, 'shared'), join(root, 'config.json'), join(root, 'missing'))
+    assert.isFalse((await privateOnly.snapshot({ readOnly: true })).locations.some(location => location.id === 'android-shared'))
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
 import { planCopypartyExternalVolumes } from '#services/native_copyparty_service'
 
 test('physical volume association follows canonical boundaries across logical aliases', async ({ assert }) => {

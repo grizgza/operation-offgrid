@@ -4,7 +4,7 @@ import { constants } from 'node:fs'
 import { readFile, mkdir, writeFile, rename, lstat, statfs, realpath, open } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { applicationRoot, paths } from '#config/runtime'
-import { storageLocations } from '#services/storage_locations'
+import { storageAliasHome, storageLocations } from '#services/storage_locations'
 import { nativeKolibri } from '#services/native_kolibri_service'
 import { nativeCopyparty } from '#services/native_copyparty_service'
 import { pathToFileURL } from 'node:url'
@@ -73,7 +73,7 @@ async function revision() {
 
 async function roots() {
   const mod = await workspace()
-  const protectedRoots = [paths.root, applicationRoot, process.env.HOME].filter((x): x is string => Boolean(x))
+  const protectedRoots = [paths.root, applicationRoot, process.env.HOME, storageAliasHome()].filter((x): x is string => Boolean(x))
   const configured = await mod.destinations(join(paths.config, 'backup-destinations.json'), protectedRoots)
   return [...configured, { id: 'imports', label: 'Imported archives', path: importsRoot }]
 }
@@ -122,7 +122,7 @@ async function createOptions(destinationId: string, passphrase: string) {
   }
   return {
     runtimeRoot: paths.root, databasePath: paths.database, destination: destination.path,
-    authorizedRoot: destination.path, applicationRoot, termuxHome: process.env.HOME,
+    authorizedRoot: destination.path, applicationRoot, termuxHome: storageAliasHome() ?? process.env.HOME,
     tempRoot: paths.temp, sourceRevision: await revision(), stateFiles, authConfigAbsent: !hasAuth,
     externalReferences, serviceInventory, serviceSnapshots, passphrase,
   }
@@ -134,7 +134,7 @@ export class BackupManagementService {
   }
 
   private destinationProtectedRoots() {
-    return [paths.root, paths.data, paths.config, applicationRoot, process.env.HOME].filter((x): x is string => Boolean(x))
+    return [paths.root, paths.data, paths.config, applicationRoot, process.env.HOME, storageAliasHome()].filter((x): x is string => Boolean(x))
   }
 
   async destinationStorageOptions() {
