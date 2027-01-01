@@ -525,3 +525,7 @@ No release assets have been published.
 ## APK.6B.CLOSEOUT.5B
 
 **CONDITIONAL PASS for isolated qualification. Public distribution NO-GO.** Companion 1.0.13 adds authenticated local legacy installer import and sanitized enrollment diagnostics. Server 1.0.5 artifacts remain unchanged. Physical deployment requires owner approval. See [Closeout 5B](APK_6B_CLOSEOUT_5B_ACCEPTANCE.md).
+
+## APK.6B.CLOSEOUT.5C
+
+**FAIL for physical acceptance. Public distribution NO-GO.** Companion 1.0.13 installed and selected the original installer, but the eligibility command gate timed out. OFFGRID remains 1.0.3 with no managed enrollment. See [Closeout 5C](APK_6B_CLOSEOUT_5C_ACCEPTANCE.md). Activation and backup acceptance remain pending.
