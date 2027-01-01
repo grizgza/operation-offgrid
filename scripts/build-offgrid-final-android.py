@@ -102,6 +102,13 @@ def main():
         package = roots[0].rename(payload / name.removesuffix(".tar.gz"))
         if digest(package / "package-lock.json") != LOCK_SHA:
             raise SystemExit("Packaged dependency lock mismatch.")
+        # SSH2 ships upstream test keys. Its test suite is not a runtime dependency.
+        # Remove only this subtree from the newly extracted production staging copy.
+        ssh_tests = package / "node_modules/ssh2/test"
+        if ssh_tests.is_symlink():
+            raise SystemExit("Unexpected SSH2 test directory link")
+        if ssh_tests.exists():
+            shutil.rmtree(ssh_tests)
         # All removals here are confined to the newly created temporary extraction.
         shutil.rmtree(package / "build")
         shutil.copytree(src / "admin/build", package / "build", symlinks=True)
