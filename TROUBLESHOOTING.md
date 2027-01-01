@@ -1,46 +1,20 @@
 # Troubleshooting OFFGRID
 
-## Setup cannot find the files
+## Setup cannot find or verify the installer
 
-Put the approved archive and its matching `.sha256` file beside the installer
-in Downloads. In Termux, run `termux-setup-storage` and allow the Android
-permission. Check the exact filenames in [Getting Started](GETTING_STARTED.md).
-A GitHub “Source code” archive is not an Android installation package.
+Use the Companion wizard and the exact approved signed installer for its pinned version. GitHub source archives and managed updates cannot be used for fresh setup. If a download is unavailable, check connectivity and the release page. Stop on a checksum or signature error.
 
-## Not enough storage
+## Not enough storage or incompatible tools
 
-Check Android's storage screen and the installer's estimate. The core needs
-at least 2 GiB free for the documented installer, and optional downloads need
-additional space. Do not delete app data or recovery copies to force an
-installation. Stop and review storage before continuing.
-
-## Setup reports an incompatible device or tool
-
-The prebuilt package requires 64-bit ARM Android and a compatible Termux
-Node 24 runtime. Use the official Termux distribution. The installer can offer
-to install missing tools after you review the list. It will not replace an
-incompatible installed tool. Check the release's requirements before changing
-Termux packages.
-
-## Checksum does not match
-
-Stop. Download the archive and matching checksum again from the same approved
-release. Do not bypass the check or use files from different releases.
+Review the wizard's storage and architecture checks. The Android bundle requires ARM64 and Node 24 / ABI 137 in Termux. Optional content needs additional space. Do not delete app data or recovery copies to force setup.
 
 ## OFFGRID does not open
 
-1. Open Termux and run the start command for your installed location from
-   [Getting Started](GETTING_STARTED.md).
-2. Open the exact local address printed by setup. On the same device this
-   normally begins with `http://127.0.0.1:`.
-3. Run the guide's status command. Review the installation's private
-   `logs/install.log` if setup failed. Do not post passwords or keys.
-4. Android may stop background apps. Reopen Termux and check status. If
-   problems persist, preserve the runtime and its logs before asking for help.
+Open Termux once, return to the Companion and refresh status. If stopped, use Start OFFGRID. Open the local address shown by the Companion. Preserve diagnostic evidence if status remains unknown. Do not reinstall over an existing installation.
 
 ## A microSD folder is missing
 
-Reconnect the original card, check Android and Termux permissions, and review
+Reconnect the original card, check Android and Termux permissions separately, and review
 **Settings → Storage**. Keep the saved assignment until the original volume
 is available. OFFGRID does not automatically move files to another volume.
 

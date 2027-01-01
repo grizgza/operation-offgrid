@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Android Companion and OFFGRID 1.0.6
+
+The proposed release includes guided setup, server controls, managed updates, storage discovery and encrypted backup planning. Publication remains pending release readiness review. See the [draft release notes](docs/releases/OFFGRID_V1_0_6_RELEASE_NOTES.md).
+
 ## v1.0.1 maintenance updates
 
 The reference device received Retro Games library performance improvements,

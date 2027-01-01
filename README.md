@@ -15,6 +15,10 @@ Open OFFGRID in your browser to explore your locally installed tools.
 [Download Latest Release](https://github.com/grizgza/operation-offgrid/releases) ·
 [Installation Guide](GETTING_STARTED.md) · [User Guide](USER_GUIDE.md)
 
+## Android setup
+
+Start with the [Getting Started guide](GETTING_STARTED.md) for Companion, Termux, storage and installation requirements. See the [User Guide](USER_GUIDE.md) for daily use and backups. Release availability and supported upgrade paths are documented on the release page.
+
 ## A look inside
 
 ![Operation OFFGRID Command Center in dark theme](docs/assets/screenshots/command-center-dark.webp)

@@ -1,5 +1,9 @@
 # APK.6 release readiness
 
+## APK.6C.1 publication review
+
+**NO-GO.** Frozen setup pins 1.0.5 and both signed 1.0.6 server archives include upstream private-key test fixtures. See the [publication readiness report](../../docs/APK_6C_1_PUBLICATION_READINESS.md). No release was published.
+
 ## APK.6B.CLOSEOUT.6B — Final candidate freeze
 
 **PASS. GO for APK.6C readiness review. Public distribution requires separate owner approval.** [Final acceptance](APK_6B_CLOSEOUT_6B_ACCEPTANCE.md).
