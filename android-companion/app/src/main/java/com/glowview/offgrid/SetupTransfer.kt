@@ -1,6 +1,7 @@
 package com.glowview.offgrid
 
 import android.content.Context
+import android.annotation.SuppressLint
 import android.net.Uri
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,8 @@ object SetupTransfer {
     private fun highest(c: Context) = prefs(c).getString("highest", null)
     private fun inspect(c: Context, file: File) =
         InstallerCompatibility.inspect(file, BuildConfig.VERSION_NAME, highest(c))
+    // The synchronous commit result is required for the downgrade guard.
+    @SuppressLint("UseKtx")
     private fun remember(c: Context, version: String) {
         val previous = highest(c)
         if (previous == null || InstallerCompatibility.compare(version, previous) > 0)
