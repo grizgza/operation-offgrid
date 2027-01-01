@@ -517,3 +517,7 @@ No release assets have been published.
 ## APK.6B.CLOSEOUT.4
 
 **CONDITIONAL PASS for isolated qualification. Public distribution NO-GO.** Unified enrollment and signed server update qualification are recorded in [Closeout 4](APK_6B_CLOSEOUT_4_ACCEPTANCE.md). Signed Companion 1.0.12 (10013) verified with the permanent certificate. Physical deployment requires owner approval. No active Moto changes or public release publication occurred.
+
+## APK.6B.CLOSEOUT.5
+
+**FAIL for physical deployment acceptance. Public distribution NO-GO.** The in-place Companion update succeeded, but enrollment eligibility could not verify the original distribution. Server activation was stopped. See [Closeout 5](APK_6B_CLOSEOUT_5_ACCEPTANCE.md).
