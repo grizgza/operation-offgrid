@@ -66,12 +66,18 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--version", default="1.0.2")
+    parser.add_argument("--installer-protocol", type=int, default=1)
+    parser.add_argument("--minimum-companion", default="1.0.16")
     parser.add_argument("--sign", action="store_true", required=True)
     parser.add_argument("--unified", action="store_true", help="Use unified installer and launcher")
     args = parser.parse_args()
     import re
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.version):
+    component = r"(?:0|[1-9][0-9]{0,4})"
+    version_pattern = rf"{component}[.]{component}[.]{component}"
+    if not re.fullmatch(version_pattern, args.version):
         parser.error("version must be a numeric semantic version")
+    if args.installer_protocol != 1 or not re.fullmatch(version_pattern, args.minimum_companion):
+        parser.error("supported installer protocol and numeric minimum Companion version required")
     version = args.version
     if args.unified and tuple(map(int, version.split("."))) < (1, 0, 5):
         parser.error("unified packages require version 1.0.5 or later")
@@ -116,6 +122,8 @@ def main():
         files[payload_name] = args.sha256
         manifest = dict(format=1, version=version, revision=revision, platform="android",
                         architecture="arm64", nodeMajor=24, nodeAbi=137, signer=KEY_ID,
+                        installerProtocol=args.installer_protocol, minimumCompanionVersion=args.minimum_companion,
+                        releaseChannel="stable",
                         sourceArchiveSha256=args.sha256, files=files)
         (work / "distribution.json").write_text(json.dumps(manifest, sort_keys=True, separators=(",", ":")) + "\n")
         subprocess.run(["node", "-e",

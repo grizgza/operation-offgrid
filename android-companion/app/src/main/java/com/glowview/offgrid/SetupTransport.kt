@@ -8,7 +8,7 @@ import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** One installation only. No filesystem paths or commands are accepted over HTTP. */
-class SetupTransport(private val file: File?, private val expectedBytes: Long = SetupPolicy.bytes, private val onStage: (String) -> Unit) : Closeable {
+class SetupTransport(private val file: File?, private val expectedBytes: Long = 0, private val onStage: (String) -> Unit) : Closeable {
     private val socket = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
     private val closed = AtomicBoolean(false)
     val port = socket.localPort

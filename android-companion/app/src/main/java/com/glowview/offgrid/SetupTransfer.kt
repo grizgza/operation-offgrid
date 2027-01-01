@@ -6,44 +6,44 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.net.HttpURLConnection
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.net.Socket
 import java.net.URL
-import java.security.MessageDigest
-import java.security.SecureRandom
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.atomic.AtomicBoolean
 
 data class TransferState(val busy: Boolean = false, val verified: Boolean = false,
-    val bytes: Long = 0, val message: String = "", val stage: String = "")
+    val bytes: Long = 0, val message: String = "", val stage: String = "", val installer: VerifiedInstaller? = null)
 
-/** Private, bounded cache. A partial file is never sent to Termux. */
+/** Release listings are untrusted hints. Only a verified signed distribution can be installed. */
 object SetupTransfer {
     val state = MutableStateFlow(TransferState())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
+    @Volatile private var hints: List<InstallerHint> = emptyList()
     private val cancelled = AtomicBoolean(false)
     private fun folder(c: Context) = File(c.filesDir, "setup").apply { mkdirs() }
-    private fun bundle(c: Context) = File(folder(c), SetupPolicy.asset)
+    private fun bundle(c: Context) = File(folder(c), "installer.tar.gz")
+    private fun prefs(c: Context) = c.getSharedPreferences("installer-policy", Context.MODE_PRIVATE)
+    private fun highest(c: Context) = prefs(c).getString("highest", null)
+    private fun inspect(c: Context, file: File) =
+        InstallerCompatibility.inspect(file, BuildConfig.VERSION_NAME, highest(c))
+    private fun remember(c: Context, version: String) {
+        val previous = highest(c)
+        if (previous == null || InstallerCompatibility.compare(version, previous) > 0)
+            check(prefs(c).edit().putString("highest", version).commit())
+    }
     fun cancel() { cancelled.set(true) }
-    private fun digest(f: File): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        f.inputStream().use { input ->
-            val buf = ByteArray(1024 * 1024)
-            while (true) { val n = input.read(buf); if (n < 0) break; md.update(buf, 0, n) }
-        }
-        return md.digest().joinToString("") { "%02x".format(it) }
+    fun chooseAnother() {
+        if (!state.value.busy) state.value = TransferState()
     }
     fun recheck(c: Context) {
         if (job?.isActive == true) return
         job = scope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                try {
-                    val f = bundle(c); f.isFile && f.length() == SetupPolicy.bytes && SetupPolicy.validDigest(digest(f)) && InstallerAuthenticity.verify(f)
-                } catch (_: Exception) { false }
+            val verified = withContext(Dispatchers.IO) {
+                runCatching { inspect(c, bundle(c)).also { remember(c, it.version) } }.getOrNull()
             }
-            state.value = TransferState(verified = ok, bytes = if (ok) SetupPolicy.bytes else 0,
-                message = if (ok) "Verified installer ready" else "")
+            state.value = if (verified != null) TransferState(verified = true, bytes = verified.bytes,
+                message = "Verified installer ready", installer = verified) else TransferState()
         }
     }
     private fun connection(raw: String, offset: Long = 0): HttpURLConnection {
@@ -55,84 +55,98 @@ object SetupTransfer {
             c.connectTimeout = 15000; c.readTimeout = 30000
             c.setRequestProperty("User-Agent", "Operation-OFFGRID-Companion")
             if (offset > 0) c.setRequestProperty("Range", "bytes=$offset-")
-            val code = c.responseCode
-            if (code !in 300..399) return c
+            if (c.responseCode !in 300..399) return c
             val next = c.getHeaderField("Location") ?: error("Missing redirect")
             c.disconnect(); address = URL(address, next)
         }
         error("Too many redirects")
     }
     suspend fun discover(): Boolean = withContext(Dispatchers.IO) {
+        hints = emptyList()
         try {
-            val c = connection("https://api.github.com/repos/grizgza/operation-offgrid/releases?per_page=30")
+            val c = connection("https://api.github.com/repos/grizgza/operation-offgrid/releases?per_page=100")
             try {
-                if (c.responseCode != 200) return@withContext false
+                require(c.responseCode == 200)
                 val text = c.inputStream.bufferedReader().use { reader ->
                     val chars = CharArray(2_000_001); var n = 0
                     while (n < chars.size) { val count = reader.read(chars, n, chars.size - n); if (count < 0) break; n += count }
                     require(n < chars.size); String(chars, 0, n)
                 }
-                val releases = org.json.JSONArray(text)
-                (0 until releases.length()).any { i ->
-                    val r = releases.getJSONObject(i); val assets = r.getJSONArray("assets")
-                    (0 until assets.length()).any { j ->
-                        val a = assets.getJSONObject(j)
-                        SetupPolicy.releaseAllowed(r.getString("tag_name"), r.optBoolean("draft"), r.optBoolean("prerelease"),
-                            a.getString("name"), a.getLong("size")) && a.getString("browser_download_url") == SetupPolicy.url
-                    }
-                }
+                hints = InstallerReleaseHints.parse(text)
+                hints.isNotEmpty()
             } finally { c.disconnect() }
         } catch (_: Exception) { false }
     }
     fun acquire(context: Context, uri: Uri? = null) {
         if (job?.isActive == true) return
         val c = context.applicationContext
+        val candidates = hints
         cancelled.set(false)
         state.value = TransferState(busy = true, message = "Preparing installer")
         job = scope.launch {
             try {
-                val ok = withContext(Dispatchers.IO) {
-                    val dest = bundle(c)
-                    if (dest.isFile && dest.length() == SetupPolicy.bytes && SetupPolicy.validDigest(digest(dest)) && InstallerAuthenticity.verify(dest)) return@withContext true
-                    var offset = if (uri == null && dest.isFile && dest.length() < SetupPolicy.bytes) dest.length() else 0L
-                    var conn: HttpURLConnection? = null
-                    try {
-                        val input = if (uri != null) {
-                            require(uri.scheme == "content")
-                            c.contentResolver.openInputStream(uri) ?: error("Cannot open selected file")
-                        } else {
-                            val response = connection(SetupPolicy.url, offset)
-                            conn = response
-                            if (offset > 0 && response.responseCode == 200) offset = 0
-                            if (offset > 0) require(response.responseCode == 206 &&
-                                SetupPolicy.validRange(response.getHeaderField("Content-Range"), offset))
-                            else require(response.responseCode == 200)
-                            response.inputStream
-                        }
-                        input.use { stream ->
-                            java.io.FileOutputStream(dest, offset > 0).use { output ->
-                                val buffer = ByteArray(65536)
-                                var total = offset
+                val verified = withContext(Dispatchers.IO) {
+                    var selectedFile: File? = null
+                    fun receive(file: File, expected: Long, offset: Long, input: java.io.InputStream, append: Boolean): VerifiedInstaller {
+                        require(expected in 0..InstallerCompatibility.maxBytes)
+                        try {
+                            input.use { stream -> java.io.FileOutputStream(file, append).use { out ->
+                                val buffer = ByteArray(65536); var count = if (append) offset else 0L
                                 while (true) {
                                     if (cancelled.get()) throw InterruptedException()
-                                    val n = stream.read(buffer)
-                                    if (n < 0) break
-                                    total += n
-                                    require(total <= SetupPolicy.bytes)
-                                    output.write(buffer, 0, n)
-                                    state.value = TransferState(busy = true, bytes = total, message = "Receiving installer")
+                                    val n = stream.read(buffer); if (n < 0) break
+                                    count += n
+                                    require(count <= InstallerCompatibility.maxBytes && (expected == 0L || count <= expected))
+                                    out.write(buffer, 0, n)
+                                    state.value = TransferState(busy = true, bytes = count, message = "Receiving installer")
                                 }
-                            }
+                                require(expected == 0L || count == expected)
+                            } }
+                            state.value = TransferState(busy = true, message = "Verifying signed installer")
+                            return inspect(c, file)
+                        } catch (e: Exception) {
+                            if (file.name == "offline.partial" || (e !is InterruptedException && e !is java.io.IOException)) file.delete()
+                            throw e
                         }
-                        dest.length() == SetupPolicy.bytes && SetupPolicy.validDigest(digest(dest)) && InstallerAuthenticity.verify(dest)
-                    } finally { conn?.disconnect() }
+                    }
+                    val result = if (uri != null) {
+                        require(uri.scheme == "content")
+                        val file = File(folder(c), "offline.partial")
+                        selectedFile = file
+                        val input = c.contentResolver.openInputStream(uri) ?: error("Cannot open selected file")
+                        receive(file, 0, 0, input, false)
+                    } else {
+                        InstallerReleaseHints.select(candidates) { hint ->
+                            val file = File(folder(c), "download-${hint.version}.partial")
+                            val offset = file.length().takeIf { it in 1 until hint.bytes } ?: 0L
+                            val connection = connection(hint.url, offset)
+                            try {
+                                val status = connection.responseCode
+                                val append = status == 206 && offset > 0
+                                if (append) require(SetupPolicy.validRange(connection.getHeaderField("Content-Range"), offset, hint.bytes))
+                                else require(status == 200) { "Download unavailable" }
+                                val verified = receive(file, hint.bytes, offset, connection.inputStream, append)
+                                selectedFile = file
+                                verified
+                            } finally { connection.disconnect() }
+                        }
+                    }
+                    Files.move(checkNotNull(selectedFile).toPath(), bundle(c).toPath(), StandardCopyOption.REPLACE_EXISTING)
+                    remember(c, result.version)
+                    result
                 }
-                state.value = if (ok) TransferState(verified = true, bytes = SetupPolicy.bytes, message = "Verified installer ready")
-                    else TransferState(message = "Installer verification failed. Choose the official package again.")
-            } catch (_: Exception) {
-                state.value = TransferState(message = if (cancelled.get()) "Transfer paused. Retry to resume." else "Transfer failed. Retry or choose a local copy.")
+                state.value = TransferState(verified = true, bytes = verified.bytes,
+                    message = "Verified installer ready", installer = verified)
+            } catch (e: Exception) {
+                state.value = TransferState(message = if (cancelled.get()) "Transfer cancelled."
+                    else if (e is UnsupportedInstaller) e.message ?: "Installer incompatible."
+                    else if (e is InvalidInstaller || e is DowngradeRejected) e.message ?: "Installer rejected."
+                    else "Installer unavailable or download failed. Retry or select a signed local copy.")
             }
         }
     }
-    fun verifiedFile(c: Context): File? = bundle(c).takeIf { state.value.verified && it.isFile && it.length() == SetupPolicy.bytes }
+    fun verifiedFile(c: Context): Pair<File, VerifiedInstaller>? {
+        val descriptor = state.value.installer ?: return null
+        return (bundle(c) to descriptor).takeIf { state.value.verified && it.first.isFile && it.first.length() == descriptor.bytes }
+    }
 }

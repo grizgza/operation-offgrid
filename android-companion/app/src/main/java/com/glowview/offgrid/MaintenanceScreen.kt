@@ -413,7 +413,7 @@ private fun UnifiedUpdateCard(item: CatalogItem?) {
         scope.launch {
             busy = true
             try {
-                val transport = SetupTransport(selected, selected?.length() ?: SetupPolicy.bytes) { }
+                val transport = SetupTransport(selected, selected?.length() ?: 0) { }
                 val reply = try {
                     TermuxIntegration.execute(context, command, transport.port, transport.token, value)
                 } finally { transport.close() }

@@ -144,6 +144,8 @@ object TermuxIntegration {
     private suspend fun executeLocked(activity: Context, command: Command, port: Int?, token: String?, value: String?): CommandReply = withContext(Dispatchers.Main.immediate) {
         if (command in setOf(Command.INSTALL, Command.ENROLL_CHECK, Command.ENROLL, Command.UPDATE_INSPECT, Command.UPDATE_STATUS, Command.UPDATE_PREPARE, Command.UPDATE_ACTIVATE, Command.UPDATE_RECOVER, Command.COMPONENT_INSTALL, Command.COMPONENT_REPAIR) && (port == null || port !in 1024..65535 || token == null || !SetupPolicy.validToken(token)))
             return@withContext CommandReply(failure = "Invalid installation transport")
+        val installer = if (command == Command.INSTALL) VerifiedInstaller.parse(value)
+            ?: return@withContext CommandReply(failure = "Invalid verified installer") else null
         if (command.journalControl && (value == null || !value.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"))))
             return@withContext CommandReply(failure = "Invalid maintenance identity")
         if (command in setOf(Command.INSTALL, Command.START, Command.STOP, Command.RESTART,
@@ -196,7 +198,7 @@ object TermuxIntegration {
         } else ""
         val rawArguments = when (command) {
             Command.INSTALL -> arrayOf("-c", script, "offgrid-setup", port.toString(), token!!,
-                SetupPolicy.version, SetupPolicy.revision, SetupPolicy.sha256, SetupPolicy.bytes.toString())
+                installer!!.version, installer.revision, installer.sha256, installer.bytes.toString())
             Command.ENROLL_CHECK, Command.ENROLL -> arrayOf("-c", commandScript, "offgrid-enrollment", port.toString(), token!!, command.argument!!)
             Command.UPDATE_INSPECT, Command.UPDATE_STATUS, Command.UPDATE_PREPARE, Command.UPDATE_ACTIVATE, Command.UPDATE_RECOVER ->
                 arrayOf("-c", commandScript, "offgrid-update", port.toString(), token!!, command.argument!!, value ?: "")

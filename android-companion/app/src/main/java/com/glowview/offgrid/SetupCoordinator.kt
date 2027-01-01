@@ -80,8 +80,8 @@ object SetupCoordinator {
         }
         val app = c.applicationContext
         val probe = state.value.probe
-        val file = SetupTransfer.verifiedFile(app)
-        if (probe == null || file == null || !SetupProbe.canInstall(probe, true, arm64) ||
+        val selection = SetupTransfer.verifiedFile(app)
+        if (probe == null || selection == null || !SetupProbe.canInstall(probe, true, arm64) ||
             state.value.components?.ready != true) {
             state.value = state.value.copy(message = "Setup prerequisites changed. Check required components and select the verified installer again.")
             return
@@ -103,11 +103,11 @@ object SetupCoordinator {
             }
             var transport: SetupTransport? = null
             try {
-                transport = SetupTransport(file) { stage ->
+                transport = SetupTransport(selection.first, selection.second.bytes) { stage ->
                     state.value = state.value.copy(stage = stage)
                 }
                 state.value = SetupState(installing = true, stage = "checking")
-                val reply = TermuxIntegration.execute(app, Command.INSTALL, transport.port, transport.token)
+                val reply = TermuxIntegration.execute(app, Command.INSTALL, transport.port, transport.token, selection.second.wire())
                 val healthy = reply.success && reply.stdout.trim() == "setup=complete" &&
                     withContext(Dispatchers.IO) { localHealth() }
                 if (healthy) {

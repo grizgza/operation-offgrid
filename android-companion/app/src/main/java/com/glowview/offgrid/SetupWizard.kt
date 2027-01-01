@@ -224,25 +224,27 @@ fun SetupWizard(dark: Boolean, resumeGeneration: Int, onClose: () -> Unit, onOpe
                 }
                 3 -> {
                     Text("Choose OFFGRID installer", style = MaterialTheme.typography.titleLarge)
-                    Text("OFFGRID v${SetupPolicy.version} · ${"%.1f".format(java.util.Locale.US, SetupPolicy.bytes / 1048576.0)} MiB. Only the pinned, signed installer is accepted.")
+                    Text("Discover a compatible stable release or select an offline installer. OFFGRID verifies the publisher and compatibility before installation.")
                     var discovery by remember { mutableStateOf("Release discovery not checked") }
                     LaunchedEffect(Unit) {
-                        discovery = if (SetupTransfer.discover()) "Compatible stable release found on GitHub." else "GitHub unavailable or no reviewed release found. A verified local copy can still be used."
+                        discovery = if (SetupTransfer.discover()) "Stable release candidates found. Compatibility will be verified after download." else "GitHub unavailable or no release found. A signed local copy can still be used."
                     }
                     Text(discovery)
                     Button(onClick = { SetupTransfer.acquire(context) }, enabled = !transfer.busy && !transfer.verified && discovery.startsWith("Compatible")) { Text("Download official installer") }
                     Text("To use a downloaded copy, select the installer in Android’s file picker. Return to OFFGRID by choosing the file or pressing Back. OFFGRID will verify it automatically.")
                     OutlinedButton(onClick = { picker.launch(arrayOf("application/gzip", "application/x-gzip", "application/octet-stream")) }, enabled = !transfer.busy && !transfer.verified) { Text("Select local installer") }
                     if (transfer.busy) {
-                        LinearProgressIndicator(progress = { (transfer.bytes.toFloat() / SetupPolicy.bytes).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                        Text("${transfer.bytes / 1048576} / ${SetupPolicy.bytes / 1048576} MiB")
-                        TextButton(onClick = { SetupTransfer.cancel() }) { Text("Pause transfer") }
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text("${transfer.bytes / 1048576} MiB received")
+                        TextButton(onClick = { SetupTransfer.cancel() }) { Text("Cancel transfer") }
                     }
                     if (transfer.message.isNotEmpty()) Text(transfer.message)
                     if (transfer.verified) {
+                        Text("Verified OFFGRID v${transfer.installer?.version}")
                         InstallReadyDescription()
                         InstallConsentRow(consent) { consent = it }
                         Button(onClick = { SetupCoordinator.install(context, arm64) }, enabled = consent && permitted && !state.checking) { Text("Install & Start OFFGRID") }
+                        TextButton(onClick = { consent = false; SetupTransfer.chooseAnother() }) { Text("Choose another installer") }
                     }
                 }
             }

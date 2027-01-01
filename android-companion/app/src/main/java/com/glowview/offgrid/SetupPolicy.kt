@@ -1,22 +1,9 @@
 package com.glowview.offgrid
 
-import java.security.MessageDigest
-
 /** Only independently reviewed releases can become executable installation inputs. */
 object SetupPolicy {
-    const val version = "1.0.7"
-    const val tag = "v1.0.7"
-    const val asset = "offgrid-v1.0.7-android-arm64.tar.gz"
-    const val url = "https://github.com/grizgza/operation-offgrid/releases/download/v1.0.7/offgrid-v1.0.7-android-arm64.tar.gz"
-    const val api = "https://api.github.com/repos/grizgza/operation-offgrid/releases/latest"
-    const val sha256 = "1723620df5b9619fd5d6c44d9a3e608ece1f65969f43c7d59f981abbf3a83fb5"
-    const val bytes = 152519014L
-    // Allow for transfer, extraction, installation and retained enrollment payload.
     const val minimumBytes = 3L * 1024 * 1024 * 1024
-    const val revision = "c7f8091fd4dcc556404da9f7bee85feb295b8fb8"
     const val fingerprint = "43ea1c72102a1b0de058af0bc97bf1b7387d44990a2831e49731986316a791af"
-    fun releaseAllowed(tagName: String, draft: Boolean, prerelease: Boolean, name: String, size: Long) =
-        tagName == tag && !draft && !prerelease && name == asset && size == bytes
     fun termuxVersionSupported(version: String?): Boolean {
         val parts = version?.split('.') ?: return false
         if (parts.size != 3 || parts.any { !it.matches(Regex("[0-9]{1,4}")) }) return false
@@ -30,11 +17,8 @@ object SetupPolicy {
             address.port in setOf(-1, 443) && address.host in setOf("api.github.com", "github.com",
                 "release-assets.githubusercontent.com", "objects.githubusercontent.com", "github-releases.githubusercontent.com")
     fun validToken(token: String) = Regex("[a-f0-9]{64}").matches(token)
-    fun validDigest(actual: String) = actual == sha256
-    fun validRange(header: String?, offset: Long) =
-        header != null && header == "bytes $offset-${bytes - 1}/$bytes"
-    fun digest(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes)
-        .joinToString("") { "%02x".format(it) }
+    fun validRange(header: String?, offset: Long, total: Long) =
+        offset > 0 && total > offset && header == "bytes $offset-${total - 1}/$total"
 }
 
 data class SetupProbe(val conflict: Boolean = true, val compatible: Boolean = false,

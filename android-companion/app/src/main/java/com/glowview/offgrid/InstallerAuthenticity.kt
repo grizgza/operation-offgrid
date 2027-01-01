@@ -31,14 +31,14 @@ object InstallerAuthenticity {
     private fun field(b: ByteArray, start: Int, length: Int) =
         b.copyOfRange(start, start + length).takeWhile { it != 0.toByte() }.toByteArray().toString(Charsets.US_ASCII)
 
-    fun verify(file: File, revision: String = SetupPolicy.revision, version: String = SetupPolicy.version,
+    fun verify(file: File, revision: String, version: String,
                fingerprint: String = SetupPolicy.fingerprint): Boolean = try {
         file.inputStream().use { raw -> GZIPInputStream(raw).use { verifyTar(it, revision, version, fingerprint) } }
         true
     } catch (_: Exception) { false }
 
-    internal fun verifyTar(input: InputStream, revision: String, version: String, fingerprint: String) {
-        val root = "offgrid-v$version-android-arm64/"
+    internal fun verifyTar(input: InputStream, revision: String?, version: String?, fingerprint: String): JSONObject {
+        var archiveVersion: String? = null
         val seen = mutableSetOf<String>()
         val hashes = mutableMapOf<String, String>()
         val small = mutableMapOf<String, ByteArray>()
@@ -60,6 +60,11 @@ object InstallerAuthenticity {
             require(expected == sum && header[156].toInt() in listOf(0, 48))
             require(field(header, 345, 155).isEmpty())
             val path = field(header, 0, 100)
+            if (archiveVersion == null) {
+                archiveVersion = Regex("""offgrid-v([0-9]{1,5}[.][0-9]{1,5}[.][0-9]{1,5})-android-arm64/[^/]+""")
+                    .matchEntire(path)?.groupValues?.get(1) ?: error("Invalid installer root")
+            }
+            val root = "offgrid-v$archiveVersion-android-arm64/"
             require(path.startsWith(root))
             val name = path.removePrefix(root)
             require(name in files + metadata && seen.add(name))
@@ -91,11 +96,18 @@ object InstallerAuthenticity {
         val manifest = small.getValue("distribution.json")
         verifier.verify(small.getValue("distribution.sig"), manifest)
         val m = JSONObject(manifest.toString(Charsets.UTF_8))
-        require(m.getInt("format") == 1 && m.getString("version") == version && m.getString("revision") == revision)
+        require(m.getInt("format") == 1 && m.getString("version") == archiveVersion &&
+            (version == null || m.getString("version") == version) &&
+            (revision == null || m.getString("revision") == revision))
         require(m.getString("platform") == "android" && m.getString("architecture") == "arm64")
         require(m.getInt("nodeMajor") == 24 && m.getInt("nodeAbi") == 137)
         val inventory = m.getJSONObject("files")
         require(inventory.keys().asSequence().toSet() == files)
         require(files.all { inventory.getString(it) == hashes[it] })
+        return m
+    }
+
+    fun inspect(file: File): JSONObject = file.inputStream().use { raw ->
+        GZIPInputStream(raw).use { verifyTar(it, null, null, SetupPolicy.fingerprint) }
     }
 }

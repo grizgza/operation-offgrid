@@ -2,6 +2,7 @@ package com.glowview.offgrid
 
 import org.json.JSONObject
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -14,12 +15,12 @@ class InstallerAuthenticityTest {
     private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b)
         .joinToString("") { "%02x".format(it) }
 
-    private fun tar(entries: Map<String, ByteArray>): ByteArray {
+    private fun tar(entries: Map<String, ByteArray>, version: String = "1.0.2"): ByteArray {
         val out = ByteArrayOutputStream()
         fun put(h: ByteArray, pos: Int, s: String) { s.toByteArray().copyInto(h, pos) }
         for ((name, data) in entries) {
             val h = ByteArray(512)
-            put(h, 0, "offgrid-v1.0.2-android-arm64/" + name)
+            put(h, 0, "offgrid-v$version-android-arm64/" + name)
             put(h, 100, "0000644")
             put(h, 124, data.size.toString(8).padStart(11, '0'))
             for (i in 148..155) h[i] = 32
@@ -41,8 +42,8 @@ class InstallerAuthenticityTest {
             val buffer = ByteArray(65536)
             while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
         }
-        check(SetupPolicy.validDigest(digest.digest().joinToString("") { "%02x".format(it) }))
-        check(InstallerAuthenticity.verify(file))
+        check(digest.digest().joinToString("") { "%02x".format(it) } == "1723620df5b9619fd5d6c44d9a3e608ece1f65969f43c7d59f981abbf3a83fb5")
+        check(InstallerAuthenticity.verify(file, "c7f8091fd4dcc556404da9f7bee85feb295b8fb8", "1.0.7"))
     }
 
     @Test fun verifiesPublisherAndRejectsTamperingAndWrongTrust() {
@@ -68,7 +69,21 @@ class InstallerAuthenticityTest {
         assertThrows(Exception::class.java) {
             InstallerAuthenticity.verifyTar(ByteArrayInputStream(tar(entries)), "revision", "1.0.2", "0".repeat(64))
         }
+        val goodSignature = entries.getValue("distribution.sig")
+        entries["distribution.sig"] = goodSignature.copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() }
+        assertThrows(Exception::class.java) { verify() }
+        entries["distribution.sig"] = goodSignature
         entries["install.sh"] = "tampered".toByteArray()
         assertThrows(Exception::class.java) { verify() }
+        entries["install.sh"] = "install.sh".toByteArray()
+        val future = manifest.put("version", "1.1.0").put("revision", "b".repeat(40))
+            .put("signer", "offgrid-prod-43ea1c72102a1b0de058af0b")
+            .put("installerProtocol", 1).put("minimumCompanionVersion", "1.0.16")
+            .put("releaseChannel", "stable").toString().toByteArray()
+        signer.initSign(pair.private); signer.update(future)
+        entries["distribution.json"] = future
+        entries["distribution.sig"] = signer.sign()
+        val authenticated = InstallerAuthenticity.verifyTar(ByteArrayInputStream(tar(entries, "1.1.0")), null, null, fp)
+        assertEquals("1.1.0", InstallerCompatibility.validate(authenticated, "a".repeat(64), 123, "1.0.16").version)
     }
 }
