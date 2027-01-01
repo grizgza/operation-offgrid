@@ -225,6 +225,7 @@ private fun UnifiedEnrollmentCard(server: ServerState) {
     var eligible by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var selectOriginal by remember { mutableStateOf(false) }
     fun runEnrollment(action: Command) {
         scope.launch {
             busy = true
@@ -244,18 +245,57 @@ private fun UnifiedEnrollmentCard(server: ServerState) {
                         eligible = false
                         message = "Managed update enrollment completed. No server update was activated."
                     }
-                    else -> { eligible = false; message = reply.failure ?: "Enrollment could not be verified. No update was activated." }
+                    else -> {
+                        eligible = false
+                        message = reply.failure ?: "Enrollment could not be verified. No update was activated."
+                    }
                 }
-            } catch (_: Exception) {
+                if (reply.exit != null || reply.elapsedMs != null) {
+                    message += " · Exit ${reply.exit ?: "unknown"} · ${reply.elapsedMs?.let { "${it / 1000}s" } ?: "time unknown"}"
+                }
+            } catch (_: OriginalDownloadUnavailable) {
                 eligible = false
-                message = "Could not verify the original OFFGRID distribution. Check connectivity and available storage."
+                selectOriginal = true
+                message = "The original OFFGRID 1.0.3 installer could not be downloaded. Select your retained signed installer to continue offline."
+            } catch (e: Exception) {
+                eligible = false
+                selectOriginal = false
+                message = when (e) {
+                    is OriginalPackageMismatch, is OriginalStorageUnavailable -> e.message ?: "Installer verification failed."
+                    else -> "The original installer could not be verified or stored. Check available storage and enrollment diagnostics."
+                }
             } finally { busy = false }
+        }
+    }
+    val originalPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            eligible = false
+            message = "Verifying the selected OFFGRID 1.0.3 installer."
+            val imported = try {
+                UnifiedEnrollment.importOriginal(context, uri)
+                selectOriginal = false
+                true
+            } catch (e: Exception) {
+                message = when (e) {
+                    is OriginalPackageMismatch, is OriginalStorageUnavailable -> e.message ?: "Installer verification failed."
+                    else -> "The installer could not be read or saved. Check storage and select it again."
+                }
+                false
+            } finally { busy = false }
+            if (imported) runEnrollment(Command.ENROLL_CHECK)
         }
     }
     if (server.probe.revision == UnifiedEnrollment.revision) {
         MaintenanceCard("Managed update enrollment") {
             Text("Enroll the verified 1.0.3 installation for future signed updates. This preserves your existing data.")
             Button(enabled = !busy, onClick = { runEnrollment(Command.ENROLL_CHECK) }) { Text("Check eligibility") }
+            if (selectOriginal) {
+                Text("Required installer · OFFGRID 1.0.3 for Android ARM64")
+                OutlinedButton(enabled = !busy, onClick = { originalPicker.launch(arrayOf("*/*")) }) {
+                    Text("Select Original Installer")
+                }
+            }
             if (eligible) OutlinedButton(enabled = !busy, onClick = { confirm = true }) { Text("Enroll installation") }
             if (message.isNotEmpty()) Text(message)
         }

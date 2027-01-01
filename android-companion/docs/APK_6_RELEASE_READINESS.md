@@ -521,3 +521,7 @@ No release assets have been published.
 ## APK.6B.CLOSEOUT.5
 
 **FAIL for physical deployment acceptance. Public distribution NO-GO.** The in-place Companion update succeeded, but enrollment eligibility could not verify the original distribution. Server activation was stopped. See [Closeout 5](APK_6B_CLOSEOUT_5_ACCEPTANCE.md).
+
+## APK.6B.CLOSEOUT.5B
+
+**CONDITIONAL PASS for isolated qualification. Public distribution NO-GO.** Companion 1.0.13 adds authenticated local legacy installer import and sanitized enrollment diagnostics. Server 1.0.5 artifacts remain unchanged. Physical deployment requires owner approval. See [Closeout 5B](APK_6B_CLOSEOUT_5B_ACCEPTANCE.md).

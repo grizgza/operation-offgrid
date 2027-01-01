@@ -36,7 +36,7 @@ enum class Command(val argument: String?, val timeoutMs: Long) {
     UPDATE_INSPECT("inspect-package", 900_000), UPDATE_STATUS("status", 60_000),
     UPDATE_PREPARE("prepare", 1_800_000), UPDATE_ACTIVATE("activate", 900_000), UPDATE_RECOVER("recover", 900_000), COMPONENT_PROBE("probe", 30_000), COMPONENT_INSTALL("install", 900_000), COMPONENT_REPAIR("repair", 660_000), INSTALL(null, 1_800_000), START("start", 180_000), STOP("stop", 180_000), RESTART("restart", 180_000)
 }
-data class CommandReply(val exit: Int? = null, val stdout: String = "", val failure: String? = null, val externalDisabled: Boolean = false, val reason: String? = null) {
+data class CommandReply(val exit: Int? = null, val stdout: String = "", val failure: String? = null, val externalDisabled: Boolean = false, val reason: String? = null, val elapsedMs: Long? = null) {
     val success get() = failure == null && exit == 0
 }
 suspend fun awaitReply(result: CompletableDeferred<CommandReply>, timeoutMs: Long): CommandReply =
@@ -44,11 +44,24 @@ suspend fun awaitReply(result: CompletableDeferred<CommandReply>, timeoutMs: Lon
         ?: CommandReply(failure = "Command timed out; its outcome is unknown. Refresh status before retrying.")
 
 object ReplyDecoder {
+    private val enrollmentFailures = mapOf(
+        "reason=enrollment_storage" to "Not enough storage for enrollment. Free internal space and check eligibility again.",
+        "reason=enrollment_tools" to "The enrollment tools could not be read.",
+        "reason=enrollment_transfer" to "The installer could not be transferred to Termux. Check the command connection.",
+        "reason=enrollment_checksum" to "The transferred installer failed its checksum. Select the original signed installer.",
+        "reason=enrollment_signature" to "The installer signature or trusted signing key was rejected.",
+        "reason=enrollment_revision" to "The installed source revision does not match the original installer.",
+        "reason=enrollment_identity" to "The installed launcher or supervisor identity does not match.",
+        "reason=enrollment_database" to "The installed database failed its integrity check.",
+        "reason=enrollment_inventory" to "Installed release files differ from the signed original.",
+        "reason=enrollment_verification" to "Enrollment verification failed. The installation was not approved."
+    )
     fun decode(exit: Int?, err: Int?, stdout: String, errmsg: String? = null): CommandReply = when {
         (exit == null || (err != null && err != -1)) && errmsg?.contains("allow-external-apps", ignoreCase = true) == true ->
             CommandReply(exit, failure = "Termux external command access is disabled.", externalDisabled = true)
         exit == null || (err != null && err != -1) -> CommandReply(exit, failure = "Termux refused the command. Check external-app access and permissions.")
         stdout.length > 8192 -> CommandReply(exit, failure = "Invalid Termux response")
+        exit != 0 && stdout.trim() in enrollmentFailures -> CommandReply(exit, failure = enrollmentFailures.getValue(stdout.trim()))
         exit == 75 -> CommandReply(exit, failure = "Another managed operation is active")
         exit == 3 -> CommandReply(exit, failure = "Managed installation identity was not verified")
         exit != 0 -> CommandReply(exit, failure = when (stdout.trim()) {
@@ -165,7 +178,7 @@ object TermuxIntegration {
             val reply = awaitReply(deferred, command.timeoutMs)
             if (BuildConfig.DEBUG) Log.i("OffgridLifecycle",
                 "command=${command.name} elapsedMs=${SystemClock.elapsedRealtime() - started} exit=${reply.exit} success=${reply.success} failure=${reply.failure ?: "none"}")
-            reply
+            reply.copy(elapsedMs = SystemClock.elapsedRealtime() - started)
         } catch (_: Exception) {
             CommandReply(failure = "Termux command service unavailable")
         } finally {

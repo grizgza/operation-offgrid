@@ -106,6 +106,34 @@ class EnrollmentTests(unittest.TestCase):
         with self.assertRaises(u.Rejected):
             self.enroll()
 
+    def test_wrong_source_revision_rejected(self):
+        self.pins["source_revision"] = "b" * 40
+        with self.assertRaises(u.Rejected):
+            self.enroll()
+        self.assertFalse((self.root / "update").exists())
+
+    def test_invalid_signature_rejected(self):
+        directory = self.base / "invalid-signature"
+        directory.mkdir()
+        with tarfile.open(self.bundle, "r:gz") as tar:
+            for member in tar:
+                (directory / Path(member.name).name).write_bytes(tar.extractfile(member).read())
+        (directory / "distribution.sig").write_bytes(b"invalid")
+        with self.assertRaisesRegex(u.Rejected, "signature or pinned key"):
+            with u.authenticated_distribution(directory, self.pins["fingerprint"]):
+                self.fail("Invalid signature accepted")
+
+    def test_missing_and_unexpected_release_entries_rejected(self):
+        extra = self.release / "unexpected"
+        extra.write_text("unexpected")
+        with self.assertRaisesRegex(u.Rejected, "release entries"):
+            self.enroll()
+        extra.unlink()
+        (self.release / "release.json").unlink()
+        with self.assertRaises((u.Rejected, OSError)):
+            self.enroll()
+        self.assertFalse((self.root / "update").exists())
+
     def test_fresh_signed_distribution_enrolls(self):
         launcher_source = Path(__file__).resolve().parents[1] / "offgrid-unified-launcher.sh"
         self.launcher.write_bytes(launcher_source.read_bytes())
