@@ -1,6 +1,7 @@
 package com.glowview.offgrid
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -42,5 +43,21 @@ class CommandGateTest {
         first.await()
         try { gate.run(true) { error("fixture") } } catch (_: IllegalStateException) { }
         assertTrue(gate.run(true) { CommandReply(exit = 0) }.success)
+    }
+    @Test fun executionIsNotLimitedByQueueDeadline() = runBlocking {
+        val gate = CommandGate(20)
+        val result = gate.run(false) { delay(100); CommandReply(0, "eligible") }
+        assertTrue(result.success)
+        assertEquals("eligible", result.stdout)
+    }
+
+    @Test fun busyMutationsAndQueueWaitAreBounded() = runBlocking {
+        val gate = CommandGate(20)
+        val first = async { gate.run(true) { delay(150); CommandReply(0) } }
+        delay(10)
+        assertFalse(gate.run(true) { CommandReply(0) }.success)
+        assertFalse(gate.run(false) { CommandReply(0) }.success)
+        assertTrue(first.await().success)
+        assertTrue(gate.run(false) { CommandReply(0) }.success)
     }
 }

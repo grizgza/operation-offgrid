@@ -8,6 +8,7 @@ case "$action" in preflight|enroll) ;; *) exit 3 ;; esac
 fail() { printf 'reason=enrollment_%s\n' "$1"; exit "${2:-4}"; }
 work=$(mktemp -d "$HOME/.offgrid-enrollment-XXXXXXXX") || fail storage
 trap 'rm -rf -- "$work"' EXIT
+if [[ $action == preflight ]]; then export TMPDIR="$work"; fi
 printf '%s' "${OFFGRID_TOOLS:-}" | base64 -d > "$work/tools.pyz" || fail tools
 curl -fsS --max-time 300 --max-filesize 152591755 "http://127.0.0.1:$port/$token/package" -o "$work/legacy.tar.gz" 2>/dev/null || fail transfer
 echo 'f6167c977fd81fa2e2b70b8a17eabd1c0f14f8a6218909791aa478a53589a05c  '"$work/legacy.tar.gz" | sha256sum -c - >/dev/null 2>&1 || fail checksum

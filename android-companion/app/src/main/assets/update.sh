@@ -12,6 +12,7 @@ esac
 [[ ${PREFIX:-} == /data/data/com.termux/files/usr && ${HOME:-} == /data/data/com.termux/files/home ]] || exit 3
 work=$(mktemp -d "$HOME/.offgrid-update-XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
+if [[ $action == inspect-package ]]; then export TMPDIR="$work"; fi
 printf '%s' "$OFFGRID_TOOLS" | base64 -d > "$work/tools.pyz"
 if [[ $action == inspect-package || $action == prepare ]]; then
   curl -fsS --max-time 300 --max-filesize 536870912 "http://127.0.0.1:$port/$token/package" -o "$work/package.tar.gz"

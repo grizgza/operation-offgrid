@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -93,6 +94,7 @@ fun MaintenanceScreen(server: ServerState, open: (WebDestination) -> Unit, back:
         Text("Maintenance", style = MaterialTheme.typography.headlineLarge)
         Text("Updates, recovery and local health for your basecamp.", style = MaterialTheme.typography.bodyLarge)
         if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.error)
+        MaintenanceOperationCard()
         UnifiedEnrollmentCard(server)
         UnifiedUpdateCard(catalog?.server)
         MaintenanceCard("Server updates") {
@@ -214,6 +216,93 @@ fun MaintenanceScreen(server: ServerState, open: (WebDestination) -> Unit, back:
             if (history.isEmpty()) Text("No maintenance activity recorded yet.")
             history.take(30).forEach { Text("${timeText(it.time)} · ${it.event.title}", style = MaterialTheme.typography.bodySmall) }
         }
+    }
+}
+
+private fun maintenanceLabel(command: Command) = when (command) {
+    Command.ENROLL_CHECK -> "Checking installation eligibility"
+    Command.ENROLL -> "Enrolling installation"
+    Command.UPDATE_INSPECT -> "Verifying signed update"
+    Command.UPDATE_PREPARE -> "Preparing OFFGRID update"
+    Command.UPDATE_ACTIVATE -> "Applying OFFGRID update"
+    Command.UPDATE_RECOVER -> "Reconciling OFFGRID update"
+    else -> "Maintenance operation"
+}
+
+@Composable
+private fun MaintenanceOperationCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val active by MaintenanceOperationStore.pending.collectAsState()
+    val inFlight by MaintenanceOperationStore.inFlight.collectAsState()
+    var revision by remember { mutableIntStateOf(0) }
+    var state by remember { mutableStateOf<org.json.JSONObject?>(null) }
+    var notice by remember { mutableStateOf("") }
+    var action by remember { mutableStateOf<Command?>(null) }
+    LaunchedEffect(Unit) { MaintenanceOperationStore.load(context) }
+    LaunchedEffect(active?.id, revision) {
+        val id = active?.id ?: return@LaunchedEffect
+        state = null
+        while (true) {
+            val reply = TermuxIntegration.execute(context, Command.MAINTENANCE_STATE, value = id)
+            state = if (reply.success) runCatching { org.json.JSONObject(reply.stdout) }.getOrNull() else null
+            if (state == null) notice = reply.failure ?: "Maintenance status is unavailable."
+            if (state?.optString("id") == id && state?.optString("phase") in setOf("complete", "interrupted") &&
+                MaintenanceOperationStore.inFlight.value == id) {
+                delay(5_000)
+                if (MaintenanceOperationStore.inFlight.value == id) TermuxIntegration.releaseCompletedCallback(id)
+            }
+            if (state?.optString("phase") !in setOf("running", "quiet", "overdue", "orphaned")) break
+            delay(15_000)
+        }
+    }
+    val operation = active ?: return
+    val phase = state?.optString("phase") ?: "checking"
+    MaintenanceCard("Maintenance operation") {
+        Text("${maintenanceLabel(operation.command)}…")
+        Text(when (phase) {
+            "running" -> "Processing. Progress percentage is unavailable."
+            "quiet" -> "No recent CPU or I/O activity was observed. The operation may still be running."
+            "overdue" -> "The operation exceeded its expected duration. It may still be running."
+            "orphaned" -> "The operation is still running without its coordinator. Do not retry."
+            "complete" -> "Termux finished with exit ${state?.optInt("exit") ?: -1}."
+            "interrupted" -> "The recorded process stopped without a completion receipt. Review installation and update status."
+            "unknown" -> "The outcome is unconfirmed. Review installation and update status before continuing."
+            "acknowledged", "cancelled" -> "The operation is no longer active."
+            else -> "Checking Termux operation status."
+        })
+        if (phase in setOf("checking", "running", "quiet", "overdue", "orphaned"))
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (notice.isNotEmpty()) Text(notice)
+        OutlinedButton(onClick = { notice = ""; revision++ }) { Text("Refresh operation status") }
+        if (state?.optBoolean("canCancel") == true) {
+            OutlinedButton(onClick = { action = Command.MAINTENANCE_CANCEL }) { Text("Cancel read-only verification") }
+        }
+        if (state?.optBoolean("canAcknowledge") == true && inFlight != operation.id) {
+            OutlinedButton(onClick = { action = Command.MAINTENANCE_ACK }) { Text("Acknowledge reviewed result") }
+        }
+    }
+    action?.let { requested ->
+        AlertDialog(onDismissRequest = { action = null },
+            title = { Text(if (requested == Command.MAINTENANCE_CANCEL) "Cancel verification?" else "Acknowledge operation?") },
+            text = { Text(if (requested == Command.MAINTENANCE_CANCEL)
+                "Only the read-only verification will be stopped."
+                else "Review the installation and any update transaction first. Acknowledging does not retry or undo the operation.") },
+            dismissButton = { TextButton(onClick = { action = null }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = {
+                action = null
+                scope.launch {
+                    val reply = TermuxIntegration.execute(context, requested, value = operation.id)
+                    if (reply.success && requested == Command.MAINTENANCE_ACK) {
+                        MaintenanceOperationStore.clear(context, operation.id)
+                        notice = ""
+                    } else {
+                        notice = if (reply.success) "Cancellation requested. Checking status." else
+                            reply.failure ?: "The operation could not be reconciled."
+                        revision++
+                    }
+                }
+            }) { Text("Confirm") } })
     }
 }
 
