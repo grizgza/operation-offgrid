@@ -1,15 +1,15 @@
 # Getting started with Operation OFFGRID
 
 The [latest OFFGRID release](https://github.com/grizgza/operation-offgrid/releases/latest)
-contains Server 1.0.10 and the signed Companion 1.0.16 APK. The
-[separate Companion release](https://github.com/grizgza/operation-offgrid/releases/tag/companion-v1.0.16)
+is planned to contain Server 1.0.11 and the signed Companion 1.0.17 APK once published. The
+[separate Companion release](https://github.com/grizgza/operation-offgrid/releases/tag/companion-v1.0.17)
 is also available for Companion updates.
 
 ## Before you begin
 
 Use an ARM64 Android phone or tablet, a modern browser and official Termux. The reference device was a Moto G Power (2026). Setup checks the device, Node 24 / ABI 137 and available storage. Allow at least 3 GiB for setup plus space for optional content. Initial downloads and package installation need internet access.
 
-## 1. Download [offgrid-companion-v1.0.16.apk](https://github.com/grizgza/operation-offgrid/releases/download/v1.0.10/offgrid-companion-v1.0.16.apk) from the latest release. Compare its SHA-256 with the release checksum inventory. Follow Android's prompt to allow installation from your chosen source and turn that permission off afterward.
+## 1. Download [offgrid-companion-v1.0.17.apk](https://github.com/grizgza/operation-offgrid/releases/download/v1.0.11/offgrid-companion-v1.0.17.apk) from the baseline release when published. Compare its SHA-256 with the release checksum inventory. Follow Android's prompt to allow installation from your chosen source and turn that permission off afterward.
 2. Open the Companion setup wizard. Install Termux using its trusted F-Droid link or the [official Termux instructions](https://github.com/termux/termux-app#installation). Keep Termux and its add-ons from the same source.
 3. Open Termux once and return to the Companion. Follow the wizard's supported permission prompts. Review any package installation and storage requests before accepting.
 
@@ -37,13 +37,13 @@ For help, see [Troubleshooting](TROUBLESHOOTING.md) and [FAQ](FAQ.md).
 
 ## Supported update paths
 
-The 1.0.10 release provides separate signed managed updates for enrolled
-Server 1.0.7, 1.0.8 and 1.0.9 at their qualified revisions. The Companion
-selects the matching source package and the server verifies it before
-activation. Older or unrecognized installations need a separately qualified
-path. Companion 1.0.15 remains pinned to the 1.0.7 fresh installer; update to
-1.0.16 for fresh 1.0.10 installation. Never use a fresh installer to upgrade
-an existing installation.
+The 1.0.11 baseline is for new installations. Future managed releases will
+support explicitly qualified source revisions using a signed update package.
+The Companion selects an available update and OFFGRID verifies compatibility
+before activation. Existing 1.0.10 installations require a separately qualified
+bridge; contact the project maintainers for guidance. Older or unrecognized
+installations require their own compatibility review. Never use a fresh
+installer to upgrade an existing installation.
 
 ## EmulatorJS setup
 

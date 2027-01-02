@@ -144,6 +144,10 @@ def release_notes(plan, folder):
                       sources + ".", template)
     template = re.sub(r"- \{Relevant limitations and supported\s+workarounds\.?\}",
                       "- Check the release page for supported upgrade paths.", template)
+    if plan.get("publicBaseline"):
+        template = template.replace("Signed installers and managed updates", "Digitally signed server installer")
+        template = template.replace("Other assets are for managed updates and verification.",
+                                    "The checksum file is provided for verification.")
     return template.format(**values)
 
 

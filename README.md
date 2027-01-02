@@ -90,14 +90,13 @@ external libraries separately.
 
 ## Release status
 
-The [Server 1.0.10 release](https://github.com/grizgza/operation-offgrid/releases/tag/v1.0.10)
-includes the signed server installer, source-specific managed updates and the
-[Companion 1.0.16 APK](https://github.com/grizgza/operation-offgrid/releases/download/v1.0.10/offgrid-companion-v1.0.16.apk).
+The [Server 1.0.11 release](https://github.com/grizgza/operation-offgrid/releases/tag/v1.0.11)
+is the planned public baseline, with the signed server installer and
+[Companion 1.0.17 APK](https://github.com/grizgza/operation-offgrid/releases/download/v1.0.11/offgrid-companion-v1.0.17.apk).
 Start with the Companion for a new installation. The
-[separate Companion release](https://github.com/grizgza/operation-offgrid/releases/tag/companion-v1.0.16)
-remains available for Companion updates. Existing installations should use the
-matching managed update described in [Getting Started](GETTING_STARTED.md).
-See the [changelog](CHANGELOG.md) and [release notes](docs/releases/OFFGRID_V1_0_10_RELEASE_NOTES.md).
+[separate Companion release](https://github.com/grizgza/operation-offgrid/releases/tag/companion-v1.0.17)
+provides Companion updates once published. See [Getting Started](GETTING_STARTED.md)
+for existing installation guidance and the [changelog](CHANGELOG.md).
 
 ## Technical information
 
