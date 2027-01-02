@@ -40,3 +40,12 @@ For the proposed 1.0.9 release, Companion 1.0.16 verifies signed compatibility
 metadata for fresh installation. Companion 1.0.15 remains pinned to fresh
 1.0.7. Enrolled 1.0.7 and 1.0.8 installations each require their own signed
 1.0.9 managed update. Never use fresh setup over an existing installation.
+
+## EmulatorJS setup
+
+In **Settings → Retro Gaming**, check the archive extractor before installing
+EmulatorJS. If prompted, review and approve the targeted Termux package plan.
+Setup verifies the extractor before continuing. If the repository is offline
+or the plan conflicts with installed packages, resolve the reported issue and
+retry. Offline setup needs a working extractor or trusted packages obtained
+in advance.
