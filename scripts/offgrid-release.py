@@ -129,25 +129,29 @@ def release_notes(plan, folder):
     base = f"https://github.com/{REPO}/releases/download/v{plan['version']}/"
     def size(name):
         return f"{(folder / name).stat().st_size / 1024**2:.1f} MiB"
-    values = dict(serverVersion=plan["version"], companionVersion=plan["companionVersion"],
-                  companionDownloadUrl=base + apk, freshDownloadUrl=base + fresh,
-                  checksumsUrl=base + sums, companionSize=size(apk), installerSize=size(fresh))
-    template = (ROOT / "docs/templates/RELEASE_NOTES.md").read_text()
+    raw = f"https://raw.githubusercontent.com/{REPO}/{revision(plan['revision'])}/"
+    managed = names(plan)[2]
+    update = ""
+    if managed:
+        sources = ", ".join(sorted(plan["sources"].values()))
+        guidance = plan.get("updateGuidance") or (
+            f"Check for updates in the Companion. This release supports qualified installations of {sources}.")
+        update = ("## Already using OFFGRID?\n\n" + guidance +
+                  "\n\nNever use the fresh installer to update an existing installation.\n\n---")
+    issues = plan.get("knownIssues", [])
+    known = "## Known limitations\n\n" + "\n".join("- " + item for item in issues) + "\n\n---" if issues else ""
     highlights = plan.get("highlights", ["OFFGRID installation and update improvements."])
-    template = template.replace("{One short paragraph describing the release.}",
-                                "An update to Operation OFFGRID for Android.")
-    template = template.replace("{State supported architecture, storage and initial network requirements.}",
-                                "Requires ARM64 Android, at least 3 GiB of free setup space and internet access for initial prerequisites.")
-    template = template.replace("- {Plain-English highlight}", "\n".join("- " + h for h in highlights))
-    sources = ", ".join(sorted(plan["sources"].values())) or "No public managed update is provided for this baseline"
-    template = re.sub(r"\{List supported source versions and any\s+required Companion upgrade\.\}",
-                      sources + ".", template)
-    template = re.sub(r"- \{Relevant limitations and supported\s+workarounds\.?\}",
-                      "- Check the release page for supported upgrade paths.", template)
-    if plan.get("publicBaseline"):
-        template = template.replace("Signed installers and managed updates", "Digitally signed server installer")
-        template = template.replace("Other assets are for managed updates and verification.",
-                                    "The checksum file is provided for verification.")
+    values = dict(serverVersion=plan["version"], companionVersion=plan["companionVersion"],
+                  companionDownloadUrl=base + apk, freshDownloadUrl=base + fresh, checksumsUrl=base + sums,
+                  companionSize=size(apk), installerSize=size(fresh),
+                  brandDarkUrl=raw + "admin/public/branding/operation-offgrid-dark-transparent.png",
+                  brandLightUrl=raw + "admin/public/branding/operation-offgrid-light-transparent.png",
+                  screenshotDarkUrl=raw + "docs/assets/screenshots/command-center-dark.webp",
+                  screenshotLightUrl=raw + "docs/assets/screenshots/command-center-light.webp",
+                  guideUrl=plan.get("guideUrl", f"https://github.com/{REPO}/blob/{plan['revision']}/GETTING_STARTED.md"),
+                  intro=plan.get("intro", "Turn a compatible Android device into a portable offline digital basecamp."),
+                  highlights="\n".join("- " + h for h in highlights), updateSection=update, knownIssues=known)
+    template = (ROOT / "docs/templates/RELEASE_NOTES.md").read_text()
     return template.format(**values)
 
 

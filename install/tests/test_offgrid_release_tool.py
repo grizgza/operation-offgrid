@@ -54,6 +54,18 @@ class ReleasePlanTests(unittest.TestCase):
             self.assertIn("/v1.0.11/offgrid-companion-v1.0.17.apk", notes)
             self.assertIn("Simpler setup", notes)
             self.assertNotIn("{serverVersion}", notes)
+            self.assertNotIn("Already using OFFGRID?", notes)
+            self.assertNotIn("managed update", notes.lower())
+            self.assertIn("<details>", notes)
+            self.assertIn("command-center-dark.webp", notes)
+
+    def test_update_guidance_only_for_public_managed_updates(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            for name in release.public_names(self.plan)[:2]:
+                (folder / name).write_bytes(b"fixture")
+            notes = release.release_notes(self.plan, folder)
+            self.assertIn("## Already using OFFGRID?", notes)
 
     def test_assemble_reuses_signed_baseline_without_signing(self):
         with tempfile.TemporaryDirectory() as temp:

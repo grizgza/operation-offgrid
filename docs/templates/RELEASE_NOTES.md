@@ -1,51 +1,65 @@
-# Operation OFFGRID v{serverVersion}
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="{brandDarkUrl}">
+    <img src="{brandLightUrl}" alt="Operation OFFGRID" width="560">
+  </picture>
+  <p><strong>Your digital world. Without the internet.</strong></p>
+</div>
 
-**Your digital world. Without the internet.**
+{intro}
 
-{One short paragraph describing the release.}
+---
 
-## Download
+## Download for Android
 
-| Required download | Size |
-| --- | --- |
-| [OFFGRID Companion for Android]({companionDownloadUrl}) | {companionSize} |
-| [OFFGRID Server Installer]({freshDownloadUrl}) | {installerSize} |
+**New installations need both files.** Keep the server archive intact.
 
-New users need both files. Keep the server archive intact.
+| Download | Size | Purpose |
+| --- | --- | --- |
+| [OFFGRID Companion {companionVersion}]({companionDownloadUrl}) | {companionSize} | Guided setup and server controls |
+| [OFFGRID Server {serverVersion}]({freshDownloadUrl}) | {installerSize} | The server installation package |
 
-## Getting Started
+## Install OFFGRID
 
 1. Download both files above.
 2. Install and open OFFGRID Companion.
-3. Follow the guided setup, including installing official Termux.
-4. Select the downloaded server installer when prompted.
-5. Tap **Install & Start OFFGRID**.
-6. Open the Command Center.
+3. Follow the setup wizard to install official Termux and complete its permission prompts.
+4. When prompted, select the downloaded server installer.
+5. Tap **Install & Start OFFGRID**, then open the Command Center.
 
-{State supported architecture, storage and initial network requirements.}
+**Requirements:** ARM64 Android, at least 3 GiB of free setup space, and internet access for initial prerequisites. Allow extra space for optional content.
 
-[Getting Started Guide](https://github.com/grizgza/operation-offgrid/blob/modernize-termux/GETTING_STARTED.md)
+[Getting Started Guide]({guideUrl})
 
-## What's New
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="{screenshotDarkUrl}">
+  <img src="{screenshotLightUrl}" alt="OFFGRID Command Center" width="900">
+</picture>
 
-- {Plain-English highlight}
+---
 
-## Already Using OFFGRID?
+## Explore your digital basecamp
 
-Check for updates in the Companion. {List supported source versions and any
-required Companion upgrade.} Never use the fresh installer to update an
-existing installation.
+Use locally installed AI tools, maps, reference libraries, education, books, file sharing and retro games from the Command Center. Download optional content in advance for offline use.
 
-## Known Issues
+## What's new
 
-- {Relevant limitations and supported workarounds}
+{highlights}
 
-## Technical Information
+{updateSection}
 
-- Server version: {serverVersion}
-- Companion version: {companionVersion}
-- Architecture: Android ARM64
-- Signed installers and managed updates
-- [SHA256SUMS]({checksumsUrl})
+{knownIssues}
 
-Other assets are for managed updates and verification.
+---
+
+<details>
+<summary>Technical details and checksum verification</summary>
+
+- Server version — {serverVersion}
+- Companion version — {companionVersion}
+- Architecture — Android ARM64
+- [Download SHA256SUMS]({checksumsUrl})
+
+Compare the downloaded files' SHA-256 hashes with the checksum file before installation.
+
+</details>
