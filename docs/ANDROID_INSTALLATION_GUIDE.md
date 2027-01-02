@@ -1,65 +1,39 @@
 # Android installation and operations
 
-For a first installation, start with [Getting Started](../GETTING_STARTED.md).
-This page covers technical requirements and release handling. The current
-public fresh-install bundle is not yet published.
+Start with [Getting Started](../GETTING_STARTED.md) for the guided installation.
+The [Server 1.0.10 release](https://github.com/grizgza/operation-offgrid/releases/tag/v1.0.10)
+contains the signed installer, managed updates, Companion APK and checksums.
 
-## Platform and package requirements
+## Requirements and trust
 
 The prebuilt runtime targets Android ARM64 with official Termux, Node 24 and
-native module ABI 137. The installer checks architecture, prerequisites,
-archive integrity, available space and destination safety. A minimum of 2 GiB
-free internal space was recommended for the previously validated core archive.
-Optional engines and content require additional space. The live preflight is
-authoritative for the selected package.
+native module ABI 137. Follow the live storage and prerequisite checks. Allow
+at least 3 GiB for setup plus optional content. Termux storage permission is
+separate from Companion folder authorization.
 
-The recommended fresh destination is private Termux storage. The installer
-asks before creating it and refuses existing destinations. Shared storage
-discovery requires separate consent. Content assignments are configured in
-Settings and do not move files.
+Companion 1.0.16 checks the signed installer inventory and compatibility
+against its independently pinned server signing key. A checksum alone does
+not establish publisher identity. For offline setup, select the signed archive
+from local storage and obtain required trusted Termux packages in advance.
 
-The local launcher checks a matching SHA-256 sidecar and uses the installer
-and safety library included in the archive. A checksum sidecar alone does not
-prove publisher identity. Public distribution requires a verified release
-manifest and trusted signing procedure before users execute the installer.
+## Existing installations
 
-## Fresh packages and upgrades
+Use the Companion's managed update workflow. Server 1.0.10 provides separate
+signed packages for enrolled 1.0.7, 1.0.8 and 1.0.9 at their qualified
+revisions. The server verifies the source identity and update before activation.
+Older or unrecognized installations require separate compatibility review.
+Never point a fresh installer at a live installation. Keep encrypted backups
+and preserve external content separately.
 
-The retained fresh-install archive in the release records predates the
-current maintenance changes. It is separate from the signed managed-upgrade
-envelopes. See the [distribution readiness review](PUBLIC_DOCUMENTATION_DISTRIBUTION_READINESS.md)
-for the required validation and publication gates.
+## Storage and optional services
 
-Do not point the fresh installer at a live installation. Existing installations
-need a source-bound, signed managed upgrade, verified recovery checkpoints,
-compatible runtime and explicit maintenance authorization. See the
-[operations guide](OFFGRID_FINAL_RELEASE_GUIDE.md) and
-[recovery guide](OFFGRID_DISASTER_RECOVERY_GUIDE.md).
+In Settings → Storage, authorize accessible folders and initialize missing
+categories with consent. Assignments do not move existing files. In Settings
+→ Retro Gaming, review and approve the targeted extractor package plan if
+needed. Setup verifies the extractor before continuing. Offline provisioning
+requires trusted packages already available.
 
-## Managing a fresh installation
-
-Use the path selected during setup. For the default destination:
-
-```sh
-bash ~/offgrid-prebuilt/supervisor/nomad_termux.sh start
-bash ~/offgrid-prebuilt/supervisor/nomad_termux.sh status
-bash ~/offgrid-prebuilt/supervisor/nomad_termux.sh diagnostics
-bash ~/offgrid-prebuilt/supervisor/nomad_termux.sh stop
-```
-
-A restart interrupts the core service. The separate `offgrid` command in
-managed production installations is pinned to verified release identities;
-it is not automatically installed by the fresh installer. Use the launcher
-for the specific runtime until a verified fresh-install command is provided.
-
-Open the address printed by setup on the Android device. LAN access is
-configured separately in Settings → Access. Use the current Wi-Fi address
-and a trusted network. See [Troubleshooting](../TROUBLESHOOTING.md).
-
-## Optional services
-
-Easy Setup selects capabilities and content. Install optional engines from
-their Settings pages and review storage and download sizes. Local operation
-requires the selected engines and content to be present. Detailed historical
-verification is retained in the [installation acceptance report](MILESTONE_6A2_SIMPLIFIED_INSTALLATION.md)
-and [footprint report](MILESTONE_6A4_FINAL_INSTALLATION_FOOTPRINT.md).
+Open the Command Center using the Companion. Configure LAN access only on a
+trusted network. See [User Guide](../USER_GUIDE.md), [Troubleshooting](../TROUBLESHOOTING.md)
+and the [recovery guide](OFFGRID_DISASTER_RECOVERY_GUIDE.md). Recovery
+inspection does not restore over the active installation.

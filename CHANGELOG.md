@@ -1,5 +1,12 @@
 # Changelog
 
+## Server 1.0.10 and Companion 1.0.16
+
+Retro Gaming can guide users through targeted Termux archive-extractor
+installation with consent. The release includes source-specific managed updates
+from enrolled 1.0.7, 1.0.8 and 1.0.9. See the [release notes](docs/releases/OFFGRID_V1_0_10_RELEASE_NOTES.md).
+
+
 ## Android Companion 1.0.15 and OFFGRID 1.0.7
 
 The proposed release includes guided setup, server controls, managed updates, storage discovery and encrypted backup planning. The release provides signed Android setup and managed updates. See the [draft release notes](docs/releases/OFFGRID_V1_0_7_RELEASE_NOTES.md).

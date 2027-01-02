@@ -1,14 +1,15 @@
 # Getting started with Operation OFFGRID
 
-This guide describes the Android workflow. The [latest OFFGRID release](https://github.com/grizgza/operation-offgrid/releases/latest) contains the Companion APK and server downloads. The [separate Companion release](https://github.com/grizgza/operation-offgrid/releases/tag/companion-v1.0.15) remains available for Companion updates.
+The [latest OFFGRID release](https://github.com/grizgza/operation-offgrid/releases/latest)
+contains Server 1.0.10 and the signed Companion 1.0.16 APK. The
+[separate Companion release](https://github.com/grizgza/operation-offgrid/releases/tag/companion-v1.0.16)
+is also available for Companion updates.
 
 ## Before you begin
 
 Use an ARM64 Android phone or tablet, a modern browser and official Termux. The reference device was a Moto G Power (2026). Setup checks the device, Node 24 / ABI 137 and available storage. Allow at least 3 GiB for setup plus space for optional content. Initial downloads and package installation need internet access.
 
-## 1. Install the Companion and Termux
-
-1. Download `offgrid-companion-v1.0.15.apk` from the [latest OFFGRID release](https://github.com/grizgza/operation-offgrid/releases/latest). Compare its SHA-256 with the value in the release notes. Follow Android's prompt to allow installation from your chosen source and turn that permission off afterward.
+## 1. Download [offgrid-companion-v1.0.16.apk](https://github.com/grizgza/operation-offgrid/releases/download/v1.0.10/offgrid-companion-v1.0.16.apk) from the latest release. Compare its SHA-256 with the release checksum inventory. Follow Android's prompt to allow installation from your chosen source and turn that permission off afterward.
 2. Open the Companion setup wizard. Install Termux using its trusted F-Droid link or the [official Termux instructions](https://github.com/termux/termux-app#installation). Keep Termux and its add-ons from the same source.
 3. Open Termux once and return to the Companion. Follow the wizard's supported permission prompts. Review any package installation and storage requests before accepting.
 
@@ -34,4 +35,16 @@ Use the Companion's official release check for eligible managed updates. Check t
 
 For help, see [Troubleshooting](TROUBLESHOOTING.md) and [FAQ](FAQ.md).
 
-Companion 1.0.15 accepts the exact signed 1.0.7 fresh installer. The 1.0.7 managed update accepts enrolled 1.0.6 revision `5085b6178b0b`. Earlier versions require separately qualified intermediate updates.
+## Supported update paths
+
+The 1.0.10 release provides separate signed managed updates for enrolled
+Server 1.0.7, 1.0.8 and 1.0.9 at their qualified revisions. Older or
+unrecognized installations need a separately qualified path. Update the
+Companion to 1.0.16 for fresh 1.0.10 installation. Never use a fresh installer
+to upgrade an existing installation.
+
+## EmulatorJS setup
+
+In **Settings → Retro Gaming**, check the archive extractor before installing
+EmulatorJS. If prompted, review and approve the targeted Termux package plan.
+Offline setup requires a working extractor or trusted packages obtained in advance.
