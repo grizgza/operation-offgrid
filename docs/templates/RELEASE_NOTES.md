@@ -12,7 +12,7 @@
 
 ## Download for Android
 
-**New installations need both files.** Keep the server archive intact.
+**Download both files below.** Do not unzip the server installer. The Companion will guide you through installation.
 
 | Download | Size | Purpose |
 | --- | --- | --- |
@@ -63,3 +63,9 @@ Use locally installed AI tools, maps, reference libraries, education, books, fil
 Compare the downloaded files' SHA-256 hashes with the checksum file before installation.
 
 </details>
+
+### Acknowledgments
+
+Operation OFFGRID is an independent Android adaptation of [Project N.O.M.A.D.](https://github.com/Crosstalk-Solutions/project-nomad), developed by Crosstalk Solutions.
+
+Special thanks to the original developers and the open-source community whose work helped make Operation OFFGRID possible.
