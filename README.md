@@ -12,7 +12,7 @@ Keep useful knowledge, maps, tools and entertainment close at hand for
 emergency preparedness, camping, remote travel, education and everyday use.
 Open OFFGRID in your browser to explore your locally installed tools.
 
-[Download Latest Release](https://github.com/grizgza/operation-offgrid/releases) ·
+[Download Latest Release](https://github.com/grizgza/operation-offgrid/releases/latest) ·
 [Installation Guide](GETTING_STARTED.md) · [User Guide](USER_GUIDE.md)
 
 ## Android setup
@@ -90,11 +90,14 @@ external libraries separately.
 
 ## Release status
 
-The [v1.0.7 release](https://github.com/grizgza/operation-offgrid/releases/tag/v1.0.7)
-is the published production release. Companion 1.0.16 and Server 1.0.9 are
-maintenance candidates awaiting owner publication approval. Approved downloads
-remain on the [Releases page](https://github.com/grizgza/operation-offgrid/releases).
-See the [changelog](CHANGELOG.md) and [1.0.9 release notes draft](docs/releases/OFFGRID_V1_0_9_RELEASE_NOTES.md).
+The [Server 1.0.10 release](https://github.com/grizgza/operation-offgrid/releases/tag/v1.0.10)
+includes the signed server installer, source-specific managed updates and the
+[Companion 1.0.16 APK](https://github.com/grizgza/operation-offgrid/releases/download/v1.0.10/offgrid-companion-v1.0.16.apk).
+Start with the Companion for a new installation. The
+[separate Companion release](https://github.com/grizgza/operation-offgrid/releases/tag/companion-v1.0.16)
+remains available for Companion updates. Existing installations should use the
+matching managed update described in [Getting Started](GETTING_STARTED.md).
+See the [changelog](CHANGELOG.md) and [release notes](docs/releases/OFFGRID_V1_0_10_RELEASE_NOTES.md).
 
 ## Technical information
 
