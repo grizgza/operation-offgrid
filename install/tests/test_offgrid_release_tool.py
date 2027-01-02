@@ -55,6 +55,25 @@ class ReleasePlanTests(unittest.TestCase):
             self.assertIn("Simpler setup", notes)
             self.assertNotIn("{serverVersion}", notes)
 
+    def test_assemble_reuses_signed_baseline_without_signing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            apk, fresh = root / "apk", root / "fresh"
+            apk.write_bytes(b"apk")
+            fresh.write_bytes(b"fresh")
+            plan = dict(self.plan, sources={}, publicBaseline=True, companionVersionCode=10018,
+                        companionApk="apk", companionSha256=release.digest(apk),
+                        signedFresh="fresh", freshSha256=release.digest(fresh))
+            path = root / "plan.json"
+            path.write_text(json.dumps(plan))
+            with patch.object(release, "verify_apk"), patch.object(release, "verify_set") as verify, \
+                    patch.object(release.shutil, "disk_usage") as usage:
+                usage.return_value.free = 20 * 1024**3
+                release.assemble(path, root / "release")
+            self.assertTrue(verify.called)
+            sums = (root / "release/SHA256SUMS").read_text()
+            self.assertEqual(len(sums.splitlines()), 2)
+
     def test_public_verification_streams_and_rejects_changed_assets(self):
         tags = ("v1.0.11", "companion-v1.0.17")
         assets = release.names(self.plan)

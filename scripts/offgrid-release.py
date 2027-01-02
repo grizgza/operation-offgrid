@@ -53,11 +53,16 @@ def run_packaging(*args, volume):
     require(process.returncode == 0, "Packaging stage failed")
 
 
+def starting_storage(volume, release_version):
+    require(shutil.disk_usage(volume).free >= 10 * 1024**3,
+            "Starting storage threshold not met")
+
+
 def build_payload(revision_id, release_version, directory):
     revision(revision_id)
     version(release_version)
     require(not directory.exists(), "Build output directory must not exist")
-    require(shutil.disk_usage(directory.parent).free >= 10 * 1024**3, "At least 10 GiB starting storage required")
+    starting_storage(directory.parent, release_version)
     run_packaging(sys.executable, ROOT / "scripts/build-offgrid-final-android.py",
                   "--build", "--unified", "--revision", revision_id, "--release-version", release_version,
                   "--output-directory", directory, volume=directory.parent)
@@ -191,6 +196,43 @@ def verify_set(folder, plan):
             shutil.rmtree(scratch)
 
 
+def write_release_metadata(folder, plan, base):
+    public_plan = {k: plan[k] for k in ("version", "revision", "sources", "companionVersion",
+                   "companionVersionCode", "companionSha256")}
+    public_plan.update(sourceSpecificName=bool(plan.get("sourceSpecificName")),
+                       legacyDiscoveryName=bool(plan.get("legacyDiscoveryName")),
+                       publicBaseline=bool(plan.get("publicBaseline")))
+    (folder / "release-plan.json").write_text(json.dumps(public_plan, indent=2) + "\n")
+    if plan.get("notes"):
+        shutil.copyfile(file_at(base, plan["notes"]), folder / "release-notes.md")
+    else:
+        (folder / "release-notes.md").write_text(release_notes(plan, folder))
+    verify_set(folder, public_plan)
+
+
+def assemble(plan_file, folder):
+    """Assemble already signed artifacts without rebuilding or resigning them."""
+    plan = load(plan_file)
+    assets = names(plan)
+    base = plan_file.parent
+    require(not folder.exists(), "Output directory must not already exist")
+    inputs = [(assets[0], file_at(base, plan["companionApk"]), plan["companionSha256"]),
+              (assets[1], file_at(base, plan["signedFresh"]), plan["freshSha256"])]
+    if assets[2]:
+        inputs.append((assets[2], file_at(base, plan["signedManaged"]), plan["managedSha256"]))
+    for _, path, checksum in inputs:
+        require(digest(path) == checksum, "Signed input checksum mismatch: " + path.name)
+    verify_apk(inputs[0][1], plan)
+    require(shutil.disk_usage(folder.parent).free - sum(p.stat().st_size for _, p, _ in inputs) * 2
+            >= 5 * 1024**3, "Insufficient assembly reserve")
+    folder.mkdir()
+    for name, path, _ in inputs:
+        shutil.copyfile(path, folder / name)
+    (folder / assets[3]).write_text("".join(f"{digest(folder / n)}  {n}\n"
+                                          for n in sorted(n for n, _, _ in inputs)))
+    write_release_metadata(folder, plan, base)
+
+
 def prepare(plan_file, folder):
     plan = load(plan_file)
     assets = names(plan)
@@ -205,8 +247,8 @@ def prepare(plan_file, folder):
     # Existing builders use additional scratch space. Do not begin below the
     # repository threshold or when a conservative peak threatens the reserve.
     free = shutil.disk_usage(folder.parent).free
-    require(free >= 10 * 1024**3 and free - (archive.stat().st_size * 5 + 1024**3) >= 5 * 1024**3,
-            "Insufficient build headroom")
+    starting_storage(folder.parent, plan["version"])
+    require(free - (archive.stat().st_size * 5 + 1024**3) >= 5 * 1024**3, "Insufficient build headroom")
     qualification = file_at(base, plan["qualification"])
     target_report = load(qualification)
     require(target_report.get("result") == "PASS" and target_report.get("revision") == plan["revision"]
@@ -249,18 +291,7 @@ def prepare(plan_file, folder):
             "--qualification", qualification, "--output", folder / assets[2], "--sign", volume=folder)
     (folder / assets[3]).write_text("".join(f"{digest(folder / n)}  {n}\n"
                                             for n in sorted(n for n in assets[:3] if n)))
-    # Store only release identities, never private paths or credentials.
-    public_plan = {k: plan[k] for k in ("version", "revision", "sources", "companionVersion",
-                   "companionVersionCode", "companionSha256")}
-    public_plan.update(sourceSpecificName=bool(plan.get("sourceSpecificName")),
-                       legacyDiscoveryName=bool(plan.get("legacyDiscoveryName")),
-                       publicBaseline=bool(plan.get("publicBaseline")))
-    (folder / "release-plan.json").write_text(json.dumps(public_plan, indent=2) + "\n")
-    if plan.get("notes"):
-        shutil.copyfile(file_at(base, plan["notes"]), folder / "release-notes.md")
-    else:
-        (folder / "release-notes.md").write_text(release_notes(plan, folder))
-    verify_set(folder, public_plan)
+    write_release_metadata(folder, plan, base)
 
 
 def api(endpoint):
@@ -365,6 +396,9 @@ def main():
     p.add_argument("plan", type=Path)
     p.add_argument("directory", type=Path)
     p.add_argument("--sign", action="store_true", required=True)
+    a = sub.add_parser("assemble", help="Verify and assemble already signed artifacts")
+    a.add_argument("plan", type=Path)
+    a.add_argument("directory", type=Path)
     for action in ("verify", "publish"):
         p = sub.add_parser(action)
         p.add_argument("directory", type=Path)
@@ -375,6 +409,8 @@ def main():
         build_payload(args.revision, args.version, args.directory.resolve())
     elif args.action == "prepare":
         prepare(args.plan.resolve(), args.directory.resolve())
+    elif args.action == "assemble":
+        assemble(args.plan.resolve(), args.directory.resolve())
     elif args.action == "verify":
         verify_set(args.directory.resolve(), load(args.directory / "release-plan.json"))
     else:

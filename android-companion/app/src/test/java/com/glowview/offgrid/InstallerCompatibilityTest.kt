@@ -71,5 +71,10 @@ class InstallerCompatibilityTest {
             assertEquals(version, result.version)
             assertThrows(Exception::class.java) { InstallerCompatibility.inspect(File(path), "1.0.16", "2.0.0") }
         }
+        System.getenv("OFFGRID_1011_PATH")?.let { path ->
+            val result = InstallerCompatibility.inspect(File(path), "1.0.17")
+            assertEquals("1.0.11", result.version)
+            assertThrows(Exception::class.java) { InstallerCompatibility.inspect(File(path), "1.0.16") }
+        }
     }
 }
