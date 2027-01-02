@@ -15,6 +15,12 @@ follow [Getting Started](GETTING_STARTED.md).
    Changing an assignment does not move existing files. Reconnect a missing
    card before using its files.
 
+## Appearance
+
+Use the Appearance selector in the footer to choose Light, Dark or System.
+System follows the browser appearance preference. Retro Games uses the same
+setting outside gameplay.
+
 ## Explore the workspaces
 
 - **AI Assistant** uses an installed local model for private local chat. Choose

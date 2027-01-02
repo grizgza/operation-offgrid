@@ -45,3 +45,10 @@ issuing another command. If it shows Stopped, use Start when needed. If the
 state remains uncertain, preserve sanitized diagnostics and seek support.
 An intermittent verification message has been observed even after shutdown.
 Its cause remains unconfirmed.
+
+## Retro Games setup requires a 7z extractor
+
+Retro Games requires the optional EmulatorJS runtime and Termux libarchive
+(bsdtar) for its verified installation. Follow the supported setup instructions
+and review any package installation prompts. Existing ROMs stay in their
+assigned storage locations.

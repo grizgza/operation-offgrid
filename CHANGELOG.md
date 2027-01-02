@@ -1,5 +1,13 @@
 # Changelog
 
+## Candidate — Companion 1.0.16 and Server 1.0.9
+
+Retro Games follows the global appearance setting and includes the standard
+footer. Companion 1.0.16 supports authenticated metadata-driven installer
+discovery. Server 1.0.9 proposes source-specific managed updates from 1.0.7 and
+1.0.8. See the [release notes draft](docs/releases/OFFGRID_V1_0_9_RELEASE_NOTES.md).
+Publication requires owner approval.
+
 ## Unreleased — Android Companion 1.0.15 and OFFGRID 1.0.7
 
 The proposed release includes guided setup, server controls, managed updates, storage discovery and encrypted backup planning. Publication requires owner approval and final fresh-picker evidence acceptance. See the [draft release notes](docs/releases/OFFGRID_V1_0_7_RELEASE_NOTES.md).

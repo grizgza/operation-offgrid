@@ -43,3 +43,9 @@ application backup. See the [recovery guide](docs/OFFGRID_DISASTER_RECOVERY_GUID
 
 Read [Troubleshooting](TROUBLESHOOTING.md) or the [User Guide](USER_GUIDE.md).
 For security reports, follow [Security](SECURITY.md).
+
+## Does a server update replace my data?
+
+Managed updates verify the signed package and enrolled source revision before
+activation. Keep a verified backup and review the checkpoint status. Fresh
+installation is reserved for new installations.
