@@ -26,6 +26,9 @@ data class ReleaseCatalog(val server: CatalogItem? = null, val companion: Catalo
 
 object MaintenanceCatalog {
     private val serverAsset = Regex("""offgrid-managed-([a-f0-9]{7,40})-to-([a-f0-9]{7,40})(?:-v([0-9]+\.[0-9]+\.[0-9]+)|-layout)?\.tar\.gz""")
+    private val version = """[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}"""
+    private val universalAsset = Regex("""offgrid-server-v($version)-managed\.tar\.gz""")
+    private val fallbackAsset = Regex("""offgrid-server-v($version)-to-v($version)-managed\.tar\.gz""")
     private val versionPattern = Regex("""v([0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5})""")
     private val companionTag = Regex("""companion-v([0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5})""")
     fun installedVersion(version: String?): String? = version?.takeUnless { it == "0.0.0" }
@@ -43,6 +46,7 @@ object MaintenanceCatalog {
     fun parse(json: String, revision: String?, serverVersion: String?, companionVersion: String): ReleaseCatalog {
         val releases = runCatching { JSONArray(json) }.getOrNull() ?: return ReleaseCatalog()
         var server: CatalogItem? = null
+        var serverRank = 0
         var companion: CatalogItem? = null
         for (i in 0 until minOf(releases.length(), 50)) {
             val release = releases.optJSONObject(i) ?: continue
@@ -60,10 +64,23 @@ object MaintenanceCatalog {
                 val bytes = asset.optLong("size", 0)
                 if (bytes !in 1..(4L * 1024 * 1024 * 1024)) continue
                 val match = serverAsset.matchEntire(name)
-                if (sv != null && newer(sv, installedVersion(serverVersion)) && match != null && revision != null && revision.matches(Regex("[a-f0-9]{40}")) &&
-                    revision.startsWith(match.groupValues[1]) && !revision.startsWith(match.groupValues[2]) &&
-                    (server == null || newer(sv, server.version))) {
-                    server = CatalogItem(tag, sv, notes, page, name, bytes, match.groupValues[1])
+                val universal = universalAsset.matchEntire(name)
+                val fallback = fallbackAsset.matchEntire(name)
+                val validRevision = revision?.matches(Regex("[a-f0-9]{40}")) == true
+                val rank = when {
+                    !validRevision || sv == null -> 0
+                    match != null && revision!!.startsWith(match.groupValues[1]) &&
+                        !revision.startsWith(match.groupValues[2]) &&
+                        (match.groupValues[3].isEmpty() || match.groupValues[3] == sv) -> 3
+                    fallback != null && fallback.groupValues[1] == serverVersion &&
+                        fallback.groupValues[2] == sv -> 2
+                    universal != null && universal.groupValues[1] == sv -> 1
+                    else -> 0
+                }
+                if (sv != null && rank > 0 && newer(sv, installedVersion(serverVersion)) &&
+                    (server == null || newer(sv, server.version) || (sv == server.version && rank > serverRank))) {
+                    server = CatalogItem(tag, sv, notes, page, name, bytes, match?.groupValues?.get(1))
+                    serverRank = rank
                 }
                 if (cv != null && name == "offgrid-companion-v$cv.apk" && newer(cv, companionVersion) &&
                     (companion == null || newer(cv, companion.version))) {

@@ -12,6 +12,7 @@ import re
 import runpy
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 
@@ -47,6 +48,10 @@ def main():
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--qualification", type=Path, required=True,
                    help="Reviewed JSON report binding qualification to this source revision")
+    p.add_argument("--source-qualification", type=Path, action="append", default=[],
+                   help="Per-source PASS report including recoveryVerified for multi-source packages")
+    p.add_argument("--migration-plans", type=Path,
+                   help="Reviewed JSON migration plans keyed by exact source revision")
     p.add_argument("--sign", action="store_true", required=True)
     a = p.parse_args()
     valid_rev = lambda s: re.fullmatch(r"[a-f0-9]{40}", s) is not None
@@ -54,15 +59,43 @@ def main():
         p.error("full revisions required")
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", a.version) or tuple(map(int, a.version.split("."))) < (1, 0, 5):
         p.error("new unified version required")
+    if len(set(a.from_revision)) != len(a.from_revision) or a.revision in a.from_revision:
+        p.error("source revisions must be unique and differ from the target")
     qualification = json.loads(a.qualification.read_text())
     if (qualification.get("revision") != a.revision or qualification.get("result") != "PASS"
             or qualification.get("androidPayloadSha256") != a.sha256):
         p.error("passing revision-bound isolated qualification required")
+    plans = json.loads(a.migration_plans.read_text()) if a.migration_plans else None
+    if len(a.from_revision) > 1 or plans is not None:
+        reports = [json.loads(path.read_text()) for path in a.source_qualification]
+        qualified = [r.get("sourceRevision") for r in reports if r.get("result") == "PASS"
+                     and r.get("revision") == a.revision and r.get("androidPayloadSha256") == a.sha256
+                     and r.get("databasePreserved") is True and r.get("recoveryVerified") is True
+                     and r.get("supportedFrom") == sorted(a.from_revision)]
+        if len(qualified) != len(a.from_revision) or set(qualified) != set(a.from_revision):
+            p.error("every source needs a matching recovery-qualified report")
+        # Older installed drivers reject multi-source manifests during recovery.
+        # A new target alone cannot repair an interrupted update on an old source.
+        for source in a.from_revision:
+            driver = subprocess.check_output(["git", "-C", str(ROOT), "show",
+                                              source + ":install/offgrid_unified_update.py"])
+            if b"MULTI_SOURCE_RECOVERY_VERSION = 1" not in driver:
+                p.error("source lacks multi-source recovery; use a source-specific bridge: " + source)
+        if plans is not None:
+            plan_hash = hashlib.sha256(json.dumps(plans, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            if any(r.get("migrationPlansSha256") != plan_hash for r in reports):
+                p.error("migration plans differ from qualified plans")
+            for source in a.from_revision:
+                engine = subprocess.check_output(["git", "-C", str(ROOT), "show",
+                                                  source + ":install/offgrid_release_migrations.py"])
+                if b"MIGRATION_ENGINE_VERSION = 1" not in engine:
+                    p.error("source lacks migration engine; use a bridge: " + source)
     if a.output.exists() or sha(a.archive) != a.sha256:
         p.error("output exists or archive checksum differs")
     validate = runpy.run_path(str(ROOT / "scripts/test-android-production-archive.py"))["validate_archive"]
-    if validate(str(a.archive))["gitRevision"] != a.revision:
-        p.error("archive revision differs")
+    identity = validate(str(a.archive))
+    if identity["gitRevision"] != a.revision or identity["applicationVersion"] != a.version:
+        p.error("archive revision or version differs")
     inspect = runpy.run_path(str(ROOT / "scripts/check-offgrid-release-content.py"))["inspect_payload"]
     with a.archive.open("rb") as stream:
         _, findings = inspect(stream)
@@ -118,6 +151,20 @@ def main():
             storage=dict(requiredBytes=max(2 * 1024**3, sum(f["size"] for f in files) * 2
                                            + payload.stat().st_size * 3 + 256 * 1024**2),
                          safetyMarginBytes=64 * 1024**2))
+        if plans is not None:
+            sys.path.insert(0, str(ROOT / "install"))
+            import offgrid_release_migrations as migration
+            if not isinstance(plans, dict) or set(plans) != set(a.from_revision):
+                p.error("migration plans must cover exactly the sources")
+            targets = set()
+            for source, plan in plans.items():
+                migration.plan_for(dict(manifest, migrationPlans=plans), source, plan["database"]["schemaFrom"])
+                targets.add(plan["database"]["schemaTo"])
+            if len(targets) != 1:
+                p.error("all sources must reach the same target schema")
+            target = targets.pop()
+            manifest["database"] = dict(schemaFrom=target, schemaTo=target, migrations=[])
+            manifest["migrationPlans"] = plans
         mf, sig = work / "manifest.json", work / "manifest.sig"
         mf.write_text(json.dumps(manifest, sort_keys=True, separators=(",", ":")) + "\n")
         subprocess.run(["node", "-e",

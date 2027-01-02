@@ -1,5 +1,6 @@
 """Signed isolated update qualification using temporary keys and fake services."""
 import json
+import sqlite3
 from pathlib import Path
 import shutil
 import subprocess
@@ -95,6 +96,106 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse((self.f.root / "update/transactions").exists())
         with self.assertRaises(u.Rejected):
             driver.prepare(self.ctx, bad, "0" * 64, probe_native=False)
+
+    def test_multi_source_recovery_and_invalid_lists(self):
+        sources = [dict(installType="prebuilt", revision=self.f.rev),
+                   dict(installType="prebuilt", revision="c" * 40)]
+        manifest = dict(revision=self.revision, supportedFrom=sources)
+        self.assertTrue(driver.supports_source(manifest, self.f.rev))
+        self.assertTrue(driver.supports_source(manifest, "c" * 40))
+        for invalid in ([], sources + sources[:1], sources + [dict(installType="prebuilt", revision=self.revision)],
+                        sources + [dict(installType="source", revision="d" * 40)]):
+            self.assertFalse(driver.supports_source(dict(manifest, supportedFrom=invalid), self.f.rev))
+        archive = self.make_package(supportedFrom=sources)
+        state = driver.prepare(self.ctx, archive, u.digest(archive), probe_native=False)
+        def interrupted(ctx, action):
+            if action == "start":
+                raise RuntimeError("interrupted")
+        with self.assertRaises(RuntimeError):
+            driver.activate(self.ctx, state["id"], "ACTIVATE " + state["id"],
+                            run_supervisor=interrupted, verify_process=lambda *args: None)
+        with patch.object(driver.checkpoint, "health_check"):
+            recovered = driver.recover(self.f.root, self.f.launcher, self.f.binding, state["id"],
+                "RECOVER " + state["id"], fingerprint=self.f.pins["fingerprint"], core_sha=self.core,
+                get_service_state=lambda ctx: "stopped", run_supervisor=lambda *args: None,
+                verify_process=lambda *args: None)
+        self.assertEqual(recovered["phase"], "complete")
+
+    def test_ordered_migrations_resume_forward_without_losing_data(self):
+        folder = self.target / "install/migrations"
+        folder.mkdir()
+        (folder / "one.sql").write_text("CREATE TABLE migrated (value TEXT);\nINSERT INTO migrated VALUES ('first');\n")
+        (folder / "two.sql").write_text("INSERT INTO migrated VALUES ('second');\n")
+        settings = self.f.root / "config/settings.json"
+        settings.write_text(json.dumps(dict(old="preserved", other=7)))
+        plan = dict(database=dict(schemaFrom=0, schemaTo=2, migrations=[
+            dict(id="one", **{"from": 0, "to": 1}, path="install/migrations/one.sql"),
+            dict(id="two", **{"from": 1, "to": 2}, path="install/migrations/two.sql")]),
+            configuration=[dict(id="settings", path="settings.json", operations=[
+                dict(op="rename", **{"from": "old", "to": "new"}),
+                dict(op="default", key="enabled", value=True)])])
+        archive = self.make_package(migrationPlans={self.f.rev: plan})
+        state = driver.prepare(self.ctx, archive, u.digest(archive), probe_native=False)
+        with patch.object(driver.migrations, "apply_config", side_effect=RuntimeError("interrupted")):
+            with self.assertRaises(RuntimeError):
+                driver.activate(self.ctx, state["id"], "ACTIVATE " + state["id"],
+                    run_supervisor=lambda *args: None, verify_process=lambda *args: None)
+        self.assertEqual(u.database_schema(self.f.root / "data/nomad.db"), 2)
+        self.assertEqual(json.loads(settings.read_text())["old"], "preserved")
+        with patch.object(driver.checkpoint, "health_check"):
+            result = driver.recover(self.f.root, self.f.launcher, self.f.binding, state["id"],
+                "RECOVER " + state["id"], fingerprint=self.f.pins["fingerprint"], core_sha=self.core,
+                get_service_state=lambda ctx: "stopped", run_supervisor=lambda *args: None,
+                verify_process=lambda *args: None)
+        self.assertEqual(result["phase"], "complete")
+        self.assertEqual(json.loads(settings.read_text()), dict(new="preserved", other=7, enabled=True))
+        with sqlite3.connect(self.f.root / "data/nomad.db") as db:
+            self.assertEqual(db.execute("SELECT value FROM migrated ORDER BY rowid").fetchall(),
+                             [("first",), ("second",)])
+        self.assertEqual(self.context()["descriptor"]["schemaVersion"], 2)
+
+    def test_migration_sql_cannot_commit_or_escape_transaction(self):
+        folder = self.target / "install/migrations"
+        folder.mkdir()
+        (folder / "bad.sql").write_text("CREATE TABLE forbidden (id INTEGER); COMMIT;")
+        plan = dict(database=dict(schemaFrom=0, schemaTo=1, migrations=[
+            dict(id="bad", **{"from": 0, "to": 1}, path="install/migrations/bad.sql")]), configuration=[])
+        archive = self.make_package(migrationPlans={self.f.rev: plan})
+        state = driver.prepare(self.ctx, archive, u.digest(archive), probe_native=False)
+        with self.assertRaises(sqlite3.DatabaseError):
+            driver.activate(self.ctx, state["id"], "ACTIVATE " + state["id"],
+                run_supervisor=lambda *args: None, verify_process=lambda *args: None)
+        with sqlite3.connect(self.f.root / "data/nomad.db") as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 0)
+            self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='forbidden'").fetchone())
+
+    def test_universal_skipped_source_selects_its_own_signed_plan(self):
+        folder = self.target / "install/migrations"
+        folder.mkdir()
+        (folder / "one.sql").write_text("CREATE TABLE migrated (value TEXT);")
+        (folder / "two.sql").write_text("INSERT INTO migrated VALUES ('second');")
+        other = "c" * 40
+        steps = [dict(id="one", **{"from": 0, "to": 1}, path="install/migrations/one.sql"),
+                 dict(id="two", **{"from": 1, "to": 2}, path="install/migrations/two.sql")]
+        plans = {
+            self.f.rev: dict(database=dict(schemaFrom=0, schemaTo=2, migrations=steps), configuration=[]),
+            other: dict(database=dict(schemaFrom=1, schemaTo=2, migrations=steps[1:]), configuration=[]),
+        }
+        sources = [dict(installType="prebuilt", revision=r) for r in plans]
+        archive = self.make_package(supportedFrom=sources, migrationPlans=plans)
+        state = driver.prepare(self.ctx, archive, u.digest(archive), probe_native=False)
+        with patch.object(driver.checkpoint, "health_check"):
+            result = driver.activate(self.ctx, state["id"], "ACTIVATE " + state["id"],
+                run_supervisor=lambda *args: None, verify_process=lambda *args: None)
+        self.assertEqual(result["phase"], "complete")
+        self.assertEqual(u.database_schema(self.f.root / "data/nomad.db"), 2)
+        with sqlite3.connect(self.f.root / "data/nomad.db") as db:
+            self.assertEqual(db.execute("SELECT value FROM migrated").fetchall(), [("second",)])
+        manifest = dict(supportedFrom=sources, migrationPlans=plans,
+                        package=dict(files=[dict(path=s["path"], sha256="0" * 64) for s in steps]))
+        self.assertEqual(driver.migrations.plan_for(manifest, other, 1)["database"]["migrations"], steps[1:])
+        with self.assertRaises(u.Rejected):
+            driver.migrations.plan_for(manifest, other, 0)
 
     def test_interrupted_activation_requires_recovery(self):
         state = driver.prepare(self.ctx, self.archive, u.digest(self.archive), probe_native=False)

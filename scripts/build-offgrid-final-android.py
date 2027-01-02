@@ -56,8 +56,8 @@ def main():
     out = args.output_directory.resolve()
     if (out / name).exists() or (out / (name + ".sha256")).exists():
         raise SystemExit("Refusing to overwrite a release artifact.")
-    if shutil.disk_usage(ROOT).free < 4 * 1024**3:
-        raise SystemExit("At least 4 GiB of free build space is required.")
+    if shutil.disk_usage(ROOT).free < 10 * 1024**3:
+        raise SystemExit("At least 10 GiB of free build space is required.")
     node = subprocess.check_output(["node", "-p", "process.versions.node"], text=True).strip()
     if node.split(".")[0] != "24":
         raise SystemExit("Use the isolated Node 24 toolchain.")
@@ -74,7 +74,8 @@ def main():
         work = Path(tmp)
         src = work / "source"
         src.mkdir()
-        install_files = (*INSTALL, "offgrid_unified.py", "offgrid_unified_update.py", "offgrid-unified-launcher.sh") if args.unified else INSTALL
+        install_files = (*INSTALL, "offgrid_unified.py", "offgrid_unified_update.py",
+                         "offgrid_release_migrations.py", "offgrid-unified-launcher.sh") if args.unified else INSTALL
         export = subprocess.Popen(["git", "-C", str(ROOT), "archive", revision, "admin", "LICENSE", *("install/" + f for f in install_files)], stdout=subprocess.PIPE)
         try:
             run(["tar", "-xf", "-", "-C", str(src)], stdin=export.stdout, env=env)

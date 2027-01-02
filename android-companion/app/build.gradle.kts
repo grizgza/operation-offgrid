@@ -10,8 +10,8 @@ android {
         applicationId = "com.glowview.offgrid"
         minSdk = 29
         targetSdk = 36
-        versionCode = 10017
-        versionName = "1.0.16"
+        versionCode = 10018
+        versionName = "1.0.17"
     }
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {
@@ -50,7 +50,7 @@ val unifiedTools = tasks.register<Zip>("bundleUnifiedTools") {
     destinationDirectory.set(layout.buildDirectory.dir("generated/unified-assets"))
     from(rootProject.file("../install")) {
         include("offgrid_unified.py", "offgrid_unified_update.py",
-            "offgrid_update_prototype.py", "offgrid_termux_migration_driver.py",
+            "offgrid_update_prototype.py", "offgrid_release_migrations.py", "offgrid_termux_migration_driver.py",
             "offgrid_production_trust_adapter.py", "offgrid_unified_entry.py")
         rename("offgrid_unified_entry.py", "__main__.py")
     }

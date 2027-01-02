@@ -88,8 +88,9 @@ def main():
     if args.output.exists():
         raise SystemExit("Refusing to overwrite output")
     validate = runpy.run_path(str(ROOT / "scripts/test-android-production-archive.py"))["validate_archive"]
-    if validate(str(args.archive))["gitRevision"] != revision:
-        raise SystemExit("Android archive revision mismatch")
+    identity = validate(str(args.archive))
+    if identity["gitRevision"] != revision or identity["applicationVersion"] != version:
+        raise SystemExit("Android archive revision or version mismatch")
     require_resources(args.archive)
     inspect = runpy.run_path(str(ROOT / "scripts/check-offgrid-release-content.py"))["inspect_payload"]
     with args.archive.open("rb") as stream:

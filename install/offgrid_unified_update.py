@@ -20,13 +20,35 @@ import uuid
 import offgrid_unified as u
 import offgrid_update_prototype as package
 import offgrid_termux_migration_driver as checkpoint
+import offgrid_release_migrations as migrations
+
+# Source revisions with this capability can reconcile a multi-source envelope.
+MULTI_SOURCE_RECOVERY_VERSION = 1
+
+
+def supports_source(manifest, revision):
+    """Accept only an unambiguous list of exact, signed prebuilt revisions."""
+    sources = manifest.get("supportedFrom")
+    if not isinstance(sources, list) or not sources:
+        return False
+    revisions = set()
+    for source in sources:
+        if (not isinstance(source, dict) or set(source) != {"installType", "revision"}
+                or source["installType"] != "prebuilt"
+                or not isinstance(source["revision"], str)
+                or not re.fullmatch(r"[a-f0-9]{40}", source["revision"])
+                or source["revision"] == manifest.get("revision")
+                or source["revision"] in revisions):
+            return False
+        revisions.add(source["revision"])
+    return revision in revisions
 
 CORE_SHA = "6dd3294842e14d2e91b19c27ec678af839d7701fc6cf68225371f77d91a090ec"
 SUPERVISORS = ("termux_core.sh", "termux_watchdog.sh", "termux_boot.sh",
                "start_termux.sh", "stop_termux.sh", "nomad_termux.sh")
 
 
-def context(root, launcher, binding, fingerprint=u.FINGERPRINT, core_sha=CORE_SHA):
+def context(root, launcher, binding, fingerprint=u.FINGERPRINT, core_sha=CORE_SHA, allowed_schemas=None):
     u.private_dir(root)
     u.private_dir(root / "update")
     u.private_dir(root / "update/trusted-keys")
@@ -73,7 +95,11 @@ def context(root, launcher, binding, fingerprint=u.FINGERPRINT, core_sha=CORE_SH
     db = root / "data/nomad.db"
     u.regular(db, root)
     schema = u.database_schema(db)
-    u.require(schema == d.get("schemaVersion"), "database schema changed")
+    if allowed_schemas is None:
+        u.require(schema == d.get("schemaVersion"), "database schema changed")
+    else:
+        u.require(schema in allowed_schemas and d.get("schemaVersion") in allowed_schemas,
+                  "database schema outside verified recovery plan")
     u.regular(release / "release.json", release)
     meta = json.loads((release / "release.json").read_bytes())
     u.require(meta.get("gitRevision") == rev, "release metadata mismatch")
@@ -84,18 +110,19 @@ def context(root, launcher, binding, fingerprint=u.FINGERPRINT, core_sha=CORE_SH
 
 def validate_manifest(ctx, manifest):
     d = ctx["descriptor"]
-    package.check_manifest(manifest, d)
+    u.require(supports_source(manifest, d["revision"]), "invalid production source list")
+    plan = migrations.plan_for(manifest, d["revision"], ctx["schema"])
+    package.check_manifest(dict(manifest, database=plan["database"]), d)
     u.require(manifest.get("signer", {}).get("keyId") == u.KEY_ID
               and manifest.get("releaseProvenance", {}).get("kind") == "unified-production-update",
               "invalid production provenance")
-    u.require(manifest["database"] == dict(schemaFrom=ctx["schema"], schemaTo=ctx["schema"], migrations=[]),
-              "database migrations require separate qualification")
     u.require(manifest.get("nativeModules") == ["better-sqlite3"], "unsupported native dependencies")
     u.require(manifest["revision"] != d["revision"] and manifest["sourceRevision"] == manifest["revision"],
               "invalid target revision")
     old, new = ctx["meta"].get("applicationVersion", ""), manifest["version"]
     u.require(re.fullmatch(r"\d+\.\d+\.\d+", old) and re.fullmatch(r"\d+\.\d+\.\d+", new)
               and tuple(map(int, new.split("."))) > tuple(map(int, old.split("."))), "version is not newer")
+    return plan
 
 
 def pending(root):
@@ -192,6 +219,33 @@ def install_launcher(ctx, target):
         if os.path.exists(temp): os.unlink(temp)
 
 
+def apply_migrations(directory, ctx, manifest, plan, state, journal):
+    """Resume only the signed plan recorded before any live data changes."""
+    u.require(state.get("migrationPlan") == migrations.identity(plan)
+              and state.get("migrationStarted") is True, "migration journal mismatch")
+    checkpoint.verify_checkpoint(directory, state["finalCheckpoint"])
+    migrations.apply_database(ctx["db"], directory / "release", manifest, plan)
+    migrations.apply_config(directory, ctx["config"], plan, state["migrationRecords"])
+    u.require(u.database_schema(ctx["db"]) == plan["database"]["schemaTo"], "migrated schema mismatch")
+    state["migrationCompleted"] = True
+    state["phase"] = "migrated"
+    u.atomic_json(journal, state)
+
+
+def retain_authorization(root, target, scratch, *, resume=False):
+    auth = root / "update/release-auth"
+    for name, ext in (("manifest.json", ".json"), ("manifest.sig", ".sig"), ("payload.tar.gz", ".tar.gz")):
+        dest = auth / (target + ext)
+        if resume and dest.exists():
+            u.regular(dest, root)
+            u.require(u.digest(dest) == u.digest(scratch / name), "target authorization mismatch")
+        else:
+            u.require(not dest.exists() and not dest.is_symlink(), "authorization already exists")
+            shutil.copyfile(scratch / name, dest)
+            dest.chmod(0o600)
+    u.sync_dir(auth)
+
+
 def verify_running(ctx, target):
     pidfile = ctx["root"] / "run/core/web.pid"
     u.regular(pidfile, ctx["root"])
@@ -220,7 +274,7 @@ def activate(ctx, ident, confirmation, *, run_supervisor=supervisor, verify_proc
         u.require(u.digest(archive) == state["packageSha256"], "retained package changed")
         manifest, scratch, _ = package.read_outer_package(archive, ctx["key"])
         try:
-            validate_manifest(ctx, manifest)
+            plan = validate_manifest(ctx, manifest)
             u.require(manifest["revision"] == state["target"], "target mismatch")
             checkpoint.verify_staged_release(directory / "release", manifest)
             checkpoint.verify_checkpoint(directory, state["checkpoint"])
@@ -231,7 +285,7 @@ def activate(ctx, ident, confirmation, *, run_supervisor=supervisor, verify_proc
             u.require(u.digest(saved_launcher) == u.digest(ctx["launcher"]), "launcher changed")
             target = root / "releases" / state["target"]
             u.require(not target.exists() and not target.is_symlink(), "target already exists")
-            u.require(shutil.disk_usage(root).free >= ctx["db"].stat().st_size + 64 * 1024**2,
+            u.require(shutil.disk_usage(root).free >= ctx["db"].stat().st_size * (3 if plan["database"]["migrations"] else 1) + 64 * 1024**2,
                       "insufficient final checkpoint storage")
             state["phase"] = "quiescing"
             u.atomic_json(journal, state)
@@ -242,21 +296,21 @@ def activate(ctx, ident, confirmation, *, run_supervisor=supervisor, verify_proc
                 checkpoint.verify_checkpoint(directory, state["finalCheckpoint"])
                 state["phase"] = "checkpoint-verified"
                 u.atomic_json(journal, state)
-                auth = root / "update/release-auth"
-                # Preserve the independently verified signed manifest and payload.
-                for name, ext in (("manifest.json", ".json"), ("manifest.sig", ".sig"), ("payload.tar.gz", ".tar.gz")):
-                    dest = auth / (state["target"] + ext)
-                    u.require(not dest.exists() and not dest.is_symlink(), "authorization already exists")
-                    shutil.copyfile(scratch / name, dest)
-                    dest.chmod(0o600)
-                u.sync_dir(auth)
+                if plan["database"]["migrations"] or plan["configuration"]:
+                    records = migrations.stage_config(directory, ctx["config"], plan)
+                    state.update(migrationStarted=True, migrationPlan=migrations.identity(plan),
+                                 migrationRecords=records)
+                    state["phase"] = "migrating"
+                    u.atomic_json(journal, state)
+                    apply_migrations(directory, ctx, manifest, plan, state, journal)
+                retain_authorization(root, state["target"], scratch)
                 state["phase"] = "switching"
                 u.atomic_json(journal, state)
                 os.rename(directory / "release", target)
                 link = root / ("current." + ident + ".new")
                 os.symlink("releases/" + state["target"], link)
                 os.replace(link, root / "current")
-                desc = dict(ctx["descriptor"], revision=state["target"])
+                desc = dict(ctx["descriptor"], revision=state["target"], schemaVersion=plan["database"]["schemaTo"])
                 u.atomic_json(root / "update/runtime.json", desc)
                 install_launcher(ctx, target)
                 state["phase"] = "starting"
@@ -266,7 +320,7 @@ def activate(ctx, ident, confirmation, *, run_supervisor=supervisor, verify_proc
                 checkpoint.health_check(env)
                 verify_process(ctx, target)
                 u.require((root / "current").resolve(strict=True) == target, "active pointer changed")
-                u.require(u.database_schema(ctx["db"]) == ctx["schema"], "database integrity changed")
+                u.require(u.database_schema(ctx["db"]) == plan["database"]["schemaTo"], "database integrity changed")
                 state["phase"] = "complete"
                 u.atomic_json(journal, state)
                 return state
@@ -305,7 +359,7 @@ def recover(root, launcher, binding, ident, confirmation, *, fingerprint=u.FINGE
         u.regular(journal, directory)
         state = json.loads(journal.read_bytes())
         u.require(state.get("id") == ident and state.get("phase") in
-                  ("quiescing", "checkpoint-verified", "switching", "starting", "recovery-required"),
+                  ("quiescing", "checkpoint-verified", "migrating", "migrated", "switching", "starting", "recovery-required"),
                   "transaction is not recoverable by this procedure")
         dpath = root / "update/runtime.json"
         u.regular(dpath, root)
@@ -332,9 +386,22 @@ def recover(root, launcher, binding, ident, confirmation, *, fingerprint=u.FINGE
         manifest, scratch, payload = package.read_outer_package(archive, key)
         try:
             u.require(manifest.get("revision") == state["target"]
-                      and manifest.get("supportedFrom") == [dict(installType="prebuilt", revision=state["source"])]
+                      and supports_source(manifest, state["source"])
                       and manifest.get("releaseProvenance", {}).get("kind") == "unified-production-update"
                       and manifest.get("signer", {}).get("keyId") == u.KEY_ID, "recovery manifest mismatch")
+            migration_plan = None
+            if state.get("migrationStarted"):
+                u.require("finalCheckpoint" in state, "migration checkpoint missing")
+                checkpoint.verify_checkpoint(directory, state["finalCheckpoint"])
+                source_schema = state["finalCheckpoint"]["schemaVersion"]
+                migration_plan = migrations.plan_for(manifest, state["source"], source_schema)
+                u.require(state.get("migrationPlan") == migrations.identity(migration_plan),
+                          "recovery migration plan mismatch")
+                package.check_manifest(dict(manifest, database=migration_plan["database"]),
+                    dict(descriptor, revision=state["source"], schemaVersion=source_schema))
+                allowed = (source_schema, migration_plan["database"]["schemaTo"])
+            else:
+                allowed = None
             if active == target:
                 u.require("finalCheckpoint" in state, "final checkpoint missing")
                 checkpoint.verify_checkpoint(directory, state["finalCheckpoint"])
@@ -343,7 +410,7 @@ def recover(root, launcher, binding, ident, confirmation, *, fingerprint=u.FINGE
                           "target launcher mismatch")
             else:
                 # Revalidate the source independently before permitting a restart.
-                context(root, launcher, binding, fingerprint, core_sha)
+                context(root, launcher, binding, fingerprint, core_sha, allowed_schemas=allowed)
             for name in SUPERVISORS:
                 u.regular(root / "supervisor" / name, root)
                 u.require(u.digest(root / "supervisor" / name) == u.digest(active / "supervisor" / name),
@@ -351,11 +418,34 @@ def recover(root, launcher, binding, ident, confirmation, *, fingerprint=u.FINGE
             u.require(u.digest(root / "supervisor/termux_core.sh") == core_sha, "unsupported supervisor")
             env, db = root / "config/runtime.env", root / "data/nomad.db"
             u.regular(env, root); u.regular(db, root)
-            u.require(u.database_schema(db) == descriptor["schemaVersion"], "database schema changed")
+            actual_schema = u.database_schema(db)
+            u.require(actual_schema in allowed if allowed else actual_schema == descriptor["schemaVersion"],
+                      "database schema changed")
             ctx = dict(root=root, env=env, launcher=launcher)
             process = get_service_state(ctx)
             if process == "running":
                 verify_process(ctx, active)
+            if migration_plan is not None:
+                if not state.get("migrationCompleted"):
+                    u.require(active == source and not target.exists() and process == "stopped",
+                              "incomplete migration requires a stopped source")
+                    staged = directory / "release"
+                    checkpoint.verify_staged_release(staged, manifest)
+                    u.verify_release(payload, staged, flat=True)
+                    u.require(u.digest(staged / "install/offgrid-unified-launcher.sh") == u.UNIFIED_LAUNCHER,
+                              "target launcher mismatch")
+                    apply_migrations(directory, dict(ctx, db=db, config=root / "config"),
+                                     manifest, migration_plan, state, journal)
+                else:
+                    u.require(actual_schema == migration_plan["database"]["schemaTo"], "migrated schema changed")
+                    migrations.verify_config(root / "config", migration_plan, state["migrationRecords"])
+                if active == source and not target.exists():
+                    u.require(process == "stopped", "migrated source must remain stopped")
+                    staged = directory / "release"
+                    checkpoint.verify_staged_release(staged, manifest)
+                    u.verify_release(payload, staged, flat=True)
+                    retain_authorization(root, state["target"], scratch, resume=True)
+                    os.rename(staged, target)
             if active == source and target.exists():
                 u.require(process == "stopped" and "finalCheckpoint" in state,
                           "interrupted switch requires a stopped server and verified checkpoint")
@@ -379,7 +469,8 @@ def recover(root, launcher, binding, ident, confirmation, *, fingerprint=u.FINGE
                     u.regular(auth / (state["target"] + ext), root)
                     u.require(u.digest(auth / (state["target"] + ext)) == u.digest(scratch / name),
                               "target authorization mismatch")
-                u.atomic_json(dpath, dict(descriptor, revision=state["target"]))
+                schema = migration_plan["database"]["schemaTo"] if migration_plan else descriptor["schemaVersion"]
+                u.atomic_json(dpath, dict(descriptor, revision=state["target"], schemaVersion=schema))
                 install_launcher(ctx, target)
             if process == "stopped":
                 run_supervisor(ctx, "start")

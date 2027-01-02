@@ -9,6 +9,20 @@ class MaintenanceTest {
         """[{"tag_name":"$tag","draft":$draft,"prerelease":$pre,"body":"Notes","assets":[{"name":"$asset","size":1234}]}]"""
     private val managed = "offgrid-managed-abcdef1-to-1234567-v1.2.0.tar.gz"
 
+    @Test fun readableNamesAreHintsAndLegacyNamesRemainDiscoverable() {
+        val universal = "offgrid-server-v1.2.0-managed.tar.gz"
+        val fallback = "offgrid-server-v1.0.0-to-v1.2.0-managed.tar.gz"
+        fun selected(name: String) = MaintenanceCatalog.parse(
+            release("v1.2.0", name), revision, "1.0.0", "0.5.0").server
+        assertNotNull(selected(universal))
+        assertNotNull(selected(fallback))
+        assertNotNull(selected(managed))
+        assertNull(selected("offgrid-server-v1.1.0-to-v1.2.0-managed.tar.gz"))
+        assertNull(selected("offgrid-server-v1.3.0-managed.tar.gz"))
+        assertNull(MaintenanceCatalog.parse(release("v1.2.0", universal), null, "1.0.0", "0.5.0").server)
+        assertNull(MaintenanceCatalog.parse(release("v1.2.0", universal, pre = true), revision, "1.0.0", "0.5.0").server)
+    }
+
     @Test fun catalogRequiresStableNewerMatchingManagedSource() {
         assertNotNull(MaintenanceCatalog.parse(release("v1.2.0", managed), revision, "1.0.0", "0.5.0").server)
         assertNull(MaintenanceCatalog.parse(release("v1.2.0", managed, pre = true), revision, "1.0.0", "0.5.0").server)

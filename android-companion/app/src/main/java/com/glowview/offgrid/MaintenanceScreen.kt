@@ -121,7 +121,7 @@ fun MaintenanceScreen(server: ServerState, open: (WebDestination) -> Unit, back:
             }) { Text(if (checking) "Checking…" else "Check official releases") }
             catalog?.server?.let { item ->
                 Text("${item.version} · ${String.format(Locale.US, "%.1f MiB", item.bytes / 1048576.0)}")
-                Text("Advertised source matches this release. Android ARM64 and exact source compatibility must be verified by OFFGRID.")
+                Text("OFFGRID will verify the signed update and your installation's compatibility before activation.")
                 Text("Storage and signature requirements are checked by the server before preparation.")
                 if (item.notes.isNotBlank()) Text(item.notes.take(1000), style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = {
@@ -507,7 +507,7 @@ private fun UnifiedUpdateCard(item: CatalogItem?) {
         if (transaction != null && phase == "prepared") {
             Button(enabled = !busy, onClick = { confirmation = Command.UPDATE_ACTIVATE }) { Text("Activate update") }
         }
-        if (transaction != null && phase in setOf("quiescing", "checkpoint-verified", "switching", "starting", "recovery-required")) {
+        if (transaction != null && phase in setOf("quiescing", "checkpoint-verified", "migrating", "migrated", "switching", "starting", "recovery-required")) {
             Button(enabled = !busy, onClick = { confirmation = Command.UPDATE_RECOVER }) { Text("Reconcile interrupted update") }
         }
         if (message.isNotEmpty()) Text(message)
