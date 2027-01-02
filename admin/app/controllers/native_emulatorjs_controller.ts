@@ -118,6 +118,9 @@ export default class NativeEmulatorJSController {
     if (isDocker) return response.status(503).send({ error: 'Native EmulatorJS is unavailable in Docker mode.' })
     try {
       switch (request.input('action')) {
+        case 'dependency':
+          if (request.input('confirmed') !== true) return response.badRequest({ error: 'Confirm Termux dependency installation first.' })
+          return await nativeEmulatorJS.provisionDependency()
         case 'install': return await nativeEmulatorJS.install()
         case 'import': {
           const upload = request.file('archive', { extnames: ['7z'], size: '400mb' })

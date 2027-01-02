@@ -9,6 +9,7 @@ import { execFile as execFileCallback } from 'node:child_process'
 import { promisify } from 'node:util'
 import Database from 'better-sqlite3'
 import { paths } from '#config/runtime'
+import { emulatorDependencyStatus, provisionEmulatorDependency } from './emulatorjs_dependency.js'
 import { nativeCopyparty } from '#services/native_copyparty_service'
 import { storageLocations } from '#services/storage_locations'
 import { assignedLocations, assignedLocationSql } from '#services/library_assignments'
@@ -390,7 +391,8 @@ export class NativeEmulatorJS {
     private readonly root = join(paths.data, 'emulatorjs'),
     private readonly release = emulatorJSArchive,
     private readonly download = doResumableDownload,
-    private readonly extractor = 'bsdtar',
+    private readonly extractor = process.platform === 'android' && process.env.PREFIX
+      ? join(process.env.PREFIX, 'bin', 'bsdtar') : 'bsdtar',
     private readonly locations: StorageLike = storageLocations,
     libraryDatabasePath = paths.database,
     private readonly artworkProvider: ArtworkProvider = libretroArtworkProvider
@@ -445,11 +447,30 @@ export class NativeEmulatorJS {
       fileSharingInstalled: fileSharing.installed,
       fileSharingStatus: fileSharing.status,
       operation: this.operation,
+      dependency: await emulatorDependencyStatus(),
     }
+  }
+
+  provisionDependency() {
+    return this.mutate(async () => {
+      try {
+        await provisionEmulatorDependency((phase) => {
+          this.operation = { phase: `dependency ${phase}`, downloadedBytes: 0, totalBytes: 0 }
+        })
+        if (await emulatorDependencyStatus() !== 'ready') throw new Error('The bsdtar executable did not verify.')
+      } catch (error) {
+        throw new EmulatorJSError(error instanceof Error ? error.message : 'Dependency setup failed.')
+      }
+      this.operation = { phase: 'idle', downloadedBytes: 0, totalBytes: 0 }
+      return this.info()
+    })
   }
 
   install(upload?: string) {
     return this.mutate(async () => {
+      if (process.platform === 'android' && await emulatorDependencyStatus() !== 'ready') {
+        throw new EmulatorJSError('Install the verified bsdtar dependency in Retro Gaming settings before continuing.')
+      }
       await this.stage(upload)
       this.operation = { phase: 'idle', downloadedBytes: 0, totalBytes: 0 }
       return this.info()
@@ -484,7 +505,7 @@ export class NativeEmulatorJS {
         inventory = result.stdout.split(/\r?\n/).filter(Boolean)
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-          throw new EmulatorJSError('A 7z extractor is required. Install the Termux libarchive package (bsdtar), then retry.')
+          throw new EmulatorJSError('A 7z extractor is required. Install the Termux bsdtar package in Retro Gaming settings, then retry.')
         }
         throw new EmulatorJSError('The official EmulatorJS archive could not be read as a 7z file.')
       }

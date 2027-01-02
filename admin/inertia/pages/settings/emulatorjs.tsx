@@ -14,6 +14,7 @@ type EmulatorJSInfo = {
   storagePath: string
   fileSharingInstalled: boolean
   fileSharingStatus: string
+  dependency: 'ready' | 'missing' | 'unavailable'
   busy?: boolean
   operation?: { phase: string; downloadedBytes: number; totalBytes: number }
 }
@@ -40,7 +41,7 @@ export default function EmulatorJSSettings({ emulatorJS, roms: initialRoms }: { 
     return () => { active = false; window.clearInterval(timer) }
   }, [working])
 
-  async function change(body: FormData | { action: 'install' | 'remove'; confirmed?: boolean }) {
+  async function change(body: FormData | { action: 'install' | 'remove' | 'dependency'; confirmed?: boolean }) {
     setError('')
     setWorking(true)
     try {
@@ -79,11 +80,22 @@ export default function EmulatorJSSettings({ emulatorJS, roms: initialRoms }: { 
         {working && <div role="status" aria-live="polite">
           <p>{operation?.phase || 'Installing the verified local runtime…'}{progress !== null ? ` (${progress}%)` : ''}</p>
           {progress !== null && <progress max="100" value={progress} className="w-full" />}
-          <p className="text-sm">The official archive is large; keep this page open until installation finishes.</p>
+          <p className="text-sm">Keep this page open until the operation finishes.</p>
         </div>}
+        {info.dependency !== 'ready' && <section className="space-y-2 rounded border border-gray-500/30 p-3" aria-label="7z extractor dependency">
+          <h2 className="font-semibold">Termux 7z extractor</h2>
+          {info.dependency === 'missing' ? <>
+            <p>EmulatorJS needs the bsdtar package. OFFGRID can install it and its required dependencies from your configured Termux repositories. OFFGRID may refresh the package index if needed. Internet access may be required.</p>
+            <StyledButton disabled={working} onClick={() => {
+              if (window.confirm('Install bsdtar and its required Termux dependencies? No package upgrades or removals will be allowed.')) {
+                void change({ action: 'dependency', confirmed: true })
+              }
+            }}>Install Termux extractor</StyledButton>
+          </> : <p>The Termux extractor could not be checked. Check the Companion’s Termux component status and retry.</p>}
+        </section>}
         <div className="flex flex-wrap items-center gap-3">
           {info.openUrl && <a href={info.openUrl} className="underline" target="_blank" rel="noopener noreferrer">Open Retro Gaming</a>}
-          <StyledButton disabled={working} onClick={() => void change({ action: 'install' })}>
+          <StyledButton disabled={working || info.dependency !== 'ready'} onClick={() => void change({ action: 'install' })}>
             {!info.version ? 'Install' : info.version === info.availableVersion ? 'Reinstall' : 'Update'} EmulatorJS {info.availableVersion}
           </StyledButton>
           {info.version && <StyledButton variant="danger" disabled={working} onClick={() => {
@@ -92,11 +104,11 @@ export default function EmulatorJSSettings({ emulatorJS, roms: initialRoms }: { 
         </div>
         <form className="flex flex-wrap items-end gap-3" onSubmit={importArchive}>
           <label className="block">Import official EmulatorJS {info.availableVersion} .7z archive
-            <input type="file" name="archive" accept=".7z,application/x-7z-compressed" required disabled={working} className="block" />
+            <input type="file" name="archive" accept=".7z,application/x-7z-compressed" required disabled={working || info.dependency !== 'ready'} className="block" />
           </label>
-          <StyledButton type="submit" disabled={working}>Verify and import</StyledButton>
+          <StyledButton type="submit" disabled={working || info.dependency !== 'ready'}>Verify and import</StyledButton>
         </form>
-        <p className="text-sm text-text-muted">The archive must match the official pinned SHA-256. A local 7z extractor (Termux libarchive/bsdtar) is used; games never require an online service.</p>
+        <p className="text-sm text-text-muted">The archive must match the official pinned SHA-256. The Termux bsdtar package provides the local 7z extractor; games never require an online service.</p>
         <a href={info.releaseUrl} className="underline" target="_blank" rel="noopener noreferrer">Official v{info.availableVersion} distribution</a>
 
         <section className="space-y-3 border-t border-gray-500/30 pt-5">
